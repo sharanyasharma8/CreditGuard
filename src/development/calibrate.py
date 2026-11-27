@@ -592,12 +592,13 @@ def persist_calibrator(
     random_seed: int = 42,
     source_commit: str = "",
 ) -> tuple[Path, Path]:
-    """Export a serving-portable JSON calibrator and a checksummed manifest."""
+    """Export the serving JSON mapping and keep review/provenance in its manifest."""
     if not original_model_path.is_file():
         raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
     actual_model_hash = sha256_file(original_model_path)
     if actual_model_hash != original_model_sha256:
         raise CalibrationInputError(f"Model artifact checksum mismatch for {model_name}.")
+
     hash_values = {
         "model_manifest_sha256": model_manifest_sha256,
         "dataset_sha256": dataset_sha256,
@@ -636,7 +637,7 @@ def persist_calibrator(
             "y_thresholds": [float(value) for value in calibrator.model_.y_thresholds_],
         }
     else:
-        raise CalibrationInputError("Only selected Platt or isotonic calibrators can be exported.")
+        raise CalibrationInputError("Only Platt or isotonic calibrators can be exported.")
 
     versions = {}
     for package in ("numpy", "scipy", "scikit-learn", "pandas"):
@@ -648,66 +649,13 @@ def persist_calibrator(
     output_dir.mkdir(parents=True, exist_ok=True)
     artifact_path = output_dir / f"{model_name}_calibrator.json"
     manifest_path = output_dir / f"{model_name}_calibration_manifest.json"
+    # This four-field mapping is the serving contract; do not place development
+    # classes or project-specific metadata in the runtime calibration file.
     artifact = {
-        "format": "creditguard.portable-calibrator",
-        "schema_version": 1,
-        "calibration_method": method,
+        "schema_version": "creditguard.calibration.v1",
+        "method": method,
+        "clip": float(calibrator.clip),
         "parameters": parameters,
-        "probability_clip": float(calibrator.clip),
-        "input_schema": {
-            "probability_field": "raw_probability",
-            "type": "float64",
-            "minimum": 0.0,
-            "maximum": 1.0,
-        },
-        "prediction_schema": {
-            "required_fields": [
-                "model_name",
-                "row_key",
-                "raw_probability",
-                "validation_position",
-            ],
-            "label_evidence_field": "target_label",
-            "validation_split_sha256": validation_split_sha256,
-        },
-        "threshold": {
-            "value": float(threshold),
-            "objective": _portable_json_value(threshold_objective),
-            "false_negative_cost": float(false_negative_cost),
-            "false_positive_cost": float(false_positive_cost),
-            "search_values": [float(value) for value in THRESHOLDS],
-        },
-        "model": {
-            "name": model_name,
-            "version": model_version,
-            "training_identifier": training_model_identifier,
-            "artifact_sha256": actual_model_hash,
-            "manifest_sha256": model_manifest_sha256,
-            "feature_names_and_order": list(feature_names_and_order),
-        },
-        "data": {
-            "dataset_sha256": dataset_sha256,
-            "training_split_sha256": training_split_sha256,
-            "validation_split_sha256": validation_split_sha256,
-            "validation_labels_sha256": validation_labels_sha256,
-            "split_manifest_sha256": split_manifest_sha256,
-            "validation_predictions_sha256": validation_predictions_sha256,
-        },
-        "evaluation": {
-            "metric_scope": "group_out_of_fold_validation",
-            "final_fit_scope": "complete_validation_split",
-            "out_of_fold_metrics": _portable_json_value(oof_metrics),
-            "final_calibrator_fit_rows": int(oof_metrics["validation_rows"]),
-            "duplicate_group_count": int(oof_metrics["duplicate_groups"]),
-            "fold_count": int(oof_metrics["folds"]),
-        },
-        "version_info": {
-            "python_version": platform.python_version(),
-            "dependencies": versions,
-            "random_seed": int(random_seed),
-            "training_source_commit": source_commit,
-            "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        },
     }
     artifact_tmp = artifact_path.with_suffix(".json.tmp")
     artifact_tmp.write_text(
@@ -719,20 +667,33 @@ def persist_calibrator(
 
     manifest = {
         "model_name": model_name,
+        "model_version": model_version,
+        "original_model_artifact": str(original_model_path),
+        "original_model_sha256": actual_model_hash,
         "calibration_method": method,
         "calibrator_artifact": str(artifact_path),
         "calibrator_sha256": artifact_hash,
-        "original_model_artifact": str(original_model_path),
-        "original_model_sha256": actual_model_hash,
-        "model_manifest_sha256": model_manifest_sha256,
         **hash_values,
         "training_model_identifier": training_model_identifier,
+        "feature_names_and_order": list(feature_names_and_order),
         "selected_threshold": float(threshold),
         "false_negative_cost": float(false_negative_cost),
         "false_positive_cost": float(false_positive_cost),
+        "threshold_objective": _portable_json_value(threshold_objective),
+        "serving_approved": False,
         "calibration_metrics_scope": "group_out_of_fold_validation",
         "final_calibrator_fit_scope": "complete_validation_split",
-        "version_info": artifact["version_info"],
+        "out_of_fold_metrics": _portable_json_value(oof_metrics),
+        "final_calibrator_fit_rows": int(oof_metrics["validation_rows"]),
+        "duplicate_group_count": int(oof_metrics["duplicate_groups"]),
+        "fold_count": int(oof_metrics["folds"]),
+        "version_info": {
+            "python_version": platform.python_version(),
+            "dependencies": versions,
+            "random_seed": int(random_seed),
+            "training_source_commit": source_commit,
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        },
     }
     manifest_tmp = manifest_path.with_suffix(".json.tmp")
     manifest_tmp.write_text(
