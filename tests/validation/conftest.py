@@ -67,3 +67,9 @@ def fairness_fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame
         np.asarray(decisions, dtype=int),
         sensitive,
     )
+
+
+
+@pytest.fixture
+def negative_repayment_estimator() -> NegativeRepaymentEstimator:
+    return NegativeRepaymentEstimator()
