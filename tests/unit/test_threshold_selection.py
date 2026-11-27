@@ -149,6 +149,9 @@ def test_checked_in_criteria_match_registered_data_engineering_policy():
     assert "choose the simplest model in simplicity_order" in criteria["selection"][
         "champion_rule"
     ]
+    winner, ranking = select_champion(candidate_rows(), criteria)
+    assert winner == "random_forest"
+    assert ranking.loc[ranking["model_name"] == winner, "eligible"].item()
 
 
 def test_default_threshold_cost_sweep_keeps_registered_fn_fp_costs():
