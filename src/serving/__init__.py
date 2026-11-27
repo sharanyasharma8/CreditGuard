@@ -1,1 +1,1 @@
-"""Versioned prediction API and model-loading components."""
+"""Versioned CreditGuard prediction API and model-integrity components."""
