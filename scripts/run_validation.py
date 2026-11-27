@@ -59,8 +59,12 @@ def main() -> int:
         action="store_true",
         help="Check final-test eligibility without consuming authorization or loading test data.",
     )
-    parser.add_argument("--supervisor-authorized", action="store_true")
     parser.add_argument("--freeze-manifest", type=Path)
+    parser.add_argument(
+        "--authorization-record",
+        type=Path,
+        help="Path to the signed supervisor authorization JSON record.",
+    )
     args = parser.parse_args()
     root = args.project_root.resolve()
     try:
@@ -74,10 +78,19 @@ def main() -> int:
                 if args.freeze_manifest.is_absolute()
                 else root / args.freeze_manifest
             )
+            if args.authorization_record is None:
+                raise TestEvaluationBlocked(
+                    "--authorization-record is required with --check-final-test-gate."
+                )
+            authorization_path = (
+                args.authorization_record
+                if args.authorization_record.is_absolute()
+                else root / args.authorization_record
+            )
             result = authorize_final_test_evaluation(
                 root / "config" / "validation_criteria.yaml",
                 freeze_path,
-                supervisor_authorized=args.supervisor_authorized,
+                authorization_path=authorization_path,
                 consume_authorization=False,
             )
             output = {
