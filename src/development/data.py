@@ -975,55 +975,6 @@ def _validate_split_positions(
                 raise RuntimeError("A processed feature group crossed split boundaries.")
 
 
-def _build_split_summary(
-    prepared: PreparedDataset,
-    positions: dict[str, list[int]],
-    hashes: dict[str, str],
-    fractions: dict[str, float],
-) -> pd.DataFrame:
-    """Report actual split counts and deviations from requested stratification."""
-    total_rows = len(prepared.X)
-    total_defaults = int((prepared.y == 1).sum())
-    global_default_rate = float(prepared.y.mean())
-    rows = []
-    for name in SPLIT_NAMES:
-        selected = positions[name]
-        target = prepared.y.iloc[selected]
-        group_ids = prepared.duplicate_group_ids.iloc[selected]
-        group_table = pd.DataFrame(
-            {"group_id": group_ids.to_numpy(), "target": target.to_numpy()}
-        )
-        group_sizes = group_table.groupby("group_id").size()
-        target_labels = group_table.groupby("group_id")["target"].nunique()
-        feature_duplicates = group_sizes[group_sizes > 1]
-        conflict_ids = target_labels[target_labels > 1].index
-        conflict_sizes = group_sizes.loc[group_sizes.index.intersection(conflict_ids)]
-        default_rate = float(target.mean())
-        rows.append(
-            {
-                "split": name,
-                "row_count": len(selected),
-                "requested_row_count": total_rows * fractions[name],
-                "row_count_deviation": len(selected) - total_rows * fractions[name],
-                "share_of_dataset": len(selected) / total_rows,
-                "default_count": int((target == 1).sum()),
-                "requested_default_count": total_defaults * fractions[name],
-                "default_count_deviation": (
-                    int((target == 1).sum()) - total_defaults * fractions[name]
-                ),
-                "non_default_count": int((target == 0).sum()),
-                "default_rate": default_rate,
-                "global_default_rate": global_default_rate,
-                "default_rate_deviation_pp": (
-                    default_rate - global_default_rate
-                ) * 100,
-                "feature_duplicate_groups": int(len(feature_duplicates)),
-                "conflicting_target_groups": int(len(conflict_sizes)),
-                "membership_sha256": hashes[name],
-            }
-        )
-    return pd.DataFrame(rows)
-
 def _make_data_splits(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
