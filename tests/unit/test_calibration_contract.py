@@ -317,6 +317,18 @@ def test_incomplete_or_duplicate_label_evidence_is_rejected(frame):
         validate_validation_label_evidence(frame, [1, 2])
 
 
+def test_canonical_label_file_rejects_unregistered_columns():
+    labels = pd.DataFrame(
+        {
+            "row_key": ["uci-000001", "uci-000002"],
+            "target": [0, 1],
+            "validation_position": [0, 1],
+        }
+    )
+    with pytest.raises(CalibrationInputError, match="exactly row_key,target"):
+        validate_validation_label_evidence(labels, ["uci-000001", "uci-000002"])
+
+
 
 
 def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeypatch):
