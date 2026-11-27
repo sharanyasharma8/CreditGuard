@@ -17,7 +17,14 @@ FEATURE_COLUMNS = (
     "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
     "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
 )
-SCENARIOS = ("stable", "mild_shift", "strong_shift", "prior_shift", "pipeline_break", "delayed_labels")
+SCENARIOS = (
+    "stable",
+    "mild_shift",
+    "strong_shift",
+    "prior_shift",
+    "pipeline_break",
+    "delayed_labels",
+)
 LOGGER = logging.getLogger(__name__)
 
 
@@ -51,7 +58,9 @@ def generate_synthetic_reference(rows: int = 6000, seed: int = 42) -> pd.DataFra
         "AGE": rng.integers(21, 76, size=rows),
     }
     pay_values = np.asarray([-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-    pay_weights = np.asarray([0.05, 0.07, 0.30, 0.22, 0.12, 0.08, 0.05, 0.04, 0.025, 0.02, 0.012, 0.008])
+    pay_weights = np.asarray(
+        [0.05, 0.07, 0.30, 0.22, 0.12, 0.08, 0.05, 0.04, 0.025, 0.02, 0.012, 0.008]
+    )
     pay_weights = pay_weights / pay_weights.sum()
     for month in range(1, 7):
         frame[f"PAY_{month}"] = rng.choice(pay_values, size=rows, p=pay_weights)
@@ -188,7 +197,11 @@ def create_scenario(
             datetime.now(timezone.utc) + timedelta(days=30)
         ).isoformat()
 
-    current["simulation_source"] = str(base["simulation_source"].iloc[0]) if "simulation_source" in base else "held_out_reference_simulation"
+    current["simulation_source"] = (
+        str(base["simulation_source"].iloc[0])
+        if "simulation_source" in base
+        else "held_out_reference_simulation"
+    )
     current["simulation_scenario"] = scenario
     return current.reset_index(drop=True)
 
