@@ -82,9 +82,7 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
     portable = apply_portable_calibrator(raw_probability, artifact)
     expected = calibrator.predict(raw_probability)
 
-    # The serving parser permits exact 0/1 isotonic outputs; development
-    # wrappers retain their epsilon margin at the final prediction boundary.
-    np.testing.assert_allclose(portable, expected, rtol=0, atol=float(artifact["clip"]))
+    np.testing.assert_allclose(portable, expected, rtol=0, atol=1e-12)
     assert set(artifact) == {"schema_version", "method", "clip", "parameters"}
     assert artifact["schema_version"] == "creditguard.calibration.v1"
     assert artifact["method"] == method
@@ -140,7 +138,7 @@ def test_portable_isotonic_rejects_single_threshold_unlike_serving_contract():
 
 
 def test_portable_consumer_rejects_invalid_schema_or_probabilities():
-    with pytest.raises(PortableCalibrationError, match="format"):
+    with pytest.raises(PortableCalibrationError, match="schema_version"):
         apply_portable_calibrator(
             [0.2],
             {"schema_version": "wrong", "method": "platt"},
