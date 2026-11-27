@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from validation.gates import TestEvaluationBlocked as EvaluationBlocked\nfrom validation.gates import authorize_final_test_evaluation
+from validation.gates import TestEvaluationBlocked as EvaluationBlocked
+from validation.gates import authorize_final_test_evaluation
 
 
 def _sha(path: Path) -> str:
@@ -88,6 +89,11 @@ def test_final_evaluation_accepts_only_frozen_verified_synthetic_artifacts(
     )
     assert result["authorized"] is True
     assert result["threshold"] == pytest.approx(0.42)
+    assert Path(result["consumed_marker"]).is_file()
+    with pytest.raises(EvaluationBlocked, match="already been consumed"):
+        authorize_final_test_evaluation(
+            criteria, freeze, supervisor_authorized=True
+        )
 
 
 def test_final_evaluation_rejects_artifact_checksum_change(
@@ -123,4 +129,6 @@ def test_final_evaluation_rejects_artifact_checksum_change(
     freeze = tmp_path / "freeze.json"
     freeze.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(EvaluationBlocked, match="checksum"):
-        authorize_final_test_evaluation(criteria, freeze, supervisor_authorized=True)
+        authorize_final_test_evaluation(
+            criteria, freeze, supervisor_authorized=True
+        )
