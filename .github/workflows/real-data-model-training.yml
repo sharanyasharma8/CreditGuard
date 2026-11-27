@@ -1,0 +1,278 @@
+name: Real-data model training
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/real-data-model-training.yml"
+      - ".github/workflows/ci.yml"
+      - "requirements-dev.txt"
+      - "README.md"
+      - "params.yaml"
+      - "src/common/**"
+      - "src/development/**"
+      - "scripts/download_data.py"
+      - "scripts/run_eda.py"
+      - "scripts/train_models.py"
+      - "tests/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-data-training:
+    name: Local integration and UCI model training
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out the model-development branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Integrate the latest data-preparation branch locally
+        id: integrate
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_SHA="$(git rev-parse HEAD)"
+          git fetch origin phase1/data-engineering
+          DATA_SHA="$(git rev-parse FETCH_HEAD)"
+          set +e
+          git merge --no-commit --no-ff FETCH_HEAD
+          MERGE_STATUS=$?
+          set -e
+          if [[ "$MERGE_STATUS" -ne 0 ]]; then
+            mapfile -t CONFLICTS < <(git diff --name-only --diff-filter=U)
+            for path in "${CONFLICTS[@]}"; do
+              case "$path" in
+                docs/DECISIONS.md|docs/DEVELOPMENT_LOG.md)
+                  git checkout --theirs -- "$path"
+                  git add "$path"
+                  ;;
+                README.md|.github/workflows/ci.yml)
+                  git checkout --ours -- "$path"
+                  git add "$path"
+                  ;;
+                *)
+                  echo "Unexpected integration conflict: $path" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+          fi
+          if [[ -n "$(git diff --name-only --diff-filter=U)" ]]; then
+            echo "Unresolved integration conflicts remain." >&2
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+          mkdir -p reports
+          git diff --binary HEAD --cached > reports/local-integration.patch
+          git -c user.name="CreditGuard Local Integration" -c user.email="integration@creditguard.invalid" commit --no-edit
+          INTEGRATION_SHA="$(git rev-parse HEAD)"
+          printf 'model_sha=%s\n' "$MODEL_SHA" >> "$GITHUB_OUTPUT"
+          printf 'data_sha=%s\n' "$DATA_SHA" >> "$GITHUB_OUTPUT"
+          printf 'integration_sha=%s\n' "$INTEGRATION_SHA" >> "$GITHUB_OUTPUT"
+          printf 'model_sha=%s\ndata_sha=%s\nintegration_sha=%s\n' "$MODEL_SHA" "$DATA_SHA" "$INTEGRATION_SHA" > reports/local-integration-revisions.txt
+          echo "Integrated locally; no remote branch or pull request was changed."
+
+      - name: Install documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Lint and run the complete test suite
+        run: |
+          ruff check .
+          pytest -q
+
+      - name: Acquire and verify the official UCI workbook
+        run: python scripts/download_data.py
+
+      - name: Train all configured candidates on the training split
+        run: |
+          mkdir -p reports
+          set -o pipefail
+          python scripts/train_models.py 2>&1 | tee reports/model-training.log
+
+      - name: Capture environment and verify validation exports
+        env:
+          MODEL_BRANCH_SHA: ${{ steps.integrate.outputs.model_sha }}
+          DATA_BRANCH_SHA: ${{ steps.integrate.outputs.data_sha }}
+          INTEGRATION_SHA: ${{ steps.integrate.outputs.integration_sha }}
+        run: |
+          python -m pip freeze > reports/pip-freeze.txt
+          python - <<'PY'
+          import hashlib
+          import importlib.metadata
+          import json
+          import os
+          import platform
+          from pathlib import Path
+
+          import pandas as pd
+
+          def sha256(path: Path) -> str:
+              digest = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          dataset = json.loads(Path("data/raw/dataset_manifest.json").read_text())
+          split = json.loads(Path("data/processed/split_manifest.json").read_text())
+          labels = pd.read_csv("data/processed/validation_labels.csv")
+          predictions_path = Path("data/processed/validation_predictions.parquet")
+          predictions = pd.read_parquet(predictions_path)
+
+          expected_models = ["logistic_regression", "random_forest", "xgboost"]
+          if set(predictions["model_name"]) != set(expected_models):
+              raise RuntimeError("Validation output does not contain all three candidates.")
+          for name in expected_models:
+              rows = predictions.loc[predictions["model_name"] == name]
+              if rows["row_key"].tolist() != labels["row_key"].tolist():
+                  raise RuntimeError(f"{name} prediction row keys do not match validation truth.")
+              if rows["target_label"].tolist() != labels["target"].tolist():
+                  raise RuntimeError(f"{name} prediction labels do not match validation truth.")
+              if rows["validation_position"].tolist() != list(range(len(labels))):
+                  raise RuntimeError(f"{name} validation positions are not consecutive.")
+              if not rows["raw_probability"].between(0.0, 1.0).all():
+                  raise RuntimeError(f"{name} probabilities are outside [0, 1].")
+
+          packages = ["numpy", "pandas", "scikit-learn", "xgboost", "mlflow", "joblib", "pyarrow", "PyYAML", "pandera"]
+          versions = {}
+          for package in packages:
+              try:
+                  versions[package] = importlib.metadata.version(package)
+              except importlib.metadata.PackageNotFoundError:
+                  versions[package] = None
+
+          model_records = []
+          for name in expected_models:
+              artifact = Path("models") / f"{name}.joblib"
+              manifest_path = Path("models") / f"{name}.manifest.json"
+              manifest = json.loads(manifest_path.read_text())
+              if sha256(artifact) != manifest["artifact_sha256"]:
+                  raise RuntimeError(f"{name} model artifact checksum does not match its manifest.")
+              if manifest["test_data_accessed"] is not False:
+                  raise RuntimeError(f"{name} manifest does not confirm the test-data boundary.")
+              if manifest["validation_used_for_search"] is not False:
+                  raise RuntimeError(f"{name} used validation during search.")
+              model_records.append({
+                  "model_name": name,
+                  "mlflow_run_id": manifest["mlflow_run_id"],
+                  "artifact_path": str(artifact),
+                  "artifact_sha256": sha256(artifact),
+                  "manifest_path": str(manifest_path),
+                  "manifest_sha256": sha256(manifest_path),
+                  "cv_folds": manifest["cross_validation_folds"],
+                  "cross_validation_metrics": manifest["cross_validation_metrics"],
+              })
+
+          log_text = Path("reports/model-training.log").read_text()
+          parent_run_id = None
+          for line in log_text.splitlines():
+              if "Parent run:" in line:
+                  parent_run_id = line.rsplit("Parent run:", 1)[1].strip()
+          if not parent_run_id:
+              raise RuntimeError("The training log does not contain the MLflow parent run ID.")
+
+          output_files = [
+              Path("reports/tables/model_cv_comparison.csv"),
+              predictions_path,
+              Path("data/processed/split_manifest.json"),
+              Path("data/raw/dataset_manifest.json"),
+              Path("reports/pip-freeze.txt"),
+          ]
+          run_record = {
+              "status": "completed",
+              "integration": {
+                  "model_branch": "phase1/model-development",
+                  "model_branch_sha": os.environ["MODEL_BRANCH_SHA"],
+                  "data_branch": "phase1/data-engineering",
+                  "data_branch_sha": os.environ["DATA_BRANCH_SHA"],
+                  "local_integration_commit": os.environ["INTEGRATION_SHA"],
+                  "integration_was_local_only": True,
+                  "remote_branch_updated_by_integration": False,
+                  "pull_request_merged": False,
+              },
+              "commands": [
+                  "git fetch origin phase1/data-engineering",
+                  "git merge --no-commit --no-ff FETCH_HEAD",
+                  "python -m pip install -r requirements-dev.txt",
+                  "ruff check .",
+                  "pytest -q",
+                  "python scripts/download_data.py",
+                  "python scripts/train_models.py",
+                  "python -m pip freeze",
+              ],
+              "random_seed": split["random_seed"],
+              "dataset": {
+                  "source": dataset["source"],
+                  "source_url": dataset["source_url"],
+                  "raw_file_name": dataset["file_name"],
+                  "raw_file_sha256": dataset["dataset_sha256"],
+                  "source_dataframe_sha256": split["source_dataframe_sha256"],
+              },
+              "split_hashes": {
+                  name: {
+                      "membership_sha256": split["splits"][name]["membership_sha256"],
+                      "row_key_sha256": split["splits"][name]["row_key_sha256"],
+                  }
+                  for name in ("train", "validation")
+              },
+              "environment": {
+                  "python": platform.python_version(),
+                  "dependencies": versions,
+              },
+              "mlflow": {
+                  "tracking_uri": "file:./mlruns",
+                  "experiment_name": "creditguard-model-development",
+                  "parent_run_id": parent_run_id,
+                  "candidate_run_ids": {
+                      record["model_name"]: record["mlflow_run_id"]
+                      for record in model_records
+                  },
+              },
+              "validation_export": {
+                  "rows_per_candidate": len(labels),
+                  "candidate_models": expected_models,
+                  "canonical_row_keys_and_labels_verified": True,
+                  "probabilities_are_raw_and_uncalibrated": True,
+                  "calibration_performed": False,
+                  "selection_or_champion_declared": False,
+              },
+              "test_data_accessed": False,
+              "models": model_records,
+              "output_sha256": {str(path): sha256(path) for path in output_files},
+          }
+          Path("reports/training_run_provenance.json").write_text(
+              json.dumps(run_record, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload reproducible training outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          path: |
+            models/*.joblib
+            models/*.manifest.json
+            reports/tables/model_cv_comparison.csv
+            reports/model-training.log
+            reports/local-integration.patch
+            reports/local-integration-revisions.txt
+            reports/pip-freeze.txt
+            reports/training_run_provenance.json
+            data/raw/dataset_manifest.json
+            data/processed/split_manifest.json
+            data/processed/split_indices.csv
+            data/processed/validation_labels.csv
+            data/processed/validation_predictions.parquet
+            mlruns/
+          if-no-files-found: warn
+          retention-days: 30
