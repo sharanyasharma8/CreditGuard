@@ -34,4 +34,4 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
 ```
 
-The development requirements include the model and serving dependencies (scikit-learn, XGBoost, joblib and pyarrow), data-preparation dependencies, MLflow, and test tools. Use this installation before running `pytest -q` or `python scripts/train_models.py`.
+The development requirements include the model and serving dependencies (scikit-learn, XGBoost, joblib and pyarrow), data-preparation dependencies, MLflow, and test tools. Use this installation before running `pytest -q` or `python scripts/train_models.py`. MLflow run metadata is stored locally in `mlflow.db`; run artifacts are stored in `mlartifacts/`.
