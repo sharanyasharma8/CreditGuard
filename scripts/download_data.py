@@ -120,7 +120,9 @@ def _download_archive(url: str, archive_path: Path, timeout: int) -> tuple[str, 
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
         if isinstance(error, DatasetDownloadError):
             raise
-        raise DatasetDownloadError(f"Unable to download the official UCI archive: {error}") from error
+        raise DatasetDownloadError(
+            f"Unable to download the official UCI archive: {error}"
+        ) from error
 
 
 def _extract_original_xls(archive_path: Path, destination: Path) -> tuple[str, int, str]:
@@ -164,7 +166,9 @@ def _extract_original_xls(archive_path: Path, destination: Path) -> tuple[str, i
                 )
             return digest.hexdigest(), size, member.filename
     except zipfile.BadZipFile as error:
-        raise DatasetDownloadError("The downloaded UCI response is not a valid ZIP archive.") from error
+        raise DatasetDownloadError(
+            "The downloaded UCI response is not a valid ZIP archive."
+        ) from error
 
 
 def download_dataset(
