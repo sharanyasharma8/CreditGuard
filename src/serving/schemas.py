@@ -53,7 +53,7 @@ class PredictionRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
-    LIMIT_BAL: float = Field(strict=True, gt=0)
+    LIMIT_BAL: float = Field(gt=0)
     EDUCATION: int = Field(strict=True, ge=1, le=4)
     AGE: int = Field(strict=True, ge=18, le=100)
     PAY_1: int = Field(strict=True, ge=-2, le=9)
@@ -62,19 +62,27 @@ class PredictionRequest(BaseModel):
     PAY_4: int = Field(strict=True, ge=-2, le=9)
     PAY_5: int = Field(strict=True, ge=-2, le=9)
     PAY_6: int = Field(strict=True, ge=-2, le=9)
-    BILL_AMT1: float = Field(strict=True)
-    BILL_AMT2: float = Field(strict=True)
-    BILL_AMT3: float = Field(strict=True)
-    BILL_AMT4: float = Field(strict=True)
-    BILL_AMT5: float = Field(strict=True)
-    BILL_AMT6: float = Field(strict=True)
-    PAY_AMT1: float = Field(strict=True)
-    PAY_AMT2: float = Field(strict=True)
-    PAY_AMT3: float = Field(strict=True)
-    PAY_AMT4: float = Field(strict=True)
-    PAY_AMT5: float = Field(strict=True)
-    PAY_AMT6: float = Field(strict=True)
+    BILL_AMT1: float
+    BILL_AMT2: float
+    BILL_AMT3: float
+    BILL_AMT4: float
+    BILL_AMT5: float
+    BILL_AMT6: float
+    PAY_AMT1: float
+    PAY_AMT2: float
+    PAY_AMT3: float
+    PAY_AMT4: float
+    PAY_AMT5: float
+    PAY_AMT6: float
     customer_reference: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @field_validator(*AMOUNT_COLUMNS, mode="before")
+    @classmethod
+    def numeric_amounts_only(cls, value: object) -> float:
+        """Accept JSON integers or floats, but never coerce strings or booleans."""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("must be a JSON number")
+        return float(value)
 
     @field_validator(*AMOUNT_COLUMNS)
     @classmethod
