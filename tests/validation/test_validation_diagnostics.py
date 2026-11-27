@@ -325,7 +325,9 @@ def test_numeric_noise_and_missingness_stress_require_explicit_serving_rule(
             X,
             y,
             missing_rates=(0.1,),
-            serving_missing_value_rule=lambda frame: frame.fillna(0.0).reset_index(drop=True),
+            serving_missing_value_rule=lambda frame: frame.fillna(0.0).set_axis(
+                frame.index + 10_000, axis=0
+            ),
         )
 
 
@@ -434,3 +436,20 @@ def test_pre_gate_split_comparison_refuses_test_predictions() -> None:
     splits["test"] = {"y_true": [0, 1], "probability": [0.2, 0.8]}
     with pytest.raises(PerformanceInputError, match="Final test"):
         compare_split_performance(splits, threshold=0.5)
+
+
+
+def test_feature_group_ablation_rejects_unknown_group_columns() -> None:
+    X_train = pd.DataFrame({"feature_a": [0.0, 1.0, 2.0, 3.0]})
+    y_train = pd.Series([0, 0, 1, 1], index=X_train.index)
+    X_validation = X_train.copy()
+    y_validation = y_train.copy()
+    with pytest.raises(ValueError, match="unknown features"):
+        feature_group_ablation(
+            X_train,
+            y_train,
+            X_validation,
+            y_validation,
+            {"bad_group": ["not_a_feature"]},
+            lambda columns: LogisticRegression(),
+        )
