@@ -68,7 +68,10 @@ def main() -> int:
                 "mode": "final-test-gate",
                 "authorized": result["authorized"],
                 "test_data_loaded": False,
-                "note": "Authorization consumed; evaluation must be started by the approved test runner.",
+                "note": (
+                    "Authorization consumed; evaluation must be started by "
+                    "the approved test runner."
+                ),
                 "gate": result,
             }
         else:
