@@ -42,5 +42,6 @@ jobs:
           path: |
             reports/tables/*.csv
             reports/figures/*.png
+            data/raw/dataset_manifest.json
           if-no-files-found: error
           retention-days: 14
