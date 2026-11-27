@@ -50,8 +50,18 @@ It has one row for every validation observation, sorted by `row_key`. The SHA256
 ```python
 import pandas as pd
 
+validation_predictions = pd.DataFrame(
+    {
+        "row_key": splits.row_keys_validation.to_numpy(),
+        "default_probability": pipeline.predict_proba(splits.X_validation)[:, 1],
+    }
+)
 labels = pd.read_csv(splits.validation_labels_path)
-scored = predictions.merge(
+
+if set(validation_predictions["row_key"]) != set(labels["row_key"]):
+    raise ValueError("Predictions do not cover the complete validation split")
+
+scored = validation_predictions.merge(
     labels, on="row_key", how="left", validate="one_to_one"
 )
 if scored["target"].isna().any():
@@ -121,7 +131,7 @@ validation_scores = pipeline.predict_proba(splits.X_validation)[:, 1]
 
 ## Measured official-data results
 
-The latest complete official UCI workflow is recorded in GitHub Actions run [46057111719](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46057111719). It used the 30,000-row workbook, source dataframe SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, and configured seed 42.
+The latest complete official UCI workflow is recorded in GitHub Actions run [46058430528](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46058430528), on commit `092dcda93ed0787a1ed3ac3ef9cb636c6dd71923`. It used the 30,000-row workbook, source dataframe SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, and configured seed 42.
 
 The prepared model-feature matrix contains 103 repeated feature groups, comprising 227 rows (124 additional occurrences after the first row of each group). Of these, 49 groups have conflicting target labels; those groups contain 113 rows (64 additional occurrences). All 30,000 rows are retained.
 
@@ -147,7 +157,7 @@ The canonical validation-label file contains 6,000 unique `row_key` values and t
 
 ## Verification and known limitations
 
-Run [46057111719](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46057111719) completed successfully on commit `03f11dd86c4285aff5b3ca8f6414d74c1bb8febc`:
+Run [46058430528](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46058430528) completed successfully on commit `092dcda93ed0787a1ed3ac3ef9cb636c6dd71923`:
 - Ruff: all checks passed.
 - Pytest: 41 passed.
 - Official UCI workbook acquisition and checksum verification: passed.
