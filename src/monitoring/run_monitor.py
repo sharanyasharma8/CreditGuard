@@ -1,1 +1,581 @@
-"""Placeholder for the monitoring runner and alert generation."""
+"""Operational monitoring runner for prediction logs and simulated batches.
+
+This package is independent of src/development and src/validation. It consumes
+feature frames and the documented SQLite prediction-log schema only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from monitoring.psi import population_stability_index
+
+LOGGER = logging.getLogger(__name__)
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+FEATURE_COLUMNS = (
+    "LIMIT_BAL", "EDUCATION", "AGE",
+    "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+    "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+    "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+)
+
+
+def read_prediction_log(path: Path | str) -> pd.DataFrame:
+    """Read the append-only SQLite log and expand its JSON feature column."""
+    database = Path(path)
+    if not database.is_file():
+        raise FileNotFoundError(f"Prediction log does not exist: {database}")
+    with sqlite3.connect(database) as connection:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(predictions)")
+        }
+        if not columns:
+            raise ValueError("Prediction log has no 'predictions' table.")
+        if "input_features_json" not in columns:
+            raise ValueError(
+                "Prediction log does not contain input_features_json. "
+                "The current serving API log stores scores and decisions, not feature values; "
+                "provide a governed feature-and-score batch for monitoring."
+            )
+        frame = pd.read_sql_query(
+            """
+            SELECT timestamp_utc, request_id, model_version,
+                   input_features_json, probability, decision
+            FROM predictions
+            ORDER BY id
+            """,
+            connection,
+        )
+    if frame.empty:
+        raise ValueError("Prediction log contains no prediction records.")
+    feature_rows = frame["input_features_json"].map(json.loads).tolist()
+    features = pd.DataFrame(feature_rows)
+    return pd.concat(
+        [
+            frame.drop(columns=["input_features_json"]).reset_index(drop=True),
+            features.reset_index(drop=True),
+        ],
+        axis=1,
+    )
+
+
+def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
+    config_path = Path(path) if path else PROJECT_ROOT / "config/monitoring_thresholds.yaml"
+    try:
+        import yaml
+    except ImportError as error:
+        raise RuntimeError("PyYAML is required to read monitoring thresholds.") from error
+    with config_path.open("r", encoding="utf-8") as stream:
+        config = yaml.safe_load(stream) or {}
+    if config.get("status") != "provisional":
+        LOGGER.warning("Monitoring threshold status is not marked provisional.")
+    return config
+
+
+def _alert(
+    alerts: list[dict[str, Any]],
+    *,
+    metric: str,
+    value: float,
+    amber: float,
+    red: float,
+    action: str,
+    timestamp: str,
+    strict: bool = False,
+) -> str:
+    """Append a green/amber/red alert and return its status."""
+    amber_hit = value > amber if strict else value >= amber
+    red_hit = value > red if strict else value >= red
+    status = "red" if red_hit else "amber" if amber_hit else "green"
+    alerts.append(
+        {
+            "metric": metric,
+            "value": float(value),
+            "threshold": {"amber": float(amber), "red": float(red)},
+            "status": status,
+            "recommended_action": action,
+            "timestamp": timestamp,
+        }
+    )
+    return status
+
+
+def _quality_mask(frame: pd.DataFrame, reference: pd.DataFrame) -> pd.Series:
+    """Flag rows with missing, non-finite or documented out-of-range inputs."""
+    invalid = pd.Series(False, index=frame.index)
+    for name in FEATURE_COLUMNS:
+        values = pd.to_numeric(frame[name], errors="coerce")
+        invalid |= values.isna() | ~np.isfinite(values)
+        if name == "LIMIT_BAL":
+            invalid |= values <= 0
+            # A tenfold reference maximum is a conservative pipeline-scaling screen.
+            reference_max = pd.to_numeric(reference[name], errors="coerce").max()
+            invalid |= values > reference_max * 10
+        elif name == "AGE":
+            invalid |= ~values.between(18, 100)
+        elif name == "EDUCATION":
+            invalid |= ~values.isin([1, 2, 3, 4])
+        elif name.startswith("PAY_"):
+            invalid |= ~values.isin(range(-2, 10))
+    return invalid
+
+
+def _range_alert(
+    alerts: list[dict[str, Any]],
+    *,
+    metric: str,
+    value: float,
+    amber_range: list[float],
+    red_range: list[float],
+    action: str,
+    timestamp: str,
+) -> str:
+    """Alert when a calibration measure falls outside provisional reference ranges."""
+    if value < red_range[0] or value > red_range[1]:
+        status = "red"
+    elif value < amber_range[0] or value > amber_range[1]:
+        status = "amber"
+    else:
+        status = "green"
+    alerts.append(
+        {
+            "metric": metric,
+            "value": float(value),
+            "threshold": {
+                "amber_outside": [float(amber_range[0]), float(amber_range[1])],
+                "red_outside": [float(red_range[0]), float(red_range[1])],
+            },
+            "status": status,
+            "recommended_action": action,
+            "timestamp": timestamp,
+        }
+    )
+    return status
+
+
+def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
+    """Return max-minus-min TPR across groups when outcomes and decisions are present."""
+    if group_column not in frame or "y_true" not in frame:
+        return None
+    if "decision" in frame:
+        predicted_positive = frame["decision"].astype(str).eq("flag")
+    elif "predicted_probability" in frame:
+        predicted_positive = pd.to_numeric(
+            frame["predicted_probability"], errors="coerce"
+        ) >= 0.5
+    else:
+        return None
+    labels = pd.to_numeric(frame["y_true"], errors="coerce")
+    data = pd.DataFrame(
+        {
+            "group": frame[group_column],
+            "actual": labels,
+            "predicted": predicted_positive,
+        }
+    ).dropna()
+    recalls = []
+    for _, group in data.groupby("group"):
+        positives = group.loc[group["actual"] == 1]
+        if not positives.empty:
+            recalls.append(float(positives["predicted"].mean()))
+    return max(recalls) - min(recalls) if len(recalls) >= 2 else None
+
+
+def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
+    if "y_true" not in frame:
+        return frame.iloc[0:0]
+    mask = frame["y_true"].notna()
+    if "label_available_at" in frame:
+        available = pd.to_datetime(frame["label_available_at"], utc=True, errors="coerce")
+        mask &= available.notna() & (available <= pd.Timestamp(as_of))
+    return frame.loc[mask].copy()
+
+
+def _write_evidently_report(
+    reference: pd.DataFrame,
+    current: pd.DataFrame,
+    output_path: Path,
+) -> None:
+    """Create an Evidently data-drift HTML report (Evidently 0.4 API)."""
+    try:
+        from evidently.metric_preset import DataDriftPreset
+        from evidently.report import Report
+    except ImportError as error:
+        raise RuntimeError(
+            "Evidently is required to generate the operational HTML report. "
+            "Install requirements-dev.txt."
+        ) from error
+    report = Report(metrics=[DataDriftPreset()])
+    report.run(
+        reference_data=reference.loc[:, list(FEATURE_COLUMNS)],
+        current_data=current.loc[:, list(FEATURE_COLUMNS)],
+    )
+    report.save_html(str(output_path))
+
+
+def run_monitor(
+    reference: pd.DataFrame,
+    current: pd.DataFrame,
+    *,
+    output_dir: Path | str,
+    thresholds_path: Path | str | None = None,
+    scenario: str = "unspecified",
+    simulated: bool = False,
+    as_of: datetime | None = None,
+    operational_metrics_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Compare a reference and current batch, write Evidently HTML and alerts JSON."""
+    missing_reference = set(FEATURE_COLUMNS) - set(reference.columns)
+    missing_current = set(FEATURE_COLUMNS) - set(current.columns)
+    if missing_reference or missing_current:
+        raise ValueError(
+            "Monitoring frames must include all 21 model features; "
+            f"reference missing={sorted(missing_reference)}, "
+            f"current missing={sorted(missing_current)}."
+        )
+    if reference.empty or current.empty:
+        raise ValueError("Reference and current monitoring frames must not be empty.")
+    score_column = "predicted_probability"
+    if score_column not in reference and "probability" in reference:
+        reference = reference.rename(columns={"probability": score_column})
+    if score_column not in current and "probability" in current:
+        current = current.rename(columns={"probability": score_column})
+    if score_column not in reference or score_column not in current:
+        raise ValueError(
+            "Reference and current batches must include actual model score probabilities."
+        )
+    config = _load_thresholds(thresholds_path)
+    timestamp = datetime.now(timezone.utc).isoformat()
+    evaluation_time = as_of or datetime.now(timezone.utc)
+    alerts: list[dict[str, Any]] = []
+    psi_config = config["psi"]
+
+    for feature in FEATURE_COLUMNS:
+        try:
+            value = population_stability_index(reference[feature], current[feature])
+            action = "Investigate the input population and pipeline; red requires owner escalation."
+        except ValueError as error:
+            reference_values = pd.to_numeric(
+                reference[feature], errors="coerce"
+            ).to_numpy(dtype=float)
+            if not np.isfinite(reference_values).any():
+                raise ValueError(
+                    f"Reference baseline has no finite values for feature {feature}."
+                ) from error
+            value = float(psi_config["red"]) + 1.0
+            action = (
+                "PSI could not be calculated because the current feature has no finite values; "
+                "treat as red and repair the input pipeline."
+            )
+        _alert(
+            alerts,
+            metric=f"feature_psi:{feature}",
+            value=value,
+            amber=float(psi_config["amber"]),
+            red=float(psi_config["red"]),
+            action=action,
+            timestamp=timestamp,
+        )
+
+    try:
+        score_psi = population_stability_index(reference[score_column], current[score_column])
+        score_action = (
+            "Investigate score distribution changes and assess recalibration or revalidation."
+        )
+    except ValueError as error:
+        reference_scores = pd.to_numeric(
+            reference[score_column], errors="coerce"
+        ).to_numpy(dtype=float)
+        if not np.isfinite(reference_scores).any():
+            raise ValueError("Reference baseline has no finite model scores.") from error
+        score_psi = float(psi_config["red"]) + 1.0
+        score_action = (
+            "Score PSI could not be calculated because current scores have no finite values; "
+            "treat as red and investigate model scoring."
+        )
+    _alert(
+        alerts,
+        metric="score_psi",
+        value=score_psi,
+        amber=float(psi_config["amber"]),
+        red=float(psi_config["red"]),
+        action=score_action,
+        timestamp=timestamp,
+    )
+    reference_scores = pd.to_numeric(reference[score_column], errors="coerce").to_numpy(dtype=float)
+    current_scores = pd.to_numeric(current[score_column], errors="coerce").to_numpy(dtype=float)
+    reference_scores = reference_scores[np.isfinite(reference_scores)]
+    current_scores = current_scores[np.isfinite(current_scores)]
+    if reference_scores.size == 0:
+        raise ValueError("Reference baseline has no finite model scores.")
+    if current_scores.size == 0:
+        relative_change = float(config["predicted_default_rate"]["relative_change"]["red"]) + 1.0
+    else:
+        reference_rate = float(reference_scores.mean())
+        current_rate = float(current_scores.mean())
+        relative_change = abs(current_rate - reference_rate) / max(abs(reference_rate), 1e-9)
+    rate_config = config["predicted_default_rate"]["relative_change"]
+    _alert(
+        alerts,
+        metric="predicted_default_rate_relative_change",
+        value=relative_change,
+        amber=float(rate_config["amber"]),
+        red=float(rate_config["red"]),
+        action="Check whether the scored population changed and review decision volume.",
+        timestamp=timestamp,
+        strict=True,
+    )
+
+    invalid_rows = _quality_mask(current, reference)
+    invalid_share = float(invalid_rows.mean())
+    quality_config = config["input_quality"]["missing_or_out_of_range_share"]
+    _alert(
+        alerts,
+        metric="missing_or_out_of_range_input_share",
+        value=invalid_share,
+        amber=float(quality_config["amber"]),
+        red=float(quality_config["red"]),
+        action="Check upstream data feed, schema mapping and feature scaling.",
+        timestamp=timestamp,
+        strict=True,
+    )
+    for feature in FEATURE_COLUMNS:
+        if (
+            reference[feature].nunique(dropna=True) > 1
+            and current[feature].nunique(dropna=True) <= 1
+        ):
+            _alert(
+                alerts,
+                metric=f"constant_feature:{feature}",
+                value=1.0,
+                amber=1.0,
+                red=1.0,
+                action="Treat as a data-pipeline break; stop downstream scoring until corrected.",
+                timestamp=timestamp,
+            )
+
+    labelled = _labelled_rows(current, evaluation_time)
+    if not labelled.empty and {"y_true", score_column}.issubset(labelled.columns):
+        labels = pd.to_numeric(labelled["y_true"], errors="coerce")
+        scores = pd.to_numeric(labelled[score_column], errors="coerce")
+        valid = labels.notna() & scores.notna()
+        labelled = labelled.loc[valid].copy()
+        if len(labelled) and labelled["y_true"].nunique() == 2:
+            prevalence = float(pd.to_numeric(labelled["y_true"]).mean())
+            score_mean = float(pd.to_numeric(labelled[score_column]).mean())
+            calibration_gap = abs(prevalence - score_mean)
+            gap_config = config["calibration"]["labelled_prevalence_gap"]
+            _alert(
+                alerts,
+                metric="labelled_prevalence_calibration_gap",
+                value=calibration_gap,
+                amber=float(gap_config["amber"]),
+                red=float(gap_config["red"]),
+                action="Review calibration intercept and population prior; consider recalibration.",
+                timestamp=timestamp,
+                strict=True,
+            )
+            reference_labelled = _labelled_rows(reference, evaluation_time)
+            try:
+                from sklearn.linear_model import LogisticRegression
+                from sklearn.metrics import roc_auc_score
+
+                clipped_scores = np.clip(
+                    pd.to_numeric(labelled[score_column], errors="coerce").to_numpy(dtype=float),
+                    1e-6,
+                    1.0 - 1e-6,
+                )
+                score_logits = np.log(clipped_scores / (1.0 - clipped_scores)).reshape(-1, 1)
+                calibration_model = LogisticRegression(C=1e6, max_iter=1000)
+                calibration_model.fit(score_logits, labels.to_numpy(dtype=int))
+                slope = float(calibration_model.coef_[0, 0])
+                slope_config = config["calibration"]["slope"]
+                _range_alert(
+                    alerts,
+                    metric="labelled_calibration_slope",
+                    value=slope,
+                    amber_range=[float(item) for item in slope_config["amber_outside"]],
+                    red_range=[float(item) for item in slope_config["red_outside"]],
+                    action=(
+                        "Review calibration stability; recalibrate or redevelop "
+                        "when the red range is breached."
+                    ),
+                    timestamp=timestamp,
+                )
+                current_auc = float(roc_auc_score(labelled["y_true"], labelled[score_column]))
+                if (
+                    np.isfinite(current_auc)
+                    and {"y_true", score_column}.issubset(reference_labelled.columns)
+                    and reference_labelled["y_true"].nunique() == 2
+                ):
+                    reference_auc = float(
+                        roc_auc_score(
+                            reference_labelled["y_true"],
+                            reference_labelled[score_column],
+                        )
+                    )
+                    drop = max(reference_auc - current_auc, 0.0)
+                    performance_config = config["performance"]["roc_auc_drop"]
+                    _alert(
+                        alerts,
+                        metric="labelled_roc_auc_drop",
+                        value=drop,
+                        amber=float(performance_config["amber"]),
+                        red=float(performance_config["red"]),
+                        action=(
+                            "Investigate discrimination deterioration; red requires "
+                            "model-risk review."
+                        ),
+                        timestamp=timestamp,
+                        strict=True,
+                    )
+            except (ValueError, ImportError):
+                LOGGER.warning("Scikit-learn labelled metrics unavailable for this monitoring run.")
+
+            subgroup_config = config.get("subgroup", {}).get("tpr_gap_increase", {})
+            for group_column in ("SEX", "MARRIAGE", "age_band", "subgroup"):
+                current_gap = _tpr_gap(labelled, group_column)
+                reference_gap = _tpr_gap(reference_labelled, group_column)
+                if current_gap is not None and reference_gap is not None:
+                    increase = max(current_gap - reference_gap, 0.0)
+                    _alert(
+                        alerts,
+                        metric=f"subgroup_tpr_gap_increase:{group_column}",
+                        value=increase,
+                        amber=float(subgroup_config["amber"]),
+                        red=float(subgroup_config["red"]),
+                        action=(
+                            "Review subgroup performance with the approved "
+                            "fairness evaluation interface."
+                        ),
+                        timestamp=timestamp,
+                        strict=True,
+                    )
+
+    if operational_metrics_path:
+        ops = json.loads(Path(operational_metrics_path).read_text(encoding="utf-8"))
+        api_config = config["api"]
+        if "error_rate" in ops:
+            _alert(
+                alerts,
+                metric="api_error_rate",
+                value=float(ops["error_rate"]),
+                amber=float(api_config["error_rate"]["amber"]),
+                red=float(api_config["error_rate"]["red"]),
+                action="Investigate server errors and upstream dependencies.",
+                timestamp=timestamp,
+                strict=True,
+            )
+        if "p95_latency_ms" in ops:
+            _alert(
+                alerts,
+                metric="api_p95_latency_ms",
+                value=float(ops["p95_latency_ms"]),
+                amber=float(api_config["p95_latency_ms"]["amber"]),
+                red=float(api_config["p95_latency_ms"]["red"]),
+                action="Investigate latency, resource pressure and inference timeout settings.",
+                timestamp=timestamp,
+                strict=True,
+            )
+
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    report_path = destination / "evidently_report.html"
+    _write_evidently_report(reference, current, report_path)
+    if simulated:
+        report_html = report_path.read_text(encoding="utf-8")
+        banner = (
+            '<div style="padding:12px;background:#fff3cd;color:#664d03;'
+            'font-weight:bold;border:1px solid #ffecb5">'
+            f"SIMULATED MONITORING RESULT — {scenario}</div>"
+        )
+        if "<body>" in report_html:
+            report_html = report_html.replace("<body>", "<body>" + banner, 1)
+        else:
+            report_html = banner + report_html
+        report_path.write_text(report_html, encoding="utf-8")
+    alert_path = destination / "alerts.json"
+    alert_payload = {
+        "scenario": scenario,
+        "simulated": bool(simulated),
+        "threshold_status": config.get("status", "unknown"),
+        "generated_at": timestamp,
+        "as_of": evaluation_time.isoformat(),
+        "alerts": alerts,
+    }
+    alert_path.write_text(
+        json.dumps(alert_payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    red_count = sum(item["status"] == "red" for item in alerts)
+    amber_count = sum(item["status"] == "amber" for item in alerts)
+    summary = {
+        "scenario": scenario,
+        "simulated": bool(simulated),
+        "alerts": len(alerts),
+        "amber": amber_count,
+        "red": red_count,
+        "evidently_report": str(report_path),
+        "alerts_file": str(alert_path),
+    }
+    (destination / "summary.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return summary
+
+
+def main() -> int:
+    """CLI entry point; exit non-zero when any red condition is detected."""
+    parser = argparse.ArgumentParser(description="Run CreditGuard operational monitoring.")
+    parser.add_argument("--reference", type=Path, required=True)
+    parser.add_argument("--current", type=Path)
+    parser.add_argument("--prediction-log", type=Path)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--thresholds", type=Path)
+    parser.add_argument("--scenario", default="unspecified")
+    parser.add_argument("--simulated", action="store_true")
+    parser.add_argument("--operational-metrics", type=Path)
+    args = parser.parse_args()
+
+    reference = (
+        pd.read_parquet(args.reference)
+        if args.reference.suffix == ".parquet"
+        else pd.read_csv(args.reference)
+    )
+    if args.current:
+        current = (
+            pd.read_parquet(args.current)
+            if args.current.suffix == ".parquet"
+            else pd.read_csv(args.current)
+        )
+    elif args.prediction_log:
+        current = read_prediction_log(args.prediction_log)
+        current = current.rename(columns={"probability": "predicted_probability"})
+    else:
+        parser.error("Provide either --current or --prediction-log.")
+    result = run_monitor(
+        reference,
+        current,
+        output_dir=args.output_dir,
+        thresholds_path=args.thresholds,
+        scenario=args.scenario,
+        simulated=args.simulated,
+        operational_metrics_path=args.operational_metrics,
+    )
+    LOGGER.info("Monitoring summary: %s", json.dumps(result, sort_keys=True))
+    return 2 if result["red"] else 0
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    raise SystemExit(main())
