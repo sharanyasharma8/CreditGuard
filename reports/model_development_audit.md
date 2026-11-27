@@ -97,32 +97,6 @@ Record a canonical hash of the per-row duplicate-group membership, stable fold m
 
 
 
-### MDA-07 — Training and calibration artifact schemas are incompatible
-
-**Severity: High**
-
-**Status:** Confirmed interface mismatch across the current PR #5 and PR #4 heads; blocks the calibration handoff until reconciled.
-
-**Affected files and locations**
-
-- PR #5 `src/development/train.py:742-758`: training manifest records `test_data_accessed: false`.
-- PR #5 `src/development/train.py:900-928`: comparison rows use `model_name`, `cv_log_loss_mean` and `cv_roc_auc_mean`; validation prediction rows use `row_key`, `target_label`, `validation_position` and `raw_probability`.
-- PR #4 `src/development/calibrate.py:1230-1244`: calibration runner requires `model_name`, `validation_position` and `y_true`, then reads `y_true` for the candidate validation labels.
-- PR #4 `src/development/calibrate.py:1246-1258`: calibration runner requires comparison columns `model`, `status`, `cv_neg_log_loss_mean` and `cv_roc_auc_mean`.
-- PR #4 `src/development/calibrate.py:1279-1284`: calibration runner requires `test_split_accessed is False`.
-
-**Evidence**
-
-The current training output uses `target_label` rather than `y_true`, and `row_key` rather than `row_index` (the latter is then required by `validate_validation_predictions`). The training comparison table emits `model_name` and `cv_log_loss_mean`, while the calibration runner looks up `model` and `cv_neg_log_loss_mean`. Finally, the training manifest writes `test_data_accessed`, but the calibration runner rejects the manifest unless `test_split_accessed` is explicitly false. The prediction probability field is currently `raw_probability`; PR #4's normalization also supports the older producer name `probability_raw`, but that does not resolve the other field mismatches.
-
-**Impact**
-
-The PR #4 calibration runner will fail its required-column checks or reject the training manifest when supplied with the current PR #5 outputs. This blocks end-to-end calibration and the later frozen-calibrator handoff even before any real metrics can be assessed. No real artifacts were loaded to reproduce the failure; the incompatibility follows directly from the two source contracts.
-
-**Recommended correction for both workstream owners**
-
-Agree and document one canonical artifact schema before either PR is treated as integrated. Either adapt the calibration reader to accept the PR #5 names or make the training writer emit the calibration schema; do not silently alias fields with different meanings. Standardize the test-untouched attestation key as well. Add a small synthetic cross-PR contract test that writes a training-shaped prediction table and manifest, passes them through the calibration reader, and verifies the row keys, labels, model names and split flag. The independent validator should verify the same canonical contract after integration.
-
 ### MDA-04 — Model-development branch currently relies on unmerged data/feature modules
 
 **Severity: Low**
@@ -194,6 +168,33 @@ The visible repository settings can be checked for internal consistency, but a c
 **Recommended correction for the project supervisor**
 
 Make the authoritative specification available in the project evidence set or provide a reviewed requirements-to-configuration mapping. Reconcile any differences through documented decisions before real-data training is authorized.
+
+### MDA-07 — Training and calibration artifact schemas are incompatible
+
+**Severity: High**
+
+**Status:** Confirmed interface mismatch across the current PR #5 and PR #4 heads; blocks the calibration handoff until reconciled.
+
+**Affected files and locations**
+
+- PR #5 `src/development/train.py:742-758`: training manifest records `test_data_accessed: false`.
+- PR #5 `src/development/train.py:900-928`: comparison rows use `model_name`, `cv_log_loss_mean` and `cv_roc_auc_mean`; validation prediction rows use `row_key`, `target_label`, `validation_position` and `raw_probability`.
+- PR #4 `src/development/calibrate.py:1230-1244`: calibration runner requires `model_name`, `validation_position` and `y_true`, then reads `y_true` for the candidate validation labels.
+- PR #4 `src/development/calibrate.py:1246-1258`: calibration runner requires comparison columns `model`, `status`, `cv_neg_log_loss_mean` and `cv_roc_auc_mean`.
+- PR #4 `src/development/calibrate.py:1279-1284`: calibration runner requires `test_split_accessed is False`.
+
+**Evidence**
+
+The current training output uses `target_label` rather than `y_true`, and `row_key` rather than `row_index` (the latter is then required by `validate_validation_predictions`). The training comparison table emits `model_name` and `cv_log_loss_mean`, while the calibration runner looks up `model` and `cv_neg_log_loss_mean`. Finally, the training manifest writes `test_data_accessed`, but the calibration runner rejects the manifest unless `test_split_accessed` is explicitly false. The prediction probability field is currently `raw_probability`; PR #4's normalization also supports the older producer name `probability_raw`, but that does not resolve the other field mismatches.
+
+**Impact**
+
+The PR #4 calibration runner will fail its required-column checks or reject the training manifest when supplied with the current PR #5 outputs. This blocks end-to-end calibration and the later frozen-calibrator handoff even before any real metrics can be assessed. No real artifacts were loaded to reproduce the failure; the incompatibility follows directly from the two source contracts.
+
+**Recommended correction for both workstream owners**
+
+Agree and document one canonical artifact schema before either PR is treated as integrated. Either adapt the calibration reader to accept the PR #5 names or make the training writer emit the calibration schema; do not silently alias fields with different meanings. Standardize the test-untouched attestation key as well. Add a small synthetic cross-PR contract test that writes a training-shaped prediction table and manifest, passes them through the calibration reader, and verifies the row keys, labels, model names and split flag. The independent validator should verify the same canonical contract after integration.
+
 
 ## Audit checklist summary
 
