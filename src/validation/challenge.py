@@ -13,6 +13,7 @@ from sklearn.metrics import roc_auc_score
 
 from validation.explainability import independent_logistic_regression
 
+
 def compare_logistic_predictions(
     X_train: pd.DataFrame,
     y_train: Sequence[int],
@@ -47,7 +48,9 @@ def compare_logistic_predictions(
     independent = np.asarray(fitted.predict(validation_design), dtype=float)
     development = np.asarray(development_probabilities, dtype=float)
     if len(independent) != len(development) or not np.isfinite(development).all():
-        raise ValueError(\n            "Development and independent probability vectors must align and be finite."\n        )
+        raise ValueError(
+            "Development and independent probability vectors must align and be finite."
+        )
     difference = np.abs(independent - development)
     return {
         "mean_absolute_probability_difference": float(difference.mean()),
