@@ -5,13 +5,16 @@ import json
 import numpy as np
 import pytest
 
+from fastapi.testclient import TestClient
+
+from serving.app import AppSettings, create_app
 from serving.model_loader import (
     ArtifactIntegrityError,
     load_model_bundle,
     parse_calibration_mapping,
 )
 
-from conftest import load_test_bundle, valid_record
+from conftest import RecordingLogger, load_test_bundle, valid_record
 from serving.schemas import FEATURE_COLUMNS
 
 
@@ -32,6 +35,32 @@ def test_verified_pipeline_loads_and_scores(artifact_set) -> None:
     probability = bundle.predict(valid_record(21))
     assert 0.0 <= probability <= 1.0
     assert bundle.model_manifest["feature_names_and_order"] == list(FEATURE_COLUMNS)
+
+
+def _ready_response(artifact_set):
+    app = create_app(
+        settings=AppSettings(api_key="unit-test-key"),
+        model_loader=lambda: _load(artifact_set),
+        prediction_logger=RecordingLogger(),
+    )
+    with TestClient(app) as client:
+        return client.get("/ready")
+
+
+def test_readiness_is_503_when_model_artifact_is_missing(artifact_set) -> None:
+    artifact_set["model_path"].unlink()
+    response = _ready_response(artifact_set)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "not_ready"
+
+
+def test_readiness_is_503_when_model_checksum_is_incorrect(artifact_set) -> None:
+    artifact_set["model_path"].write_bytes(
+        artifact_set["model_path"].read_bytes() + b"tampered"
+    )
+    response = _ready_response(artifact_set)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "not_ready"
 
 
 def test_missing_model_artifact_fails_integrity_check(artifact_set) -> None:
