@@ -1,7 +1,5 @@
 """FastAPI contract tests; model outputs are explicitly test fixtures."""
 
-import importlib.metadata
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -52,7 +50,6 @@ def valid_record(seed: int = 1) -> dict[str, int | float]:
 
 @pytest.fixture
 def bundle():
-    rng = np.random.default_rng(22)
     rows = [valid_record(index + 10) for index in range(250)]
     x_train = pd.DataFrame(rows, columns=list(FEATURE_COLUMNS))
     y_train = (
@@ -90,7 +87,7 @@ def client(bundle):
 
 def test_health_and_ready_are_unauthenticated(client) -> None:
     test_client, _, _ = client
-    test_client.headers.pop("X-API-Key")
+    del test_client.headers["X-API-Key"]
     assert test_client.get("/health").status_code == 200
     assert test_client.get("/ready").status_code == 200
 
