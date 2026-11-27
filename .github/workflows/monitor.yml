@@ -52,22 +52,22 @@ jobs:
           set -euo pipefail
           mkdir -p .artifacts/monitoring
           for scenario in stable mild_shift strong_shift prior_shift pipeline_break delayed_labels; do
-            echo "Running simulated scenario: \${scenario}"
+            echo "Running simulated scenario: ${scenario}"
             set +e
             python -m monitoring.run_monitor \
               --reference .artifacts/simulations/reference.parquet \
-              --current ".artifacts/simulations/\${scenario}/current.parquet" \
-              --output-dir ".artifacts/monitoring/\${scenario}" \
+              --current ".artifacts/simulations/${scenario}/current.parquet" \
+              --output-dir ".artifacts/monitoring/${scenario}" \
               --thresholds config/monitoring_thresholds.yaml \
-              --scenario "\${scenario}" \
+              --scenario "${scenario}" \
               --simulated
             result=$?
             set -e
-            if [ "\${result}" -ne 0 ] && [ "\${result}" -ne 2 ]; then
-              echo "Monitor failed unexpectedly for \${scenario} with status \${result}"
-              exit "\${result}"
+            if [ "${result}" -ne 0 ] && [ "${result}" -ne 2 ]; then
+              echo "Monitor failed unexpectedly for ${scenario} with status ${result}"
+              exit "${result}"
             fi
-            echo "\${scenario}=\${result}" >> .artifacts/monitoring/monitor_exit_codes.txt
+            echo "${scenario}=${result}" >> .artifacts/monitoring/monitor_exit_codes.txt
           done
 
       - name: Verify expected simulation outcomes
@@ -129,7 +129,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-monitoring-\${{ github.run_id }}
+          name: creditguard-monitoring-${{ github.run_id }}
           path: .artifacts/
           if-no-files-found: warn
           retention-days: 14
