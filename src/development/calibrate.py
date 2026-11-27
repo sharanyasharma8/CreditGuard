@@ -488,7 +488,7 @@ def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     high = float(selection["calibration_slope"]["maximum"])
     required = {
         "model_name",
-        "cv_neg_log_loss",
+        "cv_log_loss",
         "cv_roc_auc",
         "validation_roc_auc",
         "calibration_method",
@@ -537,7 +537,7 @@ def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
         "Not eligible",
     )
     eligible = result.loc[result["eligible"]].sort_values(
-        ["complexity_rank", "cv_neg_log_loss"],
+        ["complexity_rank", "cv_log_loss"],
         ascending=[True, True],
         na_position="last",
     )
@@ -953,7 +953,7 @@ def run_calibration_workflow(
         candidate_rows.append(
             {
                 "model_name": model_name,
-                "cv_neg_log_loss": float(cv_row.iloc[0]["cv_log_loss_mean"]),
+                "cv_log_loss": float(cv_row.iloc[0]["cv_log_loss_mean"]),
                 "cv_roc_auc": float(cv_row.iloc[0]["cv_roc_auc_mean"]),
                 "validation_roc_auc": float(raw_metrics["roc_auc"]),
                 "calibration_method": selected_method,
