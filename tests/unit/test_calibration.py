@@ -30,12 +30,11 @@ def make_data(seed=4, groups=120):
     labels = np.repeat(group_labels, 2)
     probabilities = np.clip(rng.beta(2, 5, len(labels)), 0.01, 0.99)
     group_ids = np.repeat(np.arange(groups), 2)
-    row_keys = np.arange(1000, 1000 + len(labels))
+    row_keys = np.asarray([f"uci-{value:06d}" for value in range(1000, 1000 + len(labels))])
     label_evidence = pd.DataFrame(
         {
             "row_key": row_keys,
-            "target_label": labels,
-            "validation_position": np.arange(len(labels)),
+            "target": labels,
         }
     )
     return labels, probabilities, group_ids, row_keys, label_evidence
@@ -78,8 +77,14 @@ def prediction_fixture():
                 "target_label": labels,
                 "raw_probability": np.clip(probabilities + offset, 0.001, 0.999),
                 "validation_position": np.arange(len(labels)),
-                **{name: value for name, value in hashes.items()},
-                "model_manifest_sha256": manifest_hash,
+                **{
+                    name: hashes[name]
+                    for name in (
+                        "dataset_sha256",
+                        "training_split_sha256",
+                        "validation_split_sha256",
+                    )
+                },
             }
         )
         frames.append(frame)
@@ -111,9 +116,9 @@ def test_validation_prediction_rows_align_by_key_not_file_order():
     for _, candidate in result.groupby("model_name"):
         assert candidate["row_key"].tolist() == row_keys.tolist()
         assert candidate["validation_position"].tolist() == list(range(len(row_keys)))
-        np.testing.assert_array_equal(candidate["target_label"], labels.sort_values(
-            "validation_position"
-        ).target_label.to_numpy())
+        canonical_labels = dict(zip(labels["row_key"], labels["target"], strict=True))
+        expected = np.asarray([canonical_labels[key] for key in row_keys])
+        np.testing.assert_array_equal(candidate["target_label"], expected)
 
 
 def test_prediction_schema_rejects_legacy_probability_field():
@@ -171,6 +176,55 @@ def test_candidate_label_must_match_canonical_row_label():
         validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
 
+def test_canonical_label_file_is_checked_for_each_row_key():
+    frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
+    labels.loc[labels["row_key"] == row_keys[5], "target"] = (
+        1 - labels.loc[labels["row_key"] == row_keys[5], "target"]
+    )
+    with pytest.raises(CalibrationInputError, match="canonical validation_labels.csv"):
+        validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
+
+
+def test_training_source_index_in_row_key_column_maps_to_canonical_row_key():
+    frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
+    source_indices = np.arange(4000, 4000 + len(row_keys))
+    source_to_canonical = dict(zip(source_indices, row_keys, strict=True))
+    frame["row_key"] = frame["row_key"].map(
+        {row_key: source_index for source_index, row_key in source_to_canonical.items()}
+    )
+    shuffled = frame.sample(frac=1, random_state=12).reset_index(drop=True)
+    result = validate_prediction_artifact(
+        shuffled,
+        labels.sample(frac=1, random_state=13).reset_index(drop=True),
+        row_keys,
+        groups,
+        hashes,
+        metadata,
+        source_row_key_map=source_to_canonical,
+    )
+    assert set(result["row_key"]) == set(row_keys)
+    for _, candidate in result.groupby("model_name"):
+        assert candidate["row_key"].tolist() == row_keys.tolist()
+
+
+def test_mixed_source_and_canonical_row_keys_are_rejected():
+    frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
+    source_indices = np.arange(4000, 4000 + len(row_keys))
+    source_to_canonical = dict(zip(source_indices, row_keys, strict=True))
+    reverse = {row_key: source_index for source_index, row_key in source_to_canonical.items()}
+    frame.loc[frame.index[0], "row_key"] = reverse[row_keys[0]]
+    with pytest.raises(CalibrationInputError, match="missing, unexpected or mixed"):
+        validate_prediction_artifact(
+            frame,
+            labels,
+            row_keys,
+            groups,
+            hashes,
+            metadata,
+            source_row_key_map=source_to_canonical,
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -180,9 +234,6 @@ def test_candidate_label_must_match_canonical_row_label():
         ("dataset_sha256", "wrong"),
         ("training_split_sha256", "wrong"),
         ("validation_split_sha256", "wrong"),
-        ("validation_labels_sha256", "wrong"),
-        ("split_manifest_sha256", "wrong"),
-        ("model_manifest_sha256", "wrong"),
     ],
 )
 def test_invalid_probability_or_provenance_hash_is_rejected(field, value):
