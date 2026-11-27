@@ -5,6 +5,10 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
+
+pytest.importorskip("statsmodels")
+pytest.importorskip("fairlearn")
 
 from scripts.run_validation_examples import SYNTHETIC_LABEL, run_synthetic_examples
 
