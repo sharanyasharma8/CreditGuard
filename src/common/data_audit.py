@@ -126,7 +126,10 @@ def make_audit_tables(frame: pd.DataFrame) -> dict[str, pd.DataFrame]:
             {"metric": "columns_including_ID_and_target", "value": column_count},
             {"metric": "predictor_features_excluding_ID_and_target", "value": column_count - 2},
             {"metric": "duplicate_rows_after_first_excluding_ID", "value": duplicate_extra},
-            {"metric": "rows_belonging_to_duplicate_groups_excluding_ID", "value": duplicate_member_rows},
+            {
+                "metric": "rows_belonging_to_duplicate_groups_excluding_ID",
+                "value": duplicate_member_rows,
+            },
             {"metric": "observation_date_column_present", "value": False},
         ]
     )
@@ -256,7 +259,11 @@ def create_eda_figures(frame: pd.DataFrame, output_dir: Path) -> list[Path]:
     target_counts = data[TARGET_COLUMN].value_counts(dropna=False).sort_index()
     figure, axis = plt.subplots(figsize=(7, 5))
     axis.bar(target_counts.index.astype(str), target_counts.values)
-    axis.set(title="Observed target-class counts", xlabel="Default next month (0/1)", ylabel="Customers")
+    axis.set(
+        title="Observed target-class counts",
+        xlabel="Default next month (0/1)",
+        ylabel="Customers",
+    )
     save_figure(figure, "target_distribution.png")
 
     figure, axis = plt.subplots(figsize=(8, 5))
@@ -266,7 +273,11 @@ def create_eda_figures(frame: pd.DataFrame, output_dir: Path) -> list[Path]:
 
     figure, axis = plt.subplots(figsize=(8, 5))
     axis.hist(pd.to_numeric(data["LIMIT_BAL"], errors="coerce").dropna(), bins=40)
-    axis.set(title="Credit-limit distribution", xlabel="Credit limit (NT dollars)", ylabel="Customers")
+    axis.set(
+        title="Credit-limit distribution",
+        xlabel="Credit limit (NT dollars)",
+        ylabel="Customers",
+    )
     save_figure(figure, "credit_limit_distribution.png")
 
     repayment_values = pd.concat(
