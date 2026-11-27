@@ -1,0 +1,70 @@
+"""Fail-closed authorization gate for the one-time final test evaluation."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+class TestEvaluationBlocked(RuntimeError):
+    """Raised when final test evaluation has not been explicitly authorized."""
+
+
+def sha256_file(path: str | Path) -> str:
+    """Calculate SHA256 without loading the whole file into memory."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def authorize_final_test_evaluation(
+    criteria_path: str | Path,
+    freeze_manifest_path: str | Path,
+    *,
+    supervisor_authorized: bool = False,
+) -> dict[str, Any]:
+    """Verify criteria, frozen artifact hashes and supervisor authorization.
+
+    This function must be called before opening or loading any test-set file.
+    """
+    if not supervisor_authorized:
+        raise TestEvaluationBlocked("Supervisor authorization was not explicitly supplied.")
+    criteria_file, freeze_file = Path(criteria_path), Path(freeze_manifest_path)
+    if not criteria_file.is_file() or not freeze_file.is_file():
+        raise TestEvaluationBlocked("Criteria file or champion freeze manifest is missing.")
+    criteria = yaml.safe_load(criteria_file.read_text(encoding="utf-8")) or {}
+    if criteria.get("status") != "registered":
+        raise TestEvaluationBlocked("Validation acceptance criteria are not registered.")
+    manifest = json.loads(freeze_file.read_text(encoding="utf-8"))
+    if manifest.get("supervisor_authorized") is not True:
+        raise TestEvaluationBlocked("Freeze manifest does not record supervisor authorization.")
+    if manifest.get("champion_frozen") is not True:
+        raise TestEvaluationBlocked("Champion has not been marked frozen.")
+    if manifest.get("test_evaluation_consumed") is True:
+        raise TestEvaluationBlocked("The one-time final test evaluation has already been consumed.")
+    for name in ("champion_artifact", "calibrator_artifact", "model_manifest"):
+        entry = manifest.get(name)
+        if not isinstance(entry, dict):
+            raise TestEvaluationBlocked(f"Freeze manifest is missing {name}.")
+        artifact_path = Path(entry.get("path", ""))
+        expected = str(entry.get("sha256", ""))
+        if not artifact_path.is_file() or not expected:
+            raise TestEvaluationBlocked(f"Frozen {name} file or checksum is missing.")
+        if sha256_file(artifact_path) != expected:
+            raise TestEvaluationBlocked(f"Frozen {name} checksum no longer matches.")
+    threshold = float(manifest.get("threshold", 0))
+    if not 0 < threshold < 1:
+        raise TestEvaluationBlocked("Frozen operating threshold must be in (0, 1).")
+    criteria_hash = sha256_file(criteria_file)
+    if manifest.get("criteria_sha256") != criteria_hash:
+        raise TestEvaluationBlocked("Freeze manifest criteria hash does not match registered criteria.")
+    return {
+        "authorized": True, "champion": manifest.get("champion_name"),
+        "threshold": threshold, "criteria_sha256": criteria_hash,
+        "freeze_manifest_sha256": sha256_file(freeze_file),
+    }
