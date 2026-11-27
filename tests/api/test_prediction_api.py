@@ -12,7 +12,7 @@ try:
     from sklearn.linear_model import LogisticRegression
 
     from serving.app import AppSettings, create_app
-    from serving.model_loader import CalibrationMapping, ModelBundle
+    from serving.model_loader import ArtifactIntegrityError, CalibrationMapping, ModelBundle
     from serving.schemas import FEATURE_COLUMNS
 except ImportError:
     pytest.skip("API tests require FastAPI, Pydantic v2, slowapi and scikit-learn.", allow_module_level=True)
@@ -86,6 +86,21 @@ def client(bundle):
     with TestClient(app) as test_client:
         test_client.headers.update({"X-API-Key": "unit-test-key"})
         yield test_client, logger, bundle
+
+
+def test_invalid_artifact_checksum_keeps_readiness_at_503() -> None:
+    def invalid_checksum_loader():
+        raise ArtifactIntegrityError("Model artifact SHA256 does not match its manifest.")
+
+    app = create_app(
+        settings=AppSettings(api_key="unit-test-key"),
+        model_loader=invalid_checksum_loader,
+        prediction_logger=RecordingLogger(),
+    )
+    with TestClient(app) as test_client:
+        response = test_client.get("/ready")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "not_ready"
 
 
 def test_health_and_ready_are_unauthenticated(client) -> None:
