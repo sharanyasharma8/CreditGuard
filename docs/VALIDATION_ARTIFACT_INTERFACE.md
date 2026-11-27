@@ -34,21 +34,35 @@ The calibration branch proposes persisted calibration objects and manifests unde
 
 The calibration workflow reads validation predictions and split evidence. It must not read test rows or labels. Calibration artefacts and thresholds must be frozen before any final test run.
 
-### Confirmed PR #4 / PR #5 interface mismatch
+### Current PR #4 / PR #5 handoff mismatch
 
-The currently open PR #4 calibration reader and PR #5 training writer do not yet share one compatible schema:
+The current PR #4 calibration branch now expects a **signed training-handoff bundle**, not merely a prediction Parquet and split manifest. The required artifact set is exact:
+
+- `predictions`
+- `validation_labels`
+- `split_manifest`
+- `split_indices`
+- `cv_metrics`
+
+The supervisor signature and trusted-key store bind the handoff to the exact files, source revision and candidate model/manifest checksums. The validator then compares row-key-aligned prediction labels against a separate canonical validation-label file.
+
+The current PR #5 training writer does not yet produce this entire handoff contract. The remaining mismatches are:
 
 | Contract item | PR #5 training writer | PR #4 calibration reader |
 |---|---|---|
 | Candidate name in comparison CSV | `model_name` | `model` |
 | Mean CV log-loss field | `cv_log_loss_mean` | `cv_neg_log_loss_mean` |
-| Validation row key in prediction file | `row_key` | `row_index` |
-| Validation target field | `target_label` | `y_true` |
-| Test-unaccessed manifest attestation | `test_data_accessed: false` | requires `test_split_accessed is False` |
+| Prediction provenance hashes | dataset, training split, validation split | additionally requires validation-label, split-manifest and model-manifest SHA256 |
+| Canonical row-level validation labels | labels are embedded in prediction rows as `target_label` | separate `validation_labels` artifact with `row_key`, `target_label`, `validation_position` |
+| Training handoff | no signed handoff writer found in the PR #5 branch snapshot | requires signed handoff with path/checksum entries for all five artifacts plus signed candidate records |
+| Test-unaccessed model-manifest attestation | `test_data_accessed: false` | requires `test_split_accessed: false` |
 
-Both currently use `raw_probability`. The calibration runner validates the required fields before calibration, so the current training outputs cannot pass through it unchanged. This is a confirmed source-level mismatch, not a real-data failure. The owners of PR #4 and PR #5 have been notified; a synthetic contract test should exercise the actual training-shaped artifacts through the calibration reader before either integration is considered complete.
+The prediction key and label field names `row_key` and `target_label` now align with PR #4; they are not currently mismatched. Both branches use `raw_probability`.
 
-The calibration reader also checks the validation target distribution against the split manifest, but the split index manifest does not carry the original rowwise validation labels. Distribution equality is weaker than independently verifying each row's label. The validation-owned persisted data contract below therefore requires row-key-aligned target labels so an independent comparison can be performed.
+The current PR #4 reader expects `model`/ `cv_neg_log_loss_mean` in the summary file and a distinct validation-label artifact. PR #7's split membership file carries source-row index, row key, split and duplicate-group ID, but not the canonical row-level validation labels. Therefore, membership and target-distribution checks alone do not prove each predicted label belongs to its source row.
+
+This is a confirmed source-level integration gap, not a real-data failure. The validation audit records it as MDA-07. The model and calibration owners have been notified; they should agree one canonical producer/consumer contract before real calibration artifacts are generated.
+
 
 ## Required persisted data contract for independent analysis
 
