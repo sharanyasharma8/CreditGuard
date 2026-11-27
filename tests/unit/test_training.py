@@ -328,8 +328,8 @@ def test_training_workflow_writes_real_candidate_artifacts_and_raw_validation_ro
     assert logistic_manifest_path.is_file()
     assert forest_manifest_path.is_file()
 
-    import joblib
     import json
+    import joblib
 
     manifest = json.loads(logistic_manifest_path.read_text(encoding="utf-8"))
     assert manifest["dataset_sha256"] == "source-dataset-sha256"
