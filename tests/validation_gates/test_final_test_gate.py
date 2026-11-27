@@ -9,8 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from validation.gates import TestEvaluationBlocked as EvaluationBlocked
-from validation.gates import authorize_final_test_evaluation
+from validation.gates import (
+    TestEvaluationBlocked as EvaluationBlocked,
+    authorize_final_test_evaluation,
+)
 
 
 def _sha(path: Path) -> str:
