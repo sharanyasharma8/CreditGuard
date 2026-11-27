@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 
 from src.development.calibrate import (
+    _membership_hash,
     CalibrationInputError,
     CalibrationTradeoffError,
-    IsotonicCalibrator,
     PlattCalibrator,
     calibration_metrics,
     choose_calibration_method,
@@ -22,7 +22,6 @@ from src.development.calibrate import (
     validate_label_distribution,
     validate_split_evidence,
     validate_validation_predictions,
-    _membership_hash,
 )
 
 
@@ -263,7 +262,12 @@ def split_evidence_fixture():
         "all_rows_assigned_once": True,
         "splits": splits,
     }
-    return manifest, rows, row_keys[split_names == "validation"], groups[split_names == "validation"]
+    return (
+        manifest,
+        rows,
+        row_keys[split_names == "validation"],
+        groups[split_names == "validation"],
+    )
 
 
 def test_split_evidence_checks_all_membership_hashes_and_duplicate_groups():

@@ -597,9 +597,16 @@ def validate_split_evidence(
     if index_rows["source_row_index"].duplicated().any():
         raise CalibrationInputError("Split index file contains duplicated source row keys.")
     if set(index_rows["split"].astype(str)) != {"train", "validation", "test"}:
-        raise CalibrationInputError("Split index file must contain train, validation and test rows.")
-    if manifest.get("split_overlap") is not False or manifest.get("all_rows_assigned_once") is not True:
-        raise CalibrationInputError("Split manifest does not confirm complete non-overlapping splits.")
+        raise CalibrationInputError(
+            "Split index file must contain train, validation and test rows."
+        )
+    if (
+        manifest.get("split_overlap") is not False
+        or manifest.get("all_rows_assigned_once") is not True
+    ):
+        raise CalibrationInputError(
+            "Split manifest does not confirm complete non-overlapping splits."
+        )
     source_hash = manifest.get("source_dataframe_sha256")
     if not isinstance(source_hash, str) or len(source_hash) != 64:
         raise CalibrationInputError("Split manifest has no valid source-data checksum.")
@@ -618,7 +625,9 @@ def validate_split_evidence(
         if not isinstance(row_keys, list) or not row_keys:
             raise CalibrationInputError(f"Split manifest has no row keys for {split_name}.")
         if _key_tokens(part["source_row_index"].tolist()) != _key_tokens(row_keys):
-            raise CalibrationInputError(f"Saved {split_name} row keys do not match the split manifest.")
+            raise CalibrationInputError(
+                f"Saved {split_name} row keys do not match the split manifest."
+            )
         if _membership_hash(row_keys) != expected_hash:
             raise CalibrationInputError(f"Saved {split_name} membership hash is invalid.")
 
