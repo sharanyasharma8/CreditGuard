@@ -223,8 +223,9 @@ def validate_artifact_integrity(
     manifest_path: str | Path,
     *,
     artifact_hash_key: str = "artifact_sha256",
+    expected_manifest_sha256: str | None = None,
 ) -> dict[str, str]:
-    """Verify the serialized model file against its manifest SHA256."""
+    """Verify the serialized model and optionally pin the manifest file itself."""
     artifact, manifest = Path(artifact_path), Path(manifest_path)
     if not artifact.is_file() or not manifest.is_file():
         raise DataValidationError("Model artifact or manifest file is missing.")
@@ -238,4 +239,7 @@ def validate_artifact_integrity(
     actual = _file_sha256(artifact)
     if actual != expected:
         raise DataValidationError("Model artifact SHA256 does not match its manifest.")
-    return {"artifact_sha256": actual, "manifest_sha256": _file_sha256(manifest)}
+    manifest_hash = _file_sha256(manifest)
+    if expected_manifest_sha256 and manifest_hash != expected_manifest_sha256:
+        raise DataValidationError("Model manifest SHA256 does not match the expected value.")
+    return {"artifact_sha256": actual, "manifest_sha256": manifest_hash}
