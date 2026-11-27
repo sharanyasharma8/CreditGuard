@@ -6,6 +6,8 @@ import hmac
 import json
 import logging
 import os
+
+import numpy as np
 import time
 import uuid
 from contextlib import asynccontextmanager
