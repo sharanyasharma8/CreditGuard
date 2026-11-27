@@ -440,7 +440,12 @@ def test_split_adapter_passes_training_groups_without_reading_test_data(
         captured.update(kwargs)
         return "training-called"
 
-    monkeypatch.setattr(features, "build_preprocessor", build_preprocessor)
+    monkeypatch.setattr(
+        features,
+        "build_preprocessor",
+        build_preprocessor,
+        raising=False,
+    )
     monkeypatch.setattr(train, "train_models", fake_train_models)
 
     result = train.run_training_from_splits(
