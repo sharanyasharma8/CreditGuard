@@ -76,7 +76,7 @@ def authorize_final_test_evaluation(
         raise TestEvaluationBlocked("Frozen operating threshold must be in (0, 1).")
     criteria_hash = sha256_file(criteria_file)
     if manifest.get("criteria_sha256") != criteria_hash:
-        raise TestEvaluationBlocked("Freeze manifest criteria hash does not match registered criteria.")
+        raise TestEvaluationBlocked(\n            "Freeze manifest criteria hash does not match registered criteria."\n        )
     freeze_hash = sha256_file(freeze_file)
     marker = freeze_file.with_suffix(f"{freeze_file.suffix}.consumed")
     marker_payload = json.dumps({
