@@ -1,0 +1,99 @@
+name: Serving API validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/serving/**"
+      - "tests/api/**"
+      - "requirements-serve.txt"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "docs/SERVING_HANDOFF.md"
+      - ".github/workflows/serving-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: creditguard-serving-api
+  cancel-in-progress: true
+
+jobs:
+  serving-tests-and-image:
+    name: Serving API tests and image measurement
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+
+      - name: Install serving and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-serve.txt
+          python -m pip install pytest httpx==0.27.2 ruff==0.9.2
+
+      - name: Lint serving implementation and tests
+        run: ruff check src/serving tests/api
+
+      - name: Run API and artifact-integrity tests
+        run: pytest -q tests/api
+
+      - name: Build serving image
+        run: docker build --pull -t creditguard-serving:ci .
+
+      - name: Measure image size
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_size=$(docker image inspect --format='{{.Size}}' creditguard-serving:ci)
+          image_size_mib=$((image_size / 1024 / 1024))
+          echo "Image size: ${image_size} bytes (${image_size_mib} MiB)"
+          echo "## Serving image" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Size: ${image_size} bytes (${image_size_mib} MiB)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${image_size}" -ge 1000000000 ]; then
+            echo "Image exceeds the 1 GB target." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Check container liveness and fail-closed readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d \
+            --name creditguard-serving-ci \
+            -p 18080:8080 \
+            -e API_KEY=ci-only-key \
+            -e PREDICTION_LOG_PATH=/app/data/prediction_log/predictions.sqlite3 \
+            creditguard-serving:ci
+          cleanup() {
+            docker logs creditguard-serving-ci || true
+            docker rm -f creditguard-serving-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:18080/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:18080/health
+          ready_status=$(curl --silent --output /tmp/ready.json \
+            --write-out '%{http_code}' http://127.0.0.1:18080/ready)
+          test "$ready_status" = "503"
+          echo "Container liveness passed; readiness remains 503 without model artifacts."
