@@ -27,6 +27,7 @@ FEATURE_COLUMNS = (
     "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
     "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
 )
+PAY_STATUS_COLUMNS = {f"PAY_{month}" for month in range(1, 7)}
 
 
 def read_prediction_log(path: Path | str) -> pd.DataFrame:
@@ -124,7 +125,8 @@ def _quality_mask(frame: pd.DataFrame, reference: pd.DataFrame) -> pd.Series:
             invalid |= ~values.between(18, 100)
         elif name == "EDUCATION":
             invalid |= ~values.isin([1, 2, 3, 4])
-        elif name.startswith("PAY_"):
+        elif name in PAY_STATUS_COLUMNS:
+            # PAY_AMT1..PAY_AMT6 are monetary amounts, not status codes.
             invalid |= ~values.isin(range(-2, 10))
     return invalid
 
