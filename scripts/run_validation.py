@@ -1,8 +1,7 @@
-"""Run the independent validation artifact preflight without opening test data.
+"""Run independent validation preflight checks without opening test data.
 
-The current command is intentionally preflight-only. Real performance reporting
-requires frozen model/calibration artifacts and the persisted feature/label interface
-documented in docs/VALIDATION_ARTIFACT_INTERFACE.md.
+The current command is preflight-only. It checks input lineage and available model
+artifact integrity; it does not run model validation or read the reserved test split.
 """
 from __future__ import annotations
 
@@ -49,28 +48,40 @@ def run_preflight(project_root: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, default=Path("."))
-    parser.add_argument("--final-test", action="store_true")
+    parser.add_argument(
+        "--check-final-test-gate",
+        action="store_true",
+        help="Check final-test eligibility without consuming authorization or loading test data.",
+    )
     parser.add_argument("--supervisor-authorized", action="store_true")
     parser.add_argument("--freeze-manifest", type=Path)
     args = parser.parse_args()
     root = args.project_root.resolve()
     try:
-        if args.final_test:
+        if args.check_final_test_gate:
             if args.freeze_manifest is None:
-                raise TestEvaluationBlocked("--freeze-manifest is required with --final-test.")
+                raise TestEvaluationBlocked(
+                    "--freeze-manifest is required with --check-final-test-gate."
+                )
+            freeze_path = (
+                args.freeze_manifest
+                if args.freeze_manifest.is_absolute()
+                else root / args.freeze_manifest
+            )
             result = authorize_final_test_evaluation(
                 root / "config" / "validation_criteria.yaml",
-                args.freeze_manifest if args.freeze_manifest.is_absolute()
-                else root / args.freeze_manifest,
+                freeze_path,
                 supervisor_authorized=args.supervisor_authorized,
+                consume_authorization=False,
             )
             output = {
-                "mode": "final-test-gate",
-                "authorized": result["authorized"],
+                "mode": "final-test-eligibility-preflight",
+                "authorized_for_later_execution": result["authorized"],
+                "authorization_consumed": False,
                 "test_data_loaded": False,
                 "note": (
-                    "Authorization consumed; evaluation must be started by "
-                    "the approved test runner."
+                    "Eligibility checked only. A separate approved final evaluator must "
+                    "consume authorization immediately before loading the test split."
                 ),
                 "gate": result,
             }
