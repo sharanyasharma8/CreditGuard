@@ -90,7 +90,7 @@ def test_model_input_checks_pass_for_valid_aligned_synthetic_data() -> None:
     assert summary["index_aligned"] is True
 
 
-@pytest.mark.parametrize("failure", ["missing", "infinite", "label", "alignment", "prohibited", "dtype"])
+@pytest.mark.parametrize(\n    "failure", ["missing", "infinite", "label", "alignment", "prohibited", "dtype"]\n)
 def test_model_input_checks_reject_invalid_inputs(failure: str) -> None:
     X, y, sensitive = _inputs()
     if failure == "missing":
