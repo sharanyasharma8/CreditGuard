@@ -1157,7 +1157,6 @@ def run_calibration_from_artifacts(
     )
     artifacts = verified["artifacts"]
     hashes = verified["hashes"]
-    handoff = verified["handoff"]
     model_metadata = verified["model_metadata"]
 
     split_manifest = json.loads(

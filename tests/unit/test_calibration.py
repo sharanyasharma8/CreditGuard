@@ -1,8 +1,6 @@
 """Synthetic tests for validation calibration and threshold selection."""
 from __future__ import annotations
 
-import json
-
 import joblib
 import numpy as np
 import pandas as pd
@@ -15,7 +13,6 @@ from src.development.calibrate import (
     calibration_metrics,
     choose_calibration_method,
     cross_fit_calibration,
-    persist_calibrator,
     run_calibration_workflow,
     select_cost_minimizing_threshold,
     sha256_file,

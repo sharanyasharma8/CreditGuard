@@ -13,13 +13,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from src.development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
+    _canonical_handoff_payload,
     load_verified_training_handoff,
     membership_hash,
     sha256_file,
     validate_split_evidence,
     validate_validation_label_evidence,
     verify_supervisor_signature,
-    _canonical_handoff_payload,
 )
 
 
@@ -82,7 +82,7 @@ def signed_handoff(root):
             "split_indices": "data/split_indices.csv",
             "cv_metrics": "reports/cv_metrics.csv",
         }[name]
-        path = write_file(root, suffix, content)
+        write_file(root, suffix, content)
         artifact_paths[name] = {"path": suffix, "sha256": digest(content)}
 
     handoff = {
@@ -288,3 +288,31 @@ def test_rowwise_label_evidence_is_validated_by_row_key_not_file_order():
 def test_incomplete_or_duplicate_label_evidence_is_rejected(frame):
     with pytest.raises(CalibrationInputError):
         validate_validation_label_evidence(frame, [1, 2])
+
+
+
+
+def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeypatch):
+    params_path = write_file(tmp_path, "params.yaml", b"{}\n")
+    monkeypatch.delenv("CREDITGUARD_TRUST_STORE_SHA256", raising=False)
+    from src.development.calibrate import run_calibration_from_artifacts
+
+    with pytest.raises(RuntimeError, match="protected CREDITGUARD_TRUST_STORE_SHA256"):
+        run_calibration_from_artifacts(
+            project_root=tmp_path,
+            params_path=params_path,
+        )
+
+
+def test_membership_hash_matches_data_preparation_scalar_normalization():
+    from src.development.calibration_contract import membership_hash
+
+    values = [np.float64(2.5), np.int64(3), np.float64(1.25)]
+    normalized = ["2.5", 3, "1.25"]
+    normalized.sort(key=lambda value: json.dumps(value, sort_keys=True))
+    payload = json.dumps(
+        normalized,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    assert membership_hash(values) == digest(payload.encode("utf-8"))

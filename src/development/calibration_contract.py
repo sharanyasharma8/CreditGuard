@@ -66,8 +66,23 @@ def key_tokens(values: Sequence[Any]) -> list[str]:
     return [key_token(value) for value in values]
 
 
+def _json_index_value(value: Any) -> Any:
+    """Match the exact scalar normalization used by data preparation."""
+    if pd.isna(value):
+        return None
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, (np.integer, int)) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        return format(float(value), ".17g")
+    if isinstance(value, (str, bool)) or value is None:
+        return value
+    return str(value)
+
+
 def membership_hash(row_keys: Sequence[Any]) -> str:
-    values = [json.loads(key_token(value)) for value in row_keys]
+    values = [_json_index_value(value) for value in row_keys]
     values.sort(key=lambda value: json.dumps(value, sort_keys=True))
     payload = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
