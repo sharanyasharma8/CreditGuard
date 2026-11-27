@@ -226,9 +226,22 @@ def delayed_payment_benchmark(
 def compare_split_performance(
     splits: Mapping[str, Mapping[str, Sequence[Any]]], threshold: float
 ) -> pd.DataFrame:
-    """Compare provided train, validation and test predictions without loading any data."""
+    """Compare training and validation predictions before the final test gate opens.
+
+    This helper deliberately rejects the test split. Final test scoring must be
+    implemented by the separate approved evaluator after authorization is consumed.
+    """
+    if "test" in splits:
+        raise PerformanceInputError(
+            "Final test predictions cannot be scored by this pre-authorization helper."
+        )
+    unknown = set(splits) - {"train", "validation"}
+    if unknown:
+        raise PerformanceInputError(f"Unsupported split names: {sorted(unknown)}.")
+    if not splits:
+        raise PerformanceInputError("At least one non-test split is required.")
     rows = []
-    for split_name in ("train", "validation", "test"):
+    for split_name in ("train", "validation"):
         if split_name not in splits:
             continue
         part = splits[split_name]
