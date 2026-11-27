@@ -7,6 +7,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+
+pytest.importorskip("scikit-learn")
+pytest.importorskip("statsmodels")
+pytest.importorskip("fairlearn")
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
