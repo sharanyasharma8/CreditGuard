@@ -44,7 +44,7 @@ def sha256_file(path: str | pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-def _canonical_payload(record: dict[str, typing.Any]) -> bytes:
+def _canonical_payload(record: dict[str, typing.typing.Any]) -> bytes:
     unsigned = {key: value for key, value in record.items() if key != "signature_hmac_sha256"}
     return json.dumps(
         unsigned,
@@ -54,11 +54,11 @@ def _canonical_payload(record: dict[str, typing.Any]) -> bytes:
     ).encode("utf-8")
 
 
-def _parse_aware_datetime(value: Any, field: str) -> datetime:
+def _parse_aware_datetime(value: typing.Any, field: str) -> dt.datetime:
     if not isinstance(value, str) or not value.strip():
         raise TestEvaluationBlocked(f"Supervisor authorization {field} is missing.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as error:
         raise TestEvaluationBlocked(
             f"Supervisor authorization {field} must be an ISO-8601 timestamp."
@@ -71,13 +71,13 @@ def _parse_aware_datetime(value: Any, field: str) -> datetime:
 
 
 def _verify_supervisor_record(
-    authorization_file: Path,
+    authorization_file: pathlib.Path,
     *,
     criteria_hash: str,
     freeze_hash: str,
     champion_name: str,
     threshold: float,
-) -> dict[str, typing.Any]:
+) -> dict[str, typing.typing.Any]:
     if not authorization_file.is_file():
         raise TestEvaluationBlocked("Signed supervisor authorization file is missing.")
     try:
@@ -163,7 +163,7 @@ def authorize_final_test_evaluation(
     *,
     authorization_path: str | pathlib.Path,
     consume_authorization: bool = True,
-) -> dict[str, typing.Any]:
+) -> dict[str, typing.typing.Any]:
     """Verify signed supervisor approval and optionally consume it exactly once.
 
     A read-only preflight uses consume_authorization=False. The approved final
