@@ -40,13 +40,10 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements-dev.txt
-      - name: Install complete development environment
+      - name: Install validation test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
-      - name: Diagnose Ruff import ordering
-        run: |
-          ruff check --select I --fix --diff src/validation/gates.py tests/validation_gates/test_final_test_gate.py || true
+          python -m pip install numpy pandas scipy scikit-learn statsmodels fairlearn pytest ruff
       - name: Lint independent validation files
         run: |
           ruff check src/validation tests/validation tests/validation_gates
