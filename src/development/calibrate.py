@@ -1140,7 +1140,9 @@ def run_calibration_from_artifacts(
         hashes,
     )
     labels = pd.read_csv(artifacts["validation_labels"])
-    labels = validate_validation_label_evidence(labels, row_keys)
+    # Check the raw CSV contract here; the workflow repeats this row-level
+    # validation at the prediction boundary using the same original label file.
+    validate_validation_label_evidence(labels, row_keys)
     validation_index = split_indices.loc[
         split_indices["split"].astype(str) == "validation"
     ]
