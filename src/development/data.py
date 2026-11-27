@@ -386,6 +386,44 @@ def _allocate_repeated_groups(
         counts[chosen][label] += len(members)
 
 
+def _allocate_singleton_class(
+    positions: list[int],
+    target_counts: dict[str, float],
+    current_counts: dict[str, int],
+    rng: np.random.Generator,
+) -> dict[str, list[int]]:
+    """Assign one-row feature groups to remaining per-split class targets."""
+    shuffled = rng.permutation(positions).tolist()
+    remaining = {
+        name: max(target_counts[name] - current_counts[name], 0.0)
+        for name in SPLIT_NAMES
+    }
+    if sum(remaining.values()) == 0:
+        remaining = {name: 1.0 for name in SPLIT_NAMES}
+    total_weight = sum(remaining.values())
+    raw = {
+        name: len(shuffled) * remaining[name] / total_weight
+        for name in SPLIT_NAMES
+    }
+    counts = {name: int(np.floor(raw[name])) for name in SPLIT_NAMES}
+    remainder = len(shuffled) - sum(counts.values())
+    ties = {name: float(rng.random()) for name in SPLIT_NAMES}
+    order = sorted(
+        SPLIT_NAMES,
+        key=lambda name: (raw[name] - counts[name], ties[name]),
+        reverse=True,
+    )
+    for name in order[:remainder]:
+        counts[name] += 1
+    allocated: dict[str, list[int]] = {}
+    cursor = 0
+    for name in SPLIT_NAMES:
+        stop = cursor + counts[name]
+        allocated[name] = [int(value) for value in shuffled[cursor:stop]]
+        cursor = stop
+    return allocated
+
+
 def _allocate_singleton_groups(
     label: Any,
     group_map: dict[str, list[int]],
