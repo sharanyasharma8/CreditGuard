@@ -4,7 +4,7 @@ Record factual progress only. A task is complete only when files exist and the d
 
 | Date | Phase | Task | Files | Commands/tests | Actual result | Outstanding issues | Next step |
 |---|---|---|---|---|---|---|---|
-| 2026-11-27 | Phase 0 | Initial repository scaffold and shared documentation | Initial scaffold; see commit | Not run in GitHub environment | Scaffold committed; local installation and validation remain pending | Dependency resolution, YAML/TOML validation and CI run not yet verified | Review scaffold, then begin Phase 1 data acquisition |
+| 2026-11-27 | Phase 0 | Initial repository scaffold and shared documentation | Initial scaffold; see commit | GitHub Actions runs 46030873279 and 46030869409 | Scaffold lint and tests passed; 10 tests passed in the first verified run | YAML/TOML and broader integration checks remain part of later phases | Phase 1 data acquisition |
 
 ## Entry template
 Date:
