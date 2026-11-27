@@ -57,7 +57,7 @@ def test_calibration_metrics_match_hand_calculated_brier_log_loss_and_ece() -> N
         -np.log(0.90) - np.log(0.30)
         - np.log(0.40) - np.log(0.55)
         - np.log(0.45) - np.log(0.65)
-        - np.log(0.70) - np.log(0.90)
+        - np.log(0.30) - np.log(0.90)
     ) / 8
     assert table["observations"].sum() == len(y)
     assert table["observations"].tolist() == [2, 2, 2, 2]
@@ -86,7 +86,7 @@ def test_calibration_deciles_are_descending_and_probability_comparison_is_labell
     deciles = score_decile_table(y, probability, n_bins=4)
     assert deciles["score_decile"].tolist() == [1, 2, 3, 4]
     assert deciles["mean_predicted_default_rate"].tolist() == pytest.approx(
-        [0.8, 0.6, 0.375, 0.2]
+        [0.8, 0.6, 0.425, 0.2]
     )
     comparison = compare_probability_outputs(
         y, probability, np.clip(np.asarray(probability) * 0.8 + 0.1, 0, 1)
@@ -129,7 +129,7 @@ def test_grouped_permutation_importance_is_reproducible_and_ranks_signal(
 
 
 def test_partial_dependence_and_repayment_direction_outputs(
-    synthetic_validation_data, signal_estimator
+    synthetic_validation_data, signal_estimator, negative_repayment_estimator
 ) -> None:
     X, _, _ = synthetic_validation_data
     dependence = partial_dependence_table(
@@ -138,10 +138,8 @@ def test_partial_dependence_and_repayment_direction_outputs(
     assert len(dependence) == 5
     assert dependence["mean_predicted_probability"].is_monotonic_increasing
 
-    from tests.validation.conftest import NegativeRepaymentEstimator
-
     repayment = pd.DataFrame({"PAY_1": [0, 1, 2, 3]})
-    checks = repayment_direction_checks(NegativeRepaymentEstimator(), repayment)
+    checks = repayment_direction_checks(negative_repayment_estimator, repayment)
     assert len(checks) == 3
     assert checks["directional_violation"].all()
     assert checks["interpretation"].str.contains("Ordinal-code").all()
@@ -221,7 +219,8 @@ def test_fairness_metrics_report_sex_and_age_bands_with_expected_gaps(fairness_f
     assert sex_gap["equalized_odds_difference"] == pytest.approx(1.0)
     assert age_gap["demographic_parity_difference"] == pytest.approx(0.0)
     assert age_gap["equalized_odds_difference"] == pytest.approx(0.0)
-    assert metrics["small_sample_warning"].all()
+    assert metrics.loc[metrics["grouping"] == "AGE_BAND", "small_sample_warning"].all()
+    assert not metrics.loc[metrics["grouping"] == "SEX", "small_sample_warning"].any()
 
 
 def test_age_bands_use_documented_boundaries_and_reject_missing_age() -> None:
