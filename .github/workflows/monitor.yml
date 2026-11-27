@@ -1,12 +1,135 @@
-# Placeholder only. Implement after simulated monitoring and tests exist.
-name: CreditGuard Monitoring (not implemented)
+name: Operational monitoring simulations
+
 on:
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: creditguard-monitor
+  cancel-in-progress: false
+
 jobs:
-  placeholder:
+  simulated-monitoring:
+    name: Run six deterministic monitoring scenarios
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
     steps:
-      - name: Explain status
-        run: echo "Monitoring is intentionally not implemented in Phase 0."
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-serve.txt
+            requirements-dev.txt
+
+      - name: Install monitoring and serving dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Generate explicitly simulated batches
+        run: |
+          python scripts/simulate_drift.py \
+            --output-dir .artifacts/simulations \
+            --scenario all \
+            --rows 3000 \
+            --seed 42
+
+      - name: Run monitoring for all scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/monitoring
+          for scenario in stable mild_shift strong_shift prior_shift pipeline_break delayed_labels; do
+            echo "Running simulated scenario: \${scenario}"
+            set +e
+            python -m monitoring.run_monitor \
+              --reference .artifacts/simulations/reference.parquet \
+              --current ".artifacts/simulations/\${scenario}/current.parquet" \
+              --output-dir ".artifacts/monitoring/\${scenario}" \
+              --thresholds config/monitoring_thresholds.yaml \
+              --scenario "\${scenario}" \
+              --simulated
+            result=$?
+            set -e
+            if [ "\${result}" -ne 0 ] && [ "\${result}" -ne 2 ]; then
+              echo "Monitor failed unexpectedly for \${scenario} with status \${result}"
+              exit "\${result}"
+            fi
+            echo "\${scenario}=\${result}" >> .artifacts/monitoring/monitor_exit_codes.txt
+          done
+
+      - name: Verify expected simulation outcomes
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path(".artifacts/monitoring")
+          expected_red = {"strong_shift", "pipeline_break"}
+
+          for scenario in (
+              "stable",
+              "mild_shift",
+              "strong_shift",
+              "prior_shift",
+              "pipeline_break",
+              "delayed_labels",
+          ):
+              folder = root / scenario
+              alerts_path = folder / "alerts.json"
+              report_path = folder / "evidently_report.html"
+              summary_path = folder / "summary.json"
+              assert alerts_path.is_file(), f"{scenario}: alerts.json missing"
+              assert report_path.is_file(), f"{scenario}: Evidently report missing"
+              assert summary_path.is_file(), f"{scenario}: summary.json missing"
+              payload = json.loads(alerts_path.read_text(encoding="utf-8"))
+              summary = json.loads(summary_path.read_text(encoding="utf-8"))
+              assert payload["simulated"] is True, f"{scenario}: simulation marker missing"
+              assert "SIMULATED MONITORING RESULT" in report_path.read_text(encoding="utf-8")
+              alerts = {item["metric"]: item for item in payload["alerts"]}
+              red_count = summary["red"]
+              if scenario in expected_red:
+                  assert red_count > 0, f"{scenario}: expected a red signal"
+              else:
+                  assert red_count == 0, f"{scenario}: unexpected red signal"
+
+              if scenario == "stable":
+                  assert summary["amber"] == 0, "stable scenario must not alert"
+              elif scenario == "mild_shift":
+                  assert alerts["feature_psi:LIMIT_BAL"]["status"] == "amber"
+              elif scenario == "strong_shift":
+                  assert alerts["feature_psi:PAY_1"]["status"] == "red"
+                  assert alerts["score_psi"]["status"] == "red"
+              elif scenario == "prior_shift":
+                  assert alerts["labelled_prevalence_calibration_gap"]["status"] in {
+                      "amber", "red"
+                  }
+              elif scenario == "pipeline_break":
+                  assert alerts["missing_or_out_of_range_input_share"]["status"] == "red"
+              elif scenario == "delayed_labels":
+                  names = set(alerts)
+                  assert "labelled_prevalence_calibration_gap" not in names
+                  assert "labelled_calibration_slope" not in names
+          print("All six simulated monitoring outcomes matched their expected signals.")
+          PY
+
+      - name: Upload simulated reports, alerts and inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-monitoring-\${{ github.run_id }}
+          path: .artifacts/
+          if-no-files-found: warn
+          retention-days: 14
