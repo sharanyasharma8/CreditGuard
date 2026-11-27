@@ -6,9 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-joblib = pytest.importorskip("joblib")
-pytest.importorskip("sklearn")
-from sklearn.linear_model import LogisticRegression
+try:
+    import joblib
+    from sklearn.linear_model import LogisticRegression
+except ImportError:
+    pytest.skip("Model-loader tests require joblib and scikit-learn.", allow_module_level=True)
 
 from serving.model_loader import (
     ArtifactIntegrityError,
