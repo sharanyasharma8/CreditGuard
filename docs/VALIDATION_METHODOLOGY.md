@@ -59,7 +59,9 @@ The specified implementation uses an ordinary row bootstrap with replacement and
 
 ROC-AUC and KS are undefined when a resample contains only one target class. Such a draw is discarded and replaced using the same seeded generator. The output records valid resample count and total attempts. A safety limit prevents an endless loop; if the requested number of valid resamples cannot be obtained, the function raises rather than returning an interval with fewer draws. This is a row bootstrap, not a grouped bootstrap; any dependence structure requiring group-level resampling must be explicitly specified before that method is used.
 
-The existing synthetic regression test uses 50 resamples for speed and checks seed reproducibility and replacement of single-class draws. The function default remains 1,000 for the eventual full validation workflow.
+The existing synthetic regression test uses 50 resamples for speed and checks seed reproducibility, exact percentile bounds against an independent calculation, and replacement of single-class draws. The function default remains 1,000 for the eventual full validation workflow.
+
+**Design review.** An ordinary row bootstrap with a fixed seed, a percentile interval and a bounded retry loop is proportionate and explainable for a first validation implementation. The retry loop is necessary because ROC-AUC and KS are undefined in a one-class draw; the attempt cap prevents an unbounded loop for extreme class prevalence. The implementation deliberately avoids nested bootstrap, automatic interval-method selection and hidden model refitting. One limitation must remain visible: row resampling assumes rows are the relevant independent sampling units. CreditGuard also tracks duplicate feature groups; if those groups create dependence relevant to uncertainty, the owner must decide whether uncertainty intervals should instead resample whole groups. The current intervals are row-bootstrap intervals and must not be described as group-adjusted confidence intervals.
 
 ## 4. Calibration diagnostics
 
