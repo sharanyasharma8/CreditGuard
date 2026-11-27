@@ -77,8 +77,23 @@ def authorize_final_test_evaluation(
     criteria_hash = sha256_file(criteria_file)
     if manifest.get("criteria_sha256") != criteria_hash:
         raise TestEvaluationBlocked("Freeze manifest criteria hash does not match registered criteria.")
+    freeze_hash = sha256_file(freeze_file)
+    marker = freeze_file.with_suffix(f"{freeze_file.suffix}.consumed")
+    marker_payload = json.dumps({
+        "freeze_manifest_sha256": freeze_hash,
+        "criteria_sha256": criteria_hash,
+        "champion_name": manifest.get("champion_name"),
+    }, sort_keys=True)
+    try:
+        with marker.open("x", encoding="utf-8") as handle:
+            handle.write(marker_payload + "\\n")
+    except FileExistsError as error:
+        raise TestEvaluationBlocked(
+            "The one-time final test evaluation gate has already been consumed."
+        ) from error
     return {
         "authorized": True, "champion": manifest.get("champion_name"),
         "threshold": threshold, "criteria_sha256": criteria_hash,
-        "freeze_manifest_sha256": sha256_file(freeze_file),
+        "freeze_manifest_sha256": freeze_hash,
+        "consumed_marker": str(marker),
     }
