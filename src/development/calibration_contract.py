@@ -395,7 +395,9 @@ def validate_split_evidence(
                 f"Split manifest has no source indices or canonical row keys for {name}."
             )
         if len(source_indices) != len(saved_row_keys):
-            raise CalibrationInputError(f"Saved {name} source indices and row keys differ in length.")
+            raise CalibrationInputError(
+                f"Saved {name} source indices and row keys differ in length."
+            )
         part = index_rows.loc[index_rows["split"] == name]
         observed_sources = key_tokens(part["source_row_index"].tolist())
         if len(observed_sources) != len(source_indices) or set(observed_sources) != set(
