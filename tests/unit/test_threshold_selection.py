@@ -10,6 +10,7 @@ from src.development.calibrate import (
     threshold_cost_table,
 )
 
+
 def test_expected_cost_uses_five_to_one_fn_fp_ratio():
     y=np.array([1,1,0,0])
     p=np.array([.2,.8,.7,.1])
