@@ -63,7 +63,9 @@ def _vectors(
     if y.ndim != 1 or p.ndim != 1 or len(y) == 0 or len(y) != len(p):
         raise CalibrationInputError("Labels and probabilities must be non-empty aligned vectors.")
     if pd.isna(y).any() or not set(np.unique(y).tolist()).issubset({0, 1}):
-        raise CalibrationInputError("Labels must contain binary values 0 and 1 without missing data.")
+        raise CalibrationInputError(
+            "Labels must contain binary values 0 and 1 without missing data."
+        )
     if len(np.unique(y)) != 2:
         raise CalibrationInputError("Both target classes must be present.")
     if not 0 < clip < 0.5 or not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
@@ -525,7 +527,9 @@ def validate_validation_predictions(
     if not model_names:
         raise CalibrationInputError("Prediction artifact contains no candidate models.")
     if expected_models is not None and set(model_names) != set(expected_models):
-        raise CalibrationInputError("Prediction candidates do not match the trained model manifests.")
+        raise CalibrationInputError(
+                "Prediction candidates do not match the trained model manifests."
+            )
 
     expected_positions = np.arange(len(row_keys), dtype=np.int64)
     expected_tokens = key_tokens
@@ -644,7 +648,9 @@ def validate_label_distribution(
 def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     """Rank a development candidate under registered criteria; this is not approval."""
     if str(criteria.get("status", "")).lower() != "registered":
-        raise UnregisteredCriteriaError("Candidate ranking is blocked until criteria are registered.")
+        raise UnregisteredCriteriaError(
+            "Candidate ranking is blocked until criteria are registered."
+        )
     selection = criteria["selection"]
     tolerance = float(selection["roc_auc_tolerance"])
     low = float(selection["calibration_slope"]["minimum"])
@@ -874,7 +880,7 @@ def run_calibration_workflow(
     validation_split_hash: str,
     split_manifest_sha256: str,
     validation_predictions_sha256: str,
-    source_dataframe_sha256: str = "",
+    source_dataframe_sha256: str,
     model_metadata: Mapping[str, Mapping[str, Any]],
     cv_metrics: pd.DataFrame,
     criteria: Mapping[str, Any],
