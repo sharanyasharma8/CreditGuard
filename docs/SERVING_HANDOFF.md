@@ -47,7 +47,9 @@ The current XGBoost training implementation wraps XGBClassifier in a custom Grou
 
 ## Calibration artifact interface and review required
 
-The calibration implementation currently serializes custom IdentityCalibrator, PlattCalibrator and IsotonicCalibrator Python classes into a .joblib artifact. Those classes live in development.calibrate and are not imported by the serving package. The calibration manifest currently records the selected method, threshold, original model hash, calibrator hash and provenance, but does not contain a serving approval marker. It does not yet emit the portable JSON artifact consumed by this service.
+The current calibration exporter in PR #4, `persist_calibrator`, emits a **portable JSON mapping**, not a calibrator `.joblib` file. The development-only IdentityCalibrator, PlattCalibrator and IsotonicCalibrator objects are used while fitting and validating, but their custom Python classes are not serialized for serving. The JSON artifact is written to `models/calibrated/{model_name}_calibrator.json`; the sidecar manifest is written to `models/calibrated/{model_name}_calibration_manifest.json`.
+
+The four-field JSON format shown below is already implemented by the calibration exporter and consumed by the serving loader. The actual handoff gap is approval and manifest binding, not a JSON schema mismatch.
 
 The proposed portable calibration artifact is JSON:
 
@@ -69,9 +71,9 @@ Supported methods:
 - platt: parameters contains finite intercept and slope values. The mapping applies sigmoid scaling to the logit of the clipped model probability.
 - isotonic: parameters contains equally sized x_thresholds and y_thresholds. Both arrays must be finite and within [0,1], x_thresholds must be strictly increasing, and y_thresholds must be non-decreasing.
 
-The portable file is expected at models/calibrated/<model_name>_calibrator.json. The associated manifest remains models/calibrated/<model_name>_calibration_manifest.json and contains model_name, model_version, original_model_sha256, calibration_method, calibrator_sha256, selected_threshold and serving_approved. The model name/version and original model hash must agree with the training manifest. The calibration file checksum must match calibrator_sha256.
+The exporter sidecar manifest contains model_name, model_version, original_model_sha256, model_manifest_sha256, feature_names_and_order, calibration_method, calibrator_artifact, calibrator_sha256, selected_threshold, provenance/metrics and `serving_approved`. The serving loader verifies the model identity/version, the original model-artifact hash, the model-manifest file hash, both manifest feature-order declarations, the calibration method, the declared calibration filename and the portable JSON checksum. Platt and isotonic parameters are validated before the model is deserialized.
 
-The serving loader requires serving_approved to be exactly true. This marker is a release/governance decision; it must not be set simply to make the service start. The calibration owner and project reviewer must approve the portable export and approval contract, then publish the recalculated artifact checksum. This serving change does not modify the development or calibration implementation.
+PR #4's `persist_calibrator` currently writes `serving_approved: false` by design. The serving loader requires this marker to be exactly true, so the artifact exactly as exported is not ready to serve until an authorized reviewer approves the exact model/calibrator pairing and changes the sidecar approval marker. The integration test sets approval true only in its disposable fixture to exercise the serving success path; a separate test proves the exporter's default false value fails closed. Never flip this field merely to make the service start. See `docs/SERVING_CALIBRATION_COMPATIBILITY.md` for the verified handoff details.
 
 ## Threshold and risk bands
 
