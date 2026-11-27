@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
-
 from fastapi.testclient import TestClient
 
 from serving.app import AppSettings, create_app
