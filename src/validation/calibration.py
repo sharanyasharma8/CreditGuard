@@ -34,7 +34,12 @@ def reliability_table(
     if n_bins < 2:
         raise ValueError("n_bins must be at least 2.")
     frame = pd.DataFrame({"y_true": y, "probability": p})
-    frame["bin"] = pd.qcut(frame["probability"], q=n_bins, labels=False, duplicates="drop")
+    if np.all(p == p[0]):
+        frame["bin"] = 0
+    else:
+        frame["bin"] = pd.qcut(
+            frame["probability"], q=n_bins, labels=False, duplicates="drop"
+        )
     result = frame.groupby("bin", observed=True).agg(
         observations=("y_true", "size"),
         mean_predicted=("probability", "mean"),
@@ -75,6 +80,8 @@ def score_decile_table(
 ) -> pd.DataFrame:
     """Report observed and predicted default rate by descending score decile."""
     y, p = _vectors(y_true, probability)
+    if n_bins < 1:
+        raise ValueError("n_bins must be at least 1.")
     order = np.argsort(-p, kind="stable")
     chunks = np.array_split(order, min(n_bins, len(order)))
     rows = []
