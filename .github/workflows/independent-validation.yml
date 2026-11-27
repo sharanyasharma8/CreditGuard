@@ -1,0 +1,60 @@
+name: Independent validation checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/validation/**"
+      - "tests/validation/**"
+      - "tests/validation_gates/**"
+      - "tests/unit/test_validation_foundation.py"
+      - "scripts/run_validation.py"
+      - "scripts/run_validation_examples.py"
+      - "docs/VALIDATION_METHODOLOGY.md"
+      - "requirements-dev.txt"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/validation/**"
+      - "tests/validation/**"
+      - "tests/validation_gates/**"
+      - "tests/unit/test_validation_foundation.py"
+      - "scripts/run_validation.py"
+      - "scripts/run_validation_examples.py"
+      - "docs/VALIDATION_METHODOLOGY.md"
+      - "requirements-dev.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  independent-validation:
+    name: Synthetic independent validation suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install complete development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Lint independent validation files
+        run: |
+          ruff check src/validation tests/validation tests/validation_gates
+          ruff check tests/unit/test_validation_foundation.py scripts/run_validation.py scripts/run_validation_examples.py
+      - name: Run independent synthetic validation tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest -q tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
+      - name: Run reproducible synthetic example
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/run_validation_examples.py             --seed 42             --observations 1000             --resamples 1000             --output-dir /tmp/creditguard-synthetic-validation
