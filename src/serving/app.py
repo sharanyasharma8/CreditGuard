@@ -17,7 +17,7 @@ from typing import Any, Callable
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from starlette.concurrency import run_in_threadpool
 
@@ -129,7 +129,6 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.limiter = limiter
-    application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
     def require_api_key(request: Request) -> None:
         if not config.api_key:
@@ -220,6 +219,15 @@ def create_app(
                     separators=(",", ":"),
                 )
             )
+
+    @application.exception_handler(RateLimitExceeded)
+    async def rate_limit_error_handler(request: Request, exc: RateLimitExceeded):
+        return _error_response(
+            request,
+            "rate_limit_exceeded",
+            "The request rate limit has been exceeded.",
+            429,
+        )
 
     @application.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):
@@ -314,10 +322,10 @@ def create_app(
     async def ready(request: Request):
         """Readiness requires both verified artifacts and serving configuration."""
         bundle = getattr(request.app.state, "model_bundle", None)
-        if bundle is None:
+        if bundle is None or not config.api_key:
             raise HTTPException(
                 status_code=503,
-                detail={"code": "not_ready", "message": "Verified model artifacts or risk-band settings are unavailable."},
+                detail={"code": "not_ready", "message": "Verified model artifacts, risk-band settings or API authentication are unavailable."},
             )
         return {
             "status": "ready",
