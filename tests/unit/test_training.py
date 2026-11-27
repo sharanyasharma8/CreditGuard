@@ -390,3 +390,67 @@ def test_data_split_adapter_requires_training_duplicate_group_ids(tmp_path: Path
         match="duplicate_group_ids_train",
     ):
         run_training_from_splits(OldSplitInterface(), {}, tmp_path)
+
+
+def test_split_adapter_passes_training_groups_without_reading_test_data(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    from development import features, train
+
+    X_train = pd.DataFrame({"value": [0.0, 1.0, 2.0, 3.0]}, index=[10, 11, 12, 13])
+    y_train = pd.Series([0, 1, 0, 1], index=X_train.index, name="target")
+    groups_train = pd.Series([100, 101, 102, 103], index=X_train.index)
+    X_validation = pd.DataFrame({"value": [4.0, 5.0]}, index=[20, 21])
+    y_validation = pd.Series([0, 1], index=X_validation.index, name="target")
+
+    manifest_path = tmp_path / "split_manifest.json"
+    manifest_path.write_text(
+        json.dumps({"source_dataframe_sha256": "dataset-hash"}),
+        encoding="utf-8",
+    )
+
+    class PreparedSplits:
+        hashes = {
+            "train": "training-hash",
+            "validation": "validation-hash",
+        }
+        split_manifest_path = manifest_path
+        duplicate_group_ids_train = groups_train
+        X_train = X_train
+        y_train = y_train
+        X_validation = X_validation
+        y_validation = y_validation
+
+        @property
+        def X_test(self):
+            raise AssertionError("The test features must not be read.")
+
+        @property
+        def y_test(self):
+            raise AssertionError("The test labels must not be read.")
+
+    captured = {}
+
+    def build_preprocessor(model_name: str):
+        return model_name
+
+    def fake_train_models(**kwargs):
+        captured.update(kwargs)
+        return "training-called"
+
+    monkeypatch.setattr(features, "build_preprocessor", build_preprocessor)
+    monkeypatch.setattr(train, "train_models", fake_train_models)
+
+    result = train.run_training_from_splits(
+        PreparedSplits(),
+        {"models": {}, "reproducibility": {"random_seed": 42}},
+        tmp_path,
+    )
+
+    assert result == "training-called"
+    assert captured["groups_train"].equals(groups_train)
+    assert captured["groups_train"].index.equals(X_train.index)
+    assert captured["dataset_sha256"] == "dataset-hash"
+    assert captured["training_split_sha256"] == "training-hash"
+    assert captured["validation_split_sha256"] == "validation-hash"
