@@ -1,10 +1,11 @@
 # CreditGuard Data Pipeline Handoff
 
-**Feature branch:** `phase1/data-engineering`
+**Branch:** `phase1/data-engineering`
+**Pull request:** [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7)
 
-## Entry points
+## Entry point and model-development contract
 
-The end-to-end interface is:
+Use the repository-root command (after the official data acquisition step):
 
 ```python
 from development.data import load_and_split_data
@@ -12,22 +13,9 @@ from development.data import load_and_split_data
 splits = load_and_split_data()
 ```
 
-It reads paths, split fractions and the random seed from `params.yaml`, calls the existing shared XLS loader, prepares a working copy and persists split evidence.
+This loads and validates the official source workbook, applies the documented transformations, allocates complete feature groups to the configured splits and persists the evidence under `data/processed/`.
 
-For callers that already hold a DataFrame:
-
-```python
-from development.data import prepare_dataset, create_data_splits
-
-prepared = prepare_dataset(raw_dataframe)
-splits = create_data_splits(prepared)
-```
-
-Preparation does not mutate its input or write to the raw-data path.
-
-## Model input contract
-
-The 21 predictive features are always in this order:
+The 21 model columns are fixed in this order:
 
 ```text
 LIMIT_BAL, EDUCATION, AGE,
@@ -36,49 +24,79 @@ BILL_AMT1, BILL_AMT2, BILL_AMT3, BILL_AMT4, BILL_AMT5, BILL_AMT6,
 PAY_AMT1, PAY_AMT2, PAY_AMT3, PAY_AMT4, PAY_AMT5, PAY_AMT6
 ```
 
-The target is `default payment next month`, exposed as `y_train`, `y_validation` and `y_test`.
-
-Sensitive fields remain separate and index-aligned:
-- `sensitive_train`
-- `sensitive_validation`
-- `sensitive_test`
-
-Each contains SEX and MARRIAGE. Neither is included in X. ID is also excluded. Preserve the source-row index when joining subgroup fields to predictions.
-
-## Transformations and lineage
-
-- PAY_0 is renamed to PAY_1 on the working copy only. The raw workbook retains PAY_0. The source mapping is recorded in `PreparedDataset.source_column_mapping` and `split_manifest.json`.
-- EDUCATION values 0, 5 and 6 map to 4; each original count is recorded.
-- MARRIAGE value 0 maps to 3; its count is recorded. MARRIAGE remains in the separate sensitive frame, not X.
-- PAY values are kept unchanged as ordinal status codes. Values -2, -1 and 0 are not silently reinterpreted as literal month counts.
-- Negative bill and payment amounts are preserved. Negative BILL_AMT counts are recorded by column.
-- A feature group is defined by a SHA256 digest of the final processed 21-column model matrix after EDUCATION/MARRIAGE recoding and PAY_0 → PAY_1 mapping. ID, target, SEX and MARRIAGE are excluded from the grouping key because they are not model inputs.
-- Every feature group is assigned wholly to exactly one outer split, whether its target labels agree or conflict. Conflicting-label groups and their row counts are measured separately. No rows are dropped and no conflicting labels are collapsed.
-- Split allocation keeps whole groups together and targets the requested 60/20/20 row shares and per-class proportions. Actual row/default-count deviations and default-rate differences from the full dataset are recorded in `summary` and `split_manifest.json`. Any unavoidable deviation is reported, not hidden.
-
-## Split interface and files
-
-`DataSplits` exposes:
+The downstream `DataSplits` contract exposes:
 - `X_train`, `X_validation`, `X_test`
-- `y_train`, `y_validation`, `y_test`
+- `y_train`, `y_validation` (there is deliberately no `y_test` attribute)
 - `sensitive_train`, `sensitive_validation`, `sensitive_test`
-- `duplicate_group_ids_train`, `duplicate_group_ids_validation`, `duplicate_group_ids_test`: index-aligned Series of processed-feature group hashes; use these directly for downstream grouping and evaluation without recomputing hashes.
-- `duplicate_summary`: counts of feature-duplicate groups/rows and conflicting-target groups/rows.
-- `indices`: original source-row indices by split
-- `hashes`: SHA256 membership hashes
-- `summary`: counts, actual shares, target counts/rates and hashes
-- `split_manifest_path`, `split_indices_path` and `strategy`
+- `row_keys_train`, `row_keys_validation`, `row_keys_test`
+- `duplicate_group_ids_train`, `duplicate_group_ids_validation`, `duplicate_group_ids_test`
+- `indices`, `hashes`, `summary`, `duplicate_summary`
+- paths to the split manifest, split indices, validation labels, duplicate-group audit and seed diagnostics
 
-The default output directory is `data/processed/`:
-- `split_manifest.json`: source-data hash, seed, requested/actual shares, target distributions, source mapping, category counts, duplicate policy/counts, negative bill counts and per-split membership hashes.
-- `split_indices.csv`: each source index, split and processed-feature `duplicate_group_id`; this is the persisted row-level source for all three group-ID Series.
-- `split_summary.csv`: requested versus actual row/default counts, deviations, default-rate deviation in percentage points, duplicate-group counts, conflict-group counts and membership hashes.
+All metadata series preserve the same source-row index as their corresponding features. Use the supplied group IDs and row keys; downstream code should not recompute either.
 
-The code checks complete row assignment, no overlap, duplicate-group isolation and X/y/sensitive/group index alignment. No resampling is performed on the test set.
+`PreparedDataset` is an intermediate used by `create_data_splits`; it holds the full target series in memory so the allocator can stratify all three partitions. It is not the model-development interface. Use `load_and_split_data()` and pass only the returned train/validation fields to model fitting and calibration.
 
-## Preprocessing factories
+## Stable row keys and validation labels
 
-The factories in `development.features` return unfitted scikit-learn objects:
+The canonical row key is `uci-` followed by the source ID zero-padded to five digits (for example, `uci-00001`). It is metadata only and is never included in `X`.
+
+`data/processed/validation_labels.csv` contains exactly:
+- `row_key`
+- `target`
+
+It has one row for every validation observation, sorted by `row_key`. The SHA256, row count and column names are recorded in `split_manifest.json`. Join candidate predictions on `row_key`, not row order:
+
+```python
+import pandas as pd
+
+labels = pd.read_csv(splits.validation_labels_path)
+scored = predictions.merge(
+    labels, on="row_key", how="left", validate="one_to_one"
+)
+if scored["target"].isna().any():
+    raise ValueError("Prediction rows do not match the validation-label evidence")
+```
+
+No test-label file is written or uploaded, and `DataSplits` does not expose `y_test`. Test row keys, feature rows and non-label metadata are available for controlled future work. Aggregate test counts/rates remain in the split summary only to evidence stratification; they are not row-level test-label evidence. A separately approved release mechanism is required before a final test-label evaluation.
+
+## Preprocessing and source lineage
+
+- ID is excluded from model features; SEX and MARRIAGE are kept in separate aligned subgroup frames.
+- AGE and EDUCATION remain model features.
+- PAY_0 is renamed to PAY_1 on a working copy only. The raw workbook is not modified.
+- EDUCATION values 0, 5 and 6 are mapped to 4; MARRIAGE value 0 is mapped to 3. Original counts are in the manifest.
+- PAY status codes -2, -1 and 0 are preserved. Their undocumented meanings remain assumptions; they are not treated as literal month counts.
+- Negative BILL_AMT and PAY_AMT values are preserved. Negative bill row counts are recorded by column.
+- No observation-date variable is present, so there is no out-of-time split.
+- No rows are removed. Duplicate groups are hashed from all 21 final processed model features after recoding and column mapping. ID, target, SEX and MARRIAGE are excluded. Groups with mixed target labels are retained and kept intact.
+
+## Duplicate-group allocation and diagnostics
+
+The allocator processes conflicting-label groups first, then repeated single-label groups, then singleton rows. It assigns each complete feature group to exactly one partition and minimizes per-class count deviation from the requested 60/20/20 proportions. The score uses a common scale for each class across all three partitions; it does not normalize by the smaller validation/test target counts. No separate group-count balancing objective is imposed.
+
+The configured seed from `params.yaml` (42) determines the production split. A diagnostic run also evaluates seeds 0, 1, 7, 21, 42, 84 and 123 without changing the configured split. The per-seed output is evidence of sensitivity, not a search for a more attractive split.
+
+`duplicate_group_audit.csv` lists each repeated feature group, its split, size and allocation shares. For test groups, the row-level target-conflict flag is withheld. `split_summary.csv` and the manifest provide aggregate per-split row counts, default rates, repeated-group counts, group-size distributions and conflict counts.
+
+## Persisted artifacts
+
+All outputs are regenerated by the CI workflow and saved in the `creditguard-data-eda` artifact:
+
+| File | Purpose |
+|---|---|
+| `split_manifest.json` | Source-data hash, row-key hash, feature key definition, transformation counts, split seed, membership hashes, label-file hash, per-split target distributions and allocation flags |
+| `split_indices.csv` | Source-row index, `row_key`, split name and processed-feature `duplicate_group_id` for every row |
+| `split_summary.csv` | Split counts, class proportions, deviations, repeated-group allocation, size distribution and conflicts |
+| `validation_labels.csv` | Canonical row-keyed validation targets only |
+| `duplicate_group_audit.csv` | One row per repeated feature group; no target counts for test groups |
+| `seed_split_diagnostics.csv` | Same group and stratification measures across diagnostic seeds |
+
+The raw workbook is not included in the artifact or Git. The workflow acquires it, verifies its published checksum through the existing acquisition step, then generates the evidence.
+
+## Feature preprocessing
+
+The factories in `development.features` return unfitted scikit-learn objects. Fit only on `X_train` and `y_train`, then reuse the fitted pipeline for validation:
 
 ```python
 from development.features import build_model_pipeline
@@ -89,49 +107,22 @@ pipeline = build_model_pipeline(
     LogisticRegression(max_iter=1000, random_state=42),
 )
 pipeline.fit(splits.X_train, splits.y_train)
+validation_scores = pipeline.predict_proba(splits.X_validation)[:, 1]
 ```
-
-Pass `"random_forest"` or `"xgboost"` and the corresponding estimator for the other candidates.
 
 | Factory | Behaviour |
 |---|---|
-| `build_preprocessor("logistic_regression")` | StandardScaler for numeric columns except EDUCATION; one-hot EDUCATION with `handle_unknown="ignore"` |
-| `build_preprocessor("random_forest")` | Pass all 21 columns through; no scaling |
-| `build_preprocessor("xgboost")` | Pass all 21 columns through; no scaling |
-| `build_feature_pipeline(name)` | Preprocessing-only Pipeline |
-| `build_model_pipeline(name, estimator)` | Preprocessing plus estimator; final step named `model` |
-| `transformed_feature_names(fitted_pipeline)` | Output feature names from a fitted preprocessor |
+| `build_preprocessor("logistic_regression")` | Scales numeric features and one-hot encodes EDUCATION with unseen-category handling |
+| `build_preprocessor("random_forest")` | Passes all 21 columns through without scaling |
+| `build_preprocessor("xgboost")` | Passes all 21 columns through without scaling |
+| `build_feature_pipeline(name)` | Preprocessing-only pipeline |
+| `build_model_pipeline(name, estimator)` | Preprocessing plus estimator |
+| `transformed_feature_names(fitted_pipeline)` | Names transformed columns from a fitted pipeline |
 
-Fit only on the training split. Reuse the same fitted end-to-end pipeline for validation, test and later serving. Optional engineered features are not added automatically.
+## Verification and known limitations
 
-## Schemas
+The CI workflow runs Ruff, the full offline test suite, official UCI acquisition, EDA generation, the real-data preparation and multi-seed diagnostics, notebook execution, then uploads the evidence artifact. Current results are recorded in the development log and PR after the corrected workflow completes.
 
-`common.data_schemas` provides Pandera DataFrameSchema definitions and validation functions for raw data, model inputs, the target and sensitive attributes. All schemas use strict columns and do not coerce source values.
+The group allocator is a deterministic greedy heuristic, not a proof of globally optimal stratification. Whole-group constraints can make exact split shares or class counts impossible for some datasets. The pipeline reports deviations and seed sensitivity rather than splitting duplicate groups or dropping conflicting rows.
 
-## Measured source findings
-
-The official workbook was acquired and processed in CI run [46038312163](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46038312163). The measured source snapshot is also recorded in `docs/DATA_HANDOFF.md`.
-
-- 30,000 source rows and 25 columns, including ID and target.
-- Target: 6,636 defaults (22.12%) and 23,364 non-defaults (77.88%).
-- No missing values.
-- 35 duplicate rows after the first occurrence (70 rows in duplicate groups).
-- EDUCATION recoding counts: 0 = 14, 5 = 280, 6 = 51.
-- MARRIAGE recoding count: 0 = 54.
-- Negative bill rows: BILL_AMT1 = 590, BILL_AMT2 = 669, BILL_AMT3 = 655, BILL_AMT4 = 675, BILL_AMT5 = 655, BILL_AMT6 = 688.
-- No observation-date field is available for an out-of-time split.
-
-## Corrected feature-group and split results
-
-These results are refreshed from the full official UCI workflow after the processed-feature grouping correction. The latest run and measured values are recorded in the development log and PR description.
-
-- Feature duplicate groups: pending corrected CI run.
-- Rows in feature duplicate groups: pending corrected CI run.
-- Conflicting-target feature groups: pending corrected CI run.
-- Rows in conflicting-target groups: pending corrected CI run.
-
-The corrected CI artifact contains the row-level `duplicate_group_id` for every split member in `data/processed/split_indices.csv`, plus the requested/actual split and target deviations in `split_summary.csv` and `split_manifest.json`.
-
-## Downstream boundary
-
-Candidate model training, tuning, MLflow tracking, calibration and champion selection use the `DataSplits` and unfitted feature-pipeline factories above. Fit the chosen full pipeline on training data only and reuse that fitted object for validation, test and eventual serving. Independent validation must not import from `development`.
+Model fitting, tuning, calibration, independent validation, serving and deployment remain outside this data workstream. Independent validation must retain its separate implementation and must not import the development package.

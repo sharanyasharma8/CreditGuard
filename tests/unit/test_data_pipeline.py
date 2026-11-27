@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -15,7 +16,11 @@ from common.data_schemas import (
     validate_model_input,
     validate_raw_dataset,
 )
-from development.data import create_data_splits, prepare_dataset
+from development.data import (
+    create_data_splits,
+    diagnose_split_seeds,
+    prepare_dataset,
+)
 
 
 def make_raw_frame(rows: int = 200) -> pd.DataFrame:
@@ -163,10 +168,12 @@ def test_stratified_split_proportions_and_target_rates(tmp_path: Path) -> None:
     assert len(splits.X_validation) == 40
     assert len(splits.X_test) == 40
     global_rate = float(prepared.y.mean())
+    test_target = prepared.y.loc[list(splits.indices["test"])]
     assert all(
         abs(float(part.mean()) - global_rate) < 0.02
-        for part in (splits.y_train, splits.y_validation, splits.y_test)
+        for part in (splits.y_train, splits.y_validation, test_target)
     )
+    assert not hasattr(splits, "y_test")
     assert list(splits.summary["split"]) == ["train", "validation", "test"]
 
 
@@ -211,8 +218,12 @@ def test_split_indices_manifest_and_sha256_are_saved(tmp_path: Path) -> None:
     assert splits.split_indices_path is not None
     assert splits.split_indices_path.is_file()
     manifest = json.loads(splits.split_manifest_path.read_text(encoding="utf-8"))
+    assert manifest["manifest_version"] == 3
     assert manifest["all_rows_assigned_once"] is True
     assert manifest["split_overlap"] is False
+    assert manifest["feature_group_overlap"] is False
+    assert manifest["row_key_definition"].startswith("uci-")
+    assert manifest["test_label_evidence_persisted"] is False
     assert len(manifest["source_dataframe_sha256"]) == 64
     assert manifest["source_to_prepared_column_mapping"]["PAY_0"] == "PAY_1"
     assert manifest["category_recoding_counts"]["MARRIAGE"]["0"] == 50
@@ -223,7 +234,20 @@ def test_split_indices_manifest_and_sha256_are_saved(tmp_path: Path) -> None:
         assert len(splits.hashes[name]) == 64
     saved_indices = pd.read_csv(splits.split_indices_path)
     assert len(saved_indices) == len(prepared.X)
+    assert {"source_row_index", "row_key", "split", "duplicate_group_id"}.issubset(
+        saved_indices.columns
+    )
+    assert saved_indices["row_key"].is_unique
     assert set(saved_indices["split"]) == {"train", "validation", "test"}
+    assert splits.validation_labels_path is not None
+    assert splits.validation_labels_path.is_file()
+    labels_hash = hashlib.sha256(splits.validation_labels_path.read_bytes()).hexdigest()
+    assert manifest["validation_label_evidence"]["sha256"] == labels_hash
+    assert splits.duplicate_group_audit_path is not None
+    assert splits.duplicate_group_audit_path.is_file()
+    assert splits.seed_diagnostics_path is not None
+    assert splits.seed_diagnostics_path.is_file()
+    assert not (tmp_path / "test_labels.csv").exists()
 
 
 def test_exact_duplicate_rows_are_retained_and_kept_in_one_split(
@@ -381,6 +405,84 @@ def test_no_feature_group_crosses_splits_and_group_ids_are_persisted(
     pd.testing.assert_series_equal(
         actual.sort_index(), expected.sort_index(), check_names=True
     )
+
+
+
+def test_validation_labels_are_canonical_and_row_order_independent(
+    tmp_path: Path,
+) -> None:
+    prepared = prepare_dataset(make_raw_frame())
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+    labels = pd.read_csv(splits.validation_labels_path)
+    expected = pd.DataFrame(
+        {
+            "row_key": splits.row_keys_validation.to_numpy(),
+            "target": splits.y_validation.to_numpy(),
+        }
+    ).sort_values("row_key", kind="stable").reset_index(drop=True)
+    pd.testing.assert_frame_equal(labels, expected)
+    assert labels["row_key"].is_unique
+    assert len(labels) == len(splits.X_validation)
+
+    candidate = labels.iloc[::-1][["row_key"]].copy()
+    aligned = candidate.merge(
+        labels, on="row_key", how="left", validate="one_to_one"
+    )
+    expected_by_key = labels.set_index("row_key")["target"]
+    assert aligned["target"].tolist() == [
+        expected_by_key.loc[key] for key in candidate["row_key"]
+    ]
+
+
+def test_test_labels_are_not_exposed_in_split_outputs(tmp_path: Path) -> None:
+    prepared = prepare_dataset(make_raw_frame())
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+
+    assert not hasattr(splits, "y_test")
+    indices = pd.read_csv(splits.split_indices_path)
+    assert "target" not in indices.columns
+    assert set(indices.loc[indices["split"] == "test", "row_key"]) == set(
+        splits.row_keys_test
+    )
+    group_audit = pd.read_csv(splits.duplicate_group_audit_path)
+    test_groups = group_audit.loc[group_audit["split"] == "test"]
+    assert test_groups["has_conflicting_labels"].isna().all()
+    assert not (tmp_path / "test_labels.csv").exists()
+
+
+def test_split_seed_diagnostics_include_seed_42_and_keep_groups_intact(
+    tmp_path: Path,
+) -> None:
+    prepared = prepare_dataset(make_raw_frame())
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+    diagnostics = pd.read_csv(splits.seed_diagnostics_path)
+    assert set(diagnostics["seed"]) == {0, 1, 7, 21, 42, 84, 123}
+
+    seed_42 = diagnostics.loc[diagnostics["seed"] == 42].sort_values(
+        "split"
+    ).reset_index(drop=True)
+    actual = splits.summary.sort_values("split").reset_index(drop=True)
+    pd.testing.assert_series_equal(
+        seed_42["row_count"], actual["row_count"], check_names=False
+    )
+    pd.testing.assert_series_equal(
+        seed_42["feature_duplicate_groups"],
+        actual["feature_duplicate_groups"],
+        check_names=False,
+    )
+
+    for seed in diagnostics["seed"].unique():
+        allocation = diagnostics.loc[diagnostics["seed"] == seed]
+        assert allocation["row_count"].sum() == len(prepared.X)
+        assert allocation["feature_duplicate_groups"].sum() == prepared.duplicate_summary[
+            "feature_duplicate_groups"
+        ]
 
 
 def test_split_configuration_must_sum_to_one(tmp_path: Path) -> None:
