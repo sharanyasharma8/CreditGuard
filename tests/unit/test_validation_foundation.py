@@ -167,22 +167,22 @@ def test_artifact_checksum_mismatch_is_rejected(tmp_path: Path) -> None:
 
 def test_findings_validation_and_csv_generation(tmp_path: Path) -> None:
     records = [{
-        "Area": "Performance",
-        "Finding": "Synthetic AUC fixture is intentionally deterministic.",
-        "Evidence": "tests/unit/test_validation_foundation.py",
-        "Severity": "Low",
-        "Recommendation": "Retain the metric regression test.",
-        "Owner": "validation",
-        "Status": "Open",
+        "area": "Performance",
+        "finding": "Synthetic AUC fixture is intentionally deterministic.",
+        "evidence": "tests/unit/test_validation_foundation.py",
+        "severity": "Low",
+        "recommendation": "Retain the metric regression test.",
+        "owner": "validation",
+        "status": "Open",
     }]
     destination = tmp_path / "findings_register.csv"
     frame = build_findings_register(records, destination)
     assert destination.is_file()
-    assert frame.loc[0, "Finding ID"] == "F-001"
-    assert frame.loc[0, "Severity"] == "Low"
+    assert frame.loc[0, "finding_id"] == "F-001"
+    assert frame.loc[0, "severity"] == "Low"
     with pytest.raises(ValueError, match="missing required fields"):
         build_findings_register([{"Area": "Performance"}], destination)
-    records[0]["Severity"] = "Critical"
+    records[0]["severity"] = "Critical"
     with pytest.raises(ValueError, match="Invalid finding severity"):
         build_findings_register(records, destination)
 
