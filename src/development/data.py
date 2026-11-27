@@ -220,6 +220,7 @@ def _duplicate_groups(
     conflict_rows = int(conflict_sizes.sum())
     summary = {
         "feature_duplicate_groups": int(len(duplicate_sizes)),
+        "feature_duplicate_rows": int(duplicate_sizes.sum()),
         "feature_duplicate_rows_after_first": duplicate_rows,
         "conflicting_target_groups": int(len(conflict_sizes)),
         "conflicting_target_rows": conflict_rows,
@@ -274,26 +275,29 @@ def prepare_dataset(frame: pd.DataFrame) -> PreparedDataset:
     )
 
 
-def _largest_remainder_counts(total: int, fractions: dict[str, float]) -> dict[str, int]:
-    raw = {name: total * share for name, share in fractions.items()}
-    counts = {name: int(np.floor(value)) for name, value in raw.items()}
-    remaining = total - sum(counts.values())
-    order = sorted(
-        fractions,
-        key=lambda name: (raw[name] - counts[name], -SPLIT_NAMES.index(name)),
-        reverse=True,
-    )
-    for name in order[:remaining]:
-        counts[name] += 1
-    return counts
 
 
 def _group_members(group_values: np.ndarray) -> dict[str, list[int]]:
-    """Return every source-row position grouped by its processed feature hash."""
+    """Return source-row positions grouped by processed feature hash."""
     groups: dict[str, list[int]] = defaultdict(list)
     for position, group_id in enumerate(group_values):
         groups[str(group_id)].append(position)
     return dict(groups)
+
+
+def _group_target_counts(
+    group_map: dict[str, list[int]],
+    y_values: np.ndarray,
+) -> dict[str, dict[Any, int]]:
+    """Count target labels within each complete feature group."""
+    result = {}
+    for group_id, members in group_map.items():
+        labels, amounts = np.unique(y_values[members], return_counts=True)
+        result[group_id] = {
+            label: int(amount)
+            for label, amount in zip(labels, amounts, strict=True)
+        }
+    return result
 
 
 def _allocation_score(
@@ -301,7 +305,7 @@ def _allocation_score(
     targets: dict[str, dict[Any, float]],
     labels: list[Any],
 ) -> float:
-    """Measure class-count deviation from the requested split proportions."""
+    """Measure target-count deviation across the requested partitions."""
     return sum(
         (
             (counts[name][label] - targets[name][label])
@@ -313,42 +317,115 @@ def _allocation_score(
     )
 
 
-def _allocate_singleton_class(
-    positions: list[int],
-    target_counts: dict[str, float],
-    current_counts: dict[str, int],
+def _choose_group_split(
+    label_counts: dict[Any, int],
+    targets: dict[str, dict[Any, float]],
+    counts: dict[str, dict[Any, int]],
+    labels: list[Any],
     rng: np.random.Generator,
-) -> dict[str, list[int]]:
-    """Assign one-row feature groups to the remaining per-split class targets."""
-    shuffled = rng.permutation(positions).tolist()
-    remaining = {
-        name: max(target_counts[name] - current_counts[name], 0.0)
-        for name in SPLIT_NAMES
-    }
-    if sum(remaining.values()) == 0:
-        remaining = {name: 1.0 for name in SPLIT_NAMES}
-    total_weight = sum(remaining.values())
-    raw = {
-        name: len(shuffled) * remaining[name] / total_weight
-        for name in SPLIT_NAMES
-    }
-    counts = {name: int(np.floor(raw[name])) for name in SPLIT_NAMES}
-    remainder = len(shuffled) - sum(counts.values())
-    tie_order = {name: float(rng.random()) for name in SPLIT_NAMES}
-    order = sorted(
-        SPLIT_NAMES,
-        key=lambda name: (raw[name] - counts[name], tie_order[name]),
-        reverse=True,
-    )
-    for name in order[:remainder]:
-        counts[name] += 1
-    allocated: dict[str, list[int]] = {}
-    cursor = 0
+) -> str:
+    """Choose the split that best preserves per-class target proportions."""
+    candidates = []
     for name in SPLIT_NAMES:
-        stop = cursor + counts[name]
-        allocated[name] = [int(value) for value in shuffled[cursor:stop]]
-        cursor = stop
-    return allocated
+        proposed = {split: counts[split].copy() for split in SPLIT_NAMES}
+        for label, amount in label_counts.items():
+            proposed[name][label] += amount
+        candidates.append(
+            (_allocation_score(proposed, targets, labels), float(rng.random()), name)
+        )
+    return min(candidates)[2]
+
+
+def _allocate_conflicting_groups(
+    group_map: dict[str, list[int]],
+    group_counts: dict[str, dict[Any, int]],
+    targets: dict[str, dict[Any, float]],
+    counts: dict[str, dict[Any, int]],
+    allocated: dict[str, list[int]],
+    labels: list[Any],
+    rng: np.random.Generator,
+) -> None:
+    """Place mixed-label groups intact before assigning single-label groups."""
+    group_ids = [
+        group_id for group_id, values in group_counts.items() if len(values) > 1
+    ]
+    ties = {group_id: float(rng.random()) for group_id in group_ids}
+    group_ids.sort(key=lambda value: (-len(group_map[value]), ties[value]))
+    for group_id in group_ids:
+        label_counts = group_counts[group_id]
+        chosen = _choose_group_split(label_counts, targets, counts, labels, rng)
+        allocated[chosen].extend(group_map[group_id])
+        for label, amount in label_counts.items():
+            counts[chosen][label] += amount
+
+
+def _allocate_repeated_groups(
+    label: Any,
+    group_map: dict[str, list[int]],
+    group_counts: dict[str, dict[Any, int]],
+    targets: dict[str, dict[Any, float]],
+    counts: dict[str, dict[Any, int]],
+    allocated: dict[str, list[int]],
+    labels: list[Any],
+    rng: np.random.Generator,
+) -> None:
+    """Assign multi-row groups with one target label without splitting them."""
+    group_ids = [
+        group_id
+        for group_id, values in group_counts.items()
+        if len(group_map[group_id]) > 1 and len(values) == 1 and label in values
+    ]
+    ties = {group_id: float(rng.random()) for group_id in group_ids}
+    group_ids.sort(key=lambda value: (-len(group_map[value]), ties[value]))
+    for group_id in group_ids:
+        members = group_map[group_id]
+        chosen = _choose_group_split(
+            {label: len(members)}, targets, counts, labels, rng
+        )
+        allocated[chosen].extend(members)
+        counts[chosen][label] += len(members)
+
+
+def _allocate_singleton_groups(
+    label: Any,
+    group_map: dict[str, list[int]],
+    group_counts: dict[str, dict[Any, int]],
+    targets: dict[str, dict[Any, float]],
+    counts: dict[str, dict[Any, int]],
+    allocated: dict[str, list[int]],
+    rng: np.random.Generator,
+) -> None:
+    """Fill remaining class targets with one-row feature groups."""
+    positions = [
+        members[0]
+        for group_id, members in group_map.items()
+        if len(members) == 1 and group_counts[group_id].get(label) == 1
+    ]
+    if not positions:
+        return
+    class_targets = {name: targets[name][label] for name in SPLIT_NAMES}
+    class_counts = {name: counts[name][label] for name in SPLIT_NAMES}
+    assignments = _allocate_singleton_class(
+        positions, class_targets, class_counts, rng
+    )
+    for name in SPLIT_NAMES:
+        allocated[name].extend(assignments[name])
+        counts[name][label] += len(assignments[name])
+
+
+def _validate_group_allocation(
+    allocated: dict[str, list[int]],
+    counts: dict[str, dict[Any, int]],
+    labels: list[Any],
+) -> None:
+    """Require non-empty splits with every target class represented."""
+    for name in SPLIT_NAMES:
+        if not allocated[name]:
+            raise ValueError(f"Group allocation produced an empty {name} split.")
+        if any(counts[name][label] == 0 for label in labels):
+            raise ValueError(
+                f"Group allocation could not place every target class in {name}."
+            )
 
 
 def _allocate_group_positions(
@@ -360,20 +437,13 @@ def _allocate_group_positions(
     """Allocate complete processed-feature groups with stratified class targets."""
     rng = np.random.default_rng(seed)
     group_map = _group_members(group_values)
+    group_counts = _group_target_counts(group_map, y_values)
     labels = list(np.unique(y_values))
     if len(group_map) < len(SPLIT_NAMES):
         raise ValueError("At least three independent feature groups are required.")
-
-    group_counts: dict[str, dict[Any, int]] = {}
-    for group_id, members in group_map.items():
-        values, counts = np.unique(y_values[members], return_counts=True)
-        group_counts[group_id] = {
-            value: int(count) for value, count in zip(values, counts, strict=True)
-        }
-
     for label in labels:
-        independent_groups = sum(label in counts for counts in group_counts.values())
-        if independent_groups < len(SPLIT_NAMES):
+        independent = sum(label in values for values in group_counts.values())
+        if independent < len(SPLIT_NAMES):
             raise ValueError(
                 f"Target class {label!r} occurs in fewer than three feature groups."
             )
@@ -382,110 +452,23 @@ def _allocate_group_positions(
         label: int(np.count_nonzero(y_values == label)) for label in labels
     }
     targets = {
-        name: {
-            label: class_totals[label] * fractions[name]
-            for label in labels
-        }
+        name: {label: class_totals[label] * fractions[name] for label in labels}
         for name in SPLIT_NAMES
     }
-    counts = {
-        name: {label: 0 for label in labels}
-        for name in SPLIT_NAMES
-    }
+    counts = {name: {label: 0 for label in labels} for name in SPLIT_NAMES}
     allocated = {name: [] for name in SPLIT_NAMES}
 
-    conflict_groups = [
-        group_id for group_id, label_counts in group_counts.items()
-        if len(label_counts) > 1
-    ]
-    tie_values = {
-        group_id: float(rng.random()) for group_id in group_map
-    }
-    conflict_groups.sort(
-        key=lambda group_id: (-len(group_map[group_id]), tie_values[group_id])
+    _allocate_conflicting_groups(
+        group_map, group_counts, targets, counts, allocated, labels, rng
     )
-
-    for group_id in conflict_groups:
-        members = group_map[group_id]
-        label_counts = group_counts[group_id]
-        candidates = []
-        for name in SPLIT_NAMES:
-            proposed = {
-                split: counts[split].copy()
-                for split in SPLIT_NAMES
-            }
-            for label, amount in label_counts.items():
-                proposed[name][label] += amount
-            candidates.append(
-                (
-                    _allocation_score(proposed, targets, labels),
-                    tie_values[group_id] + SPLIT_NAMES.index(name) * 1e-12,
-                    name,
-                )
-            )
-        chosen = min(candidates)[2]
-        allocated[chosen].extend(members)
-        for label, amount in label_counts.items():
-            counts[chosen][label] += amount
-
     for label in labels:
-        repeated_groups = [
-            group_id
-            for group_id, label_counts in group_counts.items()
-            if len(group_map[group_id]) > 1
-            and len(label_counts) == 1
-            and label in label_counts
-        ]
-        repeated_groups.sort(
-            key=lambda group_id: (-len(group_map[group_id]), tie_values[group_id])
+        _allocate_repeated_groups(
+            label, group_map, group_counts, targets, counts, allocated, labels, rng
         )
-        for group_id in repeated_groups:
-            members = group_map[group_id]
-            amount = len(members)
-            candidates = []
-            for name in SPLIT_NAMES:
-                proposed = {
-                    split: counts[split].copy()
-                    for split in SPLIT_NAMES
-                }
-                proposed[name][label] += amount
-                candidates.append(
-                    (
-                        _allocation_score(proposed, targets, labels),
-                        tie_values[group_id] + SPLIT_NAMES.index(name) * 1e-12,
-                        name,
-                    )
-                )
-            chosen = min(candidates)[2]
-            allocated[chosen].extend(members)
-            counts[chosen][label] += amount
-
-        singleton_positions = [
-            members[0]
-            for group_id, members in group_map.items()
-            if len(members) == 1 and group_counts[group_id].get(label) == 1
-        ]
-        if singleton_positions:
-            class_targets = {
-                name: targets[name][label] for name in SPLIT_NAMES
-            }
-            class_current = {
-                name: counts[name][label] for name in SPLIT_NAMES
-            }
-            singleton_allocations = _allocate_singleton_class(
-                singleton_positions, class_targets, class_current, rng
-            )
-            for name in SPLIT_NAMES:
-                allocated[name].extend(singleton_allocations[name])
-                counts[name][label] += len(singleton_allocations[name])
-
-    for name in SPLIT_NAMES:
-        if not allocated[name]:
-            raise ValueError(f"Group allocation produced an empty {name} split.")
-        if any(counts[name][label] == 0 for label in labels):
-            raise ValueError(
-                f"Group allocation could not place every target class in {name}."
-            )
+        _allocate_singleton_groups(
+            label, group_map, group_counts, targets, counts, allocated, rng
+        )
+    _validate_group_allocation(allocated, counts, labels)
     return {name: sorted(values) for name, values in allocated.items()}
 
 def _membership_hash(indices: tuple[Any, ...]) -> str:
