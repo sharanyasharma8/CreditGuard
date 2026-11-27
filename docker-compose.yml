@@ -7,11 +7,11 @@ services:
     env_file:
       - .env
     environment:
-      PORT: \${PORT:-8080}
+      PORT: ${PORT:-8080}
       PROJECT_ROOT: /app
       PREDICTION_LOG_PATH: /app/data/prediction_log/predictions.sqlite3
     ports:
-      - "\${PORT:-8080}:\${PORT:-8080}"
+      - "${PORT:-8080}:${PORT:-8080}"
     volumes:
       - ./models:/app/models:ro
       - prediction-logs:/app/data/prediction_log
