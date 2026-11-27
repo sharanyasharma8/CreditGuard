@@ -39,6 +39,24 @@ def test_health_and_readiness_are_public(api_client) -> None:
     assert health.headers["X-Request-ID"]
 
 
+def test_model_is_loaded_once_during_application_startup(test_bundle) -> None:
+    calls = {"count": 0}
+
+    def loader():
+        calls["count"] += 1
+        return test_bundle
+
+    app = create_app(
+        settings=AppSettings(api_key="unit-test-key"),
+        model_loader=loader,
+        prediction_logger=RecordingLogger(),
+    )
+    with TestClient(app) as client:
+        assert client.get("/ready").status_code == 200
+        assert client.get("/ready").status_code == 200
+    assert calls["count"] == 1
+
+
 def test_valid_prediction_is_typed_and_request_id_is_logged(api_client) -> None:
     client, logger, _ = api_client
     response = client.post("/v1/predict", json=valid_record(7))
