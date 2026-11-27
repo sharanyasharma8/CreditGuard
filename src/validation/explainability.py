@@ -14,6 +14,7 @@ import statsmodels.api as sm
 from sklearn.metrics import roc_auc_score
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
+
 def independent_logistic_regression(
     X: pd.DataFrame, y: Sequence[int]
 ) -> tuple[Any, pd.DataFrame, pd.DataFrame]:
