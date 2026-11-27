@@ -92,6 +92,8 @@ The fail-closed gate in `validation.gates.authorize_final_test_evaluation` expec
 
 This is a proposed validation-owned gate interface, not a claim that the model-development or calibration branches already emit it. The supervisor must record explicit authorization in the freeze manifest and pass the explicit authorization flag to the gate. The gate checks the registered criteria, requires non-null acceptance thresholds and verifies all artifact hashes. Its default mode creates an exclusive `<freeze-manifest>.consumed` marker before returning authorization; a second consuming call is blocked. Read-only preflight is available with `consume_authorization=False` and does not create the marker.
 
+The boolean flag is an operator attestation, not cryptographic identity verification. The local marker is not a tamper-proof ledger and can be removed by an operator with write access. Before final evaluation, the supervisor must control the evaluator and preserve authorization/consumption evidence in a durable append-only or otherwise access-controlled record. This operational control is not yet integrated.
+
 ## Current command
 
 Run the current preflight from the repository root:
