@@ -298,6 +298,11 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
     X, y, groups = _make_grouped_data()
     X_train, y_train, groups_train = X.iloc[:200], y.iloc[:200], groups.iloc[:200]
     X_validation, y_validation = X.iloc[200:], y.iloc[200:]
+    row_keys_validation = pd.Series(
+        [f"uci-{int(value):05d}" for value in X_validation.index],
+        index=X_validation.index,
+        name="row_key",
+    )
     preprocessors = {name: preprocessor for name in MODEL_ORDER}
     captured = {}
 
@@ -314,6 +319,7 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
         groups_train=groups_train,
         X_validation=X_validation,
         y_validation=y_validation,
+        row_keys_validation=row_keys_validation,
         preprocessors=preprocessors,
         params=params,
         artifact_dir=tmp_path / "models",
@@ -346,7 +352,8 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
     assert set(predictions["model_name"]) == set(MODEL_ORDER)
     assert predictions.groupby("model_name").size().eq(len(X_validation)).all()
     for name, frame in predictions.groupby("model_name", sort=False):
-        assert frame["row_key"].tolist() == X_validation.index.tolist()
+        assert frame["row_key"].tolist() == row_keys_validation.tolist()
+        assert frame["row_key"].tolist() != X_validation.index.tolist()
         assert frame["target_label"].tolist() == y_validation.tolist()
         assert frame["validation_position"].tolist() == list(range(len(X_validation)))
         assert frame["raw_probability"].between(0.0, 1.0).all()
@@ -422,6 +429,11 @@ def test_split_adapter_passes_training_groups_without_reading_test_data(
             self.y_train = y_train
             self.X_validation = X_validation
             self.y_validation = y_validation
+            self.row_keys_validation = pd.Series(
+                ["uci-00021", "uci-00022"],
+                index=X_validation.index,
+                name="row_key",
+            )
 
         @property
         def X_test(self):
@@ -457,6 +469,8 @@ def test_split_adapter_passes_training_groups_without_reading_test_data(
     assert result == "training-called"
     assert captured["groups_train"].equals(groups_train)
     assert captured["groups_train"].index.equals(X_train.index)
+    assert captured["row_keys_validation"].tolist() == ["uci-00021", "uci-00022"]
+    assert captured["row_keys_validation"].index.equals(X_validation.index)
     assert captured["dataset_sha256"] == "dataset-hash"
     assert captured["training_split_sha256"] == "training-hash"
     assert captured["validation_split_sha256"] == "validation-hash"
