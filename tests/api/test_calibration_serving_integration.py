@@ -10,12 +10,42 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from conftest import RecordingLogger, valid_record
 from fastapi.testclient import TestClient
 
 from serving.app import AppSettings, create_app
 from serving.model_loader import ArtifactIntegrityError, load_model_bundle, sha256_file
 from serving.schemas import FEATURE_COLUMNS
+
+
+class RecordingLogger:
+    """Keep the API fixture's logger in-memory and avoid storing input features."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def log_prediction(self, **record: Any) -> None:
+        self.rows.append(dict(record))
+
+    def close(self) -> None:
+        pass
+
+
+def _synthetic_record(seed: int) -> dict[str, int | float]:
+    """Build one schema-valid fixture row without external customer-like data."""
+    rng = np.random.default_rng(seed)
+    record: dict[str, int | float] = {
+        "LIMIT_BAL": float(80_000 + (seed % 250) * 1_000),
+        "EDUCATION": int(seed % 4) + 1,
+        "AGE": int(21 + seed % 55),
+    }
+    for name in ("PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"):
+        record[name] = int(rng.integers(-2, 10))
+    for name in (
+        "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+        "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+    ):
+        record[name] = float(rng.normal(20_000, 35_000))
+    return record
 
 
 MODEL_NAME = "logistic_regression"
@@ -148,7 +178,7 @@ def test_portable_calibration_loads_and_single_batch_api_match_offline(
 ):
     paths = _write_portable_bundle(tmp_path, test_pipeline)
     logger = RecordingLogger()
-    records = [valid_record(seed) for seed in (701, 702, 703, 704)]
+    records = [_synthetic_record(seed) for seed in (701, 702, 703, 704)]
     frame = pd.DataFrame(records, columns=list(FEATURE_COLUMNS))
 
     positive_class = int(np.flatnonzero(test_pipeline.classes_ == 1)[0])
