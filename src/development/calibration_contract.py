@@ -503,7 +503,6 @@ def validate_prediction_artifact(
     duplicate_group_ids: Sequence[Any],
     expected_hashes: Mapping[str, str],
     model_metadata: Mapping[str, Mapping[str, Any]],
-    source_row_key_map: Mapping[Any, Any] | None = None,
 ) -> pd.DataFrame:
     """Validate training predictions against canonical validation labels by row key."""
     missing = set(PREDICTION_COLUMNS) - set(predictions.columns)
@@ -548,36 +547,19 @@ def validate_prediction_artifact(
         for index, row in enumerate(labels.itertuples(index=False))
     }
     expected_tokens = set(label_records)
-    source_mapping = (
-        {key_token(source): str(row_key) for source, row_key in source_row_key_map.items()}
-        if source_row_key_map is not None
-        else {}
-    )
-    if source_mapping and len(source_mapping) != len(source_row_key_map):
-        raise CalibrationInputError("Source-row to canonical-row-key mapping is ambiguous.")
 
     validated = []
     for model_name in sorted(candidate_names):
         part = data.loc[data["model_name"].astype(str) == model_name].copy()
-        original_tokens = key_tokens(part["row_key"].tolist())
-        if len(original_tokens) != len(set(original_tokens)):
-            raise CalibrationInputError(f"{model_name} has duplicate validation row keys.")
-
-        if set(original_tokens) == expected_tokens and len(original_tokens) == len(labels):
-            canonical_keys = [str(value) for value in part["row_key"].tolist()]
-        elif source_mapping and set(original_tokens) == set(source_mapping) and (
-            len(original_tokens) == len(labels)
-        ):
-            # Training currently writes X_validation.index in its row_key column.
-            # Resolve those source indices through the persisted split-index mapping.
-            canonical_keys = [source_mapping[token] for token in original_tokens]
-        else:
-            raise CalibrationInputError(
-                f"{model_name} has missing, unexpected or mixed validation row keys."
-            )
-
-        part["row_key"] = canonical_keys
+        canonical_keys = part["row_key"].astype(str).tolist()
         canonical_tokens = key_tokens(canonical_keys)
+        if len(canonical_tokens) != len(set(canonical_tokens)):
+            raise CalibrationInputError(f"{model_name} has duplicate validation row keys.")
+        if set(canonical_tokens) != expected_tokens or len(canonical_tokens) != len(labels):
+            raise CalibrationInputError(
+                f"{model_name} has missing or unexpected canonical validation row keys."
+            )
+        part["row_key"] = canonical_keys
         if len(canonical_tokens) != len(set(canonical_tokens)):
             raise CalibrationInputError(f"{model_name} maps to duplicate canonical row keys.")
 
