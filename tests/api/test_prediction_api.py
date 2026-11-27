@@ -4,18 +4,21 @@ import numpy as np
 import pandas as pd
 import pytest
 
-fastapi = pytest.importorskip("fastapi")
-slowapi = pytest.importorskip("slowapi")
-pydantic = pytest.importorskip("pydantic")
+try:
+    import fastapi
+    import slowapi
+    import pydantic
+    from fastapi.testclient import TestClient
+    from sklearn.linear_model import LogisticRegression
+
+    from serving.app import AppSettings, create_app
+    from serving.model_loader import CalibrationMapping, ModelBundle
+    from serving.schemas import FEATURE_COLUMNS
+except ImportError:
+    pytest.skip("API tests require FastAPI, Pydantic v2, slowapi and scikit-learn.", allow_module_level=True)
+
 if int(pydantic.VERSION.split(".")[0]) < 2:
     pytest.skip("CreditGuard API requires Pydantic v2.", allow_module_level=True)
-
-from fastapi.testclient import TestClient
-from sklearn.linear_model import LogisticRegression
-
-from serving.app import AppSettings, create_app
-from serving.model_loader import CalibrationMapping, ModelBundle
-from serving.schemas import FEATURE_COLUMNS
 
 
 class RecordingLogger:
