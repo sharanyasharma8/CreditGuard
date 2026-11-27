@@ -376,11 +376,16 @@ def test_run_workflow_writes_tables_plots_and_calibrators(tmp_path):
     assert written["calibration_reliability_bins"].is_file()
     assert written["calibration_oof_predictions"].is_file()
     assert written["selected_calibration_methods"].is_file()
-    assert written["threshold_cost_comparison"].is_file() or (
-        pd.read_csv(written["selected_calibration_methods"])["status"]
-        .str.startswith("review_required")
-        .all()
+    assert written["threshold_cost_comparison"].is_file()
+    assert written["threshold_decision_comparison"].is_file()
+    costs = pd.read_csv(written["threshold_cost_comparison"])
+    assert set(costs["calibration_method"]) == {"raw", "platt", "isotonic"}
+    assert set(np.round(costs["threshold"], 2)) == set(
+        np.round(np.arange(0.1, 0.91, 0.1), 2)
     )
+    decisions = pd.read_csv(written["threshold_decision_comparison"])
+    assert set(decisions["decision"]) == {"default_0.50", "cost_minimizing"}
+    assert decisions.groupby(["model_name", "calibration_method"]).size().eq(2).all()
     assert written["development_candidate_selection"].is_file()
     metrics = pd.read_csv(written["calibration_comparison"])
     assert set(metrics["method"]) == {"raw", "platt", "isotonic"}

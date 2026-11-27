@@ -985,49 +985,52 @@ def run_calibration_workflow(
                 **diagnostics,
             }
         )
+
+        selected_thresholds = {}
+        probability_columns = {
+            "raw": "raw_probability",
+            "platt": "platt_probability",
+            "isotonic": "isotonic_probability",
+        }
+        for method, column in probability_columns.items():
+            costs = threshold_cost_table(
+                oof["y_true"].to_numpy(),
+                oof[column].to_numpy(),
+                false_negative_cost=false_negative_cost,
+                false_positive_cost=false_positive_cost,
+            )
+            threshold = select_cost_minimizing_threshold(costs)
+            selected_thresholds[method] = threshold
+            costs.insert(0, "calibration_method", method)
+            costs.insert(0, "model_name", model_name)
+            costs["is_selected_method"] = method == selected_method
+            costs["is_default_threshold"] = np.isclose(costs["threshold"], 0.5)
+            costs["is_selected_threshold"] = np.isclose(
+                costs["threshold"], threshold
+            )
+            costs["false_negative_cost"] = false_negative_cost
+            costs["false_positive_cost"] = false_positive_cost
+            threshold_tables.append(costs)
+
+            for decision, value in (
+                ("default_0.50", 0.50),
+                ("cost_minimizing", threshold),
+            ):
+                row = costs.loc[np.isclose(costs["threshold"], value)]
+                values = row.iloc[0].to_dict()
+                threshold_summaries.append(
+                    {
+                        "model_name": model_name,
+                        "calibration_method": method,
+                        "is_selected_method": method == selected_method,
+                        "decision": decision,
+                        **values,
+                    }
+                )
+
         if selected_method is None:
             continue
-
-        probability_column = f"{selected_method}_probability"
-        costs = threshold_cost_table(
-            oof["y_true"].to_numpy(),
-            oof[probability_column].to_numpy(),
-            false_negative_cost=false_negative_cost,
-            false_positive_cost=false_positive_cost,
-        )
-        selected_threshold = select_cost_minimizing_threshold(costs)
-        costs.insert(0, "calibration_method", selected_method)
-        costs.insert(0, "model_name", model_name)
-        costs["is_default_threshold"] = np.isclose(costs["threshold"], 0.5)
-        costs["is_selected_threshold"] = np.isclose(
-            costs["threshold"], selected_threshold
-        )
-        costs["false_negative_cost"] = false_negative_cost
-        costs["false_positive_cost"] = false_positive_cost
-        threshold_tables.append(costs)
-
-        for threshold_label, threshold in (
-            ("default_0.50", 0.50),
-            ("selected", selected_threshold),
-        ):
-            row = costs.loc[np.isclose(costs["threshold"], threshold)]
-            if row.empty:
-                row = threshold_cost_table(
-                    oof["y_true"].to_numpy(),
-                    oof[probability_column].to_numpy(),
-                    thresholds=[threshold],
-                    false_negative_cost=false_negative_cost,
-                    false_positive_cost=false_positive_cost,
-                )
-            values = row.iloc[0].to_dict()
-            threshold_summaries.append(
-                {
-                    "model_name": model_name,
-                    "calibration_method": selected_method,
-                    "decision": threshold_label,
-                    **values,
-                }
-            )
+        selected_threshold = selected_thresholds[selected_method]
 
         method_metrics = metrics.loc[metrics["method"] == selected_method].iloc[0]
         raw_metrics = metrics.loc[metrics["method"] == "raw"].iloc[0]
@@ -1108,12 +1111,14 @@ def run_calibration_workflow(
         costs.to_csv(threshold_path, index=False)
         summaries.to_csv(summary_path, index=False)
         threshold_figure, axis = plt.subplots(figsize=(8, 5))
-        for model_name, rows in costs.groupby("model_name"):
+        for (model_name, method), rows in costs.groupby(
+            ["model_name", "calibration_method"]
+        ):
             axis.plot(
                 rows["threshold"],
                 rows["average_expected_cost"],
                 marker="o",
-                label=model_name,
+                label=f"{model_name} — {method}",
             )
         axis.set(
             title="Threshold versus average validation cost",
