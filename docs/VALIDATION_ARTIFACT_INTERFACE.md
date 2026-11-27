@@ -74,7 +74,7 @@ The fail-closed gate in `validation.gates.authorize_final_test_evaluation` expec
 }
 ```
 
-This is a proposed validation-owned gate interface, not a claim that the model-development or calibration branches already emit it. The supervisor must record explicit authorization in the freeze manifest and pass the explicit authorization flag to the gate. The gate checks the registered criteria, requires non-null acceptance thresholds, verifies all artifact hashes, and creates an exclusive `<freeze-manifest>.consumed` marker before returning authorization. A second call is blocked.
+This is a proposed validation-owned gate interface, not a claim that the model-development or calibration branches already emit it. The supervisor must record explicit authorization in the freeze manifest and pass the explicit authorization flag to the gate. The gate checks the registered criteria, requires non-null acceptance thresholds and verifies all artifact hashes. Its default mode creates an exclusive `<freeze-manifest>.consumed` marker before returning authorization; a second consuming call is blocked. Read-only preflight is available with `consume_authorization=False` and does not create the marker.
 
 ## Current command
 
@@ -86,16 +86,18 @@ PYTHONPATH=src python scripts/run_validation.py
 
 This checks split-manifest and available model-artifact integrity only. It does not load source data, model predictions or test observations. If upstream artefacts are absent it reports them as unavailable rather than claiming validation is complete.
 
-The final-test gate command, to be used only after all freeze conditions are met and the supervisor authorizes the evaluation, is:
+The current CLI can perform a **read-only eligibility preflight** after the supervisor has supplied the required authorization evidence:
 
 ```bash
 PYTHONPATH=src python scripts/run_validation.py \
-  --final-test \
+  --check-final-test-gate \
   --supervisor-authorized \
   --freeze-manifest models/freeze_manifest.json
 ```
 
-That command consumes the one-time authorization marker but does not itself load or score test data. An approved final evaluation runner must be connected after the champion, calibrator, threshold, registered criteria and persistent feature/label interface have been reviewed.
+This command calls the gate with `consume_authorization=False`. It neither consumes the one-time marker nor loads or scores test data. It is not the final evaluation command.
+
+The eventual approved final evaluator must call `authorize_final_test_evaluation(..., consume_authorization=True)` immediately before opening any test-set file, then execute the sole permitted final scoring pass. That evaluator/command has not yet been connected because the independent persisted feature/label/sensitive-attribute export and the final champion/calibrator artifact interface still require integration and review.
 
 ## Known blockers
 
