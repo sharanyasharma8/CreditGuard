@@ -450,7 +450,23 @@ def test_test_labels_are_not_exposed_in_split_outputs(tmp_path: Path) -> None:
     )
     group_audit = pd.read_csv(splits.duplicate_group_audit_path)
     test_groups = group_audit.loc[group_audit["split"] == "test"]
+    train_groups = group_audit.loc[group_audit["split"] == "train"]
+    validation_groups = group_audit.loc[group_audit["split"] == "validation"]
     assert test_groups["has_conflicting_labels"].isna().all()
+    assert test_groups[["non_default_count", "default_count"]].isna().all().all()
+    assert (
+        train_groups["non_default_count"] + train_groups["default_count"]
+        == train_groups["group_size"]
+    ).all()
+    assert (
+        validation_groups["non_default_count"] + validation_groups["default_count"]
+        == validation_groups["group_size"]
+    ).all()
+    assert splits.summary["feature_duplicate_groups"].sum() == (
+        splits.duplicate_summary["feature_duplicate_groups"]
+    )
+    assert splits.summary["feature_duplicate_group_share"].sum() == pytest.approx(1.0)
+    assert splits.summary["feature_duplicate_row_share"].sum() == pytest.approx(1.0)
     assert not (tmp_path / "test_labels.csv").exists()
 
 

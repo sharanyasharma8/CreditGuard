@@ -611,15 +611,24 @@ def _build_group_audit(
     for group_id, members in groups.items():
         if len(members) < 2:
             continue
-        labels = prepared.y.iloc[members].nunique()
+        split_name = assigned[group_id]
+        if split_name == "test":
+            label_counts = {"non_default_count": None, "default_count": None}
+            has_conflict = None
+        else:
+            values = prepared.y.iloc[members].value_counts()
+            label_counts = {
+                "non_default_count": int(values.get(0, 0)),
+                "default_count": int(values.get(1, 0)),
+            }
+            has_conflict = len(values) > 1
         rows.append(
             {
                 "duplicate_group_id": group_id,
-                "split": assigned[group_id],
+                "split": split_name,
                 "group_size": len(members),
-                "has_conflicting_labels": (
-                    labels > 1 if assigned[group_id] != "test" else None
-                ),
+                **label_counts,
+                "has_conflicting_labels": has_conflict,
                 "group_allocation_share": 1 / duplicate_groups if duplicate_groups else 0.0,
                 "row_allocation_share": len(members) / duplicate_rows if duplicate_rows else 0.0,
             }
@@ -628,6 +637,8 @@ def _build_group_audit(
         "duplicate_group_id",
         "split",
         "group_size",
+        "non_default_count",
+        "default_count",
         "has_conflicting_labels",
         "group_allocation_share",
         "row_allocation_share",
@@ -724,12 +735,11 @@ def _build_split_summary(
                 "default_rate_deviation_pp": (default_rate - global_rate) * 100,
                 "feature_duplicate_groups": int(len(repeated_sizes)),
                 "feature_duplicate_rows": duplicate_rows,
-                "feature_duplicate_row_share": duplicate_rows / len(selected),
-                "feature_duplicate_group_allocation_share": (
+                "feature_duplicate_group_share": (
                     len(repeated_sizes) / repeated_group_count
                     if repeated_group_count else 0.0
                 ),
-                "feature_duplicate_row_allocation_share": (
+                "feature_duplicate_row_share": (
                     duplicate_rows / repeated_row_count if repeated_row_count else 0.0
                 ),
                 "duplicate_group_size_distribution": json.dumps(
