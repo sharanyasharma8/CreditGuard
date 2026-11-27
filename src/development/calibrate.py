@@ -36,7 +36,6 @@ from development.calibration_contract import (
     validate_prediction_artifact,
     validate_split_evidence,
     validate_validation_label_evidence,
-    key_token,
 )
 
 LOGGER = logging.getLogger(__name__)
