@@ -117,6 +117,67 @@ def _quality_mask(frame: pd.DataFrame, reference: pd.DataFrame) -> pd.Series:
     return invalid
 
 
+def _range_alert(
+    alerts: list[dict[str, Any]],
+    *,
+    metric: str,
+    value: float,
+    amber_range: list[float],
+    red_range: list[float],
+    action: str,
+    timestamp: str,
+) -> str:
+    """Alert when a calibration measure falls outside provisional reference ranges."""
+    if value < red_range[0] or value > red_range[1]:
+        status = "red"
+    elif value < amber_range[0] or value > amber_range[1]:
+        status = "amber"
+    else:
+        status = "green"
+    alerts.append(
+        {
+            "metric": metric,
+            "value": float(value),
+            "threshold": {
+                "amber_outside": [float(amber_range[0]), float(amber_range[1])],
+                "red_outside": [float(red_range[0]), float(red_range[1])],
+            },
+            "status": status,
+            "recommended_action": action,
+            "timestamp": timestamp,
+        }
+    )
+    return status
+
+
+def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
+    """Return max-minus-min TPR across groups when outcomes and decisions are present."""
+    if group_column not in frame or "y_true" not in frame:
+        return None
+    if "decision" in frame:
+        predicted_positive = frame["decision"].astype(str).eq("flag")
+    elif "predicted_probability" in frame:
+        predicted_positive = pd.to_numeric(
+            frame["predicted_probability"], errors="coerce"
+        ) >= 0.5
+    else:
+        return None
+    labels = pd.to_numeric(frame["y_true"], errors="coerce")
+    data = pd.DataFrame(
+        {
+            "group": frame[group_column],
+            "actual": labels,
+            "predicted": predicted_positive,
+        }
+    ).dropna()
+    recalls = []
+    for _, group in data.groupby("group"):
+        positives = group.loc[group["actual"] == 1]
+        if not positives.empty:
+            recalls.append(float(positives["predicted"].mean()))
+    return max(recalls) - min(recalls) if len(recalls) >= 2 else None
+
+
 def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
     if "y_true" not in frame:
         return frame.iloc[0:0]
@@ -271,33 +332,70 @@ def run_monitor(
                 timestamp=timestamp,
                 strict=True,
             )
+            reference_labelled = _labelled_rows(reference, evaluation_time)
             try:
+                from sklearn.linear_model import LogisticRegression
                 from sklearn.metrics import roc_auc_score
 
-                current_auc = float(roc_auc_score(labelled["y_true"], labelled[score_column]))
-            except (ValueError, ImportError):
-                current_auc = float("nan")
-            reference_labelled = _labelled_rows(reference, evaluation_time)
-            if (
-                np.isfinite(current_auc)
-                and {"y_true", score_column}.issubset(reference_labelled.columns)
-                and reference_labelled["y_true"].nunique() == 2
-            ):
-                reference_auc = float(
-                    roc_auc_score(reference_labelled["y_true"], reference_labelled[score_column])
+                clipped_scores = np.clip(
+                    pd.to_numeric(labelled[score_column], errors="coerce").to_numpy(dtype=float),
+                    1e-6,
+                    1.0 - 1e-6,
                 )
-                drop = max(reference_auc - current_auc, 0.0)
-                performance_config = config["performance"]["roc_auc_drop"]
-                _alert(
+                score_logits = np.log(clipped_scores / (1.0 - clipped_scores)).reshape(-1, 1)
+                calibration_model = LogisticRegression(C=1e6, max_iter=1000)
+                calibration_model.fit(score_logits, labels.to_numpy(dtype=int))
+                slope = float(calibration_model.coef_[0, 0])
+                slope_config = config["calibration"]["slope"]
+                _range_alert(
                     alerts,
-                    metric="labelled_roc_auc_drop",
-                    value=drop,
-                    amber=float(performance_config["amber"]),
-                    red=float(performance_config["red"]),
-                    action="Investigate discrimination deterioration; red requires model-risk review.",
+                    metric="labelled_calibration_slope",
+                    value=slope,
+                    amber_range=[float(item) for item in slope_config["amber_outside"]],
+                    red_range=[float(item) for item in slope_config["red_outside"]],
+                    action="Review calibration stability; recalibrate or redevelop when the red range is breached.",
                     timestamp=timestamp,
-                    strict=True,
                 )
+                current_auc = float(roc_auc_score(labelled["y_true"], labelled[score_column]))
+                if (
+                    np.isfinite(current_auc)
+                    and {"y_true", score_column}.issubset(reference_labelled.columns)
+                    and reference_labelled["y_true"].nunique() == 2
+                ):
+                    reference_auc = float(
+                        roc_auc_score(reference_labelled["y_true"], reference_labelled[score_column])
+                    )
+                    drop = max(reference_auc - current_auc, 0.0)
+                    performance_config = config["performance"]["roc_auc_drop"]
+                    _alert(
+                        alerts,
+                        metric="labelled_roc_auc_drop",
+                        value=drop,
+                        amber=float(performance_config["amber"]),
+                        red=float(performance_config["red"]),
+                        action="Investigate discrimination deterioration; red requires model-risk review.",
+                        timestamp=timestamp,
+                        strict=True,
+                    )
+            except (ValueError, ImportError):
+                LOGGER.warning("Scikit-learn labelled metrics unavailable for this monitoring run.")
+
+            subgroup_config = config.get("subgroup", {}).get("tpr_gap_increase", {})
+            for group_column in ("SEX", "MARRIAGE", "age_band", "subgroup"):
+                current_gap = _tpr_gap(labelled, group_column)
+                reference_gap = _tpr_gap(reference_labelled, group_column)
+                if current_gap is not None and reference_gap is not None:
+                    increase = max(current_gap - reference_gap, 0.0)
+                    _alert(
+                        alerts,
+                        metric=f"subgroup_tpr_gap_increase:{group_column}",
+                        value=increase,
+                        amber=float(subgroup_config["amber"]),
+                        red=float(subgroup_config["red"]),
+                        action="Review subgroup performance with the approved fairness evaluation interface.",
+                        timestamp=timestamp,
+                        strict=True,
+                    )
 
     if operational_metrics_path:
         ops = json.loads(Path(operational_metrics_path).read_text(encoding="utf-8"))
