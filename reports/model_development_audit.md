@@ -21,7 +21,7 @@ There are also reproducibility and evidence gaps. In particular, group assignmen
 
 ### MDA-01 — XGBoost serialized artifact depends on a development-only class
 
-<badge severity="High" color="danger">High</badge>
+**Severity: High**
 
 **Status:** Confirmed from serialization and class definition.
 
@@ -47,7 +47,7 @@ Change the serialized inference contract so it contains only portable inference 
 
 ### MDA-02 — Train/validation duplicate-group boundary is not checked by the training input validator
 
-<badge severity="Medium" color="warning">Medium</badge>
+**Severity: Medium**
 
 **Status:** Confirmed limitation in the training function contract; mitigated only when its upstream split interface is trusted.
 
@@ -71,7 +71,7 @@ Before training, independently verify the persisted split manifest and split-ind
 
 ### MDA-03 — Model provenance hashes do not cover all evidence needed for independent reproduction
 
-<badge severity="Medium" color="warning">Medium</badge>
+**Severity: Medium**
 
 **Status:** Confirmed from manifest fields and hash inputs.
 
@@ -97,7 +97,7 @@ Record a canonical hash of the per-row duplicate-group membership, stable fold m
 
 ### MDA-04 — Model-development branch currently relies on unmerged data/feature modules
 
-<badge severity="Low" color="secondary">Low</badge>
+**Severity: Low**
 
 **Status:** Confirmed integration dependency; not classified as an algorithm defect.
 
@@ -121,7 +121,7 @@ Integrate/review PR #7 first, then rebase or reconcile PR #5 with the merged int
 
 ### MDA-05 — MLflow assertions use a fake tracking client rather than an actual tracking-store smoke test
 
-<badge severity="Low" color="secondary">Low</badge>
+**Severity: Low**
 
 **Status:** Confirmed limitation of current automated evidence.
 
@@ -145,7 +145,7 @@ Add a small, deterministic tracking-store integration smoke test using a tempora
 
 ### MDA-06 — Full specification compliance cannot be concluded from repository evidence
 
-<badge severity="Low" color="secondary">Low</badge>
+**Severity: Low**
 
 **Status:** Unable to verify against the full authoritative specification.
 
