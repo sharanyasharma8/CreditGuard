@@ -10,12 +10,8 @@ from typing import Any
 import pytest
 
 try:
-    import fastapi
-    import httpx
     import joblib
     import pydantic
-    import slowapi
-    import sklearn
     from fastapi.testclient import TestClient
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
