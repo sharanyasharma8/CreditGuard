@@ -1,10 +1,10 @@
-# Development dependencies extend serving dependencies.
+# Development dependencies extend the separately pinned serving runtime.
 -r requirements-serve.txt
 scipy
 statsmodels
 shap
 fairlearn
-evidently
+evidently==0.4.40
 pandera
 mlflow
 dvc
@@ -19,4 +19,5 @@ pre-commit
 xlrd>=2.0.1
 matplotlib>=3.8
 nbconvert>=7.16
-ipykernel>=6.29
+pyarrow==18.1.0
+PyYAML==6.0.2
