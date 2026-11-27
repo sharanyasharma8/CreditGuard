@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import concurrent.futures
-import hashlib
 import hmac
 import json
 import logging
 import os
+import secrets
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +22,10 @@ class PredictionLogger:
     def __init__(self, path: Path | str, workers: int = 1) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        configured_salt = os.getenv("CUSTOMER_REF_HASH_SALT")
+        self._hash_key = (
+            configured_salt.encode("utf-8") if configured_salt else secrets.token_bytes(32)
+        )
         self.executor = concurrent.futures.ThreadPoolExecutor(
             max_workers=workers,
             thread_name_prefix="creditguard-log",
@@ -54,15 +58,15 @@ class PredictionLogger:
                 "ON predictions(timestamp_utc)"
             )
 
-    @staticmethod
-    def _hash_customer_reference(value: str | None) -> str | None:
+    def _hash_customer_reference(self, value: str | None) -> str | None:
+        """Create a keyed digest; without a configured salt it is process-scoped."""
         if value is None:
             return None
-        salt = os.getenv("CUSTOMER_REF_HASH_SALT", "")
-        payload = value.encode("utf-8")
-        if salt:
-            return hmac.new(salt.encode("utf-8"), payload, hashlib.sha256).hexdigest()
-        return hashlib.sha256(payload).hexdigest()
+        return hmac.new(
+            self._hash_key,
+            value.encode("utf-8"),
+            digestmod="sha256",
+        ).hexdigest()
 
     def log_prediction(
         self,
