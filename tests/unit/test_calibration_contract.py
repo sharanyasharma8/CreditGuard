@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 from cryptography.hazmat.primitives import serialization
