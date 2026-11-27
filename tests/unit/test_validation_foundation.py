@@ -286,3 +286,50 @@ def test_persisted_split_indices_verify_membership_and_group_isolation(
     leaked.to_csv(indices_path, index=False)
     with pytest.raises(DataValidationError, match="feature group crosses"):
         validate_split_indices_file(manifest_path, indices_path)
+
+
+
+@pytest.mark.parametrize("severity", ["High", "Medium", "Low"])
+def test_findings_register_preserves_explicit_severity_and_status(
+    tmp_path: Path, severity: str
+) -> None:
+    record = {
+        "area": "Synthetic test",
+        "finding": "This record is a fixture for schema behavior only.",
+        "evidence": "tests/unit/test_validation_foundation.py",
+        "severity": severity,
+        "recommendation": "Retain the schema check.",
+        "owner": "validation",
+        "status": "Accepted",
+    }
+    result = build_findings_register([record], tmp_path / "register.csv")
+    assert result.loc[0, "severity"] == severity
+    assert result.loc[0, "status"] == "Accepted"
+
+
+def test_findings_register_rejects_duplicate_explicit_finding_ids(
+    tmp_path: Path,
+) -> None:
+    record = {
+        "finding_id": "MDA-001",
+        "area": "Synthetic test",
+        "finding": "Duplicate IDs are not allowed.",
+        "evidence": "synthetic evidence",
+        "severity": "Low",
+        "recommendation": "Use a unique ID.",
+        "owner": "validation",
+        "status": "Open",
+    }
+    with pytest.raises(ValueError, match="Duplicate finding ID"):
+        build_findings_register(
+            [record, record.copy()], tmp_path / "register.csv"
+        )
+
+
+def test_bootstrap_default_uses_one_thousand_resamples() -> None:
+    import inspect
+
+    default = inspect.signature(bootstrap_confidence_intervals).parameters[
+        "n_resamples"
+    ].default
+    assert default == 1000
