@@ -437,7 +437,11 @@ def test_validation_labels_are_canonical_and_row_order_independent(
 
 
 def test_test_labels_are_not_exposed_in_split_outputs(tmp_path: Path) -> None:
-    prepared = prepare_dataset(make_raw_frame())
+    raw = make_raw_frame()
+    duplicate = raw.iloc[[2]].copy()
+    duplicate.loc[:, "ID"] = 50001
+    raw = pd.concat([raw, duplicate], ignore_index=True)
+    prepared = prepare_dataset(raw)
     splits = create_data_splits(
         prepared, params=split_params(tmp_path), output_dir=tmp_path
     )
@@ -462,6 +466,7 @@ def test_test_labels_are_not_exposed_in_split_outputs(tmp_path: Path) -> None:
         validation_groups["non_default_count"] + validation_groups["default_count"]
         == validation_groups["group_size"]
     ).all()
+    assert splits.duplicate_summary["feature_duplicate_groups"] == 1
     assert splits.summary["feature_duplicate_groups"].sum() == (
         splits.duplicate_summary["feature_duplicate_groups"]
     )
