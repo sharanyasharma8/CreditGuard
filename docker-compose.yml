@@ -1,3 +1,31 @@
-# CreditGuard local compose placeholder.
-# Add API and optional monitoring services after their implementations exist.
-services: {}
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: creditguard-serving:local
+    env_file:
+      - .env
+    environment:
+      PORT: \${PORT:-8080}
+      PROJECT_ROOT: /app
+      PREDICTION_LOG_PATH: /app/data/prediction_log/predictions.sqlite3
+    ports:
+      - "\${PORT:-8080}:\${PORT:-8080}"
+    volumes:
+      - ./models:/app/models:ro
+      - prediction-logs:/app/data/prediction_log
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,os; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT','8080') + '/health', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  prediction-logs:
