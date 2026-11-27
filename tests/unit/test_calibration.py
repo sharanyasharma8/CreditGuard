@@ -19,8 +19,10 @@ from src.development.calibrate import (
     reliability_bins,
     run_calibration_workflow,
     sha256_file,
+    validate_label_distribution,
     validate_split_evidence,
     validate_validation_predictions,
+    _membership_hash,
 )
 
 
@@ -221,67 +223,77 @@ def test_test_split_predictions_are_rejected():
         )
 
 
-def test_split_evidence_checks_membership_hash_and_duplicate_groups():
-    labels, _, groups, row_keys = make_data(groups=20)
-    manifest = {
-        "source_dataframe_sha256": "source-hash",
-        "split_overlap": False,
-        "all_rows_assigned_once": True,
-        "splits": {
-            "train": {"membership_sha256": "train-hash"},
-            "validation": {"membership_sha256": "validation-hash"},
-            "test": {"membership_sha256": "test-hash"},
-        },
-    }
-    indices = pd.DataFrame(
-        {
-            "source_row_index": row_keys,
-            "split": "validation",
-            "duplicate_group_id": groups,
-        }
+def split_evidence_fixture():
+    labels, _, groups, row_keys = make_data(groups=30)
+    split_names = np.array(
+        [
+            "train" if group_id % 3 == 0
+            else "validation" if group_id % 3 == 1
+            else "test"
+            for group_id in groups
+        ]
     )
-    validate_split_evidence(
-        manifest,
-        indices,
-        expected_row_keys=row_keys,
-        expected_group_ids=groups,
-        expected_split_hash="validation-hash",
-        source_hash="source-hash",
-    )
-
-
-def test_split_evidence_rejects_duplicate_groups_crossing_splits():
-    _, _, groups, row_keys = make_data(groups=20)
-    manifest = {
-        "source_dataframe_sha256": "source-hash",
-        "split_overlap": False,
-        "all_rows_assigned_once": True,
-        "splits": {
-            "train": {"membership_sha256": "train-hash"},
-            "validation": {"membership_sha256": "validation-hash"},
-            "test": {"membership_sha256": "test-hash"},
-        },
-    }
-    split_names = [
-        "validation" if position % 2 == 0 else "train"
-        for position in range(len(row_keys))
-    ]
-    indices = pd.DataFrame(
+    rows = pd.DataFrame(
         {
             "source_row_index": row_keys,
             "split": split_names,
             "duplicate_group_id": groups,
         }
     )
+    splits = {}
+    for name in ("train", "validation", "test"):
+        keys = rows.loc[rows["split"] == name, "source_row_index"].tolist()
+        splits[name] = {
+            "source_row_indices": keys,
+            "membership_sha256": _membership_hash(keys),
+            "target_distribution": {},
+        }
+    validation_labels = labels[split_names == "validation"]
+    counts = pd.Series(validation_labels).value_counts()
+    splits["validation"]["target_distribution"] = {
+        str(label): {
+            "count": int(count),
+            "proportion": float(count / len(validation_labels)),
+        }
+        for label, count in counts.items()
+    }
+    manifest = {
+        "source_dataframe_sha256": "a" * 64,
+        "split_overlap": False,
+        "all_rows_assigned_once": True,
+        "splits": splits,
+    }
+    return manifest, rows, row_keys[split_names == "validation"], groups[split_names == "validation"]
+
+
+def test_split_evidence_checks_all_membership_hashes_and_duplicate_groups():
+    manifest, rows, row_keys, group_ids = split_evidence_fixture()
+    actual_keys, actual_groups, split_hash = validate_split_evidence(manifest, rows)
+    assert actual_keys == row_keys.tolist()
+    assert actual_groups.tolist() == group_ids.tolist()
+    assert split_hash == manifest["splits"]["validation"]["membership_sha256"]
+
+
+def test_split_evidence_rejects_duplicate_groups_crossing_splits():
+    manifest, rows, _, _ = split_evidence_fixture()
+    rows.loc[0, "split"] = "validation" if rows.loc[0, "split"] != "validation" else "train"
     with pytest.raises(CalibrationInputError, match="crosses saved"):
-        validate_split_evidence(
-            manifest,
-            indices,
-            expected_row_keys=row_keys,
-            expected_group_ids=groups,
-            expected_split_hash="validation-hash",
-            source_hash="source-hash",
-        )
+        validate_split_evidence(manifest, rows)
+
+
+def test_split_evidence_rejects_membership_hash_mismatch():
+    manifest, rows, _, _ = split_evidence_fixture()
+    manifest["splits"]["validation"]["membership_sha256"] = "wrong-hash"
+    with pytest.raises(CalibrationInputError, match="membership hash is invalid"):
+        validate_split_evidence(manifest, rows)
+
+
+def test_prediction_labels_must_match_manifest_target_distribution():
+    manifest, _, _, _ = split_evidence_fixture()
+    labels = np.array([0, 0, 1, 1])
+    expected = manifest["splits"]["validation"]["target_distribution"]
+    with pytest.raises(CalibrationInputError, match="target distribution"):
+        validate_label_distribution(labels, expected)
 
 
 def test_calibrator_manifest_contains_split_and_prediction_checksums(tmp_path):
@@ -347,6 +359,7 @@ def test_run_workflow_writes_tables_plots_and_calibrators(tmp_path):
         validation_split_hash="validation-hash",
         split_manifest_sha256="split-manifest-hash",
         validation_predictions_sha256="prediction-hash",
+        source_dataframe_sha256="source-hash",
         model_metadata=model_metadata,
         cv_metrics=pd.DataFrame(cv_rows),
         criteria={"status": "draft"},
@@ -367,6 +380,11 @@ def test_run_workflow_writes_tables_plots_and_calibrators(tmp_path):
     assert written["development_candidate_selection"].is_file()
     metrics = pd.read_csv(written["calibration_comparison"])
     assert set(metrics["method"]) == {"raw", "platt", "isotonic"}
-    assert metrics["metric_scope"].eq("group_out_of_fold_validation").all()
+    assert metrics.loc[metrics["method"] == "raw", "metric_scope"].eq(
+        "held_out_validation"
+    ).all()
+    assert metrics.loc[metrics["method"] != "raw", "metric_scope"].eq(
+        "group_out_of_fold_validation"
+    ).all()
     selection = pd.read_csv(written["development_candidate_selection"])
     assert selection["selection_status"].eq("blocked").all()

@@ -6,7 +6,6 @@ import importlib.metadata
 import json
 import logging
 import platform
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -358,7 +357,10 @@ def cross_fit_calibration(
     rows = [
         {
             "method": method,
-            "metric_scope": "group_out_of_fold_validation",
+            "metric_scope": (
+                "held_out_validation" if method == "raw"
+                else "group_out_of_fold_validation"
+            ),
             **calibration_metrics(y, predictions[column], n_bins),
         }
         for method, column in columns.items()
@@ -556,42 +558,32 @@ def validate_validation_predictions(
     return result
 
 
+def _json_index_value(value: Any) -> Any:
+    if pd.isna(value):
+        return None
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, int) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, float):
+        return format(value, ".17g")
+    if isinstance(value, (str, bool)) or value is None:
+        return value
+    return str(value)
+
+
+def _membership_hash(row_keys: Sequence[Any]) -> str:
+    values = [_json_index_value(value) for value in row_keys]
+    values.sort(key=lambda value: json.dumps(value, sort_keys=True))
+    payload = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def validate_split_evidence(
     manifest: Mapping[str, Any],
     index_rows: pd.DataFrame,
-    *,
-    expected_row_keys: Sequence[Any],
-    expected_group_ids: Sequence[Any],
-    expected_split_hash: str,
-    source_hash: str,
-    expected_splits: Mapping[
-        str, tuple[Sequence[Any], Sequence[Any], str]
-    ] | None = None,
-) -> None:
-    """Verify saved validation membership, source hash and duplicate-group lineage."""
-    if manifest.get("source_dataframe_sha256") != source_hash:
-        raise CalibrationInputError("Saved split evidence belongs to a different source dataset.")
-    if manifest.get("split_overlap") is not False or manifest.get("all_rows_assigned_once") is not True:
-        raise CalibrationInputError("Saved split manifest does not confirm complete non-overlapping splits.")
-    saved_splits = manifest.get("splits", {})
-    if set(saved_splits) != {"train", "validation", "test"}:
-        raise CalibrationInputError("Saved split manifest is missing one or more split records.")
-    if saved_splits["validation"].get("membership_sha256") != expected_split_hash:
-        raise CalibrationInputError("Validation membership hash does not match regenerated evidence.")
-    if expected_splits is not None:
-        for split_name, (row_keys, group_ids, split_hash) in expected_splits.items():
-            if split_name not in saved_splits:
-                raise CalibrationInputError(f"Split manifest is missing {split_name}.")
-            if saved_splits[split_name].get("membership_sha256") != split_hash:
-                raise CalibrationInputError(
-                    f"Saved {split_name} membership hash does not match regenerated evidence."
-                )
-            part = index_rows.loc[index_rows["split"] == split_name]
-            if _key_tokens(part["source_row_index"].tolist()) != _key_tokens(row_keys):
-                raise CalibrationInputError(f"Saved {split_name} row keys do not match regenerated evidence.")
-            if _key_tokens(part["duplicate_group_id"].tolist()) != _key_tokens(group_ids):
-                raise CalibrationInputError(f"Saved {split_name} duplicate groups do not match prepared data.")
-
+) -> tuple[list[Any], np.ndarray, str]:
+    """Read validation keys and groups without loading or using test outcomes."""
     required = {"source_row_index", "split", "duplicate_group_id"}
     missing = required - set(index_rows.columns)
     if missing:
@@ -600,17 +592,53 @@ def validate_split_evidence(
         raise CalibrationInputError("Split index file contains missing row or group identifiers.")
     if index_rows["source_row_index"].duplicated().any():
         raise CalibrationInputError("Split index file contains duplicated source row keys.")
+    if set(index_rows["split"].astype(str)) != {"train", "validation", "test"}:
+        raise CalibrationInputError("Split index file must contain train, validation and test rows.")
+    if manifest.get("split_overlap") is not False or manifest.get("all_rows_assigned_once") is not True:
+        raise CalibrationInputError("Split manifest does not confirm complete non-overlapping splits.")
+    source_hash = manifest.get("source_dataframe_sha256")
+    if not isinstance(source_hash, str) or len(source_hash) != 64:
+        raise CalibrationInputError("Split manifest has no valid source-data checksum.")
+    saved_splits = manifest.get("splits", {})
+    if set(saved_splits) != {"train", "validation", "test"}:
+        raise CalibrationInputError("Split manifest is missing one or more split records.")
+
     group_splits = index_rows.groupby("duplicate_group_id")["split"].nunique()
     if (group_splits > 1).any():
         raise CalibrationInputError("A duplicate group crosses saved data-split boundaries.")
 
+    for split_name in ("train", "validation", "test"):
+        part = index_rows.loc[index_rows["split"] == split_name]
+        row_keys = saved_splits[split_name].get("source_row_indices")
+        expected_hash = saved_splits[split_name].get("membership_sha256")
+        if not isinstance(row_keys, list) or not row_keys:
+            raise CalibrationInputError(f"Split manifest has no row keys for {split_name}.")
+        if _key_tokens(part["source_row_index"].tolist()) != _key_tokens(row_keys):
+            raise CalibrationInputError(f"Saved {split_name} row keys do not match the split manifest.")
+        if _membership_hash(row_keys) != expected_hash:
+            raise CalibrationInputError(f"Saved {split_name} membership hash is invalid.")
+
     validation = index_rows.loc[index_rows["split"] == "validation"].copy()
-    if len(validation) != len(expected_row_keys):
-        raise CalibrationInputError("Saved validation membership has a different row count.")
-    if _key_tokens(validation["source_row_index"].tolist()) != _key_tokens(expected_row_keys):
-        raise CalibrationInputError("Saved validation row keys do not match regenerated split order.")
-    if _key_tokens(validation["duplicate_group_id"].tolist()) != _key_tokens(expected_group_ids):
-        raise CalibrationInputError("Saved validation duplicate groups do not match prepared data.")
+    row_keys = saved_splits["validation"]["source_row_indices"]
+    group_ids = validation["duplicate_group_id"].to_numpy()
+    return row_keys, group_ids, str(saved_splits["validation"]["membership_sha256"])
+
+
+def validate_label_distribution(
+    labels: Sequence[int],
+    target_distribution: Mapping[str, Any],
+) -> None:
+    values, _ = _vectors(labels, np.full(len(labels), 0.5))
+    actual = {str(label): int(count) for label, count in pd.Series(values).value_counts().items()}
+    expected = {
+        str(label): int(details["count"])
+        for label, details in target_distribution.items()
+    }
+    if actual != expected:
+        raise CalibrationInputError(
+            "Training prediction labels do not match the validation target distribution "
+            "in the split manifest."
+        )
 
 
 def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
@@ -706,6 +734,7 @@ def persist_calibrator(
     false_positive_cost: float,
     random_seed: int = 42,
     source_commit: str = "",
+    source_dataframe_sha256: str = "",
 ) -> tuple[Path, Path]:
     if not original_model_path.is_file() or not validation_split_hash:
         raise FileNotFoundError("A verified model artifact and validation split hash are required.")
@@ -743,6 +772,7 @@ def persist_calibrator(
         "calibrator_artifact": str(model_path),
         "calibrator_sha256": sha256_file(model_path),
         "training_model_identifier": training_model_identifier,
+        "source_dataframe_sha256": source_dataframe_sha256,
         "validation_split_sha256": validation_split_hash,
         "split_manifest_sha256": split_manifest_sha256,
         "validation_predictions_sha256": validation_predictions_sha256,
@@ -844,6 +874,7 @@ def run_calibration_workflow(
     validation_split_hash: str,
     split_manifest_sha256: str,
     validation_predictions_sha256: str,
+    source_dataframe_sha256: str = "",
     model_metadata: Mapping[str, Mapping[str, Any]],
     cv_metrics: pd.DataFrame,
     criteria: Mapping[str, Any],
@@ -1028,6 +1059,7 @@ def run_calibration_workflow(
             false_positive_cost=false_positive_cost,
             random_seed=random_state,
             source_commit=str(meta.get("source_git_commit", "")),
+            source_dataframe_sha256=source_dataframe_sha256,
         )
         written[f"{model_name}_calibrator"] = artifact_path
         written[f"{model_name}_manifest"] = manifest_path
@@ -1129,37 +1161,30 @@ def run_calibration_from_artifacts(
     calibrated_artifact_dir: Path | None = None,
     n_splits: int = 5,
 ) -> dict[str, Path]:
-    """Load the real split evidence and model outputs, then run validation calibration."""
+    """Calibrate the saved validation predictions using persisted split evidence only."""
     import yaml
 
     root = Path(project_root).resolve()
-    params_file = (params_path or root / "params.yaml").resolve()
+    params_file = Path(params_path) if params_path else root / "params.yaml"
+    if not params_file.is_absolute():
+        params_file = root / params_file
     with params_file.open("r", encoding="utf-8") as handle:
         params = yaml.safe_load(handle) or {}
 
-    prediction_file = (predictions_path or root / "data/processed/validation_predictions.parquet")
-    cv_file = (cv_metrics_path or root / "reports/tables/model_cv_comparison.csv")
-    model_dir = (models_dir or root / "models")
-    data_dir = (
+    prediction_file = Path(
+        predictions_path or root / "data/processed/validation_predictions.parquet"
+    )
+    cv_file = Path(cv_metrics_path or root / "reports/tables/model_cv_comparison.csv")
+    model_dir = Path(models_dir or root / "models")
+    data_dir = Path(
         processed_dir
         or root / params.get("data", {}).get("processed_path", "data/processed")
     )
-    reports_dir = (output_dir or root / "reports")
-    calibrated_dir = (calibrated_artifact_dir or root / "models/calibrated")
-    reports_dir = Path(reports_dir)
-    calibrated_dir = Path(calibrated_dir)
-    if not reports_dir.is_absolute():
-        reports_dir = root / reports_dir
-    if not calibrated_dir.is_absolute():
-        calibrated_dir = root / calibrated_dir
-    paths = [
-        Path(prediction_file),
-        Path(cv_file),
-        Path(model_dir),
-        Path(data_dir),
-    ]
-    paths = [path if path.is_absolute() else root / path for path in paths]
-    prediction_file, cv_file, model_dir, data_dir = paths
+    reports_dir = Path(output_dir or root / "reports")
+    calibrated_dir = Path(calibrated_artifact_dir or root / "models/calibrated")
+    paths = (prediction_file, cv_file, model_dir, data_dir, reports_dir, calibrated_dir)
+    resolved = tuple(path if path.is_absolute() else root / path for path in paths)
+    prediction_file, cv_file, model_dir, data_dir, reports_dir, calibrated_dir = resolved
     if not prediction_file.is_file():
         raise FileNotFoundError(
             f"Validation prediction artifact not found: {prediction_file}"
@@ -1173,49 +1198,29 @@ def run_calibration_from_artifacts(
         raise FileNotFoundError(
             "Persisted split_manifest.json and split_indices.csv are required."
         )
-
-    import sys
-
-    source_path = str(root / "src")
-    if source_path not in sys.path:
-        sys.path.insert(0, source_path)
-    from development.data import create_data_splits, load_raw_dataset, prepare_dataset
-
-    raw = load_raw_dataset(params=params)
-    prepared = prepare_dataset(raw)
-    with tempfile.TemporaryDirectory() as temporary_dir:
-        regenerated_splits = create_data_splits(
-            prepared,
-            params=params,
-            output_dir=Path(temporary_dir),
-        )
-
-    row_keys = list(regenerated_splits.indices["validation"])
-    labels = regenerated_splits.y_validation.to_numpy()
-    duplicate_groups = prepared.duplicate_group_ids.loc[row_keys].to_numpy()
-
-    persisted_manifest = json.loads(
-        split_manifest_path.read_text(encoding="utf-8")
-    )
+    split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
     split_indices = pd.read_csv(split_indices_path)
-    expected_splits = {
-        name: (
-            list(regenerated_splits.indices[name]),
-            prepared.duplicate_group_ids.loc[
-                list(regenerated_splits.indices[name])
-            ].to_numpy(),
-            regenerated_splits.hashes[name],
-        )
-        for name in ("train", "validation", "test")
-    }
-    validate_split_evidence(
-        persisted_manifest,
+    row_keys, duplicate_groups, validation_hash = validate_split_evidence(
+        split_manifest,
         split_indices,
-        expected_row_keys=row_keys,
-        expected_group_ids=duplicate_groups,
-        expected_split_hash=regenerated_splits.hashes["validation"],
-        source_hash=prepared.source_dataframe_sha256,
-        expected_splits=expected_splits,
+    )
+
+    prediction_frame = pd.read_parquet(prediction_file)
+    prediction_frame = _normalise_prediction_probabilities(prediction_frame)
+    required_prediction_fields = {"model_name", "validation_position", "y_true"}
+    missing = required_prediction_fields - set(prediction_frame.columns)
+    if missing:
+        raise CalibrationInputError(
+            f"Validation predictions are missing fields: {sorted(missing)}"
+        )
+    first_model = str(prediction_frame["model_name"].iloc[0])
+    first_rows = prediction_frame.loc[
+        prediction_frame["model_name"].astype(str) == first_model
+    ].sort_values("validation_position")
+    labels = first_rows["y_true"].to_numpy()
+    validate_label_distribution(
+        labels,
+        split_manifest["splits"]["validation"]["target_distribution"],
     )
 
     cv_table = pd.read_csv(cv_file)
@@ -1251,28 +1256,25 @@ def run_calibration_from_artifacts(
             raise CalibrationInputError(f"Model manifest identity mismatch for {model_name}.")
         if model_manifest.get("artifact_sha256") != actual_hash:
             raise CalibrationInputError(f"Model checksum mismatch for {model_name}.")
-        if model_manifest.get("dataset_sha256") != prepared.source_dataframe_sha256:
-            raise CalibrationInputError(f"Model source-data hash mismatch for {model_name}.")
-        if not model_manifest.get("mlflow_run_id"):
-            raise CalibrationInputError(f"Model training identifier is missing for {model_name}.")
-        if model_manifest.get("validation_split_sha256") != regenerated_splits.hashes["validation"]:
+        if model_manifest.get("validation_split_sha256") != validation_hash:
             raise CalibrationInputError(f"Model validation split hash mismatch for {model_name}.")
         if model_manifest.get("test_split_accessed") is not False:
             raise CalibrationInputError(
                 f"Training manifest does not confirm that test data was untouched for {model_name}."
             )
+        if not model_manifest.get("mlflow_run_id"):
+            raise CalibrationInputError(f"Model training identifier is missing for {model_name}.")
         model_metadata[model_name] = {
             "artifact_path": model_path,
             "artifact_sha256": actual_hash,
             "model_version": model_manifest.get("model_version", ""),
-            "training_model_identifier": model_manifest.get("mlflow_run_id", ""),
+            "training_model_identifier": model_manifest["mlflow_run_id"],
             "source_git_commit": model_manifest.get("source_git_commit", ""),
         }
 
     if not model_metadata:
         raise CalibrationInputError("No trained models have verified manifests.")
 
-    prediction_frame = pd.read_parquet(prediction_file)
     criteria_path = root / "config/validation_criteria.yaml"
     if not criteria_path.is_file():
         raise FileNotFoundError(f"Validation criteria file not found: {criteria_path}")
@@ -1285,14 +1287,15 @@ def run_calibration_from_artifacts(
         row_keys=row_keys,
         labels=labels,
         duplicate_group_ids=duplicate_groups,
-        validation_split_hash=regenerated_splits.hashes["validation"],
+        validation_split_hash=validation_hash,
         split_manifest_sha256=sha256_file(split_manifest_path),
         validation_predictions_sha256=sha256_file(prediction_file),
+        source_dataframe_sha256=str(split_manifest["source_dataframe_sha256"]),
         model_metadata=model_metadata,
         cv_metrics=cv_table,
         criteria=criteria,
-        output_dir=Path(reports_dir),
-        calibrated_artifact_dir=Path(calibrated_dir),
+        output_dir=reports_dir,
+        calibrated_artifact_dir=calibrated_dir,
         false_negative_cost=float(thresholds.get("false_negative_cost", 5.0)),
         false_positive_cost=float(thresholds.get("false_positive_cost", 1.0)),
         n_splits=n_splits,
