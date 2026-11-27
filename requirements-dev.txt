@@ -6,6 +6,7 @@ shap
 fairlearn
 evidently
 pandera
+PyYAML>=6.0
 mlflow
 dvc
 jupyter
