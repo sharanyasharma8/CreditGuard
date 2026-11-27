@@ -67,6 +67,7 @@ def artifact_set(tmp_path):
                 "calibrator_sha256": sha256_file(calibration_path),
                 "original_model_sha256": model_hash,
                 "selected_threshold": 0.38,
+                "serving_approved": True,
             }
         ),
         encoding="utf-8",
