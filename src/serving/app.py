@@ -50,8 +50,14 @@ class AppSettings:
 
 def _settings_from_environment() -> AppSettings:
     """Load serving settings without reading or logging secrets."""
+    api_key_value = os.getenv("API_KEY", "").strip()
+    api_key = (
+        api_key_value
+        if api_key_value and not api_key_value.lower().startswith("replace-with-")
+        else None
+    )
     return AppSettings(
-        api_key=os.getenv("API_KEY"),
+        api_key=api_key,
         rate_limit=os.getenv("RATE_LIMIT", "60/minute"),
         max_body_bytes=int(os.getenv("MAX_REQUEST_BODY_BYTES", "1048576")),
         inference_timeout_seconds=float(os.getenv("INFERENCE_TIMEOUT_SECONDS", "10")),
