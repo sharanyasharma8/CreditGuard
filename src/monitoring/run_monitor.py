@@ -427,6 +427,18 @@ def run_monitor(
     destination.mkdir(parents=True, exist_ok=True)
     report_path = destination / "evidently_report.html"
     _write_evidently_report(reference, current, report_path)
+    if simulated:
+        report_html = report_path.read_text(encoding="utf-8")
+        banner = (
+            '<div style="padding:12px;background:#fff3cd;color:#664d03;'
+            'font-weight:bold;border:1px solid #ffecb5">'
+            f"SIMULATED MONITORING RESULT — {scenario}</div>"
+        )
+        if "<body>" in report_html:
+            report_html = report_html.replace("<body>", "<body>" + banner, 1)
+        else:
+            report_html = banner + report_html
+        report_path.write_text(report_html, encoding="utf-8")
     alert_path = destination / "alerts.json"
     alert_payload = {
         "scenario": scenario,
