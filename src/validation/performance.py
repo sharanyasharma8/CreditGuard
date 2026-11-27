@@ -1,4 +1,8 @@
-"""Independent binary-classification performance metrics and uncertainty estimates."""
+"""Independent binary-classification performance metrics and uncertainty estimates.
+
+The percentile bootstrap is an ordinary row bootstrap. Draws containing only one
+target class are discarded and replaced; the requested count refers to valid draws.
+"""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -6,17 +10,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import (
-    accuracy_score,
-    average_precision_score,
-    brier_score_loss,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-    roc_curve,
-)
 
 
 class PerformanceInputError(ValueError):
@@ -37,6 +30,40 @@ def _vectors(y_true: Sequence[int], probability: Sequence[float]) -> tuple[np.nd
     return y.astype(int), p
 
 
+def _auc(y: np.ndarray, p: np.ndarray) -> float:
+    """Mann-Whitney ROC-AUC with average ranks for tied scores."""
+    ranks = pd.Series(p).rank(method="average").to_numpy()
+    positive = y == 1
+    n_positive = int(positive.sum())
+    n_negative = len(y) - n_positive
+    return float(
+        (ranks[positive].sum() - n_positive * (n_positive + 1) / 2)
+        / (n_positive * n_negative)
+    )
+
+
+def _ks(y: np.ndarray, p: np.ndarray) -> float:
+    """Maximum absolute difference between empirical positive and negative CDFs."""
+    order = np.argsort(-p, kind="stable")
+    labels = y[order]
+    positives = np.cumsum(labels == 1) / np.sum(labels == 1)
+    negatives = np.cumsum(labels == 0) / np.sum(labels == 0)
+    return float(np.max(np.abs(positives - negatives)))
+
+
+def _average_precision(y: np.ndarray, p: np.ndarray) -> float:
+    """Stepwise area under the precision-recall curve, grouping tied thresholds."""
+    order = np.argsort(-p, kind="stable")
+    labels, scores = y[order], p[order]
+    boundaries = np.r_[np.flatnonzero(np.diff(scores)), len(scores) - 1]
+    cumulative_tp = np.cumsum(labels == 1)[boundaries]
+    cumulative_fp = np.cumsum(labels == 0)[boundaries]
+    recall = cumulative_tp / np.sum(y == 1)
+    precision = cumulative_tp / np.maximum(cumulative_tp + cumulative_fp, 1)
+    previous_recall = np.r_[0.0, recall[:-1]]
+    return float(np.sum((recall - previous_recall) * precision))
+
+
 def calculate_performance(
     y_true: Sequence[int], probability: Sequence[float], threshold: float = 0.5
 ) -> dict[str, Any]:
@@ -45,26 +72,28 @@ def calculate_performance(
     if not 0 < threshold < 1:
         raise ValueError("threshold must be strictly between 0 and 1.")
     prediction = (p >= threshold).astype(int)
-    auc = float(roc_auc_score(y, p))
-    fpr, tpr, _ = roc_curve(y, p)
-    matrix = confusion_matrix(y, prediction, labels=[0, 1])
+    tp = int(np.sum((y == 1) & (prediction == 1)))
+    tn = int(np.sum((y == 0) & (prediction == 0)))
+    fp = int(np.sum((y == 0) & (prediction == 1)))
+    fn = int(np.sum((y == 1) & (prediction == 0)))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    auc = _auc(y, p)
     return {
         "n": int(len(y)),
         "default_rate": float(y.mean()),
         "threshold": float(threshold),
         "roc_auc": auc,
         "gini": float(2 * auc - 1),
-        "ks": float(np.max(tpr - fpr)),
-        "pr_auc": float(average_precision_score(y, p)),
-        "precision": float(precision_score(y, prediction, zero_division=0)),
-        "recall": float(recall_score(y, prediction, zero_division=0)),
-        "f1": float(f1_score(y, prediction, zero_division=0)),
-        "accuracy": float(accuracy_score(y, prediction)),
-        "brier_score": float(brier_score_loss(y, p)),
-        "tn": int(matrix[0, 0]),
-        "fp": int(matrix[0, 1]),
-        "fn": int(matrix[1, 0]),
-        "tp": int(matrix[1, 1]),
+        "ks": _ks(y, p),
+        "pr_auc": _average_precision(y, p),
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1": float(f1),
+        "accuracy": float((tp + tn) / len(y)),
+        "brier_score": float(np.mean((p - y) ** 2)),
+        "tn": tn, "fp": fp, "fn": fn, "tp": tp,
     }
 
 
@@ -76,34 +105,45 @@ def bootstrap_confidence_intervals(
     random_seed: int = 42,
     confidence: float = 0.95,
 ) -> pd.DataFrame:
-    """Return stratified percentile bootstrap intervals for AUC, PR-AUC, KS and Brier."""
+    """Return percentile CIs using ordinary row bootstrap.
+
+    A resample containing one class is not a valid AUC/KS resample and is skipped.
+    It is replaced by another draw. The result always records exactly n_resamples
+    valid draws or raises if the input is too small/skewed to obtain them reliably.
+    """
     y, p = _vectors(y_true, probability)
     if n_resamples < 1 or not 0 < confidence < 1:
         raise ValueError("n_resamples must be positive and confidence must be in (0, 1).")
-    groups = [np.flatnonzero(y == label) for label in (0, 1)]
     rng = np.random.default_rng(random_seed)
-    records: list[dict[str, float | str]] = []
     values: dict[str, list[float]] = {
         "roc_auc": [], "pr_auc": [], "ks": [], "brier_score": []
     }
-    for _ in range(n_resamples):
-        sampled = np.concatenate([
-            rng.choice(group, size=len(group), replace=True) for group in groups
-        ])
-        rng.shuffle(sampled)
-        metrics = calculate_performance(y[sampled], p[sampled])
+    attempts = 0
+    maximum_attempts = max(n_resamples * 50, n_resamples + 100)
+    while len(values["roc_auc"]) < n_resamples and attempts < maximum_attempts:
+        attempts += 1
+        sampled = rng.integers(0, len(y), size=len(y))
+        sampled_y = y[sampled]
+        if len(np.unique(sampled_y)) < 2:
+            continue
+        metrics = calculate_performance(sampled_y, p[sampled])
         for name in values:
             values[name].append(float(metrics[name]))
+    if len(values["roc_auc"]) != n_resamples:
+        raise RuntimeError(
+            "Could not obtain the requested valid bootstrap draws; "
+            "the target prevalence may be too extreme for this sample size."
+        )
     alpha = (1 - confidence) / 2
+    point = calculate_performance(y, p)
+    records = []
     for name, samples in values.items():
         low, high = np.quantile(samples, [alpha, 1 - alpha])
         records.append({
-            "metric": name,
-            "estimate": float(calculate_performance(y, p)[name]),
-            "lower": float(low),
-            "upper": float(high),
-            "confidence": float(confidence),
-            "resamples": int(n_resamples),
+            "metric": name, "estimate": float(point[name]),
+            "lower": float(low), "upper": float(high),
+            "confidence": float(confidence), "resamples": int(n_resamples),
+            "attempts": int(attempts),
         })
     return pd.DataFrame(records)
 
@@ -126,10 +166,8 @@ def gains_lift_table(
         captured += defaults
         rate = defaults / len(indices)
         rows.append({
-            "risk_decile": rank,
-            "observations": int(len(indices)),
-            "defaults": defaults,
-            "observed_default_rate": float(rate),
+            "risk_decile": rank, "observations": int(len(indices)),
+            "defaults": defaults, "observed_default_rate": float(rate),
             "mean_predicted_probability": float(p[indices].mean()),
             "lift": float(rate / baseline) if baseline else float("nan"),
             "cumulative_capture_rate": (
@@ -141,26 +179,30 @@ def gains_lift_table(
 
 
 def _classification_summary(y: np.ndarray, prediction: np.ndarray) -> dict[str, Any]:
-    matrix = confusion_matrix(y, prediction, labels=[0, 1])
+    tp = int(np.sum((y == 1) & (prediction == 1)))
+    tn = int(np.sum((y == 0) & (prediction == 0)))
+    fp = int(np.sum((y == 0) & (prediction == 1)))
+    fn = int(np.sum((y == 1) & (prediction == 0)))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
     return {
-        "n": int(len(y)),
-        "accuracy": float(accuracy_score(y, prediction)),
-        "precision": float(precision_score(y, prediction, zero_division=0)),
-        "recall": float(recall_score(y, prediction, zero_division=0)),
-        "f1": float(f1_score(y, prediction, zero_division=0)),
-        "tn": int(matrix[0, 0]), "fp": int(matrix[0, 1]),
-        "fn": int(matrix[1, 0]), "tp": int(matrix[1, 1]),
+        "n": int(len(y)), "accuracy": float((tp + tn) / len(y)),
+        "precision": float(precision), "recall": float(recall),
+        "f1": float(2 * precision * recall / (precision + recall)) if precision + recall else 0.0,
+        "tn": tn, "fp": fp, "fn": fn, "tp": tp,
     }
 
 
 def majority_class_benchmark(y_true: Sequence[int]) -> dict[str, Any]:
-    """Return an accuracy/classification benchmark that always predicts the majority class."""
+    """Return a benchmark that always predicts the majority class."""
     y = np.asarray(y_true, dtype=int)
     if y.ndim != 1 or len(y) == 0 or not set(np.unique(y)).issubset({0, 1}):
         raise PerformanceInputError("A non-empty binary target is required.")
     label = int(np.mean(y) >= 0.5)
-    return {"benchmark": "majority_class", "predicted_class": label,
-            **_classification_summary(y, np.full(len(y), label, dtype=int))}
+    return {
+        "benchmark": "majority_class", "predicted_class": label,
+        **_classification_summary(y, np.full(len(y), label, dtype=int)),
+    }
 
 
 def delayed_payment_benchmark(
@@ -173,9 +215,11 @@ def delayed_payment_benchmark(
         raise PerformanceInputError("PAY_1 and labels must be non-empty aligned vectors.")
     if not np.isfinite(pay).all() or not set(np.unique(y)).issubset({0, 1}):
         raise PerformanceInputError("Invalid PAY_1 or binary target values.")
-    prediction = (pay > 0).astype(int)
-    return {"benchmark": "PAY_1_positive_code", "assumption": "PAY_1 > 0 flags a delay",
-            **_classification_summary(y, prediction)}
+    return {
+        "benchmark": "PAY_1_positive_code",
+        "assumption": "PAY_1 > 0 flags a delay",
+        **_classification_summary(y, (pay > 0).astype(int)),
+    }
 
 
 def compare_split_performance(
