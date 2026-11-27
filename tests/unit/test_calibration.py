@@ -372,9 +372,9 @@ def test_run_workflow_writes_reports_and_blocks_draft_criteria(tmp_path):
         }
         cv_rows.append(
             {
-                "model": name,
+                "model_name": name,
                 "status": "trained",
-                "cv_neg_log_loss_mean": 0.4,
+                "cv_log_loss_mean": 0.4,
                 "cv_roc_auc_mean": 0.7,
             }
         )
