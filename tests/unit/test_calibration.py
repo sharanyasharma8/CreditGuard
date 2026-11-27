@@ -18,7 +18,7 @@ from src.development.calibrate import (
     sha256_file,
     threshold_cost_table,
 )
-from src.development.calibration_contract import (
+from development.calibration_contract import (
     CalibrationInputError,
     validate_prediction_artifact,
 )
