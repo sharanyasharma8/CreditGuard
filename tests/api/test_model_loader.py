@@ -80,6 +80,12 @@ def test_missing_model_artifact_fails_integrity_check(artifact_set) -> None:
         _load(artifact_set)
 
 
+def test_missing_calibration_artifact_fails_integrity_check(artifact_set) -> None:
+    artifact_set["calibration_path"].unlink()
+    with pytest.raises(ArtifactIntegrityError, match="Model or calibration artifact is missing"):
+        _load(artifact_set)
+
+
 def test_model_checksum_mismatch_fails_before_deserialization(artifact_set) -> None:
     artifact_set["model_path"].write_bytes(
         artifact_set["model_path"].read_bytes() + b"tampered"
