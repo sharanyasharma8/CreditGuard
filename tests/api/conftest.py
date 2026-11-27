@@ -2,40 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-
-try:
-    import joblib
-    import pydantic
-    from fastapi.testclient import TestClient
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import StandardScaler
-except ImportError:
-    pytest.skip(
-        "Serving API tests require the serving and test dependencies.",
-        allow_module_level=True,
-    )
-
-if int(pydantic.__version__.split(".")[0]) < 2:
-    pytest.skip("CreditGuard serving requires Pydantic v2.", allow_module_level=True)
-
-import numpy as np
-import pandas as pd
-
-from serving.app import AppSettings, create_app
-from serving.model_loader import (
-    CalibrationMapping,
-    ModelBundle,
-    load_model_bundle,
-    sha256_file,
-)
-from serving.schemas import FEATURE_COLUMNS
 
 
 class RecordingLogger:
@@ -54,6 +25,8 @@ class RecordingLogger:
 
 def valid_record(seed: int = 1) -> dict[str, int | float]:
     """Return one synthetic, schema-valid observation."""
+    import numpy as np
+
     rng = np.random.default_rng(seed)
     record: dict[str, int | float] = {
         "LIMIT_BAL": float(80_000 + (seed % 250) * 1_000),
@@ -81,8 +54,15 @@ def valid_record(seed: int = 1) -> dict[str, int | float]:
 
 
 @pytest.fixture(scope="session")
-def test_pipeline() -> Pipeline:
+def test_pipeline():
     """Fit a small synthetic sklearn pipeline solely for API tests."""
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from serving.schemas import FEATURE_COLUMNS
+
     records = [valid_record(index + 10) for index in range(300)]
     frame = pd.DataFrame(records, columns=list(FEATURE_COLUMNS))
     labels = (
@@ -103,8 +83,11 @@ def test_pipeline() -> Pipeline:
 
 
 @pytest.fixture
-def test_bundle(test_pipeline: Pipeline) -> ModelBundle:
+def test_bundle(test_pipeline):
     """Wrap the isolated synthetic pipeline in a serving bundle."""
+    from serving.model_loader import CalibrationMapping, ModelBundle
+    from serving.schemas import FEATURE_COLUMNS
+
     return ModelBundle(
         pipeline=test_pipeline,
         model_name="logistic_regression",
@@ -123,8 +106,12 @@ def test_bundle(test_pipeline: Pipeline) -> ModelBundle:
 
 
 @pytest.fixture
-def api_client(test_bundle: ModelBundle):
+def api_client(test_bundle):
     """Yield a FastAPI TestClient with only an injected test model."""
+    from fastapi.testclient import TestClient
+
+    from serving.app import AppSettings, create_app
+
     logger = RecordingLogger()
     app = create_app(
         model_bundle=test_bundle,
@@ -142,8 +129,15 @@ def api_client(test_bundle: ModelBundle):
 
 
 @pytest.fixture
-def artifact_set(tmp_path: Path, test_pipeline: Pipeline) -> dict[str, Path | str]:
+def artifact_set(tmp_path: Path, test_pipeline) -> dict[str, Path | str]:
     """Write an isolated, fully synthetic model/calibration bundle for loader tests."""
+    import hashlib
+
+    import joblib
+
+    from serving.model_loader import sha256_file
+    from serving.schemas import FEATURE_COLUMNS
+
     model_name = "logistic_regression"
     model_version = "test-fixture-1"
     model_path = tmp_path / f"{model_name}.joblib"
@@ -203,8 +197,10 @@ def artifact_set(tmp_path: Path, test_pipeline: Pipeline) -> dict[str, Path | st
     }
 
 
-def load_test_bundle(artifact_set: dict[str, Any]) -> ModelBundle:
+def load_test_bundle(artifact_set: dict[str, Any]):
     """Load only the disposable fixture bundle using the production loader."""
+    from serving.model_loader import load_model_bundle
+
     return load_model_bundle(
         model_path=artifact_set["model_path"],
         model_manifest_path=artifact_set["model_manifest_path"],
