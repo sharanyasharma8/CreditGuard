@@ -215,7 +215,9 @@ def validate_split_manifest(
         if int(split.get("row_count", -1)) != len(indices[name]):
             raise DataValidationError(f"{name} split row_count does not match its row indices.")
         hashes[name] = str(split.get("membership_sha256", ""))
-    return validate_split_memberships(indices, expected_hashes=hashes)
+    result = validate_split_memberships(indices, expected_hashes=hashes)
+    result["source_dataframe_sha256"] = source_hash
+    return result
 
 
 def validate_artifact_integrity(
