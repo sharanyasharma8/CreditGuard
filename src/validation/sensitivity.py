@@ -88,7 +88,7 @@ def numeric_input_noise(
             raise ValueError("Noise bounds must be in (0, 1).")
         sample = X.copy(deep=True)
         multipliers = rng.uniform(1 - level, 1 + level, size=(len(X), len(numeric)))
-        sample.loc[:, numeric] = sample[numeric].to_numpy() * multipliers
+        sample[numeric] = sample[numeric].astype(float).to_numpy() * multipliers
         auc = roc_auc_score(target, _probability(estimator, sample, target))
         rows.append({
             "noise_bound": float(level), "baseline_validation_auc": float(baseline),
