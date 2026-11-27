@@ -139,8 +139,8 @@ class PlattCalibrator(IdentityCalibrator):
         raw = IdentityCalibrator.predict(self, probs)
         return np.clip(
             expit(self.intercept_ + self.slope_ * logit(raw)),
-            self.clip,
-            1 - self.clip,
+            0.0,
+            1.0,
         )
 
 
@@ -161,7 +161,7 @@ class IsotonicCalibrator(IdentityCalibrator):
         if not hasattr(self, "model_"):
             raise RuntimeError("Fit IsotonicCalibrator before prediction.")
         raw = IdentityCalibrator.predict(self, probs)
-        return np.clip(self.model_.predict(raw), self.clip, 1 - self.clip)
+        return np.clip(self.model_.predict(raw), 0.0, 1.0)
 
     @property
     def distinct_output_levels(self) -> int:
