@@ -473,6 +473,7 @@ def _validate_inputs(
     groups_train: pd.Series,
     X_validation: pd.DataFrame,
     y_validation: pd.Series,
+    row_keys_validation: pd.Series,
 ) -> None:
     for name, X, y in (
         ("training", X_train, y_train),
@@ -491,6 +492,17 @@ def _validate_inputs(
             raise ValueError(f"Excluded model features found in {name} input: {forbidden}.")
 
     groups_train = _as_series(groups_train, X_train.index, "groups_train")
+    row_keys_validation = _as_series(
+        row_keys_validation,
+        X_validation.index,
+        "row_keys_validation",
+    )
+    if not row_keys_validation.map(
+        lambda value: isinstance(value, str) and bool(value.strip())
+    ).all():
+        raise ValueError("Validation row keys must be non-empty strings.")
+    if not row_keys_validation.is_unique:
+        raise ValueError("Validation row keys must be unique.")
     if not X_train.columns.tolist() == X_validation.columns.tolist():
         raise ValueError("Training and validation feature names/order must match exactly.")
     if not X_train.index.intersection(X_validation.index).empty:
@@ -690,6 +702,7 @@ def train_models(
     groups_train: pd.Series,
     X_validation: pd.DataFrame,
     y_validation: pd.Series,
+    row_keys_validation: pd.Series,
     preprocessors: Mapping[str, BaseEstimator],
     params: Mapping[str, Any],
     artifact_dir: Path,
@@ -705,7 +718,14 @@ def train_models(
     mlflow_module: Any | None = None,
 ) -> TrainingSummary:
     """Tune on training rows, refit on all training rows and export validation scores."""
-    _validate_inputs(X_train, y_train, groups_train, X_validation, y_validation)
+    _validate_inputs(
+        X_train,
+        y_train,
+        groups_train,
+        X_validation,
+        y_validation,
+        row_keys_validation,
+    )
     if not dataset_sha256 or not training_split_sha256 or not validation_split_sha256:
         raise ValueError("Dataset, training and validation split hashes are required.")
 
@@ -918,7 +938,7 @@ def train_models(
             raw_probability = estimator.predict_proba(X_validation)[:, 1]
             predictions.append(pd.DataFrame({
                 "model_name": name,
-                "row_key": X_validation.index.to_numpy(),
+                "row_key": row_keys_validation.to_numpy(copy=True),
                 "target_label": y_validation.to_numpy(),
                 "validation_position": np.arange(len(X_validation), dtype=np.int64),
                 "raw_probability": raw_probability,
@@ -929,7 +949,12 @@ def train_models(
 
         comparison = pd.DataFrame(comparison_rows)
         validation_predictions = pd.concat(predictions, ignore_index=True)
-        _validate_validation_export(validation_predictions, X_validation, y_validation)
+        _validate_validation_export(
+            validation_predictions,
+            X_validation,
+            y_validation,
+            row_keys_validation,
+        )
 
         comparison.to_csv(comparison_path, index=False)
         validation_predictions.to_parquet(predictions_path, index=False)
@@ -951,6 +976,7 @@ def _validate_validation_export(
     predictions: pd.DataFrame,
     X_validation: pd.DataFrame,
     y_validation: pd.Series,
+    row_keys_validation: pd.Series,
 ) -> None:
     required = {
         "model_name",
@@ -967,7 +993,7 @@ def _validate_validation_export(
     expected_models = set(MODEL_ORDER)
     if set(predictions["model_name"]) != expected_models:
         raise RuntimeError("Validation predictions must contain all three candidate models.")
-    expected_keys = X_validation.index.tolist()
+    expected_keys = row_keys_validation.tolist()
     expected_labels = y_validation.tolist()
     for name, frame in predictions.groupby("model_name", sort=False):
         if frame["row_key"].tolist() != expected_keys:
@@ -994,6 +1020,11 @@ def run_training_from_splits(
     if groups is None:
         raise TrainingConfigurationError(
             "DataSplits must expose duplicate_group_ids_train aligned with X_train."
+        )
+    row_keys_validation = getattr(splits, "row_keys_validation", None)
+    if row_keys_validation is None:
+        raise TrainingConfigurationError(
+            "DataSplits must expose row_keys_validation aligned with X_validation."
         )
 
     manifest_path = getattr(splits, "split_manifest_path", None)
@@ -1025,6 +1056,7 @@ def run_training_from_splits(
         groups_train=groups,
         X_validation=splits.X_validation,
         y_validation=splits.y_validation,
+        row_keys_validation=row_keys_validation,
         preprocessors=preprocessors,
         params=params,
         artifact_dir=root / "models",
