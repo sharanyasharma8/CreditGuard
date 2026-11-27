@@ -14,16 +14,16 @@ pytest.importorskip("slowapi")
 pytest.importorskip("httpx")
 pytest.importorskip("fastapi")
 
-from conftest import RecordingLogger, load_test_bundle, valid_record
-from fastapi.testclient import TestClient
+from conftest import RecordingLogger, load_test_bundle, valid_record  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-from serving.app import AppSettings, create_app
-from serving.model_loader import (
+from serving.app import AppSettings, create_app  # noqa: E402
+from serving.model_loader import (  # noqa: E402
     ArtifactIntegrityError,
     load_model_bundle,
     parse_calibration_mapping,
 )
-from serving.schemas import FEATURE_COLUMNS
+from serving.schemas import FEATURE_COLUMNS  # noqa: E402
 
 
 def _load(artifact_set):
