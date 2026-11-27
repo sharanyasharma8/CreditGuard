@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+
 from monitoring.psi import population_stability_index
 
 LOGGER = logging.getLogger(__name__)
