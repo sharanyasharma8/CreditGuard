@@ -1,28 +1,29 @@
+"""Model/calibrator integrity tests using temporary synthetic artifacts."""
+
 import json
 
-import pydantic
 import pytest
 
+pydantic = pytest.importorskip("pydantic")
 if int(pydantic.__version__.split(".")[0]) < 2:
     pytest.skip("CreditGuard serving requires Pydantic v2.", allow_module_level=True)
 
-try:
-    import numpy as np
-    from conftest import RecordingLogger, load_test_bundle, valid_record
-    from fastapi.testclient import TestClient
+np = pytest.importorskip("numpy")
+pytest.importorskip("sklearn")
+pytest.importorskip("slowapi")
+pytest.importorskip("httpx")
+pytest.importorskip("fastapi")
 
-    from serving.app import AppSettings, create_app
-    from serving.model_loader import (
-        ArtifactIntegrityError,
-        load_model_bundle,
-        parse_calibration_mapping,
-    )
-    from serving.schemas import FEATURE_COLUMNS
-except ImportError:
-    pytest.skip(
-        "Model-loader tests require the serving API test dependencies.",
-        allow_module_level=True,
-    )
+from conftest import RecordingLogger, load_test_bundle, valid_record
+from fastapi.testclient import TestClient
+
+from serving.app import AppSettings, create_app
+from serving.model_loader import (
+    ArtifactIntegrityError,
+    load_model_bundle,
+    parse_calibration_mapping,
+)
+from serving.schemas import FEATURE_COLUMNS
 
 
 def _load(artifact_set):
