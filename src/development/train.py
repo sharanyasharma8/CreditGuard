@@ -31,7 +31,7 @@ from sklearn.pipeline import Pipeline
 
 LOGGER = logging.getLogger(__name__)
 EXPERIMENT_NAME = "creditguard-model-development"
-DEFAULT_MLFLOW_TRACKING_URI = "file:./mlruns"
+DEFAULT_MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
 MODEL_ORDER = ("logistic_regression", "random_forest", "xgboost")
 EXCLUDED_FEATURES = frozenset({"ID", "SEX", "MARRIAGE"})
 SCORING = {"neg_log_loss": "neg_log_loss", "roc_auc": "roc_auc"}
