@@ -99,8 +99,6 @@ jobs:
         run: python scripts/download_data.py
 
       - name: Train all configured candidates on the training split
-        env:
-          MLFLOW_ALLOW_FILE_STORE: "true"
         run: |
           mkdir -p reports
           set -o pipefail
@@ -210,11 +208,12 @@ jobs:
               "commands": [
                   "git fetch origin phase1/data-engineering",
                   "git merge --no-commit --no-ff FETCH_HEAD",
+                  "python -m pip install --upgrade pip",
                   "python -m pip install -r requirements-dev.txt",
                   "ruff check .",
                   "pytest -q",
                   "python scripts/download_data.py",
-                  "MLFLOW_ALLOW_FILE_STORE=true python scripts/train_models.py",
+                  "python scripts/train_models.py 2>&1 | tee reports/model-training.log",
                   "python -m pip freeze",
               ],
               "random_seed": split["random_seed"],
@@ -234,11 +233,12 @@ jobs:
               },
               "environment": {
                   "python": platform.python_version(),
-                  "mlflow_allow_file_store": os.environ.get("MLFLOW_ALLOW_FILE_STORE") == "true",
                   "dependencies": versions,
               },
               "mlflow": {
-                  "tracking_uri": "file:./mlruns",
+                  "tracking_uri": "sqlite:///mlflow.db",
+                  "backend_database": "mlflow.db",
+                  "artifact_directory": "mlartifacts/",
                   "experiment_name": "creditguard-model-development",
                   "parent_run_id": parent_run_id,
                   "candidate_run_ids": {
@@ -283,6 +283,7 @@ jobs:
             data/processed/split_indices.csv
             data/processed/validation_labels.csv
             data/processed/validation_predictions.parquet
-            mlruns/
+            mlflow.db
+            mlartifacts/
           if-no-files-found: warn
           retention-days: 30
