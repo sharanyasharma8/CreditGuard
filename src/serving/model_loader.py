@@ -243,11 +243,15 @@ def load_model_bundle(
     ):
         raise ArtifactIntegrityError("Calibration manifest references a different model artifact.")
     if model_manifest.get("feature_names_and_order") != list(FEATURE_COLUMNS):
-        raise ArtifactIntegrityError("Model manifest feature names/order do not match the API schema.")
+        raise ArtifactIntegrityError(
+            "Model manifest feature names/order do not match the API schema."
+        )
 
     threshold = calibration_manifest.get("selected_threshold")
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
-        raise ArtifactIntegrityError("Selected decision threshold is missing from calibration metadata.")
+        raise ArtifactIntegrityError(
+            "Selected decision threshold is missing from calibration metadata."
+        )
     threshold = float(threshold)
     if not np.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
         raise ArtifactIntegrityError("Selected decision threshold must be within [0, 1].")
