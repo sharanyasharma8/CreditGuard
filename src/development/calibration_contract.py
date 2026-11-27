@@ -508,6 +508,10 @@ def validate_prediction_artifact(
     model_metadata: Mapping[str, Mapping[str, Any]],
 ) -> pd.DataFrame:
     """Validate training predictions against canonical validation labels by row key."""
+    if "split" in predictions.columns and set(predictions["split"].astype(str)) != {
+        "validation"
+    }:
+        raise CalibrationInputError("Prediction artifact contains non-validation predictions.")
     actual_columns = set(predictions.columns)
     missing = set(PREDICTION_COLUMNS) - actual_columns
     unexpected = actual_columns - set(PREDICTION_COLUMNS)
@@ -519,8 +523,6 @@ def validate_prediction_artifact(
     data = predictions.copy()
     if data[list(PREDICTION_COLUMNS)].isna().any().any():
         raise CalibrationInputError("Validation prediction artifact contains missing values.")
-    if "split" in data.columns and set(data["split"].astype(str)) != {"validation"}:
-        raise CalibrationInputError("Prediction artifact contains non-validation predictions.")
 
     candidate_names = set(data["model_name"].astype(str))
     if not candidate_names or candidate_names != set(model_metadata):
