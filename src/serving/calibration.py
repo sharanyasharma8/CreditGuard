@@ -19,7 +19,7 @@ def apply_portable_calibrator(
     """Apply the same JSON mapping contract used by the serving model loader."""
     if artifact.get("schema_version") != CALIBRATION_SCHEMA:
         raise PortableCalibrationError(
-            f"Unsupported calibration schema; expected {CALIBRATION_SCHEMA!r}."
+            f"Unsupported calibration schema_version; expected {CALIBRATION_SCHEMA!r}."
         )
 
     values = np.asarray(raw_probability, dtype=float)
@@ -54,7 +54,7 @@ def apply_portable_calibrator(
             intercept = float(parameters["intercept"])
             slope = float(parameters["slope"])
         except (KeyError, TypeError, ValueError) as error:
-            raise PortableCalibrationError("Platt parameters are incomplete.") from error
+            raise PortableCalibrationError("Platt parameters are incomplete (intercept and slope are required).") from error
         if not np.isfinite([intercept, slope]).all():
             raise PortableCalibrationError("Platt parameters must be finite.")
         logits = np.log(probabilities / (1.0 - probabilities))
