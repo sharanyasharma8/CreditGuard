@@ -337,7 +337,7 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
     assert result.validation_predictions_path.is_file()
     assert set(result.mlflow_run_ids) == set(MODEL_ORDER)
     assert result.experiment_name == "creditguard-model-development"
-    assert result.tracking_uri == "file:./mlruns"
+    assert result.tracking_uri == "sqlite:///mlflow.db"
 
     comparison = pd.read_csv(result.comparison_path)
     assert set(comparison["model_name"]) == set(MODEL_ORDER)
