@@ -325,6 +325,7 @@ def load_verified_training_handoff(
             "model_manifest_sha256": record["model_manifest"]["sha256"],
             "model_manifest": model_manifest,
             "model_version": model_manifest["model_version"],
+            "feature_names_and_order": list(model_manifest["feature_names_and_order"]),
             "training_model_identifier": record["training_model_identifier"],
             "source_git_commit": handoff["training_commit_sha"],
         }

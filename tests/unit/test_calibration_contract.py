@@ -151,6 +151,10 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
     )
     assert verified["model_metadata"]["logistic_regression"]["artifact_path"] == model_path
     assert verified["model_metadata"]["logistic_regression"]["manifest_path"] == model_manifest_path
+    assert verified["model_metadata"]["logistic_regression"]["feature_names_and_order"] == [
+        "feature_a",
+        "feature_b",
+    ]
     assert verified["artifacts"]["validation_labels"].is_file()
     assert verified["hashes"]["validation_split_sha256"] == "3" * 64
 
