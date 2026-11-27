@@ -336,3 +336,86 @@ def test_bootstrap_default_uses_one_thousand_resamples() -> None:
         "n_resamples"
     ].default
     assert default == 1000
+
+
+
+def _independent_bootstrap_metrics(labels: np.ndarray, scores: np.ndarray) -> dict[str, float]:
+    """Slow pairwise/rank-cutpoint calculation independent of validation.metrics."""
+    positives = scores[labels == 1]
+    negatives = scores[labels == 0]
+    auc = float(np.mean(
+        (positives[:, None] > negatives[None, :])
+        + 0.5 * (positives[:, None] == negatives[None, :])
+    ))
+    brier = float(np.mean((scores - labels) ** 2))
+    cutpoints = np.unique(scores)[::-1]
+    tpr = np.asarray([
+        np.mean(positives >= cutoff) for cutoff in cutpoints
+    ])
+    fpr = np.asarray([
+        np.mean(negatives >= cutoff) for cutoff in cutpoints
+    ])
+    ks = float(np.max(np.abs(tpr - fpr)))
+    precision_at_cut = []
+    recall_at_cut = []
+    for cutoff in cutpoints:
+        selected = scores >= cutoff
+        tp = int(np.sum((labels == 1) & selected))
+        fp = int(np.sum((labels == 0) & selected))
+        precision_at_cut.append(tp / (tp + fp))
+        recall_at_cut.append(tp / len(positives))
+    previous_recall = np.r_[0.0, np.asarray(recall_at_cut[:-1])]
+    average_precision = float(np.sum(
+        (np.asarray(recall_at_cut) - previous_recall)
+        * np.asarray(precision_at_cut)
+    ))
+    return {
+        "roc_auc": auc,
+        "pr_auc": average_precision,
+        "ks": ks,
+        "brier_score": brier,
+    }
+
+
+def test_bootstrap_intervals_match_independent_seeded_resample_calculation() -> None:
+    labels = np.asarray([0, 1, 0, 1, 0, 1, 0, 1], dtype=int)
+    scores = np.asarray([0.08, 0.82, 0.24, 0.71, 0.42, 0.63, 0.31, 0.94])
+    seed = 2026
+    valid_draws = 120
+    actual = bootstrap_confidence_intervals(
+        labels,
+        scores,
+        n_resamples=valid_draws,
+        random_seed=seed,
+        confidence=0.90,
+    )
+
+    rng = np.random.default_rng(seed)
+    expected_samples = {
+        "roc_auc": [],
+        "pr_auc": [],
+        "ks": [],
+        "brier_score": [],
+    }
+    attempts = 0
+    while len(expected_samples["roc_auc"]) < valid_draws:
+        attempts += 1
+        positions = rng.integers(0, len(labels), size=len(labels))
+        sampled_labels = labels[positions]
+        if len(np.unique(sampled_labels)) != 2:
+            continue
+        metrics = _independent_bootstrap_metrics(
+            sampled_labels, scores[positions]
+        )
+        for metric in expected_samples:
+            expected_samples[metric].append(metrics[metric])
+
+    alpha = 0.05
+    for row in actual.itertuples(index=False):
+        expected = np.quantile(
+            expected_samples[row.metric], [alpha, 1 - alpha]
+        )
+        assert row.lower == pytest.approx(expected[0])
+        assert row.upper == pytest.approx(expected[1])
+        assert row.resamples == valid_draws
+        assert row.attempts == attempts
