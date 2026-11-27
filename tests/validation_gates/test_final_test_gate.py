@@ -43,7 +43,7 @@ def _criteria_and_freeze(
     monkeypatch: pytest.MonkeyPatch,
     *,
     unresolved: bool = False,
-) -> tuple[pathlib.Path, Path, dict]:
+) -> tuple[pathlib.Path, pathlib.Path, dict]:
     criteria = tmp_path / "criteria.yaml"
     criteria.write_text("synthetic criteria fixture", encoding="utf-8")
     parsed = {
