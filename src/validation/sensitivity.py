@@ -127,6 +127,7 @@ def missingness_stress(
             raise ValueError(
                 "Serving rule must preserve the feature index and columns and return complete data."
             )
+        _validated_frame(handled, target, "missingness-stressed validation")
         auc = roc_auc_score(target, _probability(estimator, handled, target))
         rows.append({
             "missing_rate": float(rate), "baseline_validation_auc": float(baseline),
