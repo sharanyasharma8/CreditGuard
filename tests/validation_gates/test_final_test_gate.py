@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import pathlib
+import sys
 import types
 
 import pytest
@@ -42,7 +43,7 @@ def _criteria_and_freeze(
     monkeypatch: pytest.MonkeyPatch,
     *,
     unresolved: bool = False,
-) -> tuple[Path, Path, dict]:
+) -> tuple[pathlib.Path, Path, dict]:
     criteria = tmp_path / "criteria.yaml"
     criteria.write_text("synthetic criteria fixture", encoding="utf-8")
     parsed = {
@@ -54,7 +55,7 @@ def _criteria_and_freeze(
         },
     }
     monkeypatch.setitem(
-        __import__("sys").modules,
+        sys.modules,
         "yaml",
         types.SimpleNamespace(safe_load=lambda _: parsed, YAMLError=ValueError),
     )
