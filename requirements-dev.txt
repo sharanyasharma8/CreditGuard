@@ -16,3 +16,7 @@ hypothesis
 ruff
 mypy
 pre-commit
+xlrd>=2.0.1
+matplotlib>=3.8
+nbconvert>=7.16
+ipykernel>=6.29
