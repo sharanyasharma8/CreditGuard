@@ -411,16 +411,17 @@ def test_split_adapter_passes_training_groups_without_reading_test_data(
     )
 
     class PreparedSplits:
-        hashes = {
-            "train": "training-hash",
-            "validation": "validation-hash",
-        }
-        split_manifest_path = manifest_path
-        duplicate_group_ids_train = groups_train
-        X_train = X_train
-        y_train = y_train
-        X_validation = X_validation
-        y_validation = y_validation
+        def __init__(self) -> None:
+            self.hashes = {
+                "train": "training-hash",
+                "validation": "validation-hash",
+            }
+            self.split_manifest_path = manifest_path
+            self.duplicate_group_ids_train = groups_train
+            self.X_train = X_train
+            self.y_train = y_train
+            self.X_validation = X_validation
+            self.y_validation = y_validation
 
         @property
         def X_test(self):
