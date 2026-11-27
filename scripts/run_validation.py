@@ -13,7 +13,7 @@ from typing import Any
 from validation.data_checks import (
     DataValidationError,
     validate_artifact_integrity,
-    validate_split_manifest,
+    validate_split_indices_file,
 )
 from validation.gates import TestEvaluationBlocked, authorize_final_test_evaluation
 
@@ -23,6 +23,7 @@ def run_preflight(project_root: Path) -> dict[str, Any]:
     processed = project_root / "data" / "processed"
     models = project_root / "models"
     split_manifest = processed / "split_manifest.json"
+    split_indices = processed / "split_indices.csv"
     results: dict[str, Any] = {
         "mode": "preflight",
         "test_data_loaded": False,
@@ -32,7 +33,12 @@ def run_preflight(project_root: Path) -> dict[str, Any]:
     if not split_manifest.is_file():
         results["unavailable"].append("data/processed/split_manifest.json")
     else:
-        results["checks"]["split_manifest"] = validate_split_manifest(split_manifest)
+        if not split_indices.is_file():
+            results["unavailable"].append("data/processed/split_indices.csv")
+        else:
+            results["checks"]["split_artifacts"] = validate_split_indices_file(
+                split_manifest, split_indices
+            )
     model_manifests = sorted(models.glob("*.manifest.json"))
     if not model_manifests:
         results["unavailable"].append("models/*.manifest.json")
