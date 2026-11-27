@@ -8,6 +8,7 @@ import pytest
 
 try:
     import joblib
+    import pydantic
     from sklearn.linear_model import LogisticRegression
 except ImportError:
     pytest.skip("Model-loader tests require joblib and scikit-learn.", allow_module_level=True)
@@ -18,6 +19,10 @@ from serving.model_loader import (
     sha256_file,
 )
 from serving.schemas import FEATURE_COLUMNS
+
+
+if int(pydantic.VERSION.split(".")[0]) < 2:
+    pytest.skip("Model-loader tests require Pydantic v2.", allow_module_level=True)
 
 
 @pytest.fixture
