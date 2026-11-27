@@ -22,7 +22,6 @@ from src.development.calibrate import (
 )
 
 
-
 def sample(seed=4, n=250):
     rng=np.random.default_rng(seed)
     x=rng.normal(size=n)
