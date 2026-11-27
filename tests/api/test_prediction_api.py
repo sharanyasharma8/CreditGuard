@@ -15,7 +15,10 @@ try:
     from serving.model_loader import ArtifactIntegrityError, CalibrationMapping, ModelBundle
     from serving.schemas import FEATURE_COLUMNS
 except ImportError:
-    pytest.skip("API tests require FastAPI, Pydantic v2, slowapi and scikit-learn.", allow_module_level=True)
+    pytest.skip(
+        "API tests require FastAPI, Pydantic v2, slowapi and scikit-learn.",
+        allow_module_level=True,
+    )
 
 assert fastapi.__version__ and slowapi.__name__ == "slowapi"
 
@@ -114,7 +117,11 @@ def test_health_and_ready_are_unauthenticated(client) -> None:
 
 def test_valid_prediction_returns_typed_probability_and_request_id(client) -> None:
     test_client, logger, _ = client
-    response = test_client.post("/v1/predict", json=valid_record(), headers={"X-API-Key": "unit-test-key"})
+    response = test_client.post(
+        "/v1/predict",
+        json=valid_record(),
+        headers={"X-API-Key": "unit-test-key"},
+    )
     assert response.status_code == 200
     payload = response.json()
     assert 0.0 <= payload["probability_of_default"] <= 1.0
@@ -136,7 +143,14 @@ def test_valid_prediction_returns_typed_probability_and_request_id(client) -> No
         lambda data: data.update({"BILL_AMT1": float("inf")}),
         lambda data: data.update({"UNEXPECTED_FIELD": 5}),
     ],
-    ids=["missing", "wrong-type", "invalid-age", "invalid-repayment-code", "non-finite", "extra-field"],
+    ids=[
+        "missing",
+        "wrong-type",
+        "invalid-age",
+        "invalid-repayment-code",
+        "non-finite",
+        "extra-field",
+    ],
 )
 def test_invalid_prediction_requests_return_422(client, mutate) -> None:
     test_client, _, _ = client
@@ -151,7 +165,11 @@ def test_missing_and_incorrect_api_keys_return_401(client) -> None:
     test_client, _, _ = client
     data = valid_record()
     assert test_client.post("/v1/predict", json=data, headers={"X-API-Key": ""}).status_code == 401
-    assert test_client.post("/v1/predict", json=data, headers={"X-API-Key": "wrong"}).status_code == 401
+    assert test_client.post(
+        "/v1/predict",
+        json=data,
+        headers={"X-API-Key": "wrong"},
+    ).status_code == 401
 
 
 def test_batch_over_one_thousand_returns_413(client) -> None:
