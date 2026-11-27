@@ -36,6 +36,7 @@ from development.calibration_contract import (
     validate_prediction_artifact,
     validate_split_evidence,
     validate_validation_label_evidence,
+    key_token,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -499,8 +500,16 @@ def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     }
     if not required.issubset(candidates.columns) or candidates["model_name"].duplicated().any():
         raise ValueError("Candidate table lacks required fields or contains duplicate models.")
-    if not set(candidates["model_name"]).issubset(SIMPLICITY):
-        raise ValueError("Candidate table contains an unknown model.")
+    simplicity_order = tuple(selection.get("simplicity_order", MODELS))
+    if (
+        not simplicity_order
+        or len(set(simplicity_order)) != len(simplicity_order)
+        or not set(simplicity_order).issubset(MODELS)
+    ):
+        raise ValueError("Registered simplicity_order must contain unique supported models.")
+    complexity = {name: index for index, name in enumerate(simplicity_order, start=1)}
+    if not set(candidates["model_name"]).issubset(complexity):
+        raise ValueError("Candidate table contains a model outside registered simplicity_order.")
     result = candidates.copy()
     result["validation_roc_auc"] = pd.to_numeric(
         result["validation_roc_auc"], errors="coerce"
@@ -510,14 +519,14 @@ def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     )
     if result["validation_roc_auc"].notna().sum() == 0:
         result["auc_difference_from_best"] = np.nan
-        result["complexity_rank"] = result["model_name"].map(SIMPLICITY)
+        result["complexity_rank"] = result["model_name"].map(complexity)
         result["eligible"] = False
         result["selection_outcome"] = "No eligible development candidate"
         return None, result
 
     best_auc = result["validation_roc_auc"].max()
     result["auc_difference_from_best"] = best_auc - result["validation_roc_auc"]
-    result["complexity_rank"] = result["model_name"].map(SIMPLICITY)
+    result["complexity_rank"] = result["model_name"].map(complexity)
     result["eligible"] = (
         result["validation_roc_auc"].notna()
         & (result["auc_difference_from_best"] <= tolerance)
@@ -819,6 +828,7 @@ def run_calibration_workflow(
     false_positive_cost: float = 1.0,
     n_splits: int = 5,
     random_state: int = 42,
+    source_row_key_map: Mapping[Any, Any] | None = None,
 ) -> dict[str, Path]:
     """Calibrate verified validation predictions and write measured outputs."""
     import matplotlib.pyplot as plt
@@ -838,6 +848,7 @@ def run_calibration_workflow(
         duplicate_group_ids,
         expected_hashes,
         model_metadata,
+        source_row_key_map=source_row_key_map,
     )
 
     tables_dir = output_dir / "tables"
@@ -956,7 +967,7 @@ def run_calibration_workflow(
 
         method_metrics = metrics.loc[metrics["method"] == selected_method].iloc[0]
         raw_metrics = metrics.loc[metrics["method"] == "raw"].iloc[0]
-        cv_row = cv_metrics.loc[cv_metrics["model"] == model_name]
+        cv_row = cv_metrics.loc[cv_metrics["model_name"] == model_name]
         if len(cv_row) != 1:
             raise CalibrationInputError(
                 f"Cross-validation summary is missing one unique row for {model_name}."
@@ -964,7 +975,7 @@ def run_calibration_workflow(
         candidate_rows.append(
             {
                 "model_name": model_name,
-                "cv_neg_log_loss": float(cv_row.iloc[0]["cv_neg_log_loss_mean"]),
+                "cv_neg_log_loss": float(cv_row.iloc[0]["cv_log_loss_mean"]),
                 "cv_roc_auc": float(cv_row.iloc[0]["cv_roc_auc_mean"]),
                 "validation_roc_auc": float(raw_metrics["roc_auc"]),
                 "calibration_method": selected_method,
@@ -1170,6 +1181,16 @@ def run_calibration_from_artifacts(
     )
     labels = pd.read_csv(artifacts["validation_labels"])
     labels = validate_validation_label_evidence(labels, row_keys)
+    validation_index = split_indices.loc[
+        split_indices["split"].astype(str) == "validation"
+    ]
+    source_row_key_map = dict(
+        zip(
+            validation_index["source_row_index"].tolist(),
+            validation_index["row_key"].astype(str).tolist(),
+            strict=True,
+        )
+    )
     if len(duplicate_groups) != len(labels):
         raise CalibrationInputError(
             "Duplicate-group evidence does not align with canonical labels."
@@ -1178,9 +1199,9 @@ def run_calibration_from_artifacts(
     predictions = pd.read_parquet(artifacts["predictions"])
     cv_table = pd.read_csv(artifacts["cv_metrics"])
     required_cv_columns = {
-        "model",
+        "model_name",
         "status",
-        "cv_neg_log_loss_mean",
+        "cv_log_loss_mean",
         "cv_roc_auc_mean",
     }
     missing = required_cv_columns - set(cv_table.columns)
@@ -1189,13 +1210,13 @@ def run_calibration_from_artifacts(
             f"Model comparison file is missing columns: {sorted(missing)}"
         )
     trained = cv_table.loc[cv_table["status"] == "trained"].copy()
-    if trained["model"].duplicated().any():
+    if trained["model_name"].duplicated().any():
         raise CalibrationInputError("Model comparison contains duplicate candidate rows.")
-    if set(trained["model"].astype(str)) != set(model_metadata):
+    if set(trained["model_name"].astype(str)) != set(model_metadata):
         raise CalibrationInputError(
             "Trained model comparison rows do not match signed handoff candidates."
         )
-    if not set(trained["model"].astype(str)).issubset(MODELS):
+    if not set(trained["model_name"].astype(str)).issubset(MODELS):
         raise CalibrationInputError("Model comparison contains an unknown candidate.")
 
     criteria_path = root / "config/validation_criteria.yaml"
@@ -1234,4 +1255,5 @@ def run_calibration_from_artifacts(
         false_positive_cost=false_positive_cost,
         n_splits=n_splits,
         random_state=int(params.get("reproducibility", {}).get("random_seed", 42)),
+        source_row_key_map=source_row_key_map,
     )
