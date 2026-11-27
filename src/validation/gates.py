@@ -7,11 +7,12 @@ environment variable. This module never opens final test data.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import hashlib
 import hmac
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -204,7 +205,9 @@ def authorize_final_test_evaluation(
     try:
         manifest = json.loads(freeze_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
-        raise TestEvaluationBlocked("Champion freeze manifest is not valid readable JSON.") from error
+        raise TestEvaluationBlocked(
+            "Champion freeze manifest is not valid readable JSON."
+        ) from error
     if not isinstance(manifest, dict):
         raise TestEvaluationBlocked("Champion freeze manifest must be a JSON object.")
     if manifest.get("champion_frozen") is not True:
