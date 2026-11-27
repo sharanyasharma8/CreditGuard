@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 joblib = pytest.importorskip("joblib")
-sklearn = pytest.importorskip("sklearn")
+pytest.importorskip("sklearn")
 from sklearn.linear_model import LogisticRegression
 
 from serving.model_loader import (
