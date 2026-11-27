@@ -217,6 +217,7 @@ def test_portable_calibration_loads_and_single_batch_api_match_offline(
         "model_missing",
         "calibration_missing",
         "calibration_checksum",
+        "calibration_parameters",
         "model_manifest_checksum_binding",
         "model_feature_order",
         "calibration_feature_order",
@@ -238,6 +239,10 @@ def test_readiness_fails_closed_for_missing_or_invalid_artifacts(
         paths["calibration_path"].write_bytes(
             paths["calibration_path"].read_bytes() + b"tampered"
         )
+    elif invalid_case == "calibration_parameters":
+        artifact = json.loads(paths["calibration_path"].read_text(encoding="utf-8"))
+        artifact["parameters"].pop("slope")
+        _rewrite_calibration(paths, artifact)
     elif invalid_case == "model_manifest_checksum_binding":
         manifest = json.loads(
             paths["calibration_manifest_path"].read_text(encoding="utf-8")
