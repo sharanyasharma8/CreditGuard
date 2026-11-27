@@ -90,6 +90,8 @@ Raw probabilities are measured on the frozen validation rows. Platt/isotonic dia
 
 A method is selected only when Platt and isotonic have one unique common winner on both log loss and Brier score. A tie or disagreement is recorded as review-required; it does not trigger an invented tie-break.
 
+**Methodology item for supervisor review:** Raw probabilities are included as the held-out benchmark and are reported beside both calibrated methods, but raw/no-calibration is not currently eligible in the Platt/isotonic method selector. The project criteria do not state whether an identity/no-calibration outcome should be selectable, nor do they define a separate requirement that the selected calibrator outperform raw on both metrics. The supervisor should confirm this policy before interpreting real-data selected-method reports. No additional empirical threshold or tie-break is introduced by this implementation.
+
 ## Threshold selection
 
 The registered assumptions are fixed:
