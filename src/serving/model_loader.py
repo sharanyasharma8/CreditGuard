@@ -229,6 +229,10 @@ def load_model_bundle(
     model_version = str(model_manifest.get("model_version", ""))
     if not model_name or not model_version:
         raise ArtifactIntegrityError("Model name and version are required in the manifest.")
+    if calibration_manifest.get("serving_approved") is not True:
+        raise ArtifactIntegrityError(
+            "Calibration manifest is not marked serving_approved=true after independent approval."
+        )
     if calibration_manifest.get("model_name") != model_name:
         raise ArtifactIntegrityError("Model and calibration manifest names do not match.")
     if str(calibration_manifest.get("model_version", "")) != model_version:
@@ -280,28 +284,29 @@ def load_model_bundle_from_environment(project_root: Path | None = None) -> Mode
     model_name = os.getenv("MODEL_NAME", "").strip()
     if not model_name or model_name.upper().startswith("REPLACE"):
         raise ArtifactIntegrityError("Set MODEL_NAME to the reviewed candidate model name.")
-    model_path = Path(os.getenv("MODEL_PATH", f"models/{model_name}.joblib"))
+    model_path_value = os.getenv("MODEL_PATH", "").strip() or f"models/{model_name}.joblib"
+    model_path = Path(model_path_value)
     if not model_path.is_absolute():
         model_path = root / model_path
-    model_manifest_path = Path(
-        os.getenv("MODEL_MANIFEST_PATH", str(model_path.with_name(f"{model_name}.manifest.json")))
+    model_manifest_value = (
+        os.getenv("MODEL_MANIFEST_PATH", "").strip()
+        or str(model_path.with_name(f"{model_name}.manifest.json"))
     )
+    model_manifest_path = Path(model_manifest_value)
     if not model_manifest_path.is_absolute():
         model_manifest_path = root / model_manifest_path
-    calibration_path = Path(
-        os.getenv(
-            "CALIBRATION_ARTIFACT_PATH",
-            f"models/calibrated/{model_name}_calibrator.json",
-        )
+    calibration_value = (
+        os.getenv("CALIBRATION_ARTIFACT_PATH", "").strip()
+        or f"models/calibrated/{model_name}_calibrator.json"
     )
+    calibration_path = Path(calibration_value)
     if not calibration_path.is_absolute():
         calibration_path = root / calibration_path
-    calibration_manifest_path = Path(
-        os.getenv(
-            "CALIBRATION_MANIFEST_PATH",
-            f"models/calibrated/{model_name}_calibration_manifest.json",
-        )
+    calibration_manifest_value = (
+        os.getenv("CALIBRATION_MANIFEST_PATH", "").strip()
+        or f"models/calibrated/{model_name}_calibration_manifest.json"
     )
+    calibration_manifest_path = Path(calibration_manifest_value)
     if not calibration_manifest_path.is_absolute():
         calibration_manifest_path = root / calibration_manifest_path
     low_value = os.getenv("RISK_BAND_LOW_MAX")
