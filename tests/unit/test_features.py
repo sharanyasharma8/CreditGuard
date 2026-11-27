@@ -102,7 +102,9 @@ def test_logistic_preprocessor_is_fit_on_train_only_and_reused_for_validation(
     np.testing.assert_allclose(scaler_mean_before, expected_mean)
 
     transformed_validation = preprocessor.transform(splits.X_validation)
+    transformed_test = preprocessor.transform(splits.X_test)
     assert transformed_validation.shape[0] == len(splits.X_validation)
+    assert transformed_test.shape[0] == len(splits.X_test)
     np.testing.assert_allclose(
         preprocessor.named_transformers_["numeric"].mean_, scaler_mean_before
     )

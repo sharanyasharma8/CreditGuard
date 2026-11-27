@@ -264,7 +264,9 @@ def prepare_dataset(frame: pd.DataFrame) -> PreparedDataset:
     validate_sensitive_attributes(sensitive)
 
     if not (X.index.equals(y.index) and X.index.equals(sensitive.index)):
-        raise RuntimeError("Prepared features, target and sensitive attributes lost index alignment.")
+        raise RuntimeError(
+            "Prepared features, target and sensitive attributes lost index alignment."
+        )
 
     return PreparedDataset(
         X=X,
