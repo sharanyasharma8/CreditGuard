@@ -154,6 +154,8 @@ Final test evaluation remains blocked until all of the following are evidenced:
 
 The current CLI supports a read-only gate eligibility preflight only. It does not consume authorization and does not open test data. The future approved evaluator must consume the authorization immediately before opening the final test input and record the resulting consumption. The final test is to be evaluated once. No current validation metric, audit finding or synthetic example authorizes access.
 
+The current boolean `supervisor_authorized` argument is a trusted operator attestation, not cryptographic identity verification. The local `.consumed` marker is a filesystem record, not a tamper-proof central ledger; an operator with write access could delete or replace it. Before final evaluation, the project supervisor must control execution, retain the authorization/consumption record in a durable append-only or otherwise access-controlled location, and ensure the evaluator is run only once. Until that execution control is defined, the current gate is a preflight/control foundation, not a complete tamper-resistant authorization service.
+
 ## 11. Current blockers and evidence required
 
 | Blocker | Evidence required to close |
