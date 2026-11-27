@@ -11,7 +11,7 @@ import types
 
 import pytest
 
-from validation import gates
+import validation.gates as gates
 
 
 SYNTHETIC_KEY = "synthetic-only-supervisor-key-for-unit-tests-2026"
