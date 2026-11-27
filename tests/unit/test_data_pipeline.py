@@ -377,6 +377,7 @@ def test_no_feature_group_crosses_splits_and_group_ids_are_persisted(
     )
     actual = persisted.set_index("source_row_index")["duplicate_group_id"]
     actual.index = actual.index.astype(expected.index.dtype)
+    actual.index.name = expected.index.name
     pd.testing.assert_series_equal(
         actual.sort_index(), expected.sort_index(), check_names=True
     )
