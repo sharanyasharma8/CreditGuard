@@ -176,6 +176,7 @@ def create_app(
                         413,
                     )
                     status = response.status_code
+                    response.headers["X-Request-ID"] = request.state.request_id
                     return response
                 body = await request.body()
                 if len(body) > config.max_body_bytes:
