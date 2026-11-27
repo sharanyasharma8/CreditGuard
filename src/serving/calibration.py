@@ -54,7 +54,9 @@ def apply_portable_calibrator(
             intercept = float(parameters["intercept"])
             slope = float(parameters["slope"])
         except (KeyError, TypeError, ValueError) as error:
-            raise PortableCalibrationError("Platt parameters are incomplete (intercept and slope are required).") from error
+            raise PortableCalibrationError(
+                "Platt parameters are incomplete (intercept and slope are required)."
+            ) from error
         if not np.isfinite([intercept, slope]).all():
             raise PortableCalibrationError("Platt parameters must be finite.")
         logits = np.log(probabilities / (1.0 - probabilities))
