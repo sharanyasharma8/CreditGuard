@@ -7,10 +7,10 @@ import pandas as pd
 import pytest
 
 from src.development.calibrate import (
-    _membership_hash,
     CalibrationInputError,
     CalibrationTradeoffError,
     PlattCalibrator,
+    _membership_hash,
     calibration_metrics,
     choose_calibration_method,
     cross_fit_calibration,
