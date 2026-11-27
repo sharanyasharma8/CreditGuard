@@ -14,7 +14,10 @@ try:
     from serving.model_loader import ArtifactIntegrityError, load_model_bundle, sha256_file
     from serving.schemas import FEATURE_COLUMNS
 except ImportError:
-    pytest.skip("Model-loader tests require joblib, scikit-learn and Pydantic v2.", allow_module_level=True)
+    pytest.skip(
+        "Model-loader tests require joblib, scikit-learn and Pydantic v2.",
+        allow_module_level=True,
+    )
 
 
 if int(pydantic.VERSION.split(".")[0]) < 2:
