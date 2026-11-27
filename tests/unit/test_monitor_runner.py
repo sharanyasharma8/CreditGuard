@@ -66,6 +66,20 @@ def _red_alerts(result):
     ]
 
 
+def test_quality_check_distinguishes_pay_status_from_payment_amounts(reference):
+    current = reference.copy()
+    for month in range(1, 7):
+        current[f"PAY_AMT{month}"] = 12_000.0
+
+    invalid = monitor_module._quality_mask(current, reference)
+    assert not invalid.any()
+
+    current.loc[0, "PAY_1"] = 10
+    invalid = monitor_module._quality_mask(current, reference)
+    assert invalid.loc[0]
+    assert not invalid.iloc[1:].any()
+
+
 def test_stable_scenario_produces_no_alerts(reference, tmp_path):
     result = monitor(reference, "stable", tmp_path)
     assert result["amber"] == 0
