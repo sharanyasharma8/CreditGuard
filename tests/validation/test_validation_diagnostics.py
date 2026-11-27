@@ -29,10 +29,7 @@ from validation.explainability import (
 from validation.fairness import age_band, bootstrap_disparity_intervals, subgroup_metrics
 from validation.performance import (
     PerformanceInputError,
-    bootstrap_confidence_intervals,
-    calculate_performance,
     compare_split_performance,
-    gains_lift_table,
 )
 from validation.sensitivity import (
     covariate_shift_slices,
@@ -199,7 +196,7 @@ def test_feature_group_ablation_refits_training_data_and_scores_validation() -> 
 def test_fairness_metrics_report_sex_and_age_bands_with_expected_gaps(fairness_fixture) -> None:
     y, probability, decision, sensitive = fairness_fixture
     metrics, gaps = subgroup_metrics(
-        y, probability, decision, sensitive, threshold=0.5, small_group_size=3
+        y, probability, decision, sensitive, threshold=0.5, small_group_size=5
     )
     assert set(metrics["grouping"]) == {"SEX", "AGE_BAND"}
     assert set(metrics.loc[metrics["grouping"] == "AGE_BAND", "group"]) == {
