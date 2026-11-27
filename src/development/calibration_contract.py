@@ -458,10 +458,13 @@ def validate_validation_label_evidence(
 ) -> pd.DataFrame:
     """Validate each canonical row-key/target pair in validation_labels.csv."""
     required = {"row_key", "target"}
-    missing = required - set(label_evidence.columns)
-    if missing:
+    actual_columns = set(label_evidence.columns)
+    missing = required - actual_columns
+    unexpected = actual_columns - required
+    if missing or unexpected:
         raise CalibrationInputError(
-            f"Canonical validation labels are missing fields: {sorted(missing)}"
+            "Canonical validation labels must contain exactly row_key,target; "
+            f"missing={sorted(missing)}, unexpected={sorted(unexpected)}."
         )
     labels = label_evidence.loc[:, ["row_key", "target"]].copy()
     if labels.isna().any().any() or labels["row_key"].duplicated().any():
@@ -505,10 +508,13 @@ def validate_prediction_artifact(
     model_metadata: Mapping[str, Mapping[str, Any]],
 ) -> pd.DataFrame:
     """Validate training predictions against canonical validation labels by row key."""
-    missing = set(PREDICTION_COLUMNS) - set(predictions.columns)
-    if missing:
+    actual_columns = set(predictions.columns)
+    missing = set(PREDICTION_COLUMNS) - actual_columns
+    unexpected = actual_columns - set(PREDICTION_COLUMNS)
+    if missing or unexpected:
         raise CalibrationInputError(
-            f"Validation predictions are missing fields: {sorted(missing)}"
+            "Validation predictions must match the training schema; "
+            f"missing={sorted(missing)}, unexpected={sorted(unexpected)}."
         )
     data = predictions.copy()
     if data[list(PREDICTION_COLUMNS)].isna().any().any():
