@@ -15,7 +15,6 @@ import os
 import pathlib
 import typing
 
-
 AUTHORIZATION_KEY_ENV = "CREDITGUARD_SUPERVISOR_AUTH_KEY"
 AUTHORIZATION_FIELDS = {
     "project",
