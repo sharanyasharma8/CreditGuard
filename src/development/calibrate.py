@@ -631,9 +631,29 @@ def persist_calibrator(
         }
     elif isinstance(calibrator, IsotonicCalibrator):
         method = "isotonic"
+        x_thresholds = [float(value) for value in calibrator.model_.X_thresholds_]
+        y_thresholds = [float(value) for value in calibrator.model_.y_thresholds_]
+        valid_isotonic = (
+            len(x_thresholds) >= 2
+            and len(x_thresholds) == len(y_thresholds)
+            and np.isfinite(x_thresholds + y_thresholds).all()
+            and all(0.0 <= value <= 1.0 for value in x_thresholds + y_thresholds)
+            and all(
+                right > left
+                for left, right in zip(x_thresholds, x_thresholds[1:])
+            )
+            and all(
+                right >= left
+                for left, right in zip(y_thresholds, y_thresholds[1:])
+            )
+        )
+        if not valid_isotonic:
+            raise CalibrationInputError(
+                "Isotonic parameters do not satisfy the serving JSON contract."
+            )
         parameters = {
-            "x_thresholds": [float(value) for value in calibrator.model_.X_thresholds_],
-            "y_thresholds": [float(value) for value in calibrator.model_.y_thresholds_],
+            "x_thresholds": x_thresholds,
+            "y_thresholds": y_thresholds,
         }
     else:
         raise CalibrationInputError("Only Platt or isotonic calibrators can be exported.")
