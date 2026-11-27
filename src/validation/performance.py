@@ -45,9 +45,10 @@ def _auc(y: np.ndarray, p: np.ndarray) -> float:
 def _ks(y: np.ndarray, p: np.ndarray) -> float:
     """Maximum absolute difference between empirical positive and negative CDFs."""
     order = np.argsort(-p, kind="stable")
-    labels = y[order]
-    positives = np.cumsum(labels == 1) / np.sum(labels == 1)
-    negatives = np.cumsum(labels == 0) / np.sum(labels == 0)
+    labels, scores = y[order], p[order]
+    boundaries = np.r_[np.flatnonzero(np.diff(scores)), len(scores) - 1]
+    positives = np.cumsum(labels == 1)[boundaries] / np.sum(labels == 1)
+    negatives = np.cumsum(labels == 0)[boundaries] / np.sum(labels == 0)
     return float(np.max(np.abs(positives - negatives)))
 
 
