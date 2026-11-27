@@ -1,22 +1,81 @@
-# Model Monitoring Plan
+# CreditGuard monitoring plan
 
-Status: planned. No production model, prediction log or monitoring job exists yet.
+## Status and boundary
 
-There is no genuine production traffic in this educational project. All generated monitoring examples must be labelled simulated.
+This is a local/CI monitoring prototype that runs deterministic simulated batches. There is no production monitoring connection, live telemetry, live customer drift assessment or deployment in this change. Every scenario output is marked `simulated: true`; the HTML report carries a visible simulation banner. Simulated outcomes must not be represented as production findings or model-performance evidence.
 
-| Area | Metric | Initial frequency | Initial convention | Status |
-|---|---|---|---|---|
-| Input distribution | PSI per input feature | Weekly | Amber >= 0.10; red >= 0.25 | Provisional |
-| Model score | PSI of score | Weekly | Amber >= 0.10; red >= 0.25 | Provisional |
-| Input quality | Missing/out-of-range share | Daily | Amber > 1%; red > 5% | Provisional |
-| Predicted default rate | Relative change from reference | Weekly | Amber > 15%; red > 30% | Provisional |
-| Discrimination | ROC-AUC drop after labels arrive | Monthly | Amber 0.02; red 0.04 | Provisional |
-| Calibration | Calibration slope | Monthly after label delay | Amber outside 0.85–1.15; red outside 0.70–1.30 | Provisional |
-| Subgroup performance | TPR gap increase | Quarterly | Amber 0.03; red 0.06 | Provisional |
-| API operations | Error rate and p95 latency | Continuous | See monitoring thresholds configuration | Provisional |
+The monitor is independent of `src/development/` and `src/validation/`. It does not alter the model or calibration artifacts.
 
-These are starting conventions, not universal statistical laws. Justify thresholds with validation evidence before production-like interpretation.
+## Inputs and serving compatibility
 
-Amber: investigate, document and monitor. Red: notify the designated owner, assess restrictions and consider revalidation. Revalidation triggers include a red alert, intended-use change, input-feature change or 12 months since last validation.
+The runner compares two file-based Parquet or CSV batches. Each batch must contain the canonical 21 model features and an actual `predicted_probability` (or `probability`) column. Optional labelled measures also need `y_true` and, for delayed outcomes, `label_available_at`.
 
-Performance and calibration require outcomes. Do not imply simulated labels are real. Operational owners, escalation contacts and retention rules must be agreed before implementation.
+The serving API branch is the compatibility reference for feature names and the probability field. Its current SQLite prediction-log schema stores the score and decision but does not store `input_features_json` or the 21 input values. Therefore this monitor deliberately does **not** claim direct ingestion of that SQLite log. `--prediction-log` fails with an actionable message for that schema; provide a separately governed feature-and-score batch instead. No serving API files are changed here.
+
+## PSI and alert thresholds
+
+Population Stability Index (PSI) uses up to ten quantile bins fitted to the reference distribution, a small additive term for empty bins and non-finite-value exclusion. Missing, non-finite and documented out-of-range inputs are counted separately by the input-quality measure.
+
+The thresholds in `config/monitoring_thresholds.yaml` are provisional conventions, not statistically universal cut-offs or approved production limits:
+
+| Measure | Amber | Red | Comparison |
+|---|---:|---:|---|
+| Feature PSI and score PSI | 0.10 | 0.25 | Inclusive: amber at or above 0.10; red at or above 0.25 |
+| Missing / non-finite / out-of-range input share | 1% | 5% | Strictly greater than the cut-off |
+| Relative change in mean predicted probability | 15% | 30% | Strictly greater than the cut-off |
+| Labelled ROC-AUC drop | 0.02 | 0.04 | Strictly greater; only when labels are available |
+| Calibration slope | Outside 0.85–1.15 | Outside 0.70–1.30 | Range test; red takes precedence |
+| Labelled prevalence-to-mean-score gap | 3 percentage points | 8 percentage points | Strictly greater; illustrative prior-shift screen |
+| Subgroup TPR-gap increase | 0.03 | 0.06 | Strictly greater; only with approved group fields |
+| API error rate | 1% | 5% | Strictly greater; only when operational metrics are supplied |
+| API p95 latency | 300 ms | 1,000 ms | Strictly greater; only when operational metrics are supplied |
+
+For PSI, values below 0.10 are green, values from 0.10 up to (but not including) 0.25 are amber, and values at or above 0.25 are red. For strict thresholds, equality remains in the lower band. The runner's range-based calibration-slope alert is amber outside the inner range and red outside the wider range. These choices are documented so an owner can explain the result and review the cut-offs explicitly.
+
+Amber means investigate and document. Red means escalate for review and assess whether use should be restricted pending revalidation. The runner is advisory: it does not change model parameters, calibration, thresholds or versions.
+
+## Reproduce the six simulations
+
+From the repository root:
+
+~~~bash
+python -m pip install numpy==1.26.4 pandas==2.2.3 scikit-learn==1.5.2 PyYAML==6.0.2 pyarrow==18.1.0 evidently==0.4.40 pytest
+export PYTHONPATH=src
+pytest -q tests/unit/test_operational_psi.py tests/unit/test_simulation_scenarios.py tests/unit/test_monitor_runner.py
+python scripts/simulate_drift.py --output-dir .artifacts/simulations --scenario all --rows 3000 --seed 42
+~~~
+
+Run the monitor once per scenario (the CI workflow shows the exact loop):
+
+~~~bash
+python -m monitoring.run_monitor \
+  --reference .artifacts/simulations/reference.parquet \
+  --current .artifacts/simulations/stable/current.parquet \
+  --output-dir .artifacts/monitoring/stable \
+  --thresholds config/monitoring_thresholds.yaml \
+  --scenario stable \
+  --simulated
+~~~
+
+Repeat with `mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break` and `delayed_labels`. A red signal makes the runner exit with status 2; this is an expected outcome for selected simulated scenarios, not a workflow failure by itself.
+
+Expected fixture behavior:
+
+| Scenario | Construction | Required outcome |
+|---|---|---|
+| Stable | Same reference rows, features and scores | No amber or red alerts |
+| Mild shift | Reweight the upper quarter of `LIMIT_BAL` records | `LIMIT_BAL` PSI amber; no red alerts |
+| Strong shift | Resample records with `PAY_1 >= 1` | `PAY_1` PSI and score PSI red |
+| Prior shift | Resample labelled defaults to 30% prevalence | Labelled prevalence/score gap alert |
+| Pipeline break | Make `AGE` constant and multiply `LIMIT_BAL` by 1,000 | Red input-quality alert |
+| Delayed labels | Move outcome-availability timestamps 30 days forward | No labelled metrics until labels are available |
+
+The checked-in workflow verifies these expectations and writes one `scenario_summary.md` alongside the per-scenario `alerts.json`, `summary.json` and Evidently HTML. The summary records the scenario, simulation marker and amber/red counts. Re-running with the same seed and pinned numerical libraries reproduces the batches and expected alert categories.
+
+## Data governance and dependencies
+
+Labels and subgroup metrics are evaluated only when their columns are supplied and labels are available as of the evaluation timestamp. The simulation's proxy score is not a model output. For held-out input, scenario transformations are simulated resampling of that reference; that still is not live traffic.
+
+A future real monitoring feed needs a governed feature-and-score batch, an outcome-label join for calibration/performance metrics, and approved subgroup fields where relevant. Prediction-log records contain sensitive financial details when features are exported; restrict access, encrypt storage and define retention before any operational use. A customer-reference hash alone would not anonymise the feature values.
+
+No production data source, notifications, secrets, deployment, automated response, retention job or live telemetry endpoint is configured by this PR. Thresholds remain provisional until independently reviewed with validation evidence.
