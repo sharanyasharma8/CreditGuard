@@ -140,7 +140,10 @@ def create_app(
         if not config.api_key:
             raise HTTPException(
                 status_code=503,
-                detail={"code": "authentication_not_configured", "message": "API authentication is not configured."},
+                detail={
+                    "code": "authentication_not_configured",
+                    "message": "API authentication is not configured.",
+                },
             )
         supplied = request.headers.get("X-API-Key", "")
         supplied_digest = hashlib.sha256(supplied.encode("utf-8")).digest()
@@ -148,7 +151,10 @@ def create_app(
         if not hmac.compare_digest(supplied_digest, expected_digest):
             raise HTTPException(
                 status_code=401,
-                detail={"code": "invalid_api_key", "message": "A valid X-API-Key header is required."},
+                detail={
+                    "code": "invalid_api_key",
+                    "message": "A valid X-API-Key header is required.",
+                },
             )
 
     def current_bundle(request: Request) -> ModelBundle:
@@ -156,7 +162,10 @@ def create_app(
         if bundle is None:
             raise HTTPException(
                 status_code=503,
-                detail={"code": "model_not_ready", "message": "A verified model bundle is not available."},
+                detail={
+                    "code": "model_not_ready",
+                    "message": "A verified model bundle is not available.",
+                },
             )
         return bundle
 
@@ -294,7 +303,10 @@ def create_app(
         except asyncio.TimeoutError as error:
             raise HTTPException(
                 status_code=504,
-                detail={"code": "inference_timeout", "message": "Prediction exceeded the configured timeout."},
+                detail={
+                    "code": "inference_timeout",
+                    "message": "Prediction exceeded the configured timeout.",
+                },
             ) from error
         risk_band = bundle.risk_band(probability)
         decision = "flag" if probability >= bundle.threshold else "no_flag"
@@ -333,7 +345,13 @@ def create_app(
         if bundle is None or not config.api_key:
             raise HTTPException(
                 status_code=503,
-                detail={"code": "not_ready", "message": "Verified model artifacts, risk-band settings or API authentication are unavailable."},
+                detail={
+                    "code": "not_ready",
+                    "message": (
+                        "Verified model artifacts, risk-band settings or API "
+                        "authentication are unavailable."
+                    ),
+                },
             )
         return {
             "status": "ready",
@@ -391,7 +409,10 @@ def create_app(
         if len(payload) > 1000:
             raise HTTPException(
                 status_code=413,
-                detail={"code": "batch_too_large", "message": "A batch may contain at most 1,000 records."},
+                detail={
+                    "code": "batch_too_large",
+                    "message": "A batch may contain at most 1,000 records.",
+                },
             )
         if not payload:
             raise HTTPException(
@@ -412,7 +433,10 @@ def create_app(
         except asyncio.TimeoutError as error:
             raise HTTPException(
                 status_code=504,
-                detail={"code": "inference_timeout", "message": "Batch prediction exceeded the configured timeout."},
+                detail={
+                    "code": "inference_timeout",
+                    "message": "Batch prediction exceeded the configured timeout.",
+                },
             ) from error
         return BatchPredictionResponse(
             predictions=predictions,
