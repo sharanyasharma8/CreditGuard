@@ -487,13 +487,45 @@ def _validate_group_allocation(
             )
 
 
+def _allocate_repeated_feature_groups(
+    group_map: dict[str, list[int]],
+    group_counts: dict[str, dict[Any, int]],
+    labels: list[Any],
+    fractions: dict[str, float],
+    rng: np.random.Generator,
+) -> tuple[dict[str, list[int]], dict[str, dict[Any, int]]]:
+    """Stratify the repeated-feature subset while keeping each group intact."""
+    repeated_ids = [
+        group_id for group_id, members in group_map.items() if len(members) > 1
+    ]
+    totals = {
+        label: sum(group_counts[group_id].get(label, 0) for group_id in repeated_ids)
+        for label in labels
+    }
+    targets = {
+        name: {label: totals[label] * fractions[name] for label in labels}
+        for name in SPLIT_NAMES
+    }
+    counts = {name: {label: 0 for label in labels} for name in SPLIT_NAMES}
+    allocated = {name: [] for name in SPLIT_NAMES}
+    _allocate_conflicting_groups(
+        group_map, group_counts, targets, counts, totals, allocated, labels, rng
+    )
+    for label in labels:
+        _allocate_repeated_groups(
+            label, group_map, group_counts, targets, counts, totals,
+            allocated, labels, rng
+        )
+    return allocated, counts
+
+
 def _allocate_group_positions(
     y_values: np.ndarray,
     group_values: np.ndarray,
     fractions: dict[str, float],
     seed: int,
 ) -> dict[str, list[int]]:
-    """Allocate complete processed-feature groups with stratified class targets."""
+    """Allocate complete groups, then stratify singleton rows to overall targets."""
     rng = np.random.default_rng(seed)
     group_map = _group_members(group_values)
     group_counts = _group_target_counts(group_map, y_values)
@@ -507,24 +539,21 @@ def _allocate_group_positions(
                 f"Target class {label!r} occurs in fewer than three feature groups."
             )
 
-    class_totals = {
+    totals = {
         label: int(np.count_nonzero(y_values == label)) for label in labels
     }
     targets = {
-        name: {label: class_totals[label] * fractions[name] for label in labels}
+        name: {label: totals[label] * fractions[name] for label in labels}
         for name in SPLIT_NAMES
     }
     counts = {name: {label: 0 for label in labels} for name in SPLIT_NAMES}
-    allocated = {name: [] for name in SPLIT_NAMES}
-
-    _allocate_conflicting_groups(
-        group_map, group_counts, targets, counts, class_totals, allocated, labels, rng
+    allocated, repeated_counts = _allocate_repeated_feature_groups(
+        group_map, group_counts, labels, fractions, rng
     )
+    for name in SPLIT_NAMES:
+        for label in labels:
+            counts[name][label] += repeated_counts[name][label]
     for label in labels:
-        _allocate_repeated_groups(
-            label, group_map, group_counts, targets, counts, class_totals,
-            allocated, labels, rng
-        )
         _allocate_singleton_groups(
             label, group_map, group_counts, targets, counts, allocated, rng
         )
