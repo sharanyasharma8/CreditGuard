@@ -1,0 +1,3 @@
+# CreditGuard local compose placeholder.
+# Add API and optional monitoring services after their implementations exist.
+services: {}
