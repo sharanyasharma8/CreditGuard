@@ -15,6 +15,7 @@ from validation.data_checks import (
     membership_sha256,
     validate_artifact_integrity,
     validate_model_inputs,
+    validate_split_indices_file,
     validate_split_manifest,
     validate_split_memberships,
 )
@@ -242,3 +243,46 @@ def test_artifact_manifest_checksum_can_be_pinned(tmp_path: Path) -> None:
         validate_artifact_integrity(
             artifact, manifest, expected_manifest_sha256="0" * 64
         )
+
+
+
+def test_persisted_split_indices_verify_membership_and_group_isolation(
+    tmp_path: Path,
+) -> None:
+    split_rows = {
+        "train": [1, 2],
+        "validation": [3],
+        "test": [4],
+    }
+    manifest = {
+        "all_rows_assigned_once": True,
+        "split_overlap": False,
+        "feature_group_overlap": False,
+        "source_dataframe_sha256": "b" * 64,
+        "splits": {
+            name: {
+                "row_count": len(indices),
+                "source_row_indices": indices,
+                "membership_sha256": membership_sha256(indices),
+            }
+            for name, indices in split_rows.items()
+        },
+    }
+    manifest_path = tmp_path / "split_manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    indices_path = tmp_path / "split_indices.csv"
+    pd.DataFrame({
+        "source_row_index": [1, 2, 3, 4],
+        "split": ["train", "train", "validation", "test"],
+        "duplicate_group_id": ["g1", "g2", "g3", "g4"],
+    }).to_csv(indices_path, index=False)
+    result = validate_split_indices_file(manifest_path, indices_path)
+    assert result["split_rows"] == {"train": 2, "validation": 1, "test": 1}
+    assert result["duplicate_group_overlap"] is False
+    assert result["source_dataframe_sha256"] == "b" * 64
+
+    leaked = pd.read_csv(indices_path)
+    leaked.loc[leaked["source_row_index"] == 4, "duplicate_group_id"] = "g1"
+    leaked.to_csv(indices_path, index=False)
+    with pytest.raises(DataValidationError, match="feature group crosses"):
+        validate_split_indices_file(manifest_path, indices_path)
