@@ -269,6 +269,13 @@ def test_split_validation_rejects_hash_mismatch():
         validate_split_evidence(manifest, indices, hashes)
 
 
+def test_split_validation_rejects_source_to_canonical_key_mismatch():
+    manifest, indices, hashes = split_fixture()
+    indices.loc[indices["source_row_index"] == 3, "row_key"] = "uci-999999"
+    with pytest.raises(CalibrationInputError, match="canonical row keys"):
+        validate_split_evidence(manifest, indices, hashes)
+
+
 def test_rowwise_label_evidence_is_validated_by_row_key_not_file_order():
     labels = pd.DataFrame(
         {
