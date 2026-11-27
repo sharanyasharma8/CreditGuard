@@ -7,12 +7,11 @@ environment variable. This module never opens final test data.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 import hashlib
 import hmac
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
