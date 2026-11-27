@@ -1,0 +1,198 @@
+"""Synthetic-only tests for independent validation foundations."""
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from validation.data_checks import (
+    DataValidationError,
+    membership_sha256,
+    validate_artifact_integrity,
+    validate_model_inputs,
+    validate_split_manifest,
+    validate_split_memberships,
+)
+from validation.findings import build_findings_register
+from validation.performance import (
+    PerformanceInputError,
+    bootstrap_confidence_intervals,
+    calculate_performance,
+    gains_lift_table,
+)
+
+
+def _inputs() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
+    index = pd.Index([10, 11, 12, 13], name="source_row_index")
+    X = pd.DataFrame({"feature_a": [1.0, 2.0, 3.0, 4.0]}, index=index)
+    y = pd.Series([0, 0, 1, 1], index=index, name="default payment next month")
+    sensitive = pd.DataFrame(
+        {"SEX": [1, 2, 1, 2], "MARRIAGE": [1, 1, 2, 2]}, index=index
+    )
+    return X, y, sensitive
+
+
+def test_performance_metrics_match_hand_calculated_example() -> None:
+    result = calculate_performance(
+        [0, 0, 1, 1], [0.10, 0.40, 0.35, 0.80], threshold=0.50
+    )
+    assert result["roc_auc"] == pytest.approx(0.75)
+    assert result["gini"] == pytest.approx(0.50)
+    assert result["ks"] == pytest.approx(0.50)
+    assert result["pr_auc"] == pytest.approx(5 / 6)
+    assert result["precision"] == pytest.approx(1.0)
+    assert result["recall"] == pytest.approx(0.5)
+    assert result["f1"] == pytest.approx(2 / 3)
+    assert result["accuracy"] == pytest.approx(0.75)
+    assert result["brier_score"] == pytest.approx(0.158125)
+    assert (result["tn"], result["fp"], result["fn"], result["tp"]) == (2, 0, 1, 1)
+
+
+def test_performance_rejects_single_class_and_invalid_probabilities() -> None:
+    with pytest.raises(PerformanceInputError):
+        calculate_performance([0, 0], [0.1, 0.2])
+    with pytest.raises(PerformanceInputError):
+        calculate_performance([0, 1], [0.1, float("nan")])
+
+
+def test_gains_table_reports_cumulative_capture() -> None:
+    table = gains_lift_table(
+        [0, 0, 1, 1], [0.10, 0.40, 0.35, 0.80], n_bins=2
+    )
+    assert table["cumulative_capture_rate"].tolist() == pytest.approx([0.5, 1.0])
+    assert table["cumulative_population_share"].tolist() == pytest.approx([0.5, 1.0])
+
+
+def test_bootstrap_is_reproducible_and_discards_single_class_resamples() -> None:
+    y = [0] * 18 + [1] * 2
+    probability = np.linspace(0.02, 0.98, len(y))
+    first = bootstrap_confidence_intervals(
+        y, probability, n_resamples=50, random_seed=19
+    )
+    second = bootstrap_confidence_intervals(
+        y, probability, n_resamples=50, random_seed=19
+    )
+    pd.testing.assert_frame_equal(first, second)
+    assert (first["resamples"] == 50).all()
+    assert (first["attempts"] >= 50).all()
+
+
+def test_model_input_checks_pass_for_valid_aligned_synthetic_data() -> None:
+    X, y, sensitive = _inputs()
+    summary = validate_model_inputs(
+        X, y, sensitive, required_features=["feature_a"]
+    )
+    assert summary["rows"] == 4
+    assert summary["index_aligned"] is True
+
+
+@pytest.mark.parametrize("failure", ["missing", "infinite", "label", "alignment", "prohibited"])
+def test_model_input_checks_reject_invalid_inputs(failure: str) -> None:
+    X, y, sensitive = _inputs()
+    if failure == "missing":
+        X.loc[10, "feature_a"] = np.nan
+    elif failure == "infinite":
+        X.loc[10, "feature_a"] = np.inf
+    elif failure == "label":
+        y.iloc[0] = 2
+    elif failure == "alignment":
+        sensitive = sensitive.iloc[1:]
+    elif failure == "prohibited":
+        X["SEX"] = [1, 2, 1, 2]
+    with pytest.raises(DataValidationError):
+        validate_model_inputs(X, y, sensitive, required_features=["feature_a"])
+
+
+def test_split_checks_detect_overlap_and_duplicate_group_leakage() -> None:
+    splits = {"train": [1, 2], "validation": [3], "test": [4]}
+    valid_groups = {"train": ["a", "b"], "validation": ["c"], "test": ["d"]}
+    result = validate_split_memberships(splits, duplicate_group_ids=valid_groups)
+    assert result["row_overlap"] is False
+    with pytest.raises(DataValidationError, match="overlap"):
+        validate_split_memberships(
+            {"train": [1, 2], "validation": [2], "test": [4]}
+        )
+    with pytest.raises(DataValidationError, match="feature group crosses"):
+        validate_split_memberships(
+            splits,
+            duplicate_group_ids={
+                "train": ["a", "b"], "validation": ["a"], "test": ["d"]
+            },
+        )
+
+
+def test_split_manifest_membership_hashes_are_verified(tmp_path: Path) -> None:
+    index_sets = {"train": [1, 2], "validation": [3], "test": [4]}
+    manifest = {
+        "all_rows_assigned_once": True,
+        "split_overlap": False,
+        "feature_group_overlap": False,
+        "source_dataframe_sha256": "a" * 64,
+        "splits": {
+            name: {
+                "source_row_indices": values,
+                "membership_sha256": membership_sha256(values),
+            }
+            for name, values in index_sets.items()
+        },
+    }
+    path = tmp_path / "split_manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = validate_split_manifest(path)
+    assert result["split_rows"] == {"train": 2, "validation": 1, "test": 1}
+    manifest["splits"]["train"]["membership_sha256"] = "0" * 64
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(DataValidationError, match="SHA256 mismatch"):
+        validate_split_manifest(path)
+
+
+def test_artifact_checksum_mismatch_is_rejected(tmp_path: Path) -> None:
+    artifact = tmp_path / "model.joblib"
+    artifact.write_bytes(b"synthetic-model-artifact")
+    manifest = tmp_path / "model.manifest.json"
+    manifest.write_text(json.dumps({"artifact_sha256": "0" * 64}), encoding="utf-8")
+    with pytest.raises(DataValidationError, match="does not match"):
+        validate_artifact_integrity(artifact, manifest)
+
+
+def test_findings_validation_and_csv_generation(tmp_path: Path) -> None:
+    records = [{
+        "Area": "Performance",
+        "Finding": "Synthetic AUC fixture is intentionally deterministic.",
+        "Evidence": "tests/unit/test_validation_foundation.py",
+        "Severity": "Low",
+        "Recommendation": "Retain the metric regression test.",
+        "Owner": "validation",
+        "Status": "Open",
+    }]
+    destination = tmp_path / "findings_register.csv"
+    frame = build_findings_register(records, destination)
+    assert destination.is_file()
+    assert frame.loc[0, "Finding ID"] == "F-001"
+    assert frame.loc[0, "Severity"] == "Low"
+    with pytest.raises(ValueError, match="missing required fields"):
+        build_findings_register([{"Area": "Performance"}], destination)
+    records[0]["Severity"] = "Critical"
+    with pytest.raises(ValueError, match="Invalid finding severity"):
+        build_findings_register(records, destination)
+
+
+def test_validation_package_has_no_development_imports() -> None:
+    package = Path(__file__).resolve().parents[2] / "src" / "validation"
+    offenders = []
+    for source in package.glob("*.py"):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            if any(name == "development" or name.startswith("development.") for name in names):
+                offenders.append(source.name)
+    assert offenders == []
