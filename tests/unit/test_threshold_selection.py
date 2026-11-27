@@ -53,7 +53,7 @@ def candidate_rows(slope=1.0):
         [
             {
                 "model_name": "logistic_regression",
-                "cv_neg_log_loss": 0.4,
+                "cv_log_loss": 0.4,
                 "cv_roc_auc": 0.79,
                 "validation_roc_auc": 0.797,
                 "calibration_method": "platt",
@@ -64,7 +64,7 @@ def candidate_rows(slope=1.0):
             },
             {
                 "model_name": "random_forest",
-                "cv_neg_log_loss": 0.3,
+                "cv_log_loss": 0.3,
                 "cv_roc_auc": 0.81,
                 "validation_roc_auc": 0.802,
                 "calibration_method": "isotonic",
@@ -75,7 +75,7 @@ def candidate_rows(slope=1.0):
             },
             {
                 "model_name": "xgboost",
-                "cv_neg_log_loss": 0.25,
+                "cv_log_loss": 0.25,
                 "cv_roc_auc": 0.82,
                 "validation_roc_auc": 0.805,
                 "calibration_method": "platt",
