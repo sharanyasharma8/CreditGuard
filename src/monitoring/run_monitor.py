@@ -12,18 +12,20 @@ import logging
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
-from sklearn.metrics import roc_auc_score
-
-from serving.schemas import FEATURE_COLUMNS
 from monitoring.psi import population_stability_index
 
 LOGGER = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+FEATURE_COLUMNS = (
+    "LIMIT_BAL", "EDUCATION", "AGE",
+    "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+    "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+    "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+)
 
 
 def read_prediction_log(path: Path | str) -> pd.DataFrame:
@@ -56,6 +58,10 @@ def read_prediction_log(path: Path | str) -> pd.DataFrame:
 
 def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
     config_path = Path(path) if path else PROJECT_ROOT / "config/monitoring_thresholds.yaml"
+    try:
+        import yaml
+    except ImportError as error:
+        raise RuntimeError("PyYAML is required to read monitoring thresholds.") from error
     with config_path.open("r", encoding="utf-8") as stream:
         config = yaml.safe_load(stream) or {}
     if config.get("status") != "provisional":
@@ -266,8 +272,10 @@ def run_monitor(
                 strict=True,
             )
             try:
+                from sklearn.metrics import roc_auc_score
+
                 current_auc = float(roc_auc_score(labelled["y_true"], labelled[score_column]))
-            except ValueError:
+            except (ValueError, ImportError):
                 current_auc = float("nan")
             reference_labelled = _labelled_rows(reference, evaluation_time)
             if (
