@@ -42,7 +42,7 @@ UCI metadata currently reports no missing values. The local audit must confirm w
 - Do not silently clip negative bill amounts.
 - Do not interpret undocumented codes without evidence.
 - No suitable observation timestamp is supplied for an out-of-time test; the eventual validation report must record this limitation.
-- Account 1 does not clean, recode, split or train the data. Those tasks belong to later phases.
+- Data acquisition and EDA preserve the source workbook and do not perform cleaning, recoding, splitting or model training. Those tasks belong to the corresponding pipeline stages.
 
 ## Dataset generalisation limitations
 
@@ -50,7 +50,7 @@ The data describes a historical Taiwanese population and periods in 2005. It can
 
 ## Development dependencies
 
-The development requirements now include:
+The development requirements include:
 - `xlrd` for reading the original legacy XLS workbook.
 - `matplotlib` for EDA figures.
 - `nbconvert` and `ipykernel` for reproducible notebook execution.

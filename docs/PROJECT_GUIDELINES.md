@@ -1,14 +1,14 @@
-# CreditGuard — Shared AI Project Instructions
+# CreditGuard — Project Engineering Guidelines
 
-Every AI assistant contributing to this repository must read this file and inspect the repository before changing anything.
+Every contributor should read this file and inspect the repository before changing anything.
 
 ## Objective
-CreditGuard is an educational, reproducible credit-risk model development and independent assessment framework using UCI Default of Credit Card Clients data (Taiwan, historical 2005). It will develop Logistic Regression, Random Forest and XGBoost candidates; independently assess performance, calibration, explainability, subgroup disparities, sensitivity and stability; document findings and limitations; and eventually provide a versioned FastAPI service with simulated monitoring.
+CreditGuard is an educational, reproducible credit-risk model development and independent assessment framework using the UCI Default of Credit Card Clients data (Taiwan, historical 2005). It develops Logistic Regression, Random Forest and XGBoost candidates; independently assesses performance, calibration, explainability, subgroup disparities, sensitivity and stability; documents findings and limitations; and provides a versioned FastAPI service with simulated monitoring.
 
 This is not American Express data, an American Express model, a commercial credit decision system or a regulatory validation.
 
 ## Authoritative references
-1. The 25-page CreditGuard Production Build Specification supplied by the project owner.
+1. The CreditGuard Production Build Specification supplied by the project owner.
 2. This repository's configuration and documentation.
 3. Decisions in docs/DECISIONS.md.
 
@@ -23,7 +23,7 @@ Do not invent exact dependency pins. Pin and lock dependencies after a clean Pyt
 - src/development owns data preparation, feature pipelines, training and calibration.
 - src/validation owns independent checks and must not import from src/development.
 - Validation may read documented data and load serialized model artefacts through stable interfaces.
-- src/common contains genuinely shared configuration, logging, constants and I/O. Do not move developer-specific transformations into common to bypass independence.
+- src/common contains genuinely shared configuration, logging, constants and I/O. Do not move development-specific transformations into common to bypass independence.
 - src/serving loads a saved, versioned pipeline and validates requests.
 - src/monitoring evaluates prediction logs and reference data, including explicitly simulated batches.
 - Notebooks are thin exploration layers; reusable logic belongs in src/.
@@ -38,7 +38,7 @@ Do not invent exact dependency pins. Pin and lock dependencies after a clean Pyt
 - Do not silently reinterpret undocumented PAY codes.
 - Investigate EDUCATION 0, 5, 6 and MARRIAGE 0.
 - Preserve negative bill amounts unless a documented, tested decision says otherwise.
-- Exclude SEX and MARRIAGE from model features but retain separately for subgroup analysis.
+- Exclude SEX and MARRIAGE from model features but retain them separately for subgroup analysis.
 - Retain AGE and EDUCATION as features, with the specified ablation.
 - No suitable observation timestamp exists for an out-of-time test; state this limitation.
 - Default seed is 42, read from params.yaml.
@@ -52,7 +52,7 @@ Do not invent exact dependency pins. Pin and lock dependencies after a clean Pyt
 - Inspect existing code before changing a file.
 - Do not create duplicate modules, alternate versions or another repository.
 - Do not rewrite unrelated files.
-- Respect task file ownership; coordinate shared-file changes.
+- Respect file ownership; coordinate shared-file changes.
 - No absolute local paths. Read parameters from YAML/configuration and secrets from environment variables.
 - Every stochastic operation uses a configured seed.
 - Add type hints, concise docstrings and appropriate error handling to public functions.
@@ -63,22 +63,20 @@ Do not invent exact dependency pins. Pin and lock dependencies after a clean Pyt
 - Keep secrets and .env files out of Git; never log raw personal identifiers.
 - Generated metrics and report tables must come from code, not manually typed values.
 
-## Collaboration and handoffs
-This repository is the single source of truth. Multiple AI accounts do not share chat histories.
-
-Before each task:
+## Project workflow
+This repository is the single source of truth.
 1. Read this file, PROJECT_ARCHITECTURE.md, DEVELOPMENT_LOG.md and relevant code/configuration.
-2. Identify exact files owned and files not to change.
-3. State dependencies and expected interfaces before coding.
-4. Work only on the assigned task.
+2. Identify the exact files being changed and the files that must remain untouched.
+3. State dependencies and expected interfaces before implementation.
+4. Work only within the agreed scope.
 5. Run targeted tests and report exact commands and outputs.
 6. Update DEVELOPMENT_LOG.md and, when relevant, DECISIONS.md.
 7. Provide a handoff listing changed files, tests, limitations and next steps.
 
-Do not assume another account's work is present until committed and visible in this repository.
+Do not assume another workstream's implementation is present until it is committed and visible in the target branch.
 
 ## Git workflow
-Use small commits with conventional prefixes (feat, fix, test, docs, build). Use task branches when instructed. Review diffs. Never force-push or overwrite another contributor's work. Do not merge or push without the owner's approval when approval is requested.
+Use small commits with conventional prefixes (feat, fix, test, docs, build). Use task branches with descriptive, neutral names. Review diffs. Never force-push or overwrite another contributor's work. Do not merge or push without the owner's approval when approval is requested.
 
 ## Regulatory discipline
 Verify primary regulatory sources before citing them. Do not imply compliance or regulatory approval. Distinguish evidence, assumptions, limitations and recommendations.

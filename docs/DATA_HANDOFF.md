@@ -1,10 +1,10 @@
-# Account 1 Data Handoff — CreditGuard
+# CreditGuard Data Handoff
 
 Date: 27 November 2026
 
 ## Status
 
-Account 1's acquisition and EDA workflow completed successfully in GitHub Actions run [46032285854](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46032285854).
+The data-acquisition and EDA workflow completed successfully in GitHub Actions run [46032285854](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46032285854).
 
 - Ruff: passed.
 - Pytest: 12 passed.
@@ -13,9 +13,9 @@ Account 1's acquisition and EDA workflow completed successfully in GitHub Action
 - Reusable audit command: passed.
 - EDA notebook execution with nbconvert: passed.
 - Outputs: 10 CSV tables and 16 PNG figures.
-- EDA outputs and the dataset manifest were uploaded as the workflow artifact `creditguard-phase1-account1-eda`.
+- EDA outputs and the dataset manifest were uploaded as the workflow artifact `creditguard-phase1-eda`.
 
-The raw workbook is intentionally not committed. Every local developer must run `python scripts/download_data.py`.
+The raw workbook is intentionally not committed. Run `python scripts/download_data.py` before local development.
 
 ## Verified data snapshot
 
@@ -64,10 +64,10 @@ They are preserved in the raw data.
 - `data/README.md`: source, licence, citation and reproducible commands.
 - `docs/assumptions_and_limitations.md`: measured findings and unresolved limitations.
 
-## Required next decisions for data preparation
+## Required decisions for data preparation
 
-1. **Duplicates:** 35 extra duplicate rows remain in the source. Before a random split, decide whether to deduplicate under an approved policy or keep equivalent rows in the same split group. Do not allow exact feature/target duplicates to leak across splits.
-2. **Undocumented codes:** Account 2 must decide how EDUCATION 0/5/6, MARRIAGE 0 and PAY -2/0 are mapped or preserved. Record the rationale and counts before transformation.
+1. **Duplicates:** 35 extra rows remain in the source. Before a random split, decide whether to deduplicate under an approved policy or keep equivalent rows in the same split group. Do not allow exact feature/target duplicates to leak across splits.
+2. **Undocumented codes:** Decide how EDUCATION 0/5/6, MARRIAGE 0 and PAY -2/0 are mapped or preserved. Record the rationale and counts before transformation.
 3. **Sensitive attributes:** SEX and MARRIAGE stay in a separate aligned dataset for later subgroup assessment, not the predictive feature matrix.
 4. **Original columns:** raw repayment columns remain PAY_0, PAY_2, PAY_3, PAY_4, PAY_5 and PAY_6. If PAY_0 is renamed in a working copy, preserve the documented source mapping.
 5. **No out-of-time test:** the provided table has no observation timestamp suitable for chronological splitting.
