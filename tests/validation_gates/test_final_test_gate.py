@@ -86,10 +86,21 @@ def test_final_evaluation_accepts_only_frozen_verified_synthetic_artifacts(
     }
     freeze = tmp_path / "freeze.json"
     freeze.write_text(json.dumps(manifest), encoding="utf-8")
+    preflight = authorize_final_test_evaluation(
+        criteria,
+        freeze,
+        supervisor_authorized=True,
+        consume_authorization=False,
+    )
+    assert preflight["authorized"] is True
+    assert preflight["authorization_consumed"] is False
+    assert not Path(preflight["consumed_marker"]).exists()
+
     result = authorize_final_test_evaluation(
         criteria, freeze, supervisor_authorized=True
     )
     assert result["authorized"] is True
+    assert result["authorization_consumed"] is True
     assert result["threshold"] == pytest.approx(0.42)
     assert Path(result["consumed_marker"]).is_file()
     with pytest.raises(EvaluationBlocked, match="already been consumed"):
