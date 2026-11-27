@@ -12,8 +12,8 @@ from sklearn.metrics import precision_score, roc_auc_score
 def age_band(values: Sequence[int]) -> pd.Series:
     """Map age to the specified age groups."""
     age = pd.to_numeric(pd.Series(values), errors="coerce")
-    if age.isna().any():
-        raise ValueError("Age values must be complete numeric values.")
+    if age.isna().any() or not np.isfinite(age.to_numpy(dtype=float)).all():
+        raise ValueError("Age values must be complete finite numeric values.")
     return pd.cut(
         age, bins=[-np.inf, 29, 39, 49, np.inf],
         labels=["under_30", "30_39", "40_49", "50_plus"], right=True,
@@ -38,12 +38,26 @@ def subgroup_metrics(
     y = np.asarray(y_true, dtype=int)
     p = np.asarray(probability, dtype=float)
     pred = np.asarray(decision, dtype=int)
-    if not (len(y) == len(p) == len(pred) == len(sensitive)):
+    if y.ndim != 1 or p.ndim != 1 or pred.ndim != 1:
+        raise ValueError("Targets, probabilities and decisions must be one-dimensional.")
+    if not (len(y) == len(p) == len(pred) == len(sensitive)) or len(y) == 0:
         raise ValueError("Targets, probabilities, decisions and sensitive data must align.")
     if not {"SEX", "AGE"}.issubset(sensitive.columns):
         raise ValueError("Sensitive attributes must include SEX and AGE.")
+    if sensitive[["SEX", "AGE"]].isna().any().any():
+        raise ValueError("Sensitive attributes must not contain missing values.")
     if not 0 < threshold < 1:
         raise ValueError("threshold must be in (0, 1).")
+    if pd.isna(y).any() or not set(np.unique(y)).issubset({0, 1}):
+        raise ValueError("Targets must contain binary labels only.")
+    if set(np.unique(y)) != {0, 1}:
+        raise ValueError("Both target classes must be present.")
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("Probabilities must be finite and in [0, 1].")
+    if not set(np.unique(pred)).issubset({0, 1}):
+        raise ValueError("Decisions must be binary.")
+    if not np.array_equal(pred.astype(int), (p >= threshold).astype(int)):
+        raise ValueError("Decisions must match the supplied probability threshold.")
     groupings = {
         "SEX": sensitive["SEX"].astype(str),
         "AGE_BAND": age_band(sensitive["AGE"]),
@@ -102,8 +116,22 @@ def bootstrap_disparity_intervals(
     """Bootstrap DP and EO gaps separately within each sensitive group."""
     y = np.asarray(y_true, dtype=int)
     p = np.asarray(probability, dtype=float)
+    if y.ndim != 1 or p.ndim != 1 or len(y) == 0:
+        raise ValueError("Fairness inputs must be non-empty one-dimensional arrays.")
     if len(y) != len(p) or len(y) != len(sensitive):
         raise ValueError("Fairness inputs must align.")
+    if not {"SEX", "AGE"}.issubset(sensitive.columns):
+        raise ValueError("Sensitive attributes must include SEX and AGE.")
+    if sensitive[["SEX", "AGE"]].isna().any().any():
+        raise ValueError("Sensitive attributes must not contain missing values.")
+    if pd.isna(y).any() or not set(np.unique(y)).issubset({0, 1}):
+        raise ValueError("Targets must contain binary labels only.")
+    if set(np.unique(y)) != {0, 1}:
+        raise ValueError("Both target classes must be present.")
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("Probabilities must be finite and in [0, 1].")
+    if not 0 < threshold < 1:
+        raise ValueError("threshold must be in (0, 1).")
     if n_resamples < 1 or not 0 < confidence < 1:
         raise ValueError("Invalid bootstrap configuration.")
     rng = np.random.default_rng(random_seed)
