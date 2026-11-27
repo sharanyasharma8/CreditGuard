@@ -1,16 +1,19 @@
 """End-to-end operational alert tests with report generation isolated."""
 
-from datetime import datetime, timezone
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-pytest.importorskip("yaml")
-
 from monitoring import run_monitor as monitor_module
 from scripts.simulate_drift import SCENARIOS, create_scenario, generate_synthetic_reference
+
+
+@pytest.fixture(autouse=True)
+def require_yaml():
+    pytest.importorskip("yaml")
 
 
 @pytest.fixture(scope="module")
