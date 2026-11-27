@@ -8,7 +8,7 @@ import pytest
 
 from serving.schemas import FEATURE_COLUMNS
 
-from conftest import valid_record
+from conftest import RecordingLogger, valid_record
 
 
 def test_health_and_readiness_are_public(api_client) -> None:
@@ -171,7 +171,7 @@ def test_request_body_limit_returns_413(test_bundle) -> None:
     app = create_app(
         model_bundle=test_bundle,
         settings=AppSettings(api_key="unit-test-key", max_body_bytes=32),
-        prediction_logger=None,
+        prediction_logger=RecordingLogger(),
     )
     with TestClient(app) as client:
         response = client.post(
