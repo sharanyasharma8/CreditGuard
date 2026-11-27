@@ -15,15 +15,34 @@ from sklearn.metrics import roc_auc_score
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 
 
+def _binary_target(y: Sequence[int], expected_length: int) -> np.ndarray:
+    """Validate binary labels before conversion so fractional labels are not truncated."""
+    target = np.asarray(y)
+    if (
+        target.ndim != 1
+        or len(target) != expected_length
+        or pd.isna(target).any()
+        or not set(np.unique(target)).issubset({0, 1})
+        or set(np.unique(target)) != {0, 1}
+    ):
+        raise ValueError("y must align with the data and contain both binary classes.")
+    return target.astype(int)
+
+
 def independent_logistic_regression(
     X: pd.DataFrame, y: Sequence[int]
 ) -> tuple[Any, pd.DataFrame, pd.DataFrame]:
     """Fit a separate statsmodels logit using independently coded scaling and dummies."""
-    if not isinstance(X, pd.DataFrame) or X.empty:
-        raise ValueError("X must be a non-empty DataFrame.")
-    target = np.asarray(y, dtype=int)
-    if len(target) != len(X) or set(np.unique(target)) != {0, 1}:
-        raise ValueError("y must align with X and contain both binary classes.")
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a non-empty DataFrame with unique columns.")
+    target = _binary_target(y, len(X))
+    numeric_input = X.select_dtypes(include=np.number)
+    if numeric_input.isna().any().any() or not np.isfinite(
+        numeric_input.to_numpy(dtype=float)
+    ).all():
+        raise ValueError("Numeric predictors must be complete and finite.")
+    if X.isna().any().any():
+        raise ValueError("Predictors must not contain missing values.")
     design = X.copy(deep=True)
     if "EDUCATION" in design:
         design["EDUCATION"] = design["EDUCATION"].astype("category")
@@ -71,9 +90,10 @@ def grouped_permutation_importance(
     """Permute all columns in each correlated group together on supplied validation data."""
     if n_repeats < 1:
         raise ValueError("n_repeats must be positive.")
-    target = np.asarray(y, dtype=int)
-    if len(target) != len(X) or set(np.unique(target)) != {0, 1}:
-        raise ValueError("y must align with X and contain both classes.")
+    target = _binary_target(y, len(X))
+    if X.empty or X.isna().any().any():
+        raise ValueError("Permutation importance requires complete non-empty features.")
+
     baseline = roc_auc_score(target, estimator.predict_proba(X)[:, 1])
     rng = np.random.default_rng(random_seed)
     rows = []
@@ -109,11 +129,15 @@ def partial_dependence_table(
     """Calculate one-way average partial dependence by replacing one feature at a time."""
     if grid_size < 2:
         raise ValueError("grid_size must be at least 2.")
+    if X.empty or X.isna().any().any():
+        raise ValueError("Partial dependence requires complete non-empty features.")
     rows = []
     for feature in features:
         if feature not in X:
             raise ValueError(f"Feature not found: {feature}")
         observed = pd.to_numeric(X[feature], errors="coerce").dropna()
+        if observed.empty or not np.isfinite(observed.to_numpy(dtype=float)).all():
+            raise ValueError(f"Feature {feature} has no finite numeric observations.")
         grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
         for value in grid:
             sample = X.copy(deep=True)
@@ -140,7 +164,10 @@ def repayment_direction_checks(
     for column in columns:
         if column not in X:
             raise ValueError(f"Repayment feature not found: {column}")
-        levels = np.sort(pd.to_numeric(X[column], errors="raise").unique())
+        values = pd.to_numeric(X[column], errors="raise")
+        if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
+            raise ValueError(f"Repayment feature {column} must be complete and finite.")
+        levels = np.sort(values.unique())
         for lower, upper in zip(levels[:-1], levels[1:], strict=True):
             low_frame = X.copy(deep=True)
             high_frame = X.copy(deep=True)
@@ -169,6 +196,12 @@ def feature_group_ablation(
     """Refit on training rows and measure validation AUC after dropping each group."""
     if not X_train.columns.equals(X_validation.columns):
         raise ValueError("Training and validation features must have identical ordered columns.")
+    if X_train.empty or X_validation.empty:
+        raise ValueError("Training and validation features must be non-empty.")
+    if X_train.isna().any().any() or X_validation.isna().any().any():
+        raise ValueError("Ablation features must not contain missing values.")
+    train_target = _binary_target(y_train, len(X_train))
+    validation_target = _binary_target(y_validation, len(X_validation))
     rows = []
     for group_name, group_columns in feature_groups.items():
         dropped = set(group_columns)
@@ -176,9 +209,9 @@ def feature_group_ablation(
         if not retained:
             raise ValueError(f"Ablation {group_name} removes every feature.")
         model = estimator_factory(retained)
-        model.fit(X_train[retained], np.asarray(y_train, dtype=int))
+        model.fit(X_train[retained], train_target)
         score = roc_auc_score(
-            np.asarray(y_validation, dtype=int),
+            validation_target,
             model.predict_proba(X_validation[retained])[:, 1],
         )
         rows.append({
