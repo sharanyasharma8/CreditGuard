@@ -30,6 +30,12 @@ jobs:
         run: python scripts/download_data.py
       - name: Generate EDA tables and figures
         run: python scripts/run_eda.py
+      - name: Prepare model inputs and persist split evidence
+        run: >-
+          PYTHONPATH=src python -c
+          "from development.data import load_and_split_data;
+          splits = load_and_split_data();
+          print(splits.summary.to_string(index=False))"
       - name: Execute EDA notebook
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
@@ -43,5 +49,8 @@ jobs:
             reports/tables/*.csv
             reports/figures/*.png
             data/raw/dataset_manifest.json
+            data/processed/split_manifest.json
+            data/processed/split_indices.csv
+            data/processed/split_summary.csv
           if-no-files-found: error
           retention-days: 14
