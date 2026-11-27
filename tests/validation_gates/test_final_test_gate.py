@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from validation.gates import TestEvaluationBlocked, authorize_final_test_evaluation
+from validation.gates import TestEvaluationBlocked as EvaluationBlocked\nfrom validation.gates import authorize_final_test_evaluation
 
 
 def _sha(path: Path) -> str:
@@ -17,7 +17,7 @@ def _sha(path: Path) -> str:
 
 
 def test_final_evaluation_requires_explicit_supervisor_authorization(tmp_path: Path) -> None:
-    with pytest.raises(TestEvaluationBlocked, match="Supervisor authorization"):
+    with pytest.raises(EvaluationBlocked, match="Supervisor authorization"):
         authorize_final_test_evaluation(
             tmp_path / "criteria.yaml",
             tmp_path / "freeze.json",
@@ -41,7 +41,7 @@ def test_final_evaluation_blocks_unresolved_acceptance_thresholds(
         },
     }
     monkeypatch.setitem(sys.modules, "yaml", SimpleNamespace(safe_load=lambda _: parsed))
-    with pytest.raises(TestEvaluationBlocked, match="remain unresolved"):
+    with pytest.raises(EvaluationBlocked, match="remain unresolved"):
         authorize_final_test_evaluation(
             criteria, freeze, supervisor_authorized=True
         )
@@ -119,8 +119,8 @@ def test_final_evaluation_rejects_artifact_checksum_change(
         "calibrator_artifact": entries[1],
         "model_manifest": entries[2],
     }
-    entries[0]["path"] and Path(entries[0]["path"]).write_text("modified", encoding="utf-8")
+    Path(entries[0]["path"]).write_text("modified", encoding="utf-8")
     freeze = tmp_path / "freeze.json"
     freeze.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(TestEvaluationBlocked, match="checksum"):
+    with pytest.raises(EvaluationBlocked, match="checksum"):
         authorize_final_test_evaluation(criteria, freeze, supervisor_authorized=True)
