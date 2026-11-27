@@ -188,12 +188,6 @@ def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
     return frame.loc[mask].copy()
 
 
-def _calibration_gap(frame: pd.DataFrame) -> float:
-    labels = pd.to_numeric(frame["y_true"], errors="coerce").to_numpy(dtype=float)
-    scores = pd.to_numeric(frame["predicted_probability"], errors="coerce").to_numpy(dtype=float)
-    return float(abs(np.mean(labels) - np.mean(scores)))
-
-
 def _write_evidently_report(
     reference: pd.DataFrame,
     current: pd.DataFrame,
@@ -237,6 +231,13 @@ def run_monitor(
         )
     if reference.empty or current.empty:
         raise ValueError("Reference and current monitoring frames must not be empty.")
+    score_column = "predicted_probability"
+    if score_column not in reference and "probability" in reference:
+        reference = reference.rename(columns={"probability": score_column})
+    if score_column not in current and "probability" in current:
+        current = current.rename(columns={"probability": score_column})
+    if score_column not in reference or score_column not in current:
+        raise ValueError("Reference and current batches must include actual model score probabilities.")
     config = _load_thresholds(thresholds_path)
     timestamp = datetime.now(timezone.utc).isoformat()
     evaluation_time = as_of or datetime.now(timezone.utc)
@@ -244,47 +245,74 @@ def run_monitor(
     psi_config = config["psi"]
 
     for feature in FEATURE_COLUMNS:
-        value = population_stability_index(reference[feature], current[feature])
+        try:
+            value = population_stability_index(reference[feature], current[feature])
+            action = "Investigate the input population and pipeline; red requires owner escalation."
+        except ValueError as error:
+            reference_values = pd.to_numeric(reference[feature], errors="coerce").to_numpy(dtype=float)
+            if not np.isfinite(reference_values).any():
+                raise ValueError(
+                    f"Reference baseline has no finite values for feature {feature}."
+                ) from error
+            value = float(psi_config["red"]) + 1.0
+            action = (
+                "PSI could not be calculated because the current feature has no finite values; "
+                "treat as red and repair the input pipeline."
+            )
         _alert(
             alerts,
             metric=f"feature_psi:{feature}",
             value=value,
             amber=float(psi_config["amber"]),
             red=float(psi_config["red"]),
-            action="Investigate the input population and pipeline; red requires owner escalation.",
+            action=action,
             timestamp=timestamp,
         )
 
-    score_column = "predicted_probability"
-    if score_column not in reference and "probability" in reference:
-        reference = reference.rename(columns={"probability": score_column})
-    if score_column not in current and "probability" in current:
-        current = current.rename(columns={"probability": score_column})
-    if score_column in reference and score_column in current:
+    try:
         score_psi = population_stability_index(reference[score_column], current[score_column])
-        _alert(
-            alerts,
-            metric="score_psi",
-            value=score_psi,
-            amber=float(psi_config["amber"]),
-            red=float(psi_config["red"]),
-            action="Investigate score distribution changes and assess recalibration or revalidation.",
-            timestamp=timestamp,
+        score_action = "Investigate score distribution changes and assess recalibration or revalidation."
+    except ValueError as error:
+        reference_scores = pd.to_numeric(reference[score_column], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(reference_scores).any():
+            raise ValueError("Reference baseline has no finite model scores.") from error
+        score_psi = float(psi_config["red"]) + 1.0
+        score_action = (
+            "Score PSI could not be calculated because current scores have no finite values; "
+            "treat as red and investigate model scoring."
         )
-        reference_rate = float(pd.to_numeric(reference[score_column], errors="coerce").mean())
-        current_rate = float(pd.to_numeric(current[score_column], errors="coerce").mean())
+    _alert(
+        alerts,
+        metric="score_psi",
+        value=score_psi,
+        amber=float(psi_config["amber"]),
+        red=float(psi_config["red"]),
+        action=score_action,
+        timestamp=timestamp,
+    )
+    reference_scores = pd.to_numeric(reference[score_column], errors="coerce").to_numpy(dtype=float)
+    current_scores = pd.to_numeric(current[score_column], errors="coerce").to_numpy(dtype=float)
+    reference_scores = reference_scores[np.isfinite(reference_scores)]
+    current_scores = current_scores[np.isfinite(current_scores)]
+    if reference_scores.size == 0:
+        raise ValueError("Reference baseline has no finite model scores.")
+    if current_scores.size == 0:
+        relative_change = float(config["predicted_default_rate"]["relative_change"]["red"]) + 1.0
+    else:
+        reference_rate = float(reference_scores.mean())
+        current_rate = float(current_scores.mean())
         relative_change = abs(current_rate - reference_rate) / max(abs(reference_rate), 1e-9)
-        rate_config = config["predicted_default_rate"]["relative_change"]
-        _alert(
-            alerts,
-            metric="predicted_default_rate_relative_change",
-            value=relative_change,
-            amber=float(rate_config["amber"]),
-            red=float(rate_config["red"]),
-            action="Check whether the scored population changed and review decision volume.",
-            timestamp=timestamp,
-            strict=True,
-        )
+    rate_config = config["predicted_default_rate"]["relative_change"]
+    _alert(
+        alerts,
+        metric="predicted_default_rate_relative_change",
+        value=relative_change,
+        amber=float(rate_config["amber"]),
+        red=float(rate_config["red"]),
+        action="Check whether the scored population changed and review decision volume.",
+        timestamp=timestamp,
+        strict=True,
+    )
 
     invalid_rows = _quality_mask(current, reference)
     invalid_share = float(invalid_rows.mean())
