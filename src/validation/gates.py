@@ -27,9 +27,10 @@ def authorize_final_test_evaluation(
     supervisor_authorized: bool = False,
     consume_authorization: bool = True,
 ) -> dict[str, Any]:
-    """Verify criteria, frozen artifact hashes and supervisor authorization.
+    """Verify criteria, frozen artifacts and authorization before loading test data.
 
-    This function must be called before opening or loading any test-set file.
+    Set consume_authorization=False for read-only eligibility preflight. The actual
+    final evaluator must use the default True immediately before opening test data.
     """
     if not supervisor_authorized:
         raise TestEvaluationBlocked("Supervisor authorization was not explicitly supplied.")
@@ -86,21 +87,26 @@ def authorize_final_test_evaluation(
             "The one-time final test evaluation gate has already been consumed."
         )
     if consume_authorization:
-        marker_payload = json.dumps({
-            "freeze_manifest_sha256": freeze_hash,
-            "criteria_sha256": criteria_hash,
-            "champion_name": manifest.get("champion_name"),
-        }, sort_keys=True)
+        marker_payload = json.dumps(
+            {
+                "freeze_manifest_sha256": freeze_hash,
+                "criteria_sha256": criteria_hash,
+                "champion_name": manifest.get("champion_name"),
+            },
+            sort_keys=True,
+        )
         try:
             with marker.open("x", encoding="utf-8") as handle:
-                handle.write(marker_payload + "\\n")
+                handle.write(marker_payload + "\n")
         except FileExistsError as error:
             raise TestEvaluationBlocked(
                 "The one-time final test evaluation gate has already been consumed."
             ) from error
     return {
-        "authorized": True, "champion": manifest.get("champion_name"),
-        "threshold": threshold, "criteria_sha256": criteria_hash,
+        "authorized": True,
+        "champion": manifest.get("champion_name"),
+        "threshold": threshold,
+        "criteria_sha256": criteria_hash,
         "freeze_manifest_sha256": freeze_hash,
         "authorization_consumed": consume_authorization,
         "consumed_marker": str(marker),
