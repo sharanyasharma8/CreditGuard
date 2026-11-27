@@ -363,12 +363,10 @@ def _distribution(values: pd.Series) -> dict[str, Any]:
     }
 
 
-def _build_split_manifest(
+def _split_manifest_entries(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
     fractions: dict[str, float],
-    seed: int,
-    strategy: str,
     hashes: dict[str, str],
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     original = prepared.X.index.to_list()
@@ -393,7 +391,18 @@ def _build_split_manifest(
             }
             for position in positions[name]
         )
+    return splits, pd.DataFrame(rows)
 
+
+def _build_split_manifest(
+    prepared: PreparedDataset,
+    positions: dict[str, list[int]],
+    fractions: dict[str, float],
+    seed: int,
+    strategy: str,
+    hashes: dict[str, str],
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    splits, rows = _split_manifest_entries(prepared, positions, fractions, hashes)
     manifest = {
         "manifest_version": 1,
         "target_column": TARGET_COLUMN,
@@ -409,14 +418,15 @@ def _build_split_manifest(
         "negative_bill_rows_by_column": prepared.negative_bill_counts,
         "negative_bill_amounts_preserved": True,
         "repayment_status_treatment": (
-            "PAY codes remain ordinal status categories. Unspecified code meanings are assumptions."
+            "PAY codes remain ordinal status categories. "
+            "Unspecified code meanings are assumptions."
         ),
         "sensitive_attributes_excluded_from_model_features": list(SENSITIVE_COLUMNS),
         "splits": splits,
         "all_rows_assigned_once": True,
         "split_overlap": False,
     }
-    return manifest, pd.DataFrame(rows)
+    return manifest, rows
 
 
 def _write_split_artifacts(
@@ -576,7 +586,11 @@ def create_data_splits(
     positions = _allocate_group_positions(y_values, group_values, fractions, seed)
     _validate_split_positions(prepared, positions)
 
-    strategy = "stratified_group_allocation" if has_duplicates else "stratified_per_class_allocation"
+    strategy = (
+        "stratified_group_allocation"
+        if has_duplicates
+        else "stratified_per_class_allocation"
+    )
     indices = {
         name: tuple(prepared.X.index[position] for position in positions[name])
         for name in SPLIT_NAMES
