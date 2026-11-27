@@ -83,7 +83,7 @@ No test-label file is written or uploaded, and `DataSplits` does not expose `y_t
 
 ## Duplicate-group allocation and diagnostics
 
-The allocator handles the repeated-feature subset separately: mixed-label groups are assigned intact first, followed by repeated groups with one target label. It uses the target counts within that repeated subset to stratify those indivisible groups against 60/20/20. Singleton rows are then assigned to fill the whole-dataset per-class targets. There is no separate target for duplicate-group counts and no manual placement of groups into a named split. The allocator is deterministic for a given seed, uses a greedy heuristic and validates that each group is assigned once.
+The allocator handles the repeated-feature subset separately. It first assigns mixed-label groups intact, ordered from larger to smaller; it then assigns same-label repeated groups class by class, also ordered from larger to smaller. Seeded random values break equal-size ordering ties. For each complete group, `_choose_group_split` evaluates the proposed assignment using `_allocation_score`, which measures squared per-class row-count deviations from the repeated subset's 60/20/20 targets. The score has no group-count or group-size-distribution term. Singleton rows are then assigned to fill the whole-dataset per-class targets. There is no quota for the number of groups in a split and no manual placement into a named split. The allocator is deterministic for a given seed and validates that every row and feature group is assigned exactly once. This design prioritises row/class balance and group integrity; it does not promise a representative group-size profile in every partition.
 
 The configured seed from `params.yaml` (42) determines the production split. A diagnostic run also evaluates seeds 0, 1, 7, 21, 42, 84 and 123 without changing the configured split. The per-seed output is evidence of sensitivity, not a search for a more attractive split.
 
@@ -131,7 +131,7 @@ validation_scores = pipeline.predict_proba(splits.X_validation)[:, 1]
 
 ## Measured official-data results
 
-The latest complete official UCI workflow is recorded in GitHub Actions run [46058430528](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46058430528), on commit `092dcda93ed0787a1ed3ac3ef9cb636c6dd71923`. It used the 30,000-row workbook, source dataframe SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, and configured seed 42.
+The latest complete official UCI workflow is recorded in GitHub Actions run [46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152), on commit `03a81507efeb03c2085c9adcbf411de204e997c9`. It used the 30,000-row workbook, source dataframe SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, and configured seed 42.
 
 The prepared model-feature matrix contains 103 repeated feature groups, comprising 227 rows (124 additional occurrences after the first row of each group). Of these, 49 groups have conflicting target labels; those groups contain 113 rows (64 additional occurrences). All 30,000 rows are retained.
 
@@ -141,9 +141,28 @@ The prepared model-feature matrix contains 103 repeated feature groups, comprisi
 | Validation | 6,000 | 1,327 | 22.1167% | −0.003333 pp | 23 | 46 | 6 |
 | Test | 6,000 | 1,327 | 22.1167% | −0.003333 pp | 23 | 46 | 6 |
 
-The 103 repeated-group size distribution is 86 groups of size 2, 13 groups of size 3 and 4 groups of size 4. Training received 55.34% of repeated groups and 59.47% of repeated-group rows; validation and test each received 22.33% of groups and 20.26% of repeated-group rows. The larger groups (sizes 3 and 4) all fall in training under the deterministic greedy assignment. This is a measured consequence of the indivisible groups and current heuristic, not a forced split rule. The manifest and group audit retain the allocation evidence.
+The 103 repeated-group size distribution is 86 groups of size 2, 13 groups of size 3 and 4 groups of size 4. Training received 55.34% of repeated groups and 59.47% of repeated-group rows; validation and test each received 22.33% of groups and 20.26% of repeated-group rows. The group-size allocation for configured seed 42 is:
 
-Across seeds 0, 1, 7, 21, 42, 84 and 123, the split sizes, target counts/rates and repeated-group counts remained the same (57/23/23 groups; 37/6/6 conflicting groups). Membership hashes differ across seeds, documenting different row allocations. The prescribed seed-42 membership remains the production split.
+| Group size | Total groups | Train | Validation | Test |
+|---|---:|---:|---:|---:|
+| 2 rows | 86 | 40 | 23 | 23 |
+| 3 rows | 13 | 13 | 0 | 0 |
+| 4 rows | 4 | 4 | 0 | 0 |
+| **Total** | **103** | **57** | **23** | **23** |
+
+### DQ-01 — Larger repeated groups are concentrated in training
+
+**Finding:** All 13 groups of size three and all four groups of size four are assigned to training. Together, these 17 groups contain 55 rows: 38 non-default and 17 default observations. Of the 13 size-three groups, 11 have conflicting labels and two have a single label. Of the four size-four groups, two have conflicting labels and two have a single label. Validation and test therefore contain only size-two repeated groups.
+
+**Why this occurs:** this is an expected consequence of the current greedy objective and ordering, not a hard-coded split rule or a group-integrity defect. Mixed-label groups are processed first and sorted largest-first; same-label repeated groups are then processed class by class and sorted largest-first. The allocator uses seeded random tie-breaks within equal-size groups. Its placement score considers per-class row counts against 60/20/20 targets for the repeated-group subset. It does not include an objective or constraint to distribute group counts or group sizes across partitions. Because the training target is 60% (three times either 20% target), the largest groups are considered while training has the largest per-class allocation capacity. On this dataset the greedy score assigns all 17 larger groups to train; the size-two groups then fill validation and test. The allocator is doing what its stated row/class-balancing objective asks it to do, but that objective does not make the group-size profile representative across splits.
+
+This concentration does **not** indicate cross-split duplicate leakage: complete feature groups remain intact, all rows are assigned once, and the production split retains the exact 18,000/6,000/6,000 row counts. It is nevertheless a genuine limitation of the heuristic for downstream validation: train contains higher-multiplicity repeated patterns that validation/test do not. The 55 affected rows are 24.2% of all 227 repeated-group rows. The current evidence does not establish that this difference biases any model metric; model impact has not been measured.
+
+**Seed diagnostic interpretation:** for seeds 0, 1, 7, 21, 42, 84 and 123, aggregate results are unchanged: train/validation/test contain 57/23/23 repeated groups, with size distributions `{2: 40, 3: 13, 4: 4}`, `{2: 23}` and `{2: 23}`; split row counts and default counts are also unchanged (18,000/6,000/6,000 rows and 3,982/1,327/1,327 defaults). The seven membership SHA256 values are distinct for each split, so the exact row membership changes with the seed even though the aggregate counts do not. These hashes are computed from source-row indices; they establish non-identical row membership but do not quantify overlap or identify which rows changed. The persisted diagnostics also do not contain per-seed group-ID assignments or pairwise group-membership overlap. In particular, the invariant size distributions show that the larger groups remain in train across all seven tested seeds. The diagnostics therefore demonstrate stable aggregate counts and seed-dependent row membership, not seed-balanced group-size allocation or quantified group-level stability.
+
+**Disposition:** retain the current allocator. Do not change it merely to distribute group counts or force a 60/20/20 group-size profile: that would add a different objective not required by the current split contract and could worsen row/class balance, while splitting any identical-feature group would violate the leakage boundary. Keep DQ-01 as a documented medium-priority modelling limitation. Before treating model-validation conclusions as definitive, inspect the feature profile of the 17 larger groups and assess their influence using training-only or group-aware development diagnostics. Any future allocator change should require evidence that this profile materially harms the intended evaluation and must preserve whole groups, row integrity, reproducibility and the test-label boundary. No test-row labels or new test-label artefacts are introduced by this disposition.
+
+Across diagnostic seeds 0, 1, 7, 21, 42, 84 and 123, the configured seed-42 membership remains the production split. The per-seed aggregate evidence and membership hashes are recorded in `seed_split_diagnostics.csv`; the configured group identities and their non-test label audit are in `duplicate_group_audit.csv`.
 
 Seed-42 membership hashes:
 
@@ -157,7 +176,7 @@ The canonical validation-label file contains 6,000 unique `row_key` values and t
 
 ## Verification and known limitations
 
-Run [46058430528](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46058430528) completed successfully on commit `092dcda93ed0787a1ed3ac3ef9cb636c6dd71923`:
+Run [46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152) completed successfully on commit `03a81507efeb03c2085c9adcbf411de204e997c9`:
 - Ruff: all checks passed.
 - Pytest: 41 passed.
 - Official UCI workbook acquisition and checksum verification: passed.
