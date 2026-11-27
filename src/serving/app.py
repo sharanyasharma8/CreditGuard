@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -11,7 +12,6 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
@@ -23,7 +23,6 @@ from starlette.concurrency import run_in_threadpool
 
 from serving.metrics import record_request, record_score, render_metrics
 from serving.model_loader import (
-    ArtifactIntegrityError,
     ModelBundle,
     load_model_bundle_from_environment,
 )
@@ -87,7 +86,7 @@ def create_app(
     """Create the API app; an injected bundle is useful only for isolated tests."""
     config = settings or _settings_from_environment()
     injected_bundle = model_bundle
-    logger = prediction_logger or PredictionLogger(config.prediction_log_path)
+    active_logger = prediction_logger
 
     def rate_limit_key(request: Request) -> str:
         """Rate-limit by a one-way API-key fingerprint, never by its plaintext value."""
@@ -100,6 +99,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        nonlocal active_logger
+        if active_logger is None:
+            active_logger = PredictionLogger(config.prediction_log_path)
+        application.state.prediction_logger = active_logger
         if injected_bundle is not None:
             application.state.model_bundle = injected_bundle
         else:
@@ -112,7 +115,7 @@ def create_app(
                 application.state.model_error = str(error)
                 LOGGER.exception("Model bundle is unavailable; readiness remains false.")
         yield
-        close = getattr(logger, "close", None)
+        close = getattr(active_logger, "close", None)
         if callable(close):
             close()
 
@@ -135,17 +138,13 @@ def create_app(
                 detail={"code": "authentication_not_configured", "message": "API authentication is not configured."},
             )
         supplied = request.headers.get("X-API-Key", "")
-        if not supplied or not hashlib.sha256(supplied.encode()).digest() == hashlib.sha256(config.api_key.encode()).digest():
-            # compare_digest is applied to fixed-length digests to avoid timing leaks.
-            import hmac
-            if not hmac.compare_digest(
-                hashlib.sha256(supplied.encode()).digest(),
-                hashlib.sha256(config.api_key.encode()).digest(),
-            ):
-                raise HTTPException(
-                    status_code=401,
-                    detail={"code": "invalid_api_key", "message": "A valid X-API-Key header is required."},
-                )
+        supplied_digest = hashlib.sha256(supplied.encode("utf-8")).digest()
+        expected_digest = hashlib.sha256(config.api_key.encode("utf-8")).digest()
+        if not hmac.compare_digest(supplied_digest, expected_digest):
+            raise HTTPException(
+                status_code=401,
+                detail={"code": "invalid_api_key", "message": "A valid X-API-Key header is required."},
+            )
 
     def current_bundle(request: Request) -> ModelBundle:
         bundle = getattr(request.app.state, "model_bundle", None)
@@ -184,6 +183,11 @@ def create_app(
                     status = response.status_code
                     return response
                 request._body = body
+
+                async def replay_body():
+                    return {"type": "http.request", "body": body, "more_body": False}
+
+                request._receive = replay_body
             response = await call_next(request)
             status = response.status_code
             response.headers["X-Request-ID"] = request.state.request_id
@@ -280,14 +284,16 @@ def create_app(
         decision = "flag" if probability >= bundle.threshold else "no_flag"
         record_score(probability)
         try:
-            logger.log_prediction(
-                request_id=request_id,
+            request_logger = getattr(application.state, "prediction_logger", None)
+            if request_logger is not None:
+                request_logger.log_prediction(
+                    request_id=request_id,
                 model_version=bundle.model_version,
                 customer_reference=payload.customer_reference,
                 features=features,
                 probability=probability,
-                decision=decision,
-            )
+                    decision=decision,
+                )
         except Exception:
             LOGGER.exception("Prediction logging could not be queued.")
         return PredictionResponse(
