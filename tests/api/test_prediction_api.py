@@ -1,23 +1,19 @@
-"""FastAPI contract tests using the synthetic fixture from conftest."""
-
 import json
 
+import pydantic
 import pytest
 
+if int(pydantic.__version__.split(".")[0]) < 2:
+    pytest.skip("CreditGuard serving requires Pydantic v2.", allow_module_level=True)
+
 try:
-    import pydantic
-
-    if int(pydantic.__version__.split(".")[0]) < 2:
-        pytest.skip("CreditGuard serving requires Pydantic v2.", allow_module_level=True)
-
     import numpy as np
     import pandas as pd
+    from conftest import RecordingLogger, valid_record
     from fastapi.testclient import TestClient
 
     from serving.app import AppSettings, create_app
     from serving.schemas import FEATURE_COLUMNS
-
-    from conftest import RecordingLogger, valid_record
 except ImportError:
     pytest.skip(
         "Serving API tests require FastAPI, Pydantic v2, slowapi and sklearn.",
