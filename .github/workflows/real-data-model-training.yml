@@ -37,6 +37,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git config user.name "CreditGuard Local Integration"
+          git config user.email "integration@creditguard.invalid"
           MODEL_SHA="$(git rev-parse HEAD)"
           git fetch origin phase1/data-engineering
           DATA_SHA="$(git rev-parse FETCH_HEAD)"
