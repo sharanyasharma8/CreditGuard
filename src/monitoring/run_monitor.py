@@ -227,7 +227,10 @@ def run_monitor(
     if missing_reference or missing_current:
         raise ValueError(
             "Monitoring frames must include all 21 model features; "
-            f"reference missing={sorted(missing_reference)}, current missing={sorted(missing_current)}."
+            (
+                f"reference missing={sorted(missing_reference)}, "
+                f"current missing={sorted(missing_current)}."
+            )
         )
     if reference.empty or current.empty:
         raise ValueError("Reference and current monitoring frames must not be empty.")
@@ -237,7 +240,9 @@ def run_monitor(
     if score_column not in current and "probability" in current:
         current = current.rename(columns={"probability": score_column})
     if score_column not in reference or score_column not in current:
-        raise ValueError("Reference and current batches must include actual model score probabilities.")
+        raise ValueError(
+            "Reference and current batches must include actual model score probabilities."
+        )
     config = _load_thresholds(thresholds_path)
     timestamp = datetime.now(timezone.utc).isoformat()
     evaluation_time = as_of or datetime.now(timezone.utc)
@@ -249,7 +254,9 @@ def run_monitor(
             value = population_stability_index(reference[feature], current[feature])
             action = "Investigate the input population and pipeline; red requires owner escalation."
         except ValueError as error:
-            reference_values = pd.to_numeric(reference[feature], errors="coerce").to_numpy(dtype=float)
+            reference_values = pd.to_numeric(
+                reference[feature], errors="coerce"
+            ).to_numpy(dtype=float)
             if not np.isfinite(reference_values).any():
                 raise ValueError(
                     f"Reference baseline has no finite values for feature {feature}."
@@ -271,9 +278,13 @@ def run_monitor(
 
     try:
         score_psi = population_stability_index(reference[score_column], current[score_column])
-        score_action = "Investigate score distribution changes and assess recalibration or revalidation."
+        score_action = (
+            "Investigate score distribution changes and assess recalibration or revalidation."
+        )
     except ValueError as error:
-        reference_scores = pd.to_numeric(reference[score_column], errors="coerce").to_numpy(dtype=float)
+        reference_scores = pd.to_numeric(
+            reference[score_column], errors="coerce"
+        ).to_numpy(dtype=float)
         if not np.isfinite(reference_scores).any():
             raise ValueError("Reference baseline has no finite model scores.") from error
         score_psi = float(psi_config["red"]) + 1.0
@@ -328,7 +339,10 @@ def run_monitor(
         strict=True,
     )
     for feature in FEATURE_COLUMNS:
-        if reference[feature].nunique(dropna=True) > 1 and current[feature].nunique(dropna=True) <= 1:
+        if (
+            reference[feature].nunique(dropna=True) > 1
+            and current[feature].nunique(dropna=True) <= 1
+        ):
             _alert(
                 alerts,
                 metric=f"constant_feature:{feature}",
@@ -381,7 +395,10 @@ def run_monitor(
                     value=slope,
                     amber_range=[float(item) for item in slope_config["amber_outside"]],
                     red_range=[float(item) for item in slope_config["red_outside"]],
-                    action="Review calibration stability; recalibrate or redevelop when the red range is breached.",
+                    action=(
+                        "Review calibration stability; recalibrate or redevelop "
+                        "when the red range is breached."
+                    ),
                     timestamp=timestamp,
                 )
                 current_auc = float(roc_auc_score(labelled["y_true"], labelled[score_column]))
@@ -391,7 +408,10 @@ def run_monitor(
                     and reference_labelled["y_true"].nunique() == 2
                 ):
                     reference_auc = float(
-                        roc_auc_score(reference_labelled["y_true"], reference_labelled[score_column])
+                        roc_auc_score(
+                            reference_labelled["y_true"],
+                            reference_labelled[score_column],
+                        )
                     )
                     drop = max(reference_auc - current_auc, 0.0)
                     performance_config = config["performance"]["roc_auc_drop"]
@@ -401,7 +421,10 @@ def run_monitor(
                         value=drop,
                         amber=float(performance_config["amber"]),
                         red=float(performance_config["red"]),
-                        action="Investigate discrimination deterioration; red requires model-risk review.",
+                        action=(
+                            "Investigate discrimination deterioration; red requires "
+                            "model-risk review."
+                        ),
                         timestamp=timestamp,
                         strict=True,
                     )
@@ -420,7 +443,10 @@ def run_monitor(
                         value=increase,
                         amber=float(subgroup_config["amber"]),
                         red=float(subgroup_config["red"]),
-                        action="Review subgroup performance with the approved fairness evaluation interface.",
+                        action=(
+                            "Review subgroup performance with the approved "
+                            "fairness evaluation interface."
+                        ),
                         timestamp=timestamp,
                         strict=True,
                     )
@@ -511,9 +537,17 @@ def main() -> int:
     parser.add_argument("--operational-metrics", type=Path)
     args = parser.parse_args()
 
-    reference = pd.read_parquet(args.reference) if args.reference.suffix == ".parquet" else pd.read_csv(args.reference)
+    reference = (
+        pd.read_parquet(args.reference)
+        if args.reference.suffix == ".parquet"
+        else pd.read_csv(args.reference)
+    )
     if args.current:
-        current = pd.read_parquet(args.current) if args.current.suffix == ".parquet" else pd.read_csv(args.current)
+        current = (
+            pd.read_parquet(args.current)
+            if args.current.suffix == ".parquet"
+            else pd.read_csv(args.current)
+        )
     elif args.prediction_log:
         current = read_prediction_log(args.prediction_log)
         current = current.rename(columns={"probability": "predicted_probability"})
