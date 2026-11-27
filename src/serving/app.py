@@ -29,6 +29,7 @@ from serving.model_loader import (
 from serving.prediction_log import PredictionLogger
 from serving.schemas import (
     BatchPredictionResponse,
+    FEATURE_COLUMNS,
     ModelInfoResponse,
     PredictionBatchRequest,
     PredictionRequest,
