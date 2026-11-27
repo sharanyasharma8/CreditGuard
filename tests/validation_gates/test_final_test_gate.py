@@ -1,12 +1,12 @@
 """Synthetic tests for the signed, fail-closed final evaluation gate."""
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import json
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from types import SimpleNamespace
+import pathlib
+import types
 
 import pytest
 
@@ -20,7 +20,7 @@ from validation.gates import (
 SYNTHETIC_KEY = "synthetic-only-supervisor-key-for-unit-tests-2026"
 
 
-def _sha(path: Path) -> str:
+def _sha(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -38,7 +38,7 @@ def _sign(record: dict, key: str = SYNTHETIC_KEY) -> dict:
 
 
 def _criteria_and_freeze(
-    tmp_path: Path,
+    tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     *,
     unresolved: bool = False,
@@ -56,7 +56,7 @@ def _criteria_and_freeze(
     monkeypatch.setitem(
         __import__("sys").modules,
         "yaml",
-        SimpleNamespace(safe_load=lambda _: parsed, YAMLError=ValueError),
+        types.SimpleNamespace(safe_load=lambda _: parsed, YAMLError=ValueError),
     )
     files = {}
     for name, body in (
@@ -83,8 +83,8 @@ def _criteria_and_freeze(
         "project": "creditguard",
         "authorization_id": "SYNTHETIC-AUTH-001",
         "approved_by": "Synthetic Fixture Approver",
-        "authorized_at": datetime.now(timezone.utc).isoformat(),
-        "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+        "authorized_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "expires_at": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=30)).isoformat(),
         "champion_name": "synthetic_champion",
         "threshold": 0.42,
         "criteria_sha256": _sha(criteria),
@@ -96,7 +96,7 @@ def _criteria_and_freeze(
     return criteria, freeze, {"authorization": auth_path, "files": files}
 
 
-def _authorize(criteria: Path, freeze: Path, authorization: Path, **kwargs):
+def _authorize(criteria: pathlib.Path, freeze: pathlib.Path, authorization: pathlib.Path, **kwargs):
     return authorize_final_test_evaluation(
         criteria,
         freeze,
@@ -106,7 +106,7 @@ def _authorize(criteria: Path, freeze: Path, authorization: Path, **kwargs):
 
 
 def test_final_evaluation_blocks_when_signed_supervisor_record_is_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, _ = _criteria_and_freeze(tmp_path, monkeypatch)
     with pytest.raises(EvaluationBlocked, match="authorization file is missing"):
@@ -114,7 +114,7 @@ def test_final_evaluation_blocks_when_signed_supervisor_record_is_missing(
 
 
 def test_final_evaluation_blocks_when_supervisor_key_is_not_provisioned(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     monkeypatch.delenv(AUTHORIZATION_KEY_ENV)
@@ -123,7 +123,7 @@ def test_final_evaluation_blocks_when_supervisor_key_is_not_provisioned(
 
 
 def test_final_evaluation_blocks_unresolved_acceptance_thresholds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(
         tmp_path, monkeypatch, unresolved=True
@@ -133,7 +133,7 @@ def test_final_evaluation_blocks_unresolved_acceptance_thresholds(
 
 
 def test_final_evaluation_rejects_invalid_signed_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     record = json.loads(paths["authorization"].read_text(encoding="utf-8"))
@@ -144,13 +144,13 @@ def test_final_evaluation_rejects_invalid_signed_record(
 
 
 def test_final_evaluation_rejects_expired_supervisor_approval(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     record = json.loads(paths["authorization"].read_text(encoding="utf-8"))
     record.pop("signature_hmac_sha256")
     record["expires_at"] = (
-        datetime.now(timezone.utc) - timedelta(days=1)
+        dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
     ).isoformat()
     paths["authorization"].write_text(json.dumps(_sign(record)), encoding="utf-8")
     with pytest.raises(EvaluationBlocked, match="has expired"):
@@ -158,7 +158,7 @@ def test_final_evaluation_rejects_expired_supervisor_approval(
 
 
 def test_final_evaluation_accepts_verified_synthetic_approval_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     preflight = _authorize(
@@ -166,7 +166,7 @@ def test_final_evaluation_accepts_verified_synthetic_approval_once(
     )
     assert preflight["authorized"] is True
     assert preflight["authorization_consumed"] is False
-    assert not Path(preflight["consumed_marker"]).exists()
+    assert not pathlib.Path(preflight["consumed_marker"]).exists()
 
     result = _authorize(criteria, freeze, paths["authorization"])
     assert result["authorized"] is True
@@ -174,7 +174,7 @@ def test_final_evaluation_accepts_verified_synthetic_approval_once(
     assert result["threshold"] == pytest.approx(0.42)
     assert result["authorization_id"] == "SYNTHETIC-AUTH-001"
     assert result["approved_by"] == "Synthetic Fixture Approver"
-    marker = Path(result["consumed_marker"])
+    marker = pathlib.Path(result["consumed_marker"])
     assert marker.is_file()
     marker_content = json.loads(marker.read_text(encoding="utf-8"))
     assert marker_content["authorization_id"] == "SYNTHETIC-AUTH-001"
@@ -184,17 +184,17 @@ def test_final_evaluation_accepts_verified_synthetic_approval_once(
 
 
 def test_final_evaluation_rejects_artifact_checksum_change(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
-    champion = Path(paths["files"]["champion"]["absolute_path"])
+    champion = pathlib.Path(paths["files"]["champion"]["absolute_path"])
     champion.write_bytes(b"modified synthetic artifact")
     with pytest.raises(EvaluationBlocked, match="checksum"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
 def test_final_evaluation_rejects_invalid_threshold_and_criteria_hash(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     manifest = json.loads(freeze.read_text(encoding="utf-8"))
