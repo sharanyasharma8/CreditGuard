@@ -172,7 +172,7 @@ def test_candidate_label_must_match_canonical_row_label():
         & (frame["row_key"] == row_keys[4])
     )
     frame.loc[mask, "target_label"] = 1 - frame.loc[mask, "target_label"]
-    with pytest.raises(CalibrationInputError, match="canonical evidence"):
+    with pytest.raises(CalibrationInputError, match="canonical validation_labels.csv"):
         validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
 
