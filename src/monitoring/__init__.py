@@ -1,1 +1,1 @@
-"""Model and data monitoring components."""
+"""Operational input/score drift monitoring, alerting and reporting."""
