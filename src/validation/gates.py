@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 
 class TestEvaluationBlocked(RuntimeError):
@@ -37,9 +36,24 @@ def authorize_final_test_evaluation(
     criteria_file, freeze_file = Path(criteria_path), Path(freeze_manifest_path)
     if not criteria_file.is_file() or not freeze_file.is_file():
         raise TestEvaluationBlocked("Criteria file or champion freeze manifest is missing.")
+    try:
+        import yaml
+    except ImportError as error:
+        raise TestEvaluationBlocked("PyYAML is required to verify registered criteria.") from error
     criteria = yaml.safe_load(criteria_file.read_text(encoding="utf-8")) or {}
     if criteria.get("status") != "registered":
         raise TestEvaluationBlocked("Validation acceptance criteria are not registered.")
+    acceptance = criteria.get("acceptance", {})
+    required_criteria = (
+        "minimum_test_roc_auc",
+        "maximum_train_test_auc_gap",
+        "maximum_subgroup_tpr_gap",
+    )
+    unresolved = [name for name in required_criteria if acceptance.get(name) is None]
+    if unresolved:
+        raise TestEvaluationBlocked(
+            f"Acceptance thresholds remain unresolved: {', '.join(unresolved)}."
+        )
     manifest = json.loads(freeze_file.read_text(encoding="utf-8"))
     if manifest.get("supervisor_authorized") is not True:
         raise TestEvaluationBlocked("Freeze manifest does not record supervisor authorization.")
