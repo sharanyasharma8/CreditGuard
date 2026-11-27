@@ -112,9 +112,10 @@ def _sample(
     frame: pd.DataFrame,
     rng: np.random.Generator,
     weights: np.ndarray | None = None,
+    size: int | None = None,
 ) -> pd.DataFrame:
-    """Sample a batch of the same size, allowing replacement to create a shifted population."""
-    positions = rng.choice(len(frame), size=len(frame), replace=True, p=weights)
+    """Sample a batch with replacement to create a shifted population."""
+    positions = rng.choice(len(frame), size=size or len(frame), replace=True, p=weights)
     return frame.iloc[positions].reset_index(drop=True).copy()
 
 
@@ -133,8 +134,8 @@ def _resample_prior(
     default_count = int(round(len(frame) * prevalence))
     nondefault_count = len(frame) - default_count
     parts = [
-        _sample(defaults, rng).iloc[:default_count],
-        _sample(nondefaults, rng).iloc[:nondefault_count],
+        _sample(defaults, rng, size=default_count),
+        _sample(nondefaults, rng, size=nondefault_count),
     ]
     return pd.concat(parts, ignore_index=True).sample(
         frac=1.0,
