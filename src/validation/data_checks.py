@@ -92,6 +92,16 @@ def validate_model_inputs(
         raise DataValidationError(f"Predictive inputs must be numeric: {non_numeric}")
     if not np.isfinite(numeric.to_numpy(dtype=float)).all():
         raise DataValidationError("Predictive inputs contain non-finite numeric values.")
+    if not pd.api.types.is_numeric_dtype(y.dtype):
+        raise DataValidationError("Target labels must have a numeric dtype.")
+    if not np.isfinite(y.to_numpy(dtype=float)).all():
+        raise DataValidationError("Target labels contain non-finite numeric values.")
+    sensitive_numeric = sensitive.loc[:, list(required_sensitive)]
+    if any(not pd.api.types.is_numeric_dtype(sensitive_numeric[name].dtype)
+           for name in required_sensitive):
+        raise DataValidationError("Sensitive attributes must have numeric dtypes.")
+    if not np.isfinite(sensitive_numeric.to_numpy(dtype=float)).all():
+        raise DataValidationError("Sensitive attributes contain non-finite numeric values.")
     if not set(pd.unique(y)).issubset({0, 1}) or len(pd.unique(y)) < 2:
         raise DataValidationError("Target labels must contain both binary values 0 and 1.")
     if not X.index.equals(y.index) or not X.index.equals(sensitive.index):
@@ -193,6 +203,8 @@ def validate_split_manifest(
         if not isinstance(split, dict) or not isinstance(split.get("source_row_indices"), list):
             raise DataValidationError(f"Split manifest lacks source row indices for {name}.")
         indices[name] = split["source_row_indices"]
+        if int(split.get("row_count", -1)) != len(indices[name]):
+            raise DataValidationError(f"{name} split row_count does not match its row indices.")
         hashes[name] = str(split.get("membership_sha256", ""))
     return validate_split_memberships(indices, expected_hashes=hashes)
 
