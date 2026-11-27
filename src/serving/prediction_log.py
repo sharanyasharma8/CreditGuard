@@ -8,6 +8,7 @@ import logging
 import os
 import secrets
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,9 +41,10 @@ class PredictionLogger:
         return connection
 
     def _initialise(self) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                """
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    """
                 CREATE TABLE IF NOT EXISTS predictions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp_utc TEXT NOT NULL,
@@ -52,16 +54,16 @@ class PredictionLogger:
                     probability REAL NOT NULL,
                     decision TEXT NOT NULL
                 )
-                """
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_predictions_timestamp "
-                "ON predictions(timestamp_utc)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_predictions_request_id "
-                "ON predictions(request_id)"
-            )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_predictions_timestamp "
+                    "ON predictions(timestamp_utc)"
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_predictions_request_id "
+                    "ON predictions(request_id)"
+                )
 
     def _hash_customer_reference(self, value: str | None) -> str | None:
         """Return an HMAC digest; an unset salt is ephemeral for this process."""
@@ -117,27 +119,28 @@ class PredictionLogger:
         probability: float,
         decision: str,
     ) -> None:
-        with self._connect() as connection:
-            connection.execute(
-                """
-                INSERT INTO predictions (
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute(
+                    """
+                    INSERT INTO predictions (
                     timestamp_utc,
                     request_id,
                     model_version,
                     customer_reference_hmac,
                     probability,
                     decision
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    datetime.now(timezone.utc).isoformat(),
-                    request_id,
-                    model_version,
-                    customer_reference_hash,
-                    probability,
-                    decision,
-                ),
-            )
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        datetime.now(timezone.utc).isoformat(),
+                        request_id,
+                        model_version,
+                        customer_reference_hash,
+                        probability,
+                        decision,
+                    ),
+                )
 
     def close(self) -> None:
         """Flush queued records and release the worker pool."""
