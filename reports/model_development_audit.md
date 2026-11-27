@@ -13,7 +13,7 @@ This audit was read-only. No file on `phase1/model-development` was changed, no 
 
 The candidate-training implementation has a sound high-level leakage-control design: it uses group-aware stratified CV, keeps the scikit-learn preprocessors inside the searched pipeline, and gives XGBoost a separate group-isolated early-stopping holdout within the current training fold. The final XGBoost fit then refits preprocessing and the estimator on all training rows using the selected tree count. Hyperparameter search is configured to use negative log loss as the primary metric and ROC-AUC as a secondary metric.
 
-The principal blocking issue is artifact portability: the XGBoost artifact is a joblib serialization of a custom class defined in `development.train`. A process loading that artifact needs that development module/class import path to be available. The current artifact-reload test is performed in a test process that imports the development training module, so it does not prove a development-independent serving load.
+Two integration blockers are confirmed. First, the XGBoost artifact is a joblib serialization of a custom class defined in `development.train`; a process loading that artifact needs that development module/class import path. Second, the current PR #4 calibration runner expects different field names from the prediction export, comparison table and test-access manifest flag produced by PR #5, so it cannot consume the current training outputs without a coordinated schema change.
 
 There are also reproducibility and evidence gaps. In particular, group assignments and fold membership are not explicitly hashed into the model manifest, validation data content and prediction-file content are not hashed there, and the current validation export checks rows against the in-memory validation inputs rather than independently reloading persisted labels and features. These are important provenance gaps, not evidence that the row-alignment code is wrong.
 
@@ -94,6 +94,34 @@ A reviewer can verify the serialized model checksum and several upstream identif
 **Recommended correction for the model owner**
 
 Record a canonical hash of the per-row duplicate-group membership, stable fold membership evidence for every CV split, validation input content hash, and completed prediction-file checksum. Record a resolved dependency lock/environment export (or environment hash) and a required source revision. Keep source-data, membership, feature/label-content, artifact and prediction-file hashes semantically distinct.
+
+
+
+### MDA-07 — Training and calibration artifact schemas are incompatible
+
+**Severity: High**
+
+**Status:** Confirmed interface mismatch across the current PR #5 and PR #4 heads; blocks the calibration handoff until reconciled.
+
+**Affected files and locations**
+
+- PR #5 `src/development/train.py:742-758`: training manifest records `test_data_accessed: false`.
+- PR #5 `src/development/train.py:900-928`: comparison rows use `model_name`, `cv_log_loss_mean` and `cv_roc_auc_mean`; validation prediction rows use `row_key`, `target_label`, `validation_position` and `raw_probability`.
+- PR #4 `src/development/calibrate.py:1230-1244`: calibration runner requires `model_name`, `validation_position` and `y_true`, then reads `y_true` for the candidate validation labels.
+- PR #4 `src/development/calibrate.py:1246-1258`: calibration runner requires comparison columns `model`, `status`, `cv_neg_log_loss_mean` and `cv_roc_auc_mean`.
+- PR #4 `src/development/calibrate.py:1279-1284`: calibration runner requires `test_split_accessed is False`.
+
+**Evidence**
+
+The current training output uses `target_label` rather than `y_true`, and `row_key` rather than `row_index` (the latter is then required by `validate_validation_predictions`). The training comparison table emits `model_name` and `cv_log_loss_mean`, while the calibration runner looks up `model` and `cv_neg_log_loss_mean`. Finally, the training manifest writes `test_data_accessed`, but the calibration runner rejects the manifest unless `test_split_accessed` is explicitly false. The prediction probability field is currently `raw_probability`; PR #4's normalization also supports the older producer name `probability_raw`, but that does not resolve the other field mismatches.
+
+**Impact**
+
+The PR #4 calibration runner will fail its required-column checks or reject the training manifest when supplied with the current PR #5 outputs. This blocks end-to-end calibration and the later frozen-calibrator handoff even before any real metrics can be assessed. No real artifacts were loaded to reproduce the failure; the incompatibility follows directly from the two source contracts.
+
+**Recommended correction for both workstream owners**
+
+Agree and document one canonical artifact schema before either PR is treated as integrated. Either adapt the calibration reader to accept the PR #5 names or make the training writer emit the calibration schema; do not silently alias fields with different meanings. Standardize the test-untouched attestation key as well. Add a small synthetic cross-PR contract test that writes a training-shaped prediction table and manifest, passes them through the calibration reader, and verifies the row keys, labels, model names and split flag. The independent validator should verify the same canonical contract after integration.
 
 ### MDA-04 — Model-development branch currently relies on unmerged data/feature modules
 
@@ -178,7 +206,7 @@ Make the authoritative specification available in the project evidence set or pr
 | XGBoost early stopping avoids outer-fold leakage | Inner group-aware split is made on the data supplied to each estimator fit; preprocessing is fitted only on inner fit rows | Supported by implementation; a direct outer-fold/inner-fold index assertion would strengthen evidence |
 | Prescribed configurations and budgets | Code follows visible branch config (LR 5 C values; RF/XGB 40 iterations; bounded XGB ranges) | Full external specification unavailable; see MDA-06 |
 | Class weighting | XGBoost enforces `scale_pos_weight=1.0`; LR/RF use estimator defaults | Matches visible config; external class-weight requirements cannot be checked |
-| Validation predictions include every expected row exactly once | Export validator compares exact ordered row keys, labels and positions per candidate, plus probability range | Confirmed in code; test is synthetic |
+| Validation predictions include every expected row exactly once | Export validator compares exact ordered row keys, labels and positions per candidate, plus probability range | Confirmed in code; test is synthetic. Calibration PR currently expects different row/label field names; see MDA-07 |
 | Row-level truth/predictions independently verifiable | Current checks compare export to in-memory `X_validation` and `y_validation`; no real export exists yet | Not yet verified independently against a persisted validation data artifact |
 | Manifests, checksums, hashes and versions | Model SHA, dataset SHA, train/validation membership hashes, training input hash, source commit, Python and selected dependency versions | Present but incomplete; see MDA-03 |
 | MLflow required logging | Calls log parameters, tags, CV metrics, run time, warnings/configuration and model/manifest/prediction artifacts | Calls and fake-client tests present; actual tracking-store smoke test absent |
