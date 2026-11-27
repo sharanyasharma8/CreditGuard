@@ -34,7 +34,9 @@ def test_all_six_scenarios_are_defined() -> None:
 def test_stable_scenario_is_identical_and_reproducible(reference: pd.DataFrame) -> None:
     current = create_scenario(reference, "stable")
     assert current.loc[:, list(FEATURE_COLUMNS)].equals(reference.loc[:, list(FEATURE_COLUMNS)])
-    assert population_stability_index(reference["LIMIT_BAL"], current["LIMIT_BAL"]) == pytest.approx(0.0)
+    assert population_stability_index(
+        reference["LIMIT_BAL"], current["LIMIT_BAL"]
+    ) == pytest.approx(0.0)
 
 
 def test_mild_shift_moves_limit_bal_distribution(reference: pd.DataFrame) -> None:
