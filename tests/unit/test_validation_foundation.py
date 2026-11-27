@@ -17,6 +17,7 @@ from validation.data_checks import (
     validate_split_manifest,
     validate_split_memberships,
 )
+from validation.drift import population_stability_index
 from validation.findings import build_findings_register
 from validation.performance import (
     PerformanceInputError,
@@ -199,3 +200,20 @@ def test_validation_package_has_no_development_imports() -> None:
             if any(name == "development" or name.startswith("development.") for name in names):
                 offenders.append(source.name)
     assert offenders == []
+
+
+
+def test_psi_is_zero_for_identical_distributions_and_positive_for_shift() -> None:
+    reference = np.linspace(0, 1, 500)
+    identical = population_stability_index(reference, reference.copy())
+    shifted = population_stability_index(reference, reference + 0.5)
+    assert identical == pytest.approx(0.0, abs=1e-12)
+    assert shifted > 0
+
+
+def test_psi_is_non_negative_for_synthetic_inputs() -> None:
+    rng = np.random.default_rng(42)
+    for _ in range(20):
+        reference = rng.normal(0, 1, size=250)
+        comparison = rng.normal(0.2, 1.1, size=250)
+        assert population_stability_index(reference, comparison) >= 0
