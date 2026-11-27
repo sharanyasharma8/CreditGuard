@@ -66,6 +66,9 @@ def test_gains_table_reports_cumulative_capture() -> None:
     table = gains_lift_table(
         [0, 0, 1, 1], [0.10, 0.40, 0.35, 0.80], n_bins=2
     )
+    assert table["observations"].tolist() == [2, 2]
+    assert table["defaults"].tolist() == [1, 1]
+    assert table["lift"].tolist() == pytest.approx([1.0, 1.0])
     assert table["cumulative_capture_rate"].tolist() == pytest.approx([0.5, 1.0])
     assert table["cumulative_population_share"].tolist() == pytest.approx([0.5, 1.0])
 
