@@ -288,10 +288,10 @@ def create_app(
             if request_logger is not None:
                 request_logger.log_prediction(
                     request_id=request_id,
-                model_version=bundle.model_version,
-                customer_reference=payload.customer_reference,
-                features=features,
-                probability=probability,
+                    model_version=bundle.model_version,
+                    customer_reference=payload.customer_reference,
+                    features=features,
+                    probability=probability,
                     decision=decision,
                 )
         except Exception:
