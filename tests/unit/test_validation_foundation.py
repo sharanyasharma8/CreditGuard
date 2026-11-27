@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 from pathlib import Path
 
@@ -80,6 +81,7 @@ def test_bootstrap_is_reproducible_and_discards_single_class_resamples() -> None
     pd.testing.assert_frame_equal(first, second)
     assert (first["resamples"] == 50).all()
     assert (first["attempts"] >= 50).all()
+    assert int(first["attempts"].iloc[0]) > 50
 
 
 def test_model_input_checks_pass_for_valid_aligned_synthetic_data() -> None:
@@ -219,3 +221,24 @@ def test_psi_is_non_negative_for_synthetic_inputs() -> None:
         reference = rng.normal(0, 1, size=250)
         comparison = rng.normal(0.2, 1.1, size=250)
         assert population_stability_index(reference, comparison) >= 0
+
+
+
+def test_artifact_manifest_checksum_can_be_pinned(tmp_path: Path) -> None:
+    artifact = tmp_path / "synthetic.joblib"
+    artifact.write_bytes(b"synthetic fitted model")
+    manifest = tmp_path / "synthetic.manifest.json"
+    artifact_hash = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    manifest.write_text(
+        json.dumps({"artifact_sha256": artifact_hash}), encoding="utf-8"
+    )
+    manifest_hash = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    result = validate_artifact_integrity(
+        artifact, manifest, expected_manifest_sha256=manifest_hash
+    )
+    assert result["artifact_sha256"] == artifact_hash
+    assert result["manifest_sha256"] == manifest_hash
+    with pytest.raises(DataValidationError, match="manifest SHA256"):
+        validate_artifact_integrity(
+            artifact, manifest, expected_manifest_sha256="0" * 64
+        )
