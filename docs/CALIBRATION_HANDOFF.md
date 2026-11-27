@@ -51,7 +51,7 @@ The model-training branch writes these columns:
 | Field | Meaning |
 |---|---|
 | `model_name` | Candidate model identifier |
-| `row_key` | Source index value in the current training writer; see the compatibility mapping below |
+| `row_key` | Stable canonical row key from `row_keys_validation` |
 | `target_label` | Binary label copied from the validation split |
 | `validation_position` | Zero-based position in the frozen validation order |
 | `raw_probability` | Uncalibrated probability in [0, 1] |
@@ -59,7 +59,7 @@ The model-training branch writes these columns:
 | `training_split_sha256` | Frozen training membership checksum |
 | `validation_split_sha256` | Frozen validation membership checksum |
 
-**Canonical row-key compatibility:** the current training writer populates its `row_key` column from `X_validation.index`, which is the source row index. The data pipeline's actual stable key is the separate `row_keys_validation` value. To avoid changing training or data-preparation scope in this PR, calibration uses the signed `split_indices.csv` mapping from `source_row_index` to canonical `row_key`, after verifying it against both the split manifest's ordered source indices and ordered row keys. The reader accepts either a fully canonical set of row keys or a complete source-index set; mixed, incomplete or unknown identifiers are rejected. All internal calibration rows use canonical row keys.
+The current training writer copies `row_keys_validation` directly into `row_key` and validates that order against the shared validation split. The calibration boundary independently requires the prediction row-key set to match the canonical validation membership and rejects source indices, mixed identifiers or unknown keys. It checks the source-index/row-key pairing in `split_indices.csv` against the split manifest as independent membership evidence.
 
 The canonical `validation_labels.csv` contract is exactly `row_key,target`. It is checked row by row. Candidate `target_label` is joined to that file by canonical row key and must match the corresponding target; the file's sort order is irrelevant. `validation_position` is derived from the frozen validation order in the split manifest and checked against every candidate prediction. Label class counts alone are never used as evidence.
 
