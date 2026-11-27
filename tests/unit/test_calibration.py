@@ -185,44 +185,12 @@ def test_canonical_label_file_is_checked_for_each_row_key():
         validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
 
-def test_training_source_index_in_row_key_column_maps_to_canonical_row_key():
+def test_source_indices_are_not_accepted_as_canonical_row_keys():
     frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
     source_indices = np.arange(4000, 4000 + len(row_keys))
-    source_to_canonical = dict(zip(source_indices, row_keys, strict=True))
-    frame["row_key"] = frame["row_key"].map(
-        {row_key: source_index for source_index, row_key in source_to_canonical.items()}
-    )
-    shuffled = frame.sample(frac=1, random_state=12).reset_index(drop=True)
-    result = validate_prediction_artifact(
-        shuffled,
-        labels.sample(frac=1, random_state=13).reset_index(drop=True),
-        row_keys,
-        groups,
-        hashes,
-        metadata,
-        source_row_key_map=source_to_canonical,
-    )
-    assert set(result["row_key"]) == set(row_keys)
-    for _, candidate in result.groupby("model_name"):
-        assert candidate["row_key"].tolist() == row_keys.tolist()
-
-
-def test_mixed_source_and_canonical_row_keys_are_rejected():
-    frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
-    source_indices = np.arange(4000, 4000 + len(row_keys))
-    source_to_canonical = dict(zip(source_indices, row_keys, strict=True))
-    reverse = {row_key: source_index for source_index, row_key in source_to_canonical.items()}
-    frame.loc[frame.index[0], "row_key"] = reverse[row_keys[0]]
-    with pytest.raises(CalibrationInputError, match="missing, unexpected or mixed"):
-        validate_prediction_artifact(
-            frame,
-            labels,
-            row_keys,
-            groups,
-            hashes,
-            metadata,
-            source_row_key_map=source_to_canonical,
-        )
+    frame["row_key"] = np.tile(source_indices, len(metadata))
+    with pytest.raises(CalibrationInputError, match="canonical validation row keys"):
+        validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
 
 @pytest.mark.parametrize(
