@@ -1,1 +1,216 @@
-"""Placeholder for independent explainability and conceptual-soundness checks."""
+"""Independent explainability and conceptual-soundness checks.
+
+Explanations describe fitted model behaviour; they are not causal effects.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from sklearn.metrics import roc_auc_score
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+
+def independent_logistic_regression(
+    X: pd.DataFrame, y: Sequence[int]
+) -> tuple[Any, pd.DataFrame, pd.DataFrame]:
+    """Fit a separate statsmodels logit using independently coded scaling and dummies."""
+    if not isinstance(X, pd.DataFrame) or X.empty:
+        raise ValueError("X must be a non-empty DataFrame.")
+    target = np.asarray(y, dtype=int)
+    if len(target) != len(X) or set(np.unique(target)) != {0, 1}:
+        raise ValueError("y must align with X and contain both binary classes.")
+    design = X.copy(deep=True)
+    if "EDUCATION" in design:
+        design["EDUCATION"] = design["EDUCATION"].astype("category")
+        design = pd.get_dummies(
+            design, columns=["EDUCATION"], prefix="EDUCATION", drop_first=True,
+            dtype=float,
+        )
+    numeric = list(design.select_dtypes(include=np.number).columns)
+    means = design[numeric].mean()
+    scales = design[numeric].std(ddof=0).replace(0, 1)
+    design[numeric] = (design[numeric] - means) / scales
+    design = sm.add_constant(design.astype(float), has_constant="add")
+    fitted = sm.Logit(target, design).fit(disp=False, maxiter=300)
+    confidence = fitted.conf_int()
+    summary = pd.DataFrame({
+        "feature": fitted.params.index,
+        "coefficient": fitted.params.to_numpy(),
+        "odds_ratio": np.exp(np.clip(fitted.params.to_numpy(), -50, 50)),
+        "p_value": fitted.pvalues.to_numpy(),
+        "ci_lower": confidence[0].to_numpy(),
+        "ci_upper": confidence[1].to_numpy(),
+    })
+    matrix = design.to_numpy(dtype=float)
+    vif_rows = []
+    for position, name in enumerate(design.columns):
+        if name == "const":
+            continue
+        try:
+            value = float(variance_inflation_factor(matrix, position))
+        except (ValueError, np.linalg.LinAlgError):
+            value = float("inf")
+        vif_rows.append({"feature": name, "vif": value})
+    return fitted, summary, pd.DataFrame(vif_rows)
+
+
+def grouped_permutation_importance(
+    estimator: Any,
+    X: pd.DataFrame,
+    y: Sequence[int],
+    feature_groups: Mapping[str, Sequence[str]],
+    *,
+    n_repeats: int = 10,
+    random_seed: int = 42,
+) -> pd.DataFrame:
+    """Permute all columns in each correlated group together on supplied validation data."""
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be positive.")
+    target = np.asarray(y, dtype=int)
+    if len(target) != len(X) or set(np.unique(target)) != {0, 1}:
+        raise ValueError("y must align with X and contain both classes.")
+    baseline = roc_auc_score(target, estimator.predict_proba(X)[:, 1])
+    rng = np.random.default_rng(random_seed)
+    rows = []
+    for group_name, columns in feature_groups.items():
+        selected = list(columns)
+        missing = set(selected) - set(X.columns)
+        if not selected or missing:
+            raise ValueError(f"Invalid feature group {group_name}: missing {sorted(missing)}")
+        drops = []
+        for _ in range(n_repeats):
+            shuffled = X.copy(deep=True)
+            order = rng.permutation(len(shuffled))
+            shuffled.loc[:, selected] = X.iloc[order][selected].to_numpy()
+            score = roc_auc_score(target, estimator.predict_proba(shuffled)[:, 1])
+            drops.append(float(baseline - score))
+        rows.append({
+            "feature_group": group_name,
+            "baseline_auc": float(baseline),
+            "importance_mean": float(np.mean(drops)),
+            "importance_std": float(np.std(drops, ddof=1)) if n_repeats > 1 else 0.0,
+            "repeats": int(n_repeats),
+        })
+    return pd.DataFrame(rows).sort_values("importance_mean", ascending=False)
+
+
+def partial_dependence_table(
+    estimator: Any,
+    X: pd.DataFrame,
+    features: Sequence[str],
+    *,
+    grid_size: int = 20,
+) -> pd.DataFrame:
+    """Calculate one-way average partial dependence by replacing one feature at a time."""
+    if grid_size < 2:
+        raise ValueError("grid_size must be at least 2.")
+    rows = []
+    for feature in features:
+        if feature not in X:
+            raise ValueError(f"Feature not found: {feature}")
+        observed = pd.to_numeric(X[feature], errors="coerce").dropna()
+        grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
+        for value in grid:
+            sample = X.copy(deep=True)
+            sample[feature] = value
+            risk = estimator.predict_proba(sample)[:, 1]
+            rows.append({
+                "feature": feature,
+                "feature_value": float(value),
+                "mean_predicted_probability": float(np.mean(risk)),
+            })
+    return pd.DataFrame(rows)
+
+
+def repayment_direction_checks(
+    estimator: Any,
+    X: pd.DataFrame,
+    repayment_columns: Sequence[str] | None = None,
+) -> pd.DataFrame:
+    """Probe whether increasing ordinal repayment-status codes ever lower risk."""
+    columns = list(repayment_columns or [
+        name for name in X.columns if name.startswith("PAY_")
+    ])
+    rows = []
+    for column in columns:
+        if column not in X:
+            raise ValueError(f"Repayment feature not found: {column}")
+        levels = np.sort(pd.to_numeric(X[column], errors="raise").unique())
+        for lower, upper in zip(levels[:-1], levels[1:], strict=True):
+            low_frame = X.copy(deep=True)
+            high_frame = X.copy(deep=True)
+            low_frame[column] = lower
+            high_frame[column] = upper
+            low_risk = float(estimator.predict_proba(low_frame)[:, 1].mean())
+            high_risk = float(estimator.predict_proba(high_frame)[:, 1].mean())
+            rows.append({
+                "feature": column, "lower_code": float(lower), "higher_code": float(upper),
+                "mean_risk_lower": low_risk, "mean_risk_higher": high_risk,
+                "risk_change": high_risk - low_risk,
+                "directional_violation": bool(high_risk + 1e-12 < low_risk),
+                "interpretation": "Ordinal-code probe only; not a literal month count.",
+            })
+    return pd.DataFrame(rows)
+
+
+def feature_group_ablation(
+    X_train: pd.DataFrame,
+    y_train: Sequence[int],
+    X_validation: pd.DataFrame,
+    y_validation: Sequence[int],
+    feature_groups: Mapping[str, Sequence[str]],
+    estimator_factory: Callable[[Sequence[str]], Any],
+) -> pd.DataFrame:
+    """Refit on training rows and measure validation AUC after dropping each group."""
+    if not X_train.columns.equals(X_validation.columns):
+        raise ValueError("Training and validation features must have identical ordered columns.")
+    rows = []
+    for group_name, group_columns in feature_groups.items():
+        dropped = set(group_columns)
+        retained = [name for name in X_train.columns if name not in dropped]
+        if not retained:
+            raise ValueError(f"Ablation {group_name} removes every feature.")
+        model = estimator_factory(retained)
+        model.fit(X_train[retained], np.asarray(y_train, dtype=int))
+        score = roc_auc_score(
+            np.asarray(y_validation, dtype=int),
+            model.predict_proba(X_validation[retained])[:, 1],
+        )
+        rows.append({
+            "ablation": group_name, "dropped_features": ";".join(sorted(dropped)),
+            "validation_auc": float(score), "features_retained": len(retained),
+        })
+    return pd.DataFrame(rows)
+
+
+def shap_summary(
+    estimator: Any, X: pd.DataFrame, output_dir: str | Path, model_name: str
+) -> list[str]:
+    """Write optional tree SHAP plots; SHAP describes the model, not causality."""
+    import matplotlib.pyplot as plt
+    import shap
+
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    explainer = shap.TreeExplainer(estimator)
+    values = explainer.shap_values(X)
+    if isinstance(values, list):
+        values = values[-1]
+    shap.summary_plot(values, X, show=False)
+    summary_path = destination / f"shap_summary_{model_name}.png"
+    plt.savefig(summary_path, bbox_inches="tight", dpi=160)
+    plt.close()
+    created = [str(summary_path)]
+    for feature in ("PAY_1", "LIMIT_BAL", "AGE"):
+        if feature in X:
+            shap.dependence_plot(feature, values, X, show=False)
+            path = destination / f"shap_dependence_{model_name}_{feature}.png"
+            plt.savefig(path, bbox_inches="tight", dpi=160)
+            plt.close()
+            created.append(str(path))
+    return created
