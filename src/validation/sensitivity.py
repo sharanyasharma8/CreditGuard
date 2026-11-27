@@ -142,7 +142,7 @@ def prior_shift_stress(
     """Apply prior-probability odds adjustment; no resampling or test observations."""
     y_raw = np.asarray(y_true)
     p_raw = np.asarray(probability, dtype=float)
-    baseline = calculate_performance(y_raw, p_raw, threshold)
+    calculate_performance(y_raw, p_raw, threshold)
     y = y_raw.astype(int)
     p = np.clip(p_raw, 1e-6, 1 - 1e-6)
     base = float(y.mean())
