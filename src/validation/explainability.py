@@ -10,9 +10,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 import statsmodels.api as sm
 from statsmodels.stats.outliers_influence import variance_inflation_factor
-from sklearn.metrics import roc_auc_score
 
 def independent_logistic_regression(
     X: pd.DataFrame, y: Sequence[int]
