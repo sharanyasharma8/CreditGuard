@@ -9,9 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from validation.calibration import calibration_metrics, reliability_table
 from validation.drift import population_stability_index, psi_interpretation
-from validation.fairness import subgroup_metrics
 from validation.performance import (
     bootstrap_confidence_intervals,
     calculate_performance,
@@ -58,16 +56,6 @@ def run_synthetic_examples(
         confidence=0.95,
     )
     gains = gains_lift_table(labels, predicted_probability, n_bins=10)
-    reliability = reliability_table(labels, predicted_probability, n_bins=10)
-    calibration = calibration_metrics(labels, predicted_probability, n_bins=10)
-    subgroup, disparities = subgroup_metrics(
-        labels,
-        predicted_probability,
-        decisions,
-        sensitive,
-        threshold=0.5,
-        small_group_size=30,
-    )
 
     reference = rng.normal(0.0, 1.0, size=n_observations)
     simulated_current = rng.normal(0.35, 1.15, size=n_observations)
@@ -89,20 +77,60 @@ def run_synthetic_examples(
         result.insert(0, "evidence_source", SYNTHETIC_LABEL)
         return result
 
+    outputs = []
     pd.DataFrame([{
         "evidence_source": SYNTHETIC_LABEL,
         **performance,
     }]).to_csv(destination / "synthetic_performance.csv", index=False)
+    outputs.append("synthetic_performance.csv")
     tagged(intervals).to_csv(destination / "synthetic_bootstrap_intervals.csv", index=False)
+    outputs.append("synthetic_bootstrap_intervals.csv")
     tagged(gains).to_csv(destination / "synthetic_gains_lift.csv", index=False)
-    tagged(reliability).to_csv(destination / "synthetic_reliability.csv", index=False)
-    pd.DataFrame([{
-        "evidence_source": SYNTHETIC_LABEL,
-        **calibration,
-    }]).to_csv(destination / "synthetic_calibration_metrics.csv", index=False)
-    tagged(subgroup).to_csv(destination / "synthetic_subgroup_metrics.csv", index=False)
-    tagged(disparities).to_csv(destination / "synthetic_fairness_disparities.csv", index=False)
+    outputs.append("synthetic_gains_lift.csv")
     psi.to_csv(destination / "synthetic_psi.csv", index=False)
+    outputs.append("synthetic_psi.csv")
+
+    optional_modules: dict[str, str] = {}
+    try:
+        from validation.calibration import calibration_metrics, reliability_table
+    except ImportError as error:
+        optional_modules["calibration"] = f"not_run: {error.name} is not installed"
+    else:
+        reliability = reliability_table(labels, predicted_probability, n_bins=10)
+        calibration = calibration_metrics(labels, predicted_probability, n_bins=10)
+        tagged(reliability).to_csv(destination / "synthetic_reliability.csv", index=False)
+        pd.DataFrame([{
+            "evidence_source": SYNTHETIC_LABEL,
+            **calibration,
+        }]).to_csv(destination / "synthetic_calibration_metrics.csv", index=False)
+        outputs.extend([
+            "synthetic_reliability.csv",
+            "synthetic_calibration_metrics.csv",
+        ])
+        optional_modules["calibration"] = "executed"
+
+    try:
+        from validation.fairness import subgroup_metrics
+    except ImportError as error:
+        optional_modules["fairness"] = f"not_run: {error.name} is not installed"
+    else:
+        subgroup, disparities = subgroup_metrics(
+            labels,
+            predicted_probability,
+            decisions,
+            sensitive,
+            threshold=0.5,
+            small_group_size=30,
+        )
+        tagged(subgroup).to_csv(destination / "synthetic_subgroup_metrics.csv", index=False)
+        tagged(disparities).to_csv(
+            destination / "synthetic_fairness_disparities.csv", index=False
+        )
+        outputs.extend([
+            "synthetic_subgroup_metrics.csv",
+            "synthetic_fairness_disparities.csv",
+        ])
+        optional_modules["fairness"] = "executed"
 
     manifest = {
         "evidence_source": SYNTHETIC_LABEL,
@@ -115,16 +143,8 @@ def run_synthetic_examples(
         "bootstrap_valid_resamples": int(n_resamples),
         "confidence_level": 0.95,
         "operating_threshold": 0.5,
-        "outputs": [
-            "synthetic_performance.csv",
-            "synthetic_bootstrap_intervals.csv",
-            "synthetic_gains_lift.csv",
-            "synthetic_reliability.csv",
-            "synthetic_calibration_metrics.csv",
-            "synthetic_subgroup_metrics.csv",
-            "synthetic_fairness_disparities.csv",
-            "synthetic_psi.csv",
-        ],
+        "optional_modules": optional_modules,
+        "outputs": outputs,
         "not_a_real_model_validation": True,
     }
     (destination / "synthetic_run_manifest.json").write_text(
