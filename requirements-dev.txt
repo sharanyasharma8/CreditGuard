@@ -1,6 +1,7 @@
 # Development dependencies extend serving dependencies.
 -r requirements-serve.txt
 scipy
+pyyaml
 statsmodels
 shap
 fairlearn

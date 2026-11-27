@@ -1,4 +1,4 @@
-"""Synthetic, network-free tests for probability calibration."""
+"""Synthetic tests for validation calibration and threshold selection."""
 import json
 
 import joblib
@@ -17,114 +17,356 @@ from src.development.calibrate import (
     fit_calibrator,
     persist_calibrator,
     reliability_bins,
+    run_calibration_workflow,
     sha256_file,
+    validate_split_evidence,
     validate_validation_predictions,
 )
 
 
-def sample(seed=4, n=250):
-    rng=np.random.default_rng(seed)
-    x=rng.normal(size=n)
-    p=1/(1+np.exp(-x))
-    y=(rng.random(n)<(0.08+0.55*p)).astype(int)
-    return y,np.clip(p,0.001,0.999)
+def make_data(seed=4, groups=120):
+    rng = np.random.default_rng(seed)
+    group_labels = np.tile([0, 1], groups // 2)
+    labels = np.repeat(group_labels, 2)
+    probs = np.clip(rng.beta(2, 5, len(labels)), 0.01, 0.99)
+    group_ids = np.repeat(np.arange(groups), 2)
+    row_keys = np.arange(1000, 1000 + len(labels))
+    return labels, probs, group_ids, row_keys
 
-def test_platt_and_isotonic_emit_valid_probabilities():
-    y,p=sample()
-    for method in ("platt","isotonic"):
-        model=fit_calibrator(method,p,y)
-        out=model.predict(np.array([0,0.2,0.7,1]))
-        assert np.all((out>=0)&(out<=1))
-        assert len(out)==4
-
-def test_platt_uses_probability_logits_and_persists(tmp_path):
-    y,p=sample()
-    model=PlattCalibrator().fit(p,y)
-    path=tmp_path/"platt.joblib"
-    import joblib
-    joblib.dump(model,path)
-    loaded=joblib.load(path)
-    np.testing.assert_allclose(model.predict(p),loaded.predict(p))
-
-def test_isotonic_clips_out_of_bounds():
-    y,p=sample()
-    model=IsotonicCalibrator().fit(p,y)
-    out=model.predict([-0.0,1.0])
-    assert np.all(np.isfinite(out)) and np.all((out>0)&(out<1))
-
-def test_reliability_bins_are_quantile_bins():
-    y,p=sample()
-    bins=reliability_bins(y,p,n_bins=10)
-    assert bins["count"].sum()==len(y)
-    assert len(bins)<=10
-
-def test_calibration_metrics_match_log_loss_and_brier():
-    y=np.array([0,0,1,1])
-    p=np.array([0.1,0.4,0.6,0.9])
-    result=calibration_metrics(y,p)
-    assert result["log_loss"]==pytest.approx(-np.mean(np.log([.9,.6,.6,.9])))
-    assert result["brier_score"]==pytest.approx(np.mean((y-p)**2))
-
-def test_crossfit_is_reproducible_and_has_one_oof_prediction_per_row():
-    y,p=sample()
-    a=cross_fit_calibration(y,p,n_splits=5,random_state=42)
-    b=cross_fit_calibration(y,p,n_splits=5,random_state=42)
-    pd.testing.assert_frame_equal(a[0],b[0])
-    assert (a[0]["fold"]>0).all()
-    assert a[0][["platt_probability","isotonic_probability"]].notna().all().all()
-
-def test_calibration_method_disagreement_requires_review():
-    frame=pd.DataFrame({"method":["none","platt","isotonic"],
-                        "log_loss":[.4,.3,.35],"brier_score":[.2,.25,.1]})
-    with pytest.raises(CalibrationTradeoffError):
-        choose_calibration_method(frame)
-
-def test_metric_tie_requires_review():
-    frame=pd.DataFrame({"method":["platt","isotonic"],
-                        "log_loss":[.2,.2],"brier_score":[.1,.2]})
-    with pytest.raises(CalibrationTradeoffError):
-        choose_calibration_method(frame)
 
 def prediction_frame():
-    y,p=sample(n=120)
-    frames=[]
-    for name,delta in (("logistic_regression",0),("random_forest",.02),("xgboost",-.02)):
-        frames.append(pd.DataFrame({"model_name":name,"row_index":np.arange(len(y)),
-                                    "y_true":y,"raw_probability":np.clip(p+delta,.001,.999)}))
-    return pd.concat(frames,ignore_index=True)
+    labels, probs, group_ids, row_keys = make_data(groups=100)
+    rows = []
+    for model_name, delta in (
+        ("logistic_regression", 0.0),
+        ("random_forest", 0.01),
+    ):
+        model_probs = np.clip(probs + delta, 0.001, 0.999)
+        rows.append(
+            pd.DataFrame(
+                {
+                    "model_name": model_name,
+                    "validation_position": np.arange(len(labels)),
+                    "row_index": row_keys,
+                    "y_true": labels,
+                    "probability_raw": model_probs,
+                }
+            )
+        )
+    return pd.concat(rows, ignore_index=True), labels, group_ids, row_keys
 
-def test_validation_prediction_alignment_and_test_rejection():
-    frame=prediction_frame()
-    result=validate_validation_predictions(frame,"validation")
-    assert len(result)==360
-    with pytest.raises(CalibrationInputError):
-        validate_validation_predictions(frame,"test")
 
-def test_mismatched_validation_labels_rejected():
-    frame=prediction_frame()
-    ix=frame.index[frame.model_name=="xgboost"][0]
-    frame.loc[ix,"y_true"]=1-frame.loc[ix,"y_true"]
-    with pytest.raises(CalibrationInputError):
-        validate_validation_predictions(frame,"validation")
+def test_platt_and_isotonic_emit_valid_probabilities():
+    labels, probs, _, _ = make_data()
+    for method in ("platt", "isotonic"):
+        model = fit_calibrator(method, probs, labels)
+        output = model.predict(np.array([0, 0.2, 0.7, 1]))
+        assert np.all((output >= 0) & (output <= 1))
+        assert len(output) == 4
 
-def test_no_test_predictions_used_by_calibration_api_signature():
-    import inspect
-    assert "test" not in inspect.signature(cross_fit_calibration).parameters
 
-def test_manifest_records_actual_model_and_calibrator_checksums(tmp_path):
-    y, p = sample()
-    model = fit_calibrator("platt", p, y)
+def test_reliability_bins_cover_every_row():
+    labels, probs, _, _ = make_data()
+    bins = reliability_bins(labels, probs, n_bins=10)
+    assert bins["count"].sum() == len(labels)
+    assert len(bins) <= 10
+
+
+def test_calibration_metrics_match_log_loss_and_brier():
+    labels = np.array([0, 0, 1, 1])
+    probs = np.array([0.1, 0.4, 0.6, 0.9])
+    result = calibration_metrics(labels, probs)
+    assert result["log_loss"] == pytest.approx(
+        -np.mean(np.log([0.9, 0.6, 0.6, 0.9]))
+    )
+    assert result["brier_score"] == pytest.approx(np.mean((labels - probs) ** 2))
+
+
+def test_group_crossfit_keeps_each_duplicate_group_in_one_fold():
+    labels, probs, groups, row_keys = make_data()
+    oof, metrics, final_models, details = cross_fit_calibration(
+        labels,
+        probs,
+        groups,
+        row_keys=row_keys,
+        n_splits=5,
+        random_state=42,
+    )
+    assert oof["fold"].between(1, 5).all()
+    assert oof.groupby("duplicate_group_id")["fold"].nunique().eq(1).all()
+    assert oof["row_index"].tolist() == row_keys.tolist()
+    assert set(metrics["method"]) == {"raw", "platt", "isotonic"}
+    assert set(metrics["metric_scope"]) == {"group_out_of_fold_validation"}
+    assert details["final_fit_rows"] == len(labels)
+    assert set(final_models) == {"platt", "isotonic"}
+
+
+def test_group_crossfit_is_reproducible():
+    labels, probs, groups, row_keys = make_data()
+    first = cross_fit_calibration(labels, probs, groups, row_keys=row_keys)
+    second = cross_fit_calibration(labels, probs, groups, row_keys=row_keys)
+    pd.testing.assert_frame_equal(first[0], second[0])
+    pd.testing.assert_frame_equal(first[1], second[1])
+
+
+def test_group_with_inconsistent_labels_is_rejected():
+    labels, probs, groups, row_keys = make_data()
+    labels[1] = 1 - labels[1]
+    with pytest.raises(CalibrationInputError, match="inconsistent target labels"):
+        cross_fit_calibration(labels, probs, groups, row_keys=row_keys)
+
+
+def test_group_folds_require_enough_independent_groups_per_class():
+    labels = np.array([0, 0, 1, 1, 0, 0, 1, 1])
+    probs = np.array([0.1, 0.2, 0.8, 0.9, 0.1, 0.2, 0.8, 0.9])
+    groups = np.array(["a", "a", "b", "b", "c", "c", "d", "d"])
+    with pytest.raises(CalibrationInputError, match="at least n_splits"):
+        cross_fit_calibration(labels, probs, groups, n_splits=3)
+
+
+def test_probability_method_disagreement_requires_review():
+    metrics = pd.DataFrame(
+        {
+            "method": ["raw", "platt", "isotonic"],
+            "log_loss": [0.4, 0.3, 0.35],
+            "brier_score": [0.2, 0.25, 0.1],
+        }
+    )
+    with pytest.raises(CalibrationTradeoffError):
+        choose_calibration_method(metrics)
+
+
+def test_raw_probability_is_canonical_and_training_field_is_accepted():
+    frame, labels, groups, row_keys = prediction_frame()
+    result = validate_validation_predictions(
+        frame,
+        expected_row_keys=row_keys,
+        expected_labels=labels,
+        duplicate_group_ids=groups,
+        expected_models=["logistic_regression", "random_forest"],
+    )
+    assert "raw_probability" in result
+    assert "probability_raw" not in result
+    assert result.groupby("model_name").size().eq(len(labels)).all()
+
+
+def test_mismatched_validation_labels_are_rejected():
+    frame, labels, groups, row_keys = prediction_frame()
+    frame.loc[frame["model_name"] == "random_forest", "y_true"] = (
+        1 - frame.loc[frame["model_name"] == "random_forest", "y_true"]
+    )
+    with pytest.raises(CalibrationInputError, match="labels do not match"):
+        validate_validation_predictions(
+            frame,
+            expected_row_keys=row_keys,
+            expected_labels=labels,
+            duplicate_group_ids=groups,
+        )
+
+
+def test_missing_validation_rows_are_rejected():
+    frame, labels, groups, row_keys = prediction_frame()
+    frame = frame.loc[
+        ~(
+            (frame["model_name"] == "logistic_regression")
+            & (frame["validation_position"] == 0)
+        )
+    ]
+    with pytest.raises(CalibrationInputError, match="positions"):
+        validate_validation_predictions(
+            frame,
+            expected_row_keys=row_keys,
+            expected_labels=labels,
+            duplicate_group_ids=groups,
+        )
+
+
+def test_duplicated_prediction_rows_are_rejected():
+    frame, labels, groups, row_keys = prediction_frame()
+    frame = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
+    with pytest.raises(CalibrationInputError, match="duplicate"):
+        validate_validation_predictions(
+            frame,
+            expected_row_keys=row_keys,
+            expected_labels=labels,
+            duplicate_group_ids=groups,
+        )
+
+
+def test_misaligned_source_row_keys_are_rejected():
+    frame, labels, groups, row_keys = prediction_frame()
+    frame.loc[
+        (frame["model_name"] == "logistic_regression")
+        & (frame["validation_position"] == 2),
+        "row_index",
+    ] = -99
+    with pytest.raises(CalibrationInputError, match="row keys"):
+        validate_validation_predictions(
+            frame,
+            expected_row_keys=row_keys,
+            expected_labels=labels,
+            duplicate_group_ids=groups,
+        )
+
+
+def test_test_split_predictions_are_rejected():
+    frame, labels, groups, row_keys = prediction_frame()
+    with pytest.raises(CalibrationInputError, match="Only validation"):
+        validate_validation_predictions(
+            frame,
+            expected_row_keys=row_keys,
+            expected_labels=labels,
+            duplicate_group_ids=groups,
+            split_name="test",
+        )
+
+
+def test_split_evidence_checks_membership_hash_and_duplicate_groups():
+    labels, _, groups, row_keys = make_data(groups=20)
+    manifest = {
+        "source_dataframe_sha256": "source-hash",
+        "split_overlap": False,
+        "all_rows_assigned_once": True,
+        "splits": {
+            "train": {"membership_sha256": "train-hash"},
+            "validation": {"membership_sha256": "validation-hash"},
+            "test": {"membership_sha256": "test-hash"},
+        },
+    }
+    indices = pd.DataFrame(
+        {
+            "source_row_index": row_keys,
+            "split": "validation",
+            "duplicate_group_id": groups,
+        }
+    )
+    validate_split_evidence(
+        manifest,
+        indices,
+        expected_row_keys=row_keys,
+        expected_group_ids=groups,
+        expected_split_hash="validation-hash",
+        source_hash="source-hash",
+    )
+
+
+def test_split_evidence_rejects_duplicate_groups_crossing_splits():
+    _, _, groups, row_keys = make_data(groups=20)
+    manifest = {
+        "source_dataframe_sha256": "source-hash",
+        "split_overlap": False,
+        "all_rows_assigned_once": True,
+        "splits": {
+            "train": {"membership_sha256": "train-hash"},
+            "validation": {"membership_sha256": "validation-hash"},
+            "test": {"membership_sha256": "test-hash"},
+        },
+    }
+    split_names = [
+        "validation" if position % 2 == 0 else "train"
+        for position in range(len(row_keys))
+    ]
+    indices = pd.DataFrame(
+        {
+            "source_row_index": row_keys,
+            "split": split_names,
+            "duplicate_group_id": groups,
+        }
+    )
+    with pytest.raises(CalibrationInputError, match="crosses saved"):
+        validate_split_evidence(
+            manifest,
+            indices,
+            expected_row_keys=row_keys,
+            expected_group_ids=groups,
+            expected_split_hash="validation-hash",
+            source_hash="source-hash",
+        )
+
+
+def test_calibrator_manifest_contains_split_and_prediction_checksums(tmp_path):
+    labels, probs, _, _ = make_data()
+    model = PlattCalibrator().fit(probs, labels)
     original = tmp_path / "candidate.joblib"
     joblib.dump({"candidate": "fixture"}, original)
     artifact, manifest_path = persist_calibrator(
-        model, output_dir=tmp_path / "calibrated", model_name="logistic_regression",
-        model_version="0.1", original_model_path=original,
-        training_model_identifier="run-123", validation_split_hash="validation-hash",
-        metrics={"log_loss": 0.4, "brier_score": 0.2}, threshold=0.35,
-        random_seed=42, source_commit="deadbeef",
+        model,
+        output_dir=tmp_path / "calibrated",
+        model_name="logistic_regression",
+        model_version="0.1",
+        original_model_path=original,
+        original_model_sha256=sha256_file(original),
+        training_model_identifier="run-123",
+        validation_split_hash="validation-hash",
+        split_manifest_sha256="split-manifest-hash",
+        validation_predictions_sha256="prediction-hash",
+        duplicate_group_count=120,
+        oof_metrics={"log_loss": 0.4, "validation_rows": len(labels)},
+        threshold=0.35,
+        false_negative_cost=5.0,
+        false_positive_cost=1.0,
+        random_seed=42,
     )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["original_model_sha256"] == sha256_file(original)
     assert manifest["calibrator_sha256"] == sha256_file(artifact)
-    assert manifest["selected_threshold"] == pytest.approx(0.35)
-    assert joblib.load(artifact).predict(p).shape == p.shape
+    assert manifest["validation_split_sha256"] == "validation-hash"
+    assert manifest["split_manifest_sha256"] == "split-manifest-hash"
+    assert manifest["validation_predictions_sha256"] == "prediction-hash"
+    assert manifest["calibration_metrics_scope"] == "group_out_of_fold_validation"
+    assert joblib.load(artifact).predict(probs).shape == probs.shape
+
+
+def test_run_workflow_writes_tables_plots_and_calibrators(tmp_path):
+    frame, labels, groups, row_keys = prediction_frame()
+    model_metadata = {}
+    cv_rows = []
+    for name in ("logistic_regression", "random_forest"):
+        model_path = tmp_path / f"{name}.joblib"
+        joblib.dump({"model": name}, model_path)
+        model_metadata[name] = {
+            "artifact_path": model_path,
+            "artifact_sha256": sha256_file(model_path),
+            "model_version": "0.1",
+            "training_model_identifier": f"run-{name}",
+        }
+        cv_rows.append(
+            {
+                "model": name,
+                "status": "trained",
+                "cv_neg_log_loss_mean": 0.4,
+                "cv_roc_auc_mean": 0.7,
+            }
+        )
+
+    written = run_calibration_workflow(
+        frame,
+        row_keys=row_keys,
+        labels=labels,
+        duplicate_group_ids=groups,
+        validation_split_hash="validation-hash",
+        split_manifest_sha256="split-manifest-hash",
+        validation_predictions_sha256="prediction-hash",
+        model_metadata=model_metadata,
+        cv_metrics=pd.DataFrame(cv_rows),
+        criteria={"status": "draft"},
+        output_dir=tmp_path / "reports",
+        calibrated_artifact_dir=tmp_path / "models" / "calibrated",
+        n_splits=5,
+        random_state=42,
+    )
+    assert written["calibration_comparison"].is_file()
+    assert written["calibration_reliability_bins"].is_file()
+    assert written["calibration_oof_predictions"].is_file()
+    assert written["selected_calibration_methods"].is_file()
+    assert written["threshold_cost_comparison"].is_file() or (
+        pd.read_csv(written["selected_calibration_methods"])["status"]
+        .str.startswith("review_required")
+        .all()
+    )
+    assert written["development_candidate_selection"].is_file()
+    metrics = pd.read_csv(written["calibration_comparison"])
+    assert set(metrics["method"]) == {"raw", "platt", "isotonic"}
+    assert metrics["metric_scope"].eq("group_out_of_fold_validation").all()
+    selection = pd.read_csv(written["development_candidate_selection"])
+    assert selection["selection_status"].eq("blocked").all()

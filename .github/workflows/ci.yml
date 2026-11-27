@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  scaffold-checks:
-    name: Scaffold lint and tests
+  project-checks:
+    name: Lint, tests and data checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -20,8 +20,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install scaffold checks
-        run: python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
+      - name: Install project development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check .
       - name: Test
@@ -38,7 +40,7 @@ jobs:
       - name: Upload EDA outputs
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-phase1-account1-eda
+          name: creditguard-data-eda
           path: |
             reports/tables/*.csv
             reports/figures/*.png
