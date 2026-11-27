@@ -48,8 +48,11 @@ UCI metadata currently reports no missing values. The local audit must confirm w
 
 The data describes a historical Taiwanese population and periods in 2005. It cannot establish performance or suitability for current customers, other geographies, modern products or any specific financial institution. No conclusion about American Express customers or models can be drawn.
 
-## Dependency items awaiting approval
+## Development dependencies
 
-- The legacy UCI XLS workbook requires the xlrd engine for Pandas Excel reading.
-- EDA chart generation requires matplotlib.
-- Neither dependency is currently declared directly in the shared requirements files. Account 1 has not modified shared dependency files. Obtain project-owner approval before adding them.
+The development requirements now include:
+- `xlrd` for reading the original legacy XLS workbook.
+- `matplotlib` for EDA figures.
+- `nbconvert` and `ipykernel` for reproducible notebook execution.
+
+These dependencies are installed by the end-to-end CI workflow. They are not serving/runtime dependencies.

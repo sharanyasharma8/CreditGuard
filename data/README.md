@@ -41,4 +41,16 @@ A verified existing workbook is not downloaded again. If a workbook exists witho
 
 ## Reading the XLS workbook
 
-Pandas reads this legacy XLS format using the xlrd engine. The current shared dependency files do not yet declare xlrd. The project owner must approve adding xlrd to requirements-dev.txt before the EDA notebook is run in a clean environment. The EDA figure helper also needs matplotlib, which should likewise be added to the development dependencies with owner approval.
+Install the development dependencies in a Python 3.11 environment using:
+
+    python -m pip install -r requirements-dev.txt
+
+This includes xlrd for reading the legacy XLS workbook, matplotlib for figures, and nbconvert/ipykernel for reproducible notebook execution.
+
+After downloading the dataset, run:
+
+    python scripts/run_eda.py
+
+To execute the notebook from the repository root:
+
+    jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300

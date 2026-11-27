@@ -47,3 +47,20 @@ The source describes a historical Taiwanese credit-card population and repayment
 ## Measured fields to append after acquisition
 
 The EDA workflow will generate actual observed types, non-null counts, unique-value counts, category frequencies, missing-value counts, duplicate counts, numerical ranges, negative bill amounts and target proportions. Do not fill these values manually.
+
+
+## Measured source audit snapshot — 27 November 2026
+
+Verified from the downloaded official UCI workbook by the automated EDA workflow:
+
+- Observed shape: 30,000 rows and 25 columns (ID, 23 explanatory variables and target).
+- Missing values: zero across the 25 columns.
+- Target: 23,364 non-default observations (77.88%) and 6,636 default observations (22.12%).
+- Duplicate rows after the first, comparing all fields except ID: 35. A total of 70 rows belong to duplicate groups.
+- Undocumented education values: EDUCATION=5 (280), EDUCATION=6 (51), EDUCATION=0 (14).
+- Undocumented marital value: MARRIAGE=0 (54).
+- Repayment code 0 and -2 are present in every PAY column; their per-column frequencies are recorded in `reports/tables/code_frequencies.csv` in the EDA workflow artifact. They remain semantically ambiguous in the UCI additional variable information.
+- Negative bill amounts occur in every BILL_AMT column; exact counts, percentages and extrema are recorded in `reports/tables/negative_bill_amounts.csv`.
+- No suitable observation-date field exists for an out-of-time split.
+
+These are data-audit observations, not cleaning decisions. The original workbook is preserved unchanged. Duplicate handling and treatment of undocumented codes must be decided and documented in the development pipeline.
