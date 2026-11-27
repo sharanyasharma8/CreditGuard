@@ -149,12 +149,13 @@ Final test evaluation remains blocked until all of the following are evidenced:
 2. Champion and operating threshold frozen.
 3. Frozen model, calibrator and model manifest exist and their SHA256 checksums match.
 4. Freeze manifest hashes the registered criteria and records frozen state.
-5. Explicit supervisor authorization is supplied and recorded.
-6. The one-time authorization marker does not already exist.
+5. A supervisor-issued HMAC-signed authorization JSON record is supplied. It binds the project name, authorization ID, approver label, approval/expiry timestamps, frozen champion name and threshold, registered criteria hash, and exact freeze-manifest hash.
+6. The HMAC verification key is provisioned outside the repository in a supervisor-controlled environment variable named `CREDITGUARD_SUPERVISOR_AUTH_KEY`; the key must be at least 32 bytes.
+7. The one-time authorization marker does not already exist.
 
-The current CLI supports a read-only gate eligibility preflight only. It does not consume authorization and does not open test data. The future approved evaluator must consume the authorization immediately before opening the final test input and record the resulting consumption. The final test is to be evaluated once. No current validation metric, audit finding or synthetic example authorizes access.
+The gate verifies the signed record with HMAC-SHA256 using the externally provisioned key. The signed claims are bound to the exact criteria hash, freeze-manifest hash, champion identifier and threshold; they also include a unique authorization ID and approval/expiry timestamps. A caller-supplied boolean no longer counts as authorization. The current CLI supports a read-only gate eligibility preflight only. It does not consume authorization and does not open test data. The future approved evaluator must consume the authorization immediately before opening the final test input and record the resulting consumption. The final test is to be evaluated once. No current validation metric, audit finding or synthetic example authorizes access.
 
-The current boolean `supervisor_authorized` argument is a trusted operator attestation, not cryptographic identity verification. The local `.consumed` marker is a filesystem record, not a tamper-proof central ledger; an operator with write access could delete or replace it. Before final evaluation, the project supervisor must control execution, retain the authorization/consumption record in a durable append-only or otherwise access-controlled location, and ensure the evaluator is run only once. Until that execution control is defined, the current gate is a preflight/control foundation, not a complete tamper-resistant authorization service.
+The authorization key must be provisioned outside this repository by the project supervisor; it must not be checked into Git, written to a config file or included in logs. The local `.consumed` marker is an exclusive-create filesystem record, not a tamper-proof central ledger; an operator with write access could delete or replace it. Before final evaluation, the supervisor must control execution, retain authorization/consumption evidence in a durable append-only or otherwise access-controlled location, and ensure the evaluator is run only once. The current gate is a strong local fail-closed control, but the project supervisor still owns the operational control of the signing key and execution environment.
 
 ## 11. Current blockers and evidence required
 
