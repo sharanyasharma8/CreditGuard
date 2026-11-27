@@ -187,6 +187,7 @@ def create_app(
                         413,
                     )
                     status = response.status_code
+                    response.headers["X-Request-ID"] = request.state.request_id
                     return response
                 request._body = body
 
