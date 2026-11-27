@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 
-import joblib
 import numpy as np
 import pytest
 
@@ -38,7 +37,7 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
         else IsotonicCalibrator().fit(raw_probability, labels)
     )
     model_path = tmp_path / "candidate.joblib"
-    joblib.dump({"candidate": "synthetic-fixture"}, model_path)
+    model_path.write_bytes(b"synthetic-model-fixture")
     hashes = {
         "model_manifest_sha256": "a" * 64,
         "dataset_sha256": "b" * 64,
@@ -84,23 +83,25 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
     expected = calibrator.predict(raw_probability)
 
     np.testing.assert_allclose(portable, expected, rtol=0, atol=1e-12)
-    assert artifact["format"] == "creditguard.portable-calibrator"
-    assert artifact["calibration_method"] == method
-    assert artifact["input_schema"]["probability_field"] == "raw_probability"
-    assert artifact["model"]["feature_names_and_order"] == ["feature_a", "feature_b"]
-    assert artifact["threshold"]["false_negative_cost"] == 5.0
-    assert artifact["threshold"]["false_positive_cost"] == 1.0
+    assert set(artifact) == {"schema_version", "method", "clip", "parameters"}
+    assert artifact["schema_version"] == "creditguard.calibration.v1"
+    assert artifact["method"] == method
+    assert 0 < artifact["clip"] < 0.5
+    assert manifest["model_version"] == "fixture-1"
+    assert manifest["calibration_method"] == method
+    assert manifest["selected_threshold"] == 0.4
+    assert manifest["false_negative_cost"] == 5.0
+    assert manifest["false_positive_cost"] == 1.0
+    assert manifest["serving_approved"] is False
     assert manifest["calibrator_sha256"] == sha256_file(artifact_path)
     assert manifest["model_manifest_sha256"] == hashes["model_manifest_sha256"]
-    assert "joblib" not in artifact_path.read_text(encoding="utf-8").lower()
 
 
 def test_portable_consumer_rejects_missing_or_non_finite_parameters():
     base = {
-        "format": "creditguard.portable-calibrator",
-        "schema_version": 1,
-        "calibration_method": "platt",
-        "probability_clip": 1e-6,
+        "schema_version": "creditguard.calibration.v1",
+        "method": "platt",
+        "clip": 1e-6,
     }
     with pytest.raises(PortableCalibrationError, match="intercept and slope"):
         apply_portable_calibrator([0.2], {**base, "parameters": {"slope": 1.0}})
@@ -111,31 +112,43 @@ def test_portable_consumer_rejects_missing_or_non_finite_parameters():
         )
 
 
-def test_portable_isotonic_supports_single_observed_level():
+def test_portable_isotonic_supports_constant_mapping_with_serving_shape():
     artifact = {
-        "format": "creditguard.portable-calibrator",
-        "schema_version": 1,
-        "calibration_method": "isotonic",
-        "probability_clip": 1e-6,
-        "parameters": {"x_thresholds": [0.4], "y_thresholds": [0.25]},
+        "schema_version": "creditguard.calibration.v1",
+        "method": "isotonic",
+        "clip": 1e-6,
+        "parameters": {
+            "x_thresholds": [0.0, 1.0],
+            "y_thresholds": [0.25, 0.25],
+        },
     }
     output = apply_portable_calibrator([0.1, 0.4, 0.9], artifact)
     np.testing.assert_allclose(output, [0.25, 0.25, 0.25])
+
+
+def test_portable_isotonic_rejects_single_threshold_unlike_serving_contract():
+    artifact = {
+        "schema_version": "creditguard.calibration.v1",
+        "method": "isotonic",
+        "clip": 1e-6,
+        "parameters": {"x_thresholds": [0.4], "y_thresholds": [0.25]},
+    }
+    with pytest.raises(PortableCalibrationError, match="malformed"):
+        apply_portable_calibrator([0.1, 0.4, 0.9], artifact)
 
 
 def test_portable_consumer_rejects_invalid_schema_or_probabilities():
     with pytest.raises(PortableCalibrationError, match="format"):
         apply_portable_calibrator(
             [0.2],
-            {"schema_version": 1, "calibration_method": "platt"},
+            {"schema_version": "wrong", "method": "platt"},
         )
     with pytest.raises(PortableCalibrationError, match="finite values"):
         apply_portable_calibrator(
             [np.nan],
             {
-                "format": "creditguard.portable-calibrator",
-                "schema_version": 1,
-                "calibration_method": "platt",
+                "schema_version": "creditguard.calibration.v1",
+                "method": "platt",
                 "parameters": {"intercept": 0.0, "slope": 1.0},
             },
         )
