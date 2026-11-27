@@ -90,7 +90,7 @@ def test_model_input_checks_pass_for_valid_aligned_synthetic_data() -> None:
     assert summary["index_aligned"] is True
 
 
-@pytest.mark.parametrize("failure", ["missing", "infinite", "label", "alignment", "prohibited"])
+@pytest.mark.parametrize("failure", ["missing", "infinite", "label", "alignment", "prohibited", "dtype"])
 def test_model_input_checks_reject_invalid_inputs(failure: str) -> None:
     X, y, sensitive = _inputs()
     if failure == "missing":
@@ -103,6 +103,8 @@ def test_model_input_checks_reject_invalid_inputs(failure: str) -> None:
         sensitive = sensitive.iloc[1:]
     elif failure == "prohibited":
         X["SEX"] = [1, 2, 1, 2]
+    elif failure == "dtype":
+        X["feature_a"] = ["one", "two", "three", "four"]
     with pytest.raises(DataValidationError):
         validate_model_inputs(X, y, sensitive, required_features=["feature_a"])
 
@@ -134,6 +136,7 @@ def test_split_manifest_membership_hashes_are_verified(tmp_path: Path) -> None:
         "source_dataframe_sha256": "a" * 64,
         "splits": {
             name: {
+                "row_count": len(values),
                 "source_row_indices": values,
                 "membership_sha256": membership_sha256(values),
             }
