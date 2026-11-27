@@ -1,12 +1,11 @@
-"""Portable calibration consumer for serving-time probability mapping."""
+"""Serving-compatible portable calibration mapping."""
 from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-PORTABLE_FORMAT = "creditguard.portable-calibrator"
-PORTABLE_SCHEMA_VERSION = 1
+CALIBRATION_SCHEMA = "creditguard.calibration.v1"
 
 
 class PortableCalibrationError(ValueError):
@@ -17,64 +16,77 @@ def apply_portable_calibrator(
     raw_probability: Sequence[float],
     artifact: Mapping[str, Any],
 ) -> np.ndarray:
-    """Apply an exported calibration mapping without development-only classes."""
-    if artifact.get("format") != PORTABLE_FORMAT:
-        raise PortableCalibrationError("Unsupported calibration artifact format.")
-    if artifact.get("schema_version") != PORTABLE_SCHEMA_VERSION:
-        raise PortableCalibrationError("Unsupported calibration artifact version.")
+    """Apply the same JSON mapping contract used by the serving model loader."""
+    if artifact.get("schema_version") != CALIBRATION_SCHEMA:
+        raise PortableCalibrationError(
+            f"Unsupported calibration schema; expected {CALIBRATION_SCHEMA!r}."
+        )
 
     values = np.asarray(raw_probability, dtype=float)
     if (
         values.ndim != 1
         or not np.isfinite(values).all()
-        or ((values < 0) | (values > 1)).any()
+        or ((values < 0.0) | (values > 1.0)).any()
     ):
         raise PortableCalibrationError("Raw probabilities must be finite values in [0, 1].")
 
-    clip = float(artifact.get("probability_clip", 1e-6))
-    if not 0 < clip < 0.5:
-        raise PortableCalibrationError("Probability clip must be between zero and 0.5.")
-    probabilities = np.clip(values, clip, 1 - clip)
-    method = artifact.get("calibration_method")
-    parameters = artifact.get("parameters", {})
+    clip_value = artifact.get("clip", 1e-6)
+    if isinstance(clip_value, bool) or not isinstance(clip_value, (int, float)):
+        raise PortableCalibrationError("Calibration clip must be numeric.")
+    clip = float(clip_value)
+    if not np.isfinite(clip) or not 0.0 < clip < 0.5:
+        raise PortableCalibrationError("Calibration clip must be between zero and 0.5.")
 
+    probabilities = np.clip(values, clip, 1.0 - clip)
+    method = artifact.get("method")
+    parameters = artifact.get("parameters", {})
     if not isinstance(parameters, Mapping):
         raise PortableCalibrationError("Calibration parameters must be a JSON object.")
 
-    if method == "platt":
-        if not {"intercept", "slope"}.issubset(parameters):
-            raise PortableCalibrationError("Platt intercept and slope are required.")
+    if method == "none":
+        if parameters:
+            raise PortableCalibrationError(
+                "Identity calibration must have an empty parameters object."
+            )
+        calibrated = probabilities
+    elif method == "platt":
         try:
             intercept = float(parameters["intercept"])
             slope = float(parameters["slope"])
-        except (TypeError, ValueError) as error:
-            raise PortableCalibrationError("Platt parameters must be numeric.") from error
+        except (KeyError, TypeError, ValueError) as error:
+            raise PortableCalibrationError("Platt parameters are incomplete.") from error
         if not np.isfinite([intercept, slope]).all():
             raise PortableCalibrationError("Platt parameters must be finite.")
-        logits = np.log(probabilities / (1 - probabilities))
-        linear = np.clip(intercept + slope * logits, -709, 709)
-        calibrated = 1 / (1 + np.exp(-linear))
+        logits = np.log(probabilities / (1.0 - probabilities))
+        linear = np.clip(intercept + slope * logits, -700.0, 700.0)
+        calibrated = 1.0 / (1.0 + np.exp(-linear))
     elif method == "isotonic":
         try:
-            x = np.asarray(parameters.get("x_thresholds", []), dtype=float)
-            y = np.asarray(parameters.get("y_thresholds", []), dtype=float)
-        except (TypeError, ValueError) as error:
-            raise PortableCalibrationError("Isotonic thresholds must be numeric.") from error
-        if (
-            x.ndim != 1
-            or y.ndim != 1
-            or len(x) < 1
-            or len(x) != len(y)
-            or not np.isfinite(x).all()
-            or not np.isfinite(y).all()
-            or np.any((x < 0) | (x > 1))
-            or np.any(np.diff(x) <= 0)
-            or np.any(np.diff(y) < 0)
-            or np.any((y < 0) | (y > 1))
-        ):
-            raise PortableCalibrationError("Isotonic thresholds are invalid.")
-        calibrated = np.interp(probabilities, x, y, left=y[0], right=y[-1])
+            x = tuple(float(value) for value in parameters["x_thresholds"])
+            y = tuple(float(value) for value in parameters["y_thresholds"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise PortableCalibrationError("Isotonic thresholds are incomplete.") from error
+        valid = (
+            len(x) >= 2
+            and len(x) == len(y)
+            and np.isfinite(x + y).all()
+            and all(0.0 <= value <= 1.0 for value in x + y)
+            and all(right > left for left, right in zip(x, x[1:]))
+            and all(right >= left for left, right in zip(y, y[1:]))
+        )
+        if not valid:
+            raise PortableCalibrationError("Isotonic thresholds are malformed.")
+        calibrated = np.interp(
+            probabilities,
+            np.asarray(x, dtype=float),
+            np.asarray(y, dtype=float),
+            left=y[0],
+            right=y[-1],
+        )
     else:
-        raise PortableCalibrationError(f"Unsupported calibration method: {method}")
+        raise PortableCalibrationError(f"Unsupported calibration method: {method!r}.")
 
-    return np.clip(calibrated, clip, 1 - clip)
+    result = np.asarray(calibrated, dtype=float)
+    if not np.isfinite(result).all():
+        raise PortableCalibrationError("Calibration returned non-finite probabilities.")
+    return np.clip(result, 0.0, 1.0)
