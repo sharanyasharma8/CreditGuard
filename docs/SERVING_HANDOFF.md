@@ -112,3 +112,7 @@ Docker Compose expects .env and a models/ directory containing the approved mode
 API tests use an isolated synthetic sklearn pipeline created in the test suite. They do not use the UCI test split or any candidate model artifact. The tests compare API probabilities with the same fixture's offline sklearn predict_proba and portable calibration transformation.
 
 No production champion, frozen calibration artifact, deployment endpoint, cloud service or real traffic is included in this interface. Docker build size and runtime performance should be reported only from a completed container build and measurement.
+
+## Calibration-to-serving compatibility
+
+See [SERVING_CALIBRATION_COMPATIBILITY.md](SERVING_CALIBRATION_COMPATIBILITY.md) for the focused file-backed integration test, manifest-binding checks and the explicit `serving_approved` handoff gate. The test uses a temporary standard scikit-learn Logistic Regression pipeline and synthetic data only.
