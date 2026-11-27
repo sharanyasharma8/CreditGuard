@@ -6,8 +6,8 @@ import pytest
 
 try:
     import fastapi
-    import slowapi
     import pydantic
+    import slowapi
     from fastapi.testclient import TestClient
     from sklearn.linear_model import LogisticRegression
 
@@ -16,6 +16,8 @@ try:
     from serving.schemas import FEATURE_COLUMNS
 except ImportError:
     pytest.skip("API tests require FastAPI, Pydantic v2, slowapi and scikit-learn.", allow_module_level=True)
+
+assert fastapi.__version__ and slowapi.__name__ == "slowapi"
 
 if int(pydantic.VERSION.split(".")[0]) < 2:
     pytest.skip("CreditGuard API requires Pydantic v2.", allow_module_level=True)
