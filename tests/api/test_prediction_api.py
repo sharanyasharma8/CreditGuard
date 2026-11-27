@@ -163,16 +163,15 @@ def test_model_info_and_metrics_require_api_key(api_client) -> None:
     assert "creditguard_prediction_probability" in metrics.text
 
 
-def test_request_body_limit_returns_413() -> None:
+def test_request_body_limit_returns_413(test_bundle) -> None:
     from fastapi.testclient import TestClient
 
     from serving.app import AppSettings, create_app
 
     app = create_app(
-        model_bundle=None,
+        model_bundle=test_bundle,
         settings=AppSettings(api_key="unit-test-key", max_body_bytes=32),
         prediction_logger=None,
-        model_loader=lambda: pytest.fail("Injected None bundle should not invoke the loader"),
     )
     with TestClient(app) as client:
         response = client.post(
