@@ -17,8 +17,14 @@ from scipy.optimize import minimize
 from scipy.special import expit, logit
 from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import (
-    accuracy_score, brier_score_loss, confusion_matrix, f1_score,
-    log_loss, precision_score, recall_score, roc_auc_score,
+    accuracy_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
+    log_loss,
+    precision_score,
+    recall_score,
+    roc_auc_score,
 )
 from sklearn.model_selection import StratifiedKFold
 
@@ -47,7 +53,9 @@ def _xy(y_true: Sequence[int], probability: Sequence[float], clip: float = 1e-6)
     if y.ndim != 1 or p.ndim != 1 or len(y) == 0 or len(y) != len(p):
         raise CalibrationInputError("Targets and probabilities must be non-empty, aligned vectors.")
     if pd.isna(y).any() or not set(np.unique(y).tolist()).issubset({0, 1}):
-        raise CalibrationInputError("Targets must contain binary values 0 and 1 without missing data.")
+        raise CalibrationInputError(
+            "Targets must contain binary values 0 and 1 without missing data."
+        )
     if len(np.unique(y)) != 2:
         raise CalibrationInputError("Both target classes must be present.")
     if not 0 < clip < 0.5 or not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
@@ -139,7 +147,11 @@ def reliability_bins(y_true, probability, n_bins: int = 10, clip: float = 1e-6):
     if n_bins < 2:
         raise ValueError("n_bins must be at least two.")
     edges = np.unique(np.quantile(p, np.linspace(0, 1, n_bins + 1)))
-    ids = np.zeros(len(p), dtype=int) if len(edges) == 1 else np.digitize(p, edges[1:-1], right=True)
+    ids = (
+        np.zeros(len(p), dtype=int)
+        if len(edges) == 1
+        else np.digitize(p, edges[1:-1], right=True)
+    )
     rows = []
     for index in np.unique(ids):
         mask = ids == index
@@ -272,15 +284,23 @@ def select_cost_minimizing_threshold(table: pd.DataFrame):
         raise ValueError("Threshold costs must be finite.")
     tied = table.loc[np.isclose(values, values.min(), rtol=0, atol=1e-12)].copy()
     tied["distance"] = (tied.threshold.astype(float) - 0.5).abs()
-    return float(tied.sort_values(["distance", "threshold"], ascending=[True, False]).iloc[0].threshold)
+    return float(
+        tied.sort_values(
+            ["distance", "threshold"], ascending=[True, False]
+        ).iloc[0].threshold
+    )
 
 
 def validate_validation_predictions(frame: pd.DataFrame, split_name: str):
     if split_name.strip().lower() != "validation":
-        raise CalibrationInputError("Calibration and selection require validation predictions only.")
+        raise CalibrationInputError(
+            "Calibration and selection require validation predictions only."
+        )
     missing = set(COLUMNS) - set(frame.columns)
     if missing or frame[list(COLUMNS)].isna().any().any():
-        raise CalibrationInputError(f"Prediction frame missing/empty required fields: {sorted(missing)}")
+        raise CalibrationInputError(
+            f"Prediction frame missing/empty required fields: {sorted(missing)}"
+        )
     data = frame.loc[:, COLUMNS].copy()
     if data.duplicated(["model_name", "row_index"]).any():
         raise CalibrationInputError("Duplicate model/row prediction.")
@@ -294,7 +314,9 @@ def validate_validation_predictions(frame: pd.DataFrame, split_name: str):
         aligned[name] = group.set_index("row_index")
     reference = aligned[MODELS[0]]
     for name, group in aligned.items():
-        if not group.index.equals(reference.index) or not np.array_equal(group.y_true, reference.y_true):
+        if not group.index.equals(reference.index) or not np.array_equal(
+            group.y_true, reference.y_true
+        ):
             raise CalibrationInputError(f"{name} validation rows or labels do not align.")
     return pd.concat([g.reset_index() for g in aligned.values()], ignore_index=True)
 
@@ -302,7 +324,9 @@ def validate_validation_predictions(frame: pd.DataFrame, split_name: str):
 def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     """Apply only owner-registered criteria. The test set is not an input."""
     if str(criteria.get("status", "")).lower() != "registered":
-        raise UnregisteredCriteriaError("Champion selection blocked: criteria status must be registered.")
+        raise UnregisteredCriteriaError(
+            "Champion selection blocked: criteria status must be registered."
+        )
     selection = criteria["selection"]
     tolerance = float(selection["roc_auc_tolerance"])
     low = float(selection["calibration_slope"]["minimum"])
@@ -358,7 +382,9 @@ def persist_calibrator(calibrator, *, output_dir: Path, model_name: str,
                        false_positive_cost: float = 1.0, random_seed: int = 42,
                        source_commit: str = ""):
     if not original_model_path.is_file() or not validation_split_hash:
-        raise FileNotFoundError("Real original model artefact and validation split hash are required.")
+        raise FileNotFoundError(
+            "Real original model artefact and validation split hash are required."
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     model_path = output_dir / f"{model_name}_calibrator.joblib"
     manifest_path = output_dir / f"{model_name}_manifest.json"
@@ -416,7 +442,8 @@ def run_calibration_workflow(frame: pd.DataFrame, *, output_dir: Path,
                    "isotonic":"isotonic_probability"}
         for method, column in columns.items():
             bins = reliability_bins(pred.y_true, pred[column])
-            bins.insert(0, "method", method); bins.insert(0, "model_name", name)
+            bins.insert(0, "method", method)
+            bins.insert(0, "model_name", name)
             reliability_rows.append(bins)
         fig, ax = plt.subplots(figsize=(7, 6))
         for method, column in columns.items():
@@ -426,8 +453,11 @@ def run_calibration_workflow(frame: pd.DataFrame, *, output_dir: Path,
         ax.plot([0,1],[0,1],"--",label="Perfect calibration")
         ax.set(title=f"{name} reliability (out-of-fold validation)",
                xlabel="Mean predicted probability", ylabel="Observed default rate",
-               xlim=(0,1), ylim=(0,1)); ax.legend(); fig.tight_layout()
-        fig.savefig(figures_dir/f"reliability_{name}.png",dpi=160); plt.close(fig)
+               xlim=(0,1), ylim=(0,1))
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(figures_dir/f"reliability_{name}.png", dpi=160)
+        plt.close(fig)
         fig, ax = plt.subplots(figsize=(7,5))
         order=np.argsort(pred.raw_probability.to_numpy())
         raw=pred.raw_probability.to_numpy()[order]
@@ -435,8 +465,11 @@ def run_calibration_workflow(frame: pd.DataFrame, *, output_dir: Path,
         ax.plot(raw,pred.isotonic_probability.to_numpy()[order],label="Isotonic")
         ax.plot([0,1],[0,1],"--",label="Identity")
         ax.set(title=f"{name} calibration mappings",xlabel="Raw probability",
-               ylabel="Calibrated probability",xlim=(0,1),ylim=(0,1)); ax.legend()
-        fig.tight_layout(); fig.savefig(figures_dir/f"mapping_{name}.png",dpi=160); plt.close(fig)
+               ylabel="Calibrated probability",xlim=(0,1),ylim=(0,1))
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(figures_dir/f"mapping_{name}.png", dpi=160)
+        plt.close(fig)
         try:
             method=choose_calibration_method(metrics)
         except CalibrationTradeoffError as error:
@@ -448,7 +481,8 @@ def run_calibration_workflow(frame: pd.DataFrame, *, output_dir: Path,
         col=columns[method]
         costs=threshold_cost_table(pred.y_true,pred[col],false_negative_cost=false_negative_cost,
                                    false_positive_cost=false_positive_cost)
-        costs.insert(0,"model_name",name); costs.insert(1,"calibration_method",method)
+        costs.insert(0, "model_name", name)
+        costs.insert(1, "calibration_method", method)
         costs["selected_threshold"]=select_cost_minimizing_threshold(costs)
         threshold_rows.append(costs)
         row=metrics.loc[metrics.method==method].iloc[0]
@@ -468,9 +502,12 @@ def run_calibration_workflow(frame: pd.DataFrame, *, output_dir: Path,
         for name,part in costs.groupby("model_name"):
             ax.plot(part.threshold,part.average_expected_cost,marker="o",label=name)
         ax.set(title="Threshold versus average expected misclassification cost",
-               xlabel="Decision threshold",ylabel="Average expected cost per validation observation")
-        ax.legend();fig.tight_layout()
-        fig.savefig(figures_dir/"threshold_expected_cost.png",dpi=160);plt.close(fig)
+               xlabel="Decision threshold",
+               ylabel="Average expected cost per validation observation")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(figures_dir/"threshold_expected_cost.png", dpi=160)
+        plt.close(fig)
         written["threshold_cost_comparison"]=tables_dir/"threshold_cost_comparison.csv"
     if cv_metrics is not None and len(champion_rows)==3 and criteria is not None:
         cal=pd.DataFrame(champion_rows).rename(columns={

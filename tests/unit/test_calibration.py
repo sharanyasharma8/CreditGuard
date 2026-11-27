@@ -1,13 +1,24 @@
 """Synthetic, network-free tests for probability calibration."""
+import json
+import joblib
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from src.development.calibrate import (
-    CalibrationTradeoffError, CalibrationInputError, IsotonicCalibrator, PlattCalibrator,
-    calibration_metrics, choose_calibration_method, cross_fit_calibration,
-    fit_calibrator, reliability_bins, validate_validation_predictions,
-    persist_calibrator, sha256_file,
+    CalibrationInputError,
+    CalibrationTradeoffError,
+    IsotonicCalibrator,
+    PlattCalibrator,
+    calibration_metrics,
+    choose_calibration_method,
+    cross_fit_calibration,
+    fit_calibrator,
+    persist_calibrator,
+    reliability_bins,
+    sha256_file,
+    validate_validation_predictions,
 )
 
 def sample(seed=4, n=250):
@@ -100,8 +111,6 @@ def test_no_test_predictions_used_by_calibration_api_signature():
     assert "test" not in inspect.signature(cross_fit_calibration).parameters
 
 def test_manifest_records_actual_model_and_calibrator_checksums(tmp_path):
-    import json
-    import joblib
     y, p = sample()
     model = fit_calibrator("platt", p, y)
     original = tmp_path / "candidate.joblib"

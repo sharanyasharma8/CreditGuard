@@ -4,8 +4,10 @@ import pandas as pd
 import pytest
 
 from src.development.calibrate import (
-    threshold_cost_table, select_cost_minimizing_threshold,
+    UnregisteredCriteriaError,
     select_champion,
+    select_cost_minimizing_threshold,
+    threshold_cost_table,
 )
 
 def test_expected_cost_uses_five_to_one_fn_fp_ratio():
@@ -52,7 +54,10 @@ def test_draft_criteria_blocks_champion_selection():
 def test_simplest_eligible_model_selected_within_auc_margin():
     winner,scored=select_champion(candidates(),criteria())
     assert winner=="random_forest"
-    assert scored.loc[scored.model_name=="random_forest","selection_outcome"].iloc[0]=="Selected champion"
+    outcome = scored.loc[
+        scored.model_name == "random_forest", "selection_outcome"
+    ].iloc[0]
+    assert outcome == "Selected champion"
 
 def test_no_candidate_eligible_is_reported_without_weakening_criteria():
     winner,scored=select_champion(candidates(slope=1.2),criteria())
