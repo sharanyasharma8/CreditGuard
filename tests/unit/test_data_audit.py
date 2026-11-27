@@ -97,3 +97,43 @@ def test_write_audit_tables_creates_csv_files(tmp_path: Path) -> None:
     assert "target_distribution" in written
     assert all(path.is_file() for path in written.values())
     assert len(list(tmp_path.glob("*.csv"))) >= 8
+
+
+
+def test_audit_includes_repayment_default_rates_and_invalid_targets() -> None:
+    frame = make_frame()
+    frame.loc[0, TARGET_COLUMN] = 2
+
+    tables = make_audit_tables(frame)
+
+    assert set(tables["repayment_default_rates"]["repayment_column"]) == {
+        "PAY_0",
+        "PAY_2",
+        "PAY_3",
+        "PAY_4",
+        "PAY_5",
+        "PAY_6",
+    }
+    assert tables["invalid_target_values"].to_dict("records") == [
+        {"observed_value": "2", "count": 1}
+    ]
+
+
+def test_create_eda_figures_generates_required_categories_and_amounts(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("matplotlib")
+    from src.common.data_audit import create_eda_figures
+
+    paths = create_eda_figures(make_frame(), tmp_path)
+    names = {path.name for path in paths}
+
+    assert "sex_distribution.png" in names
+    assert "education_distribution.png" in names
+    assert "marriage_distribution.png" in names
+    assert "bill_amount_distribution.png" in names
+    assert "payment_amount_distribution.png" in names
+    assert "default_rate_by_pay_0.png" in names
+    assert "default_rate_by_pay_6.png" in names
+    assert len(paths) >= 15
+    assert all(path.is_file() for path in paths)
