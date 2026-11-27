@@ -1,8 +1,8 @@
-"""Tests for MLflow metadata contracts that do not require a tracking server."""
+"""Tests for experiment metadata logging."""
 
 from __future__ import annotations
 
-import pytest
+from development.train import EXPERIMENT_NAME, _log_tracking_metadata
 
 
 class FakeMlflow:
@@ -17,17 +17,11 @@ class FakeMlflow:
         self.tags = values
 
 
-def test_experiment_name_matches_phase_assignment() -> None:
-    pytest.importorskip("sklearn")
-    from development.train import EXPERIMENT_NAME
-
-    assert EXPERIMENT_NAME == "creditguard-phase1-model-development"
+def test_experiment_name_is_stable() -> None:
+    assert EXPERIMENT_NAME == "creditguard-model-development"
 
 
-def test_training_metadata_separates_params_and_provenance_tags() -> None:
-    pytest.importorskip("sklearn")
-    from development.train import _log_tracking_metadata
-
+def test_training_metadata_separates_parameters_and_provenance_tags() -> None:
     mlflow = FakeMlflow()
     _log_tracking_metadata(
         mlflow,
@@ -37,7 +31,7 @@ def test_training_metadata_separates_params_and_provenance_tags() -> None:
             "random_seed": 42,
             "source_commit": "abc123",
             "dataset_sha256": "deadbeef",
-            "training_input_sha256": "feedface",
+            "training_split_sha256": "feedface",
         },
     )
 
@@ -45,6 +39,6 @@ def test_training_metadata_separates_params_and_provenance_tags() -> None:
         "model_name": "logistic_regression",
         "cv_folds": "5",
         "random_seed": "42",
-        "training_input_sha256": "feedface",
+        "training_split_sha256": "feedface",
     }
     assert mlflow.tags == {"source_commit": "abc123", "dataset_sha256": "deadbeef"}
