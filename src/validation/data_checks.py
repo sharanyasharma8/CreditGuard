@@ -243,3 +243,60 @@ def validate_artifact_integrity(
     if expected_manifest_sha256 and manifest_hash != expected_manifest_sha256:
         raise DataValidationError("Model manifest SHA256 does not match the expected value.")
     return {"artifact_sha256": actual, "manifest_sha256": manifest_hash}
+
+
+
+def validate_split_indices_file(
+    manifest_path: str | Path,
+    indices_path: str | Path,
+    *,
+    expected_source_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Validate persisted row membership and duplicate-group IDs against the split manifest.
+
+    The expected CSV contract is source_row_index, split and duplicate_group_id.
+    This function reads only persisted membership metadata, not feature, target
+    or model-prediction data.
+    """
+    manifest_result = validate_split_manifest(
+        manifest_path, expected_source_sha256=expected_source_sha256
+    )
+    path = Path(indices_path)
+    if not path.is_file():
+        raise DataValidationError(f"Split indices file not found: {path}")
+    try:
+        frame = pd.read_csv(path)
+    except (OSError, pd.errors.ParserError, UnicodeDecodeError) as error:
+        raise DataValidationError("Split indices file cannot be read as CSV.") from error
+    required_columns = {"source_row_index", "split", "duplicate_group_id"}
+    missing = sorted(required_columns - set(frame.columns))
+    if missing:
+        raise DataValidationError(f"Split indices file is missing columns: {missing}")
+    if frame.empty or frame[list(required_columns)].isna().any().any():
+        raise DataValidationError("Split indices file is empty or contains missing values.")
+    if not set(frame["split"].astype(str)).issubset({"train", "validation", "test"}):
+        raise DataValidationError("Split indices file contains an unknown split name.")
+    if frame["source_row_index"].duplicated().any():
+        raise DataValidationError("Persisted split indices contain duplicate row identifiers.")
+    split_indices: dict[str, list[Any]] = {}
+    group_ids: dict[str, list[Any]] = {}
+    for name in ("train", "validation", "test"):
+        rows = frame.loc[frame["split"].astype(str) == name]
+        split_indices[name] = rows["source_row_index"].tolist()
+        group_ids[name] = rows["duplicate_group_id"].tolist()
+    computed = validate_split_memberships(
+        split_indices,
+        expected_hashes=manifest_result["membership_sha256"],
+        duplicate_group_ids=group_ids,
+    )
+    for name in ("train", "validation", "test"):
+        expected_rows = manifest_result["split_rows"][name]
+        if computed["split_rows"][name] != expected_rows:
+            raise DataValidationError(
+                f"{name} split indices row count does not match the split manifest."
+            )
+    return {
+        **computed,
+        "source_dataframe_sha256": manifest_result.get("source_dataframe_sha256"),
+        "indices_file_sha256": _file_sha256(path),
+    }
