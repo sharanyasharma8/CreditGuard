@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from fairlearn.metrics import MetricFrame, demographic_parity_difference, equalized_odds_difference
 import numpy as np
 import pandas as pd
+from fairlearn.metrics import MetricFrame, demographic_parity_difference, equalized_odds_difference
 from sklearn.metrics import precision_score, roc_auc_score
 
 def age_band(values: Sequence[int]) -> pd.Series:
