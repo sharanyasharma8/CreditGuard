@@ -29,6 +29,8 @@ REQUIRED_MODEL_FIELDS = {
     "artifact_filename",
     "feature_names_and_order",
     "excluded_columns",
+    "sensitive_attributes_excluded",
+    "test_data_accessed",
 }
 REQUIRED_CALIBRATION_FIELDS = {
     "model_name",
@@ -324,8 +326,15 @@ def load_model_bundle(
         raise ArtifactIntegrityError(
             "Model manifest does not confirm exclusion of ID, SEX and MARRIAGE."
         )
-    if model_manifest.get("test_data_accessed") is True:
-        raise ArtifactIntegrityError("Model manifest reports test-data access.")
+    if model_manifest["test_data_accessed"] is not False:
+        raise ArtifactIntegrityError(
+            "Model manifest must explicitly confirm that test data was not accessed."
+        )
+    sensitive_exclusions = set(model_manifest["sensitive_attributes_excluded"])
+    if not {"SEX", "MARRIAGE"}.issubset(sensitive_exclusions):
+        raise ArtifactIntegrityError(
+            "Model manifest does not confirm exclusion of protected attributes."
+        )
     if calibration_manifest["serving_approved"] is not True:
         raise ArtifactIntegrityError(
             "Calibration manifest is not marked serving_approved=true."
