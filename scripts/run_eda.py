@@ -33,6 +33,7 @@ def run_eda(
 
     overview = tables["dataset_overview"].set_index("metric")["value"]
     LOGGER.info("Dataset dimensions: %s rows x %s columns", frame.shape[0], frame.shape[1])
+    LOGGER.info("Source dtypes:\\n%s", frame.dtypes.to_string())
     LOGGER.info("Duplicate rows after first, excluding ID: %s",
                 overview["duplicate_rows_after_first_excluding_ID"])
     LOGGER.info("Rows in duplicate groups, excluding ID: %s",
