@@ -18,7 +18,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
 
 from common.data_schemas import (
     BILL_COLUMNS,
@@ -101,6 +100,10 @@ def _read_params(params: dict[str, Any] | Path | str | None = None) -> dict[str,
         params_path = _project_root() / params_path
     if not params_path.is_file():
         raise FileNotFoundError(f"CreditGuard parameter file not found: {params_path}")
+    try:
+        import yaml
+    except ImportError as error:
+        raise ImportError("PyYAML is required to read params.yaml.") from error
     with params_path.open("r", encoding="utf-8") as handle:
         loaded = yaml.safe_load(handle) or {}
     if not isinstance(loaded, dict):
@@ -218,6 +221,8 @@ def prepare_dataset(frame: pd.DataFrame) -> PreparedDataset:
     before they are applied. Negative bill/payment amounts remain unchanged.
     """
     working = normalise_source_column_names(frame)
+    if working.empty:
+        raise ValueError("The source dataset contains no observations.")
     if not working.index.is_unique:
         raise ValueError("Source DataFrame index must be unique to preserve row lineage.")
     missing = [column for column in SOURCE_COLUMNS if column not in working.columns]
@@ -477,6 +482,19 @@ def create_data_splits(
     if split_config.get("stratify", True) is not True:
         raise ValueError("CreditGuard requires stratified train/validation/test splitting.")
     seed = int(config.get("reproducibility", {}).get("random_seed", 42))
+
+    validate_model_input(prepared.X)
+    validate_target(prepared.y)
+    validate_sensitive_attributes(prepared.sensitive_attributes)
+    if not (
+        prepared.X.index.equals(prepared.y.index)
+        and prepared.X.index.equals(prepared.sensitive_attributes.index)
+        and prepared.X.index.equals(prepared.duplicate_group_ids.index)
+    ):
+        raise ValueError(
+            "Features, target, sensitive attributes and duplicate groups must share "
+            "the same source-row index."
+        )
 
     y_values = prepared.y.to_numpy()
     group_values = prepared.duplicate_group_ids.to_numpy()
