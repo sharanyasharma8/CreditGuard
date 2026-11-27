@@ -196,9 +196,15 @@ def _classification_summary(y: np.ndarray, prediction: np.ndarray) -> dict[str, 
 
 def majority_class_benchmark(y_true: Sequence[int]) -> dict[str, Any]:
     """Return a benchmark that always predicts the majority class."""
-    y = np.asarray(y_true, dtype=int)
-    if y.ndim != 1 or len(y) == 0 or not set(np.unique(y)).issubset({0, 1}):
+    raw = np.asarray(y_true)
+    if (
+        raw.ndim != 1
+        or len(raw) == 0
+        or pd.isna(raw).any()
+        or not set(np.unique(raw)).issubset({0, 1})
+    ):
         raise PerformanceInputError("A non-empty binary target is required.")
+    y = raw.astype(int)
     label = int(np.mean(y) >= 0.5)
     return {
         "benchmark": "majority_class", "predicted_class": label,
@@ -210,12 +216,20 @@ def delayed_payment_benchmark(
     y_true: Sequence[int], pay_1: Sequence[float]
 ) -> dict[str, Any]:
     """Flag positive PAY_1 codes as delayed; this is a stated benchmark assumption."""
-    y = np.asarray(y_true, dtype=int)
+    raw_y = np.asarray(y_true)
     pay = np.asarray(pay_1, dtype=float)
-    if y.ndim != 1 or pay.ndim != 1 or len(y) == 0 or len(y) != len(pay):
-        raise PerformanceInputError("PAY_1 and labels must be non-empty aligned vectors.")
-    if not np.isfinite(pay).all() or not set(np.unique(y)).issubset({0, 1}):
-        raise PerformanceInputError("Invalid PAY_1 or binary target values.")
+    if (
+        raw_y.ndim != 1
+        or pay.ndim != 1
+        or len(raw_y) == 0
+        or len(raw_y) != len(pay)
+        or pd.isna(raw_y).any()
+        or not set(np.unique(raw_y)).issubset({0, 1})
+    ):
+        raise PerformanceInputError("PAY_1 and labels must be non-empty aligned binary vectors.")
+    y = raw_y.astype(int)
+    if not np.isfinite(pay).all():
+        raise PerformanceInputError("PAY_1 values must be finite.")
     return {
         "benchmark": "PAY_1_positive_code",
         "assumption": "PAY_1 > 0 flags a delay",
