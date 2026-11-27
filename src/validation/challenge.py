@@ -1,10 +1,10 @@
 """Independent effective-challenge utilities; no development package imports."""
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
-import json
 
 import numpy as np
 import pandas as pd
@@ -12,7 +12,6 @@ import statsmodels.api as sm
 from sklearn.metrics import roc_auc_score
 
 from validation.explainability import independent_logistic_regression
-
 
 def compare_logistic_predictions(
     X_train: pd.DataFrame,
