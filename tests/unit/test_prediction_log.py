@@ -33,6 +33,6 @@ def test_prediction_is_logged_with_hashed_reference_and_features(tmp_path) -> No
     assert row[0] == "req-test-1"
     assert row[1] == "fixture-1"
     assert row[2] == hashlib.sha256(reference.encode("utf-8")).hexdigest()
-    assert reference not in database.read_bytes().decode("latin1")
+    assert reference.encode("utf-8") not in database.read_bytes()
     assert '"PAY_1":2' in row[3]
     assert row[4:] == (0.75, "flag")
