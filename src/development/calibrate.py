@@ -1,16 +1,15 @@
 """Validation-only probability calibration and decision-threshold selection."""
 from __future__ import annotations
 
-import hashlib
 import importlib.metadata
 import json
 import logging
+import os
 import platform
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import joblib
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -28,21 +27,21 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedGroupKFold
 
+from development.calibration_contract import (
+    CalibrationInputError,
+    UnverifiedTrainingHandoffError,
+    load_verified_training_handoff,
+    membership_hash,
+    sha256_file,
+    validate_prediction_artifact,
+    validate_split_evidence,
+    validate_validation_label_evidence,
+)
+
 LOGGER = logging.getLogger(__name__)
 MODELS = ("logistic_regression", "random_forest", "xgboost")
 SIMPLICITY = {name: index for index, name in enumerate(MODELS, start=1)}
 THRESHOLDS = tuple(np.round(np.arange(0.10, 0.91, 0.10), 2))
-PREDICTION_COLUMNS = (
-    "model_name",
-    "validation_position",
-    "row_index",
-    "y_true",
-    "raw_probability",
-)
-
-
-class CalibrationInputError(ValueError):
-    """Raised when validation predictions or split evidence are inconsistent."""
 
 
 class CalibrationTradeoffError(RuntimeError):
@@ -342,9 +341,9 @@ def cross_fit_calibration(
     predictions = pd.DataFrame(
         {
             "validation_position": np.arange(len(y), dtype=np.int64),
-            "row_index": keys,
+            "row_key": keys,
             "duplicate_group_id": groups,
-            "y_true": y,
+            "target_label": y,
             "raw_probability": probs,
             "platt_probability": oof["platt_probability"],
             "isotonic_probability": oof["isotonic_probability"],
@@ -472,186 +471,9 @@ def select_cost_minimizing_threshold(table: pd.DataFrame) -> float:
     )
 
 
-def _normalise_prediction_probabilities(frame: pd.DataFrame) -> pd.DataFrame:
-    data = frame.copy()
-    producer_name = "probability_raw"
-    canonical_name = "raw_probability"
-    if producer_name in data.columns:
-        if canonical_name in data.columns:
-            left = pd.to_numeric(data[producer_name], errors="coerce")
-            right = pd.to_numeric(data[canonical_name], errors="coerce")
-            if not np.allclose(left, right, equal_nan=True):
-                raise CalibrationInputError(
-                    "The producer and canonical probability columns disagree."
-                )
-            data = data.drop(columns=[producer_name])
-        else:
-            data = data.rename(columns={producer_name: canonical_name})
-    return data
-
-
-def validate_validation_predictions(
-    frame: pd.DataFrame,
-    *,
-    expected_row_keys: Sequence[Any],
-    expected_labels: Sequence[int],
-    duplicate_group_ids: Sequence[Any],
-    expected_models: Sequence[str] | None = None,
-    split_name: str = "validation",
-) -> pd.DataFrame:
-    """Validate training output against source-row keys and persisted validation labels."""
-    if split_name.strip().lower() != "validation":
-        raise CalibrationInputError("Only validation predictions may be calibrated.")
-    data = _normalise_prediction_probabilities(frame)
-    missing = set(PREDICTION_COLUMNS) - set(data.columns)
-    if missing:
-        raise CalibrationInputError(f"Prediction artifact is missing columns: {sorted(missing)}")
-    if data[list(PREDICTION_COLUMNS)].isna().any().any():
-        raise CalibrationInputError("Prediction artifact contains missing required values.")
-
-    row_keys = list(expected_row_keys)
-    key_tokens = _key_tokens(row_keys)
-    if not row_keys or len(set(key_tokens)) != len(key_tokens):
-        raise CalibrationInputError("Expected validation row keys must be non-empty and unique.")
-    labels, _ = _vectors(expected_labels, np.full(len(expected_labels), 0.5))
-    if len(labels) != len(row_keys):
-        raise CalibrationInputError("Expected validation labels do not match the row-key count.")
-    groups = np.asarray(duplicate_group_ids, dtype=object)
-    if len(groups) != len(row_keys) or pd.isna(groups).any():
-        raise CalibrationInputError("Validation duplicate-group IDs are missing or misaligned.")
-
-    data["model_name"] = data["model_name"].astype(str)
-    if not set(data["model_name"]).issubset(MODELS):
-        raise CalibrationInputError("Prediction artifact contains an unknown candidate model.")
-    model_names = sorted(data["model_name"].unique())
-    if not model_names:
-        raise CalibrationInputError("Prediction artifact contains no candidate models.")
-    if expected_models is not None and set(model_names) != set(expected_models):
-        raise CalibrationInputError(
-                "Prediction candidates do not match the trained model manifests."
-            )
-
-    expected_positions = np.arange(len(row_keys), dtype=np.int64)
-    expected_tokens = key_tokens
-    validated = []
-    for name in model_names:
-        part = data.loc[data["model_name"] == name].copy()
-        if part.duplicated(["validation_position"]).any():
-            raise CalibrationInputError(f"{name} contains duplicate validation positions.")
-        if part.duplicated(["row_index"]).any():
-            raise CalibrationInputError(f"{name} contains duplicate validation row keys.")
-        positions = pd.to_numeric(part["validation_position"], errors="coerce")
-        if positions.isna().any() or not np.equal(positions, positions.astype(int)).all():
-            raise CalibrationInputError(f"{name} has invalid validation positions.")
-        part["validation_position"] = positions.astype(int)
-        part = part.sort_values("validation_position").reset_index(drop=True)
-        if not np.array_equal(part["validation_position"].to_numpy(), expected_positions):
-            raise CalibrationInputError(f"{name} has missing or extra validation positions.")
-        if _key_tokens(part["row_index"].tolist()) != expected_tokens:
-            raise CalibrationInputError(f"{name} validation row keys do not match split evidence.")
-        y, probs = _vectors(part["y_true"].to_numpy(), part["raw_probability"].to_numpy())
-        if not np.array_equal(y, labels):
-            raise CalibrationInputError(f"{name} validation labels do not match split evidence.")
-        part["y_true"] = y
-        part["raw_probability"] = probs
-        part["duplicate_group_id"] = groups
-        validated.append(part)
-
-    result = pd.concat(validated, ignore_index=True)
-    result["validation_position"] = result["validation_position"].astype(np.int64)
-    return result
-
-
-def _json_index_value(value: Any) -> Any:
-    if pd.isna(value):
-        return None
-    if isinstance(value, np.generic):
-        value = value.item()
-    if isinstance(value, int) and not isinstance(value, bool):
-        return int(value)
-    if isinstance(value, float):
-        return format(value, ".17g")
-    if isinstance(value, (str, bool)) or value is None:
-        return value
-    return str(value)
-
-
 def _membership_hash(row_keys: Sequence[Any]) -> str:
-    values = [_json_index_value(value) for value in row_keys]
-    values.sort(key=lambda value: json.dumps(value, sort_keys=True))
-    payload = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-def validate_split_evidence(
-    manifest: Mapping[str, Any],
-    index_rows: pd.DataFrame,
-) -> tuple[list[Any], np.ndarray, str]:
-    """Read validation keys and groups without loading or using test outcomes."""
-    required = {"source_row_index", "split", "duplicate_group_id"}
-    missing = required - set(index_rows.columns)
-    if missing:
-        raise CalibrationInputError(f"Split index file is missing columns: {sorted(missing)}")
-    if index_rows[list(required)].isna().any().any():
-        raise CalibrationInputError("Split index file contains missing row or group identifiers.")
-    if index_rows["source_row_index"].duplicated().any():
-        raise CalibrationInputError("Split index file contains duplicated source row keys.")
-    if set(index_rows["split"].astype(str)) != {"train", "validation", "test"}:
-        raise CalibrationInputError(
-            "Split index file must contain train, validation and test rows."
-        )
-    if (
-        manifest.get("split_overlap") is not False
-        or manifest.get("all_rows_assigned_once") is not True
-    ):
-        raise CalibrationInputError(
-            "Split manifest does not confirm complete non-overlapping splits."
-        )
-    source_hash = manifest.get("source_dataframe_sha256")
-    if not isinstance(source_hash, str) or len(source_hash) != 64:
-        raise CalibrationInputError("Split manifest has no valid source-data checksum.")
-    saved_splits = manifest.get("splits", {})
-    if set(saved_splits) != {"train", "validation", "test"}:
-        raise CalibrationInputError("Split manifest is missing one or more split records.")
-
-    group_splits = index_rows.groupby("duplicate_group_id")["split"].nunique()
-    if (group_splits > 1).any():
-        raise CalibrationInputError("A duplicate group crosses saved data-split boundaries.")
-
-    for split_name in ("train", "validation", "test"):
-        part = index_rows.loc[index_rows["split"] == split_name]
-        row_keys = saved_splits[split_name].get("source_row_indices")
-        expected_hash = saved_splits[split_name].get("membership_sha256")
-        if not isinstance(row_keys, list) or not row_keys:
-            raise CalibrationInputError(f"Split manifest has no row keys for {split_name}.")
-        if _key_tokens(part["source_row_index"].tolist()) != _key_tokens(row_keys):
-            raise CalibrationInputError(
-                f"Saved {split_name} row keys do not match the split manifest."
-            )
-        if _membership_hash(row_keys) != expected_hash:
-            raise CalibrationInputError(f"Saved {split_name} membership hash is invalid.")
-
-    validation = index_rows.loc[index_rows["split"] == "validation"].copy()
-    row_keys = saved_splits["validation"]["source_row_indices"]
-    group_ids = validation["duplicate_group_id"].to_numpy()
-    return row_keys, group_ids, str(saved_splits["validation"]["membership_sha256"])
-
-
-def validate_label_distribution(
-    labels: Sequence[int],
-    target_distribution: Mapping[str, Any],
-) -> None:
-    values, _ = _vectors(labels, np.full(len(labels), 0.5))
-    actual = {str(label): int(count) for label, count in pd.Series(values).value_counts().items()}
-    expected = {
-        str(label): int(details["count"])
-        for label, details in target_distribution.items()
-    }
-    if actual != expected:
-        raise CalibrationInputError(
-            "Training prediction labels do not match the validation target distribution "
-            "in the split manifest."
-        )
+    """Compatibility alias for the canonical split-membership hash."""
+    return membership_hash(row_keys)
 
 
 def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
@@ -722,12 +544,18 @@ def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
     return candidate, result
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def _portable_json_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _portable_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_portable_json_value(item) for item in value]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    if isinstance(value, Path):
+        return str(value)
+    return value
 
 
 def persist_calibrator(
@@ -738,77 +566,172 @@ def persist_calibrator(
     model_version: str,
     original_model_path: Path,
     original_model_sha256: str,
+    model_manifest_sha256: str,
     training_model_identifier: str,
-    validation_split_hash: str,
+    dataset_sha256: str,
+    training_split_sha256: str,
+    validation_split_sha256: str,
+    validation_labels_sha256: str,
     split_manifest_sha256: str,
     validation_predictions_sha256: str,
-    duplicate_group_count: int,
+    feature_names_and_order: Sequence[str],
     oof_metrics: Mapping[str, Any],
     threshold: float,
+    threshold_objective: Mapping[str, Any],
     false_negative_cost: float,
     false_positive_cost: float,
     random_seed: int = 42,
     source_commit: str = "",
-    source_dataframe_sha256: str = "",
 ) -> tuple[Path, Path]:
-    if not original_model_path.is_file() or not validation_split_hash:
-        raise FileNotFoundError("A verified model artifact and validation split hash are required.")
+    """Export a serving-portable JSON calibrator and a checksummed manifest."""
+    if not original_model_path.is_file():
+        raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
     actual_model_hash = sha256_file(original_model_path)
     if actual_model_hash != original_model_sha256:
         raise CalibrationInputError(f"Model artifact checksum mismatch for {model_name}.")
-    if not split_manifest_sha256 or not validation_predictions_sha256:
-        raise CalibrationInputError("Split and prediction artifact checksums are required.")
+    hash_values = {
+        "model_manifest_sha256": model_manifest_sha256,
+        "dataset_sha256": dataset_sha256,
+        "training_split_sha256": training_split_sha256,
+        "validation_split_sha256": validation_split_sha256,
+        "validation_labels_sha256": validation_labels_sha256,
+        "split_manifest_sha256": split_manifest_sha256,
+        "validation_predictions_sha256": validation_predictions_sha256,
+    }
+    if any(
+        not isinstance(value, str)
+        or len(value) != 64
+        or any(character not in "0123456789abcdef" for character in value)
+        for value in hash_values.values()
+    ):
+        raise CalibrationInputError("Portable calibrator provenance requires valid SHA256 hashes.")
+    if not 0.1 <= threshold <= 0.9 or not np.isclose(
+        threshold, np.round(threshold, 1)
+    ):
+        raise CalibrationInputError(
+            "Selected threshold must be one of the configured 0.1–0.9 values."
+        )
+    if false_negative_cost != 5.0 or false_positive_cost != 1.0:
+        raise CalibrationInputError("Registered threshold costs must remain FN=5 and FP=1.")
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    model_path = output_dir / f"{model_name}_calibrator.joblib"
-    manifest_path = output_dir / f"{model_name}_calibration_manifest.json"
-    joblib.dump(calibrator, model_path)
-
-    if isinstance(calibrator, IsotonicCalibrator):
-        method = "isotonic"
-    elif isinstance(calibrator, PlattCalibrator):
+    if isinstance(calibrator, PlattCalibrator):
         method = "platt"
+        parameters = {
+            "intercept": float(calibrator.intercept_),
+            "slope": float(calibrator.slope_),
+        }
+    elif isinstance(calibrator, IsotonicCalibrator):
+        method = "isotonic"
+        parameters = {
+            "x_thresholds": [float(value) for value in calibrator.model_.X_thresholds_],
+            "y_thresholds": [float(value) for value in calibrator.model_.y_thresholds_],
+        }
     else:
-        method = "none"
+        raise CalibrationInputError("Only selected Platt or isotonic calibrators can be exported.")
 
     versions = {}
-    for package in ("numpy", "scipy", "scikit-learn", "pandas", "joblib"):
+    for package in ("numpy", "scipy", "scikit-learn", "pandas"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
             versions[package] = "not-installed"
 
+    output_dir.mkdir(parents=True, exist_ok=True)
+    artifact_path = output_dir / f"{model_name}_calibrator.json"
+    manifest_path = output_dir / f"{model_name}_calibration_manifest.json"
+    artifact = {
+        "format": "creditguard.portable-calibrator",
+        "schema_version": 1,
+        "calibration_method": method,
+        "parameters": parameters,
+        "probability_clip": float(calibrator.clip),
+        "input_schema": {
+            "probability_field": "raw_probability",
+            "type": "float64",
+            "minimum": 0.0,
+            "maximum": 1.0,
+        },
+        "prediction_schema": {
+            "required_fields": [
+                "model_name",
+                "row_key",
+                "raw_probability",
+                "validation_position",
+            ],
+            "label_evidence_field": "target_label",
+            "validation_split_sha256": validation_split_sha256,
+        },
+        "threshold": {
+            "value": float(threshold),
+            "objective": _portable_json_value(threshold_objective),
+            "false_negative_cost": float(false_negative_cost),
+            "false_positive_cost": float(false_positive_cost),
+            "search_values": [float(value) for value in THRESHOLDS],
+        },
+        "model": {
+            "name": model_name,
+            "version": model_version,
+            "training_identifier": training_model_identifier,
+            "artifact_sha256": actual_model_hash,
+            "manifest_sha256": model_manifest_sha256,
+            "feature_names_and_order": list(feature_names_and_order),
+        },
+        "data": {
+            "dataset_sha256": dataset_sha256,
+            "training_split_sha256": training_split_sha256,
+            "validation_split_sha256": validation_split_sha256,
+            "validation_labels_sha256": validation_labels_sha256,
+            "split_manifest_sha256": split_manifest_sha256,
+            "validation_predictions_sha256": validation_predictions_sha256,
+        },
+        "evaluation": {
+            "metric_scope": "group_out_of_fold_validation",
+            "final_fit_scope": "complete_validation_split",
+            "out_of_fold_metrics": _portable_json_value(oof_metrics),
+            "final_calibrator_fit_rows": int(oof_metrics["validation_rows"]),
+            "duplicate_group_count": int(oof_metrics["duplicate_groups"]),
+            "fold_count": int(oof_metrics["folds"]),
+        },
+        "version_info": {
+            "python_version": platform.python_version(),
+            "dependencies": versions,
+            "random_seed": int(random_seed),
+            "training_source_commit": source_commit,
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+    artifact_tmp = artifact_path.with_suffix(".json.tmp")
+    artifact_tmp.write_text(
+        json.dumps(artifact, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    artifact_tmp.replace(artifact_path)
+    artifact_hash = sha256_file(artifact_path)
+
     manifest = {
         "model_name": model_name,
-        "model_version": model_version,
+        "calibration_method": method,
+        "calibrator_artifact": str(artifact_path),
+        "calibrator_sha256": artifact_hash,
         "original_model_artifact": str(original_model_path),
         "original_model_sha256": actual_model_hash,
-        "calibration_method": method,
-        "calibrator_artifact": str(model_path),
-        "calibrator_sha256": sha256_file(model_path),
+        "model_manifest_sha256": model_manifest_sha256,
+        **hash_values,
         "training_model_identifier": training_model_identifier,
-        "source_dataframe_sha256": source_dataframe_sha256,
-        "validation_split_sha256": validation_split_hash,
-        "split_manifest_sha256": split_manifest_sha256,
-        "validation_predictions_sha256": validation_predictions_sha256,
-        "duplicate_group_count": int(duplicate_group_count),
-        "calibration_metrics_scope": "group_out_of_fold_validation",
-        "calibration_metrics": dict(oof_metrics),
-        "final_calibrator_fit_rows": int(oof_metrics.get("validation_rows", 0)),
         "selected_threshold": float(threshold),
         "false_negative_cost": float(false_negative_cost),
         "false_positive_cost": float(false_positive_cost),
-        "random_seed": int(random_seed),
-        "python_version": platform.python_version(),
-        "dependency_versions": versions,
-        "training_source_commit": source_commit,
-        "calibration_timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "calibration_metrics_scope": "group_out_of_fold_validation",
+        "final_calibrator_fit_scope": "complete_validation_split",
+        "version_info": artifact["version_info"],
     }
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True, default=str) + "\n",
+    manifest_tmp = manifest_path.with_suffix(".json.tmp")
+    manifest_tmp.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
-    return model_path, manifest_path
+    manifest_tmp.replace(manifest_path)
+    return artifact_path, manifest_path
 
 
 def _write_reliability_plot(
@@ -825,7 +748,7 @@ def _write_reliability_plot(
     }
     fig, ax = plt.subplots(figsize=(7, 6))
     for label, column in columns.items():
-        bins = reliability_bins(frame["y_true"], frame[column])
+        bins = reliability_bins(frame["target_label"], frame[column])
         ax.plot(
             bins["mean_predicted_probability"],
             bins["observed_default_rate"],
@@ -834,7 +757,7 @@ def _write_reliability_plot(
         )
     ax.plot([0, 1], [0, 1], "--", label="Perfect calibration")
     ax.set(
-        title=f"{model_name} group-out-of-fold reliability",
+        title=f"{model_name} validation reliability",
         xlabel="Mean predicted probability",
         ylabel="Observed default rate",
         xlim=(0, 1),
@@ -883,13 +806,10 @@ def _write_mapping_plot(
 def run_calibration_workflow(
     predictions: pd.DataFrame,
     *,
+    validation_labels: pd.DataFrame,
     row_keys: Sequence[Any],
-    labels: Sequence[int],
     duplicate_group_ids: Sequence[Any],
-    validation_split_hash: str,
-    split_manifest_sha256: str,
-    validation_predictions_sha256: str,
-    source_dataframe_sha256: str,
+    expected_hashes: Mapping[str, str],
     model_metadata: Mapping[str, Mapping[str, Any]],
     cv_metrics: pd.DataFrame,
     criteria: Mapping[str, Any],
@@ -903,19 +823,21 @@ def run_calibration_workflow(
     """Calibrate verified validation predictions and write measured outputs."""
     import matplotlib.pyplot as plt
 
-    if not validation_split_hash or not split_manifest_sha256:
-        raise CalibrationInputError("Verified validation split evidence is required.")
+    if false_negative_cost != 5.0 or false_positive_cost != 1.0:
+        raise CalibrationInputError("Registered threshold costs must remain FN=5 and FP=1.")
     candidate_names = list(model_metadata)
     if not candidate_names:
-        raise CalibrationInputError("No trained candidate model manifests were supplied.")
+        raise CalibrationInputError("No supervisor-verified candidate manifests were supplied.")
+    if set(candidate_names) - set(MODELS):
+        raise CalibrationInputError("A candidate model is not in the registered model list.")
 
-    data = validate_validation_predictions(
+    data = validate_prediction_artifact(
         predictions,
-        expected_row_keys=row_keys,
-        expected_labels=labels,
-        duplicate_group_ids=duplicate_group_ids,
-        expected_models=candidate_names,
-        split_name="validation",
+        validation_labels,
+        row_keys,
+        duplicate_group_ids,
+        expected_hashes,
+        model_metadata,
     )
 
     tables_dir = output_dir / "tables"
@@ -937,10 +859,10 @@ def run_calibration_workflow(
             "validation_position"
         ).reset_index(drop=True)
         oof, metrics, final_models, diagnostics = cross_fit_calibration(
-            part["y_true"].to_numpy(),
+            part["target_label"].to_numpy(),
             part["raw_probability"].to_numpy(),
             part["duplicate_group_id"].to_numpy(),
-            row_keys=part["row_index"].tolist(),
+            row_keys=part["row_key"].tolist(),
             n_splits=n_splits,
             random_state=random_state,
         )
@@ -954,7 +876,7 @@ def run_calibration_workflow(
             ("platt", "platt_probability"),
             ("isotonic", "isotonic_probability"),
         ):
-            bins = reliability_bins(oof["y_true"], oof[column])
+            bins = reliability_bins(oof["target_label"], oof[column])
             bins.insert(0, "method", method)
             bins.insert(0, "model_name", model_name)
             reliability_tables.append(bins)
@@ -994,7 +916,7 @@ def run_calibration_workflow(
         }
         for method, column in probability_columns.items():
             costs = threshold_cost_table(
-                oof["y_true"].to_numpy(),
+                oof["target_label"].to_numpy(),
                 oof[column].to_numpy(),
                 false_negative_cost=false_negative_cost,
                 false_positive_cost=false_positive_cost,
@@ -1054,6 +976,35 @@ def run_calibration_workflow(
         )
 
         meta = model_metadata[model_name]
+        selected_costs = threshold_cost_table(
+            oof["target_label"].to_numpy(),
+            oof[f"{selected_method}_probability"].to_numpy(),
+            false_negative_cost=false_negative_cost,
+            false_positive_cost=false_positive_cost,
+        )
+        selected_cost_row = selected_costs.loc[
+            np.isclose(selected_costs["threshold"], selected_threshold)
+        ].iloc[0]
+        default_cost_row = selected_costs.loc[
+            np.isclose(selected_costs["threshold"], 0.50)
+        ].iloc[0]
+        threshold_objective = {
+            "name": "weighted_false_negative_false_positive_cost",
+            "selection_rule": (
+                "Minimum average cost on 0.1–0.9; ties prefer the threshold nearest "
+                "0.50, then the higher threshold."
+            ),
+            "selected_total_cost": float(selected_cost_row["total_expected_cost"]),
+            "selected_average_cost": float(selected_cost_row["average_expected_cost"]),
+            "default_0_50_total_cost": float(default_cost_row["total_expected_cost"]),
+            "default_0_50_average_cost": float(default_cost_row["average_expected_cost"]),
+            "selected_confusion_matrix": {
+                "tn": int(selected_cost_row["tn"]),
+                "fp": int(selected_cost_row["fp"]),
+                "fn": int(selected_cost_row["fn"]),
+                "tp": int(selected_cost_row["tp"]),
+            },
+        }
         artifact_path, manifest_path = persist_calibrator(
             final_models[selected_method],
             output_dir=calibrated_artifact_dir,
@@ -1061,11 +1012,15 @@ def run_calibration_workflow(
             model_version=str(meta["model_version"]),
             original_model_path=Path(meta["artifact_path"]),
             original_model_sha256=str(meta["artifact_sha256"]),
+            model_manifest_sha256=str(meta["model_manifest_sha256"]),
             training_model_identifier=str(meta["training_model_identifier"]),
-            validation_split_hash=validation_split_hash,
-            split_manifest_sha256=split_manifest_sha256,
-            validation_predictions_sha256=validation_predictions_sha256,
-            duplicate_group_count=diagnostics["duplicate_groups"],
+            dataset_sha256=str(expected_hashes["dataset_sha256"]),
+            training_split_sha256=str(expected_hashes["training_split_sha256"]),
+            validation_split_sha256=str(expected_hashes["validation_split_sha256"]),
+            validation_labels_sha256=str(expected_hashes["validation_labels_sha256"]),
+            split_manifest_sha256=str(expected_hashes["split_manifest_sha256"]),
+            validation_predictions_sha256=str(expected_hashes["validation_predictions_sha256"]),
+            feature_names_and_order=meta["feature_names_and_order"],
             oof_metrics={
                 **method_metrics.to_dict(),
                 "validation_rows": diagnostics["validation_rows"],
@@ -1073,11 +1028,11 @@ def run_calibration_workflow(
                 "folds": diagnostics["folds"],
             },
             threshold=selected_threshold,
+            threshold_objective=threshold_objective,
             false_negative_cost=false_negative_cost,
             false_positive_cost=false_positive_cost,
             random_seed=random_state,
             source_commit=str(meta.get("source_git_commit", "")),
-            source_dataframe_sha256=source_dataframe_sha256,
         )
         written[f"{model_name}_calibrator"] = artifact_path
         written[f"{model_name}_manifest"] = manifest_path
@@ -1172,16 +1127,14 @@ def run_calibration_workflow(
 def run_calibration_from_artifacts(
     project_root: Path = Path("."),
     *,
+    handoff_path: Path = Path("artifacts/handoff/training_handoff.json"),
+    trusted_keys_path: Path = Path("config/trusted_supervisor_keys.json"),
     params_path: Path | None = None,
-    predictions_path: Path | None = None,
-    cv_metrics_path: Path | None = None,
-    models_dir: Path | None = None,
-    processed_dir: Path | None = None,
     output_dir: Path | None = None,
     calibrated_artifact_dir: Path | None = None,
     n_splits: int = 5,
 ) -> dict[str, Path]:
-    """Calibrate the saved validation predictions using persisted split evidence only."""
+    """Run only after a cryptographically verified supervisor handoff is available."""
     import yaml
 
     root = Path(project_root).resolve()
@@ -1191,59 +1144,40 @@ def run_calibration_from_artifacts(
     with params_file.open("r", encoding="utf-8") as handle:
         params = yaml.safe_load(handle) or {}
 
-    prediction_file = Path(
-        predictions_path or root / "data/processed/validation_predictions.parquet"
-    )
-    cv_file = Path(cv_metrics_path or root / "reports/tables/model_cv_comparison.csv")
-    model_dir = Path(models_dir or root / "models")
-    data_dir = Path(
-        processed_dir
-        or root / params.get("data", {}).get("processed_path", "data/processed")
-    )
-    reports_dir = Path(output_dir or root / "reports")
-    calibrated_dir = Path(calibrated_artifact_dir or root / "models/calibrated")
-    paths = (prediction_file, cv_file, model_dir, data_dir, reports_dir, calibrated_dir)
-    resolved = tuple(path if path.is_absolute() else root / path for path in paths)
-    prediction_file, cv_file, model_dir, data_dir, reports_dir, calibrated_dir = resolved
-    if not prediction_file.is_file():
-        raise FileNotFoundError(
-            f"Validation prediction artifact not found: {prediction_file}"
+    trust_store_sha256 = os.environ.get("CREDITGUARD_TRUST_STORE_SHA256")
+    if not trust_store_sha256:
+        raise UnverifiedTrainingHandoffError(
+            "Set the protected CREDITGUARD_TRUST_STORE_SHA256 variable before calibration."
         )
-    if not cv_file.is_file():
-        raise FileNotFoundError(f"Model comparison file not found: {cv_file}")
+    verified = load_verified_training_handoff(
+        root,
+        Path(handoff_path),
+        Path(trusted_keys_path),
+        trust_store_sha256,
+    )
+    artifacts = verified["artifacts"]
+    hashes = verified["hashes"]
+    handoff = verified["handoff"]
+    model_metadata = verified["model_metadata"]
 
-    split_manifest_path = data_dir / "split_manifest.json"
-    split_indices_path = data_dir / "split_indices.csv"
-    if not split_manifest_path.is_file() or not split_indices_path.is_file():
-        raise FileNotFoundError(
-            "Persisted split_manifest.json and split_indices.csv are required."
-        )
-    split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
-    split_indices = pd.read_csv(split_indices_path)
-    row_keys, duplicate_groups, validation_hash = validate_split_evidence(
+    split_manifest = json.loads(
+        artifacts["split_manifest"].read_text(encoding="utf-8")
+    )
+    split_indices = pd.read_csv(artifacts["split_indices"])
+    row_keys, duplicate_groups = validate_split_evidence(
         split_manifest,
         split_indices,
+        hashes,
     )
-
-    prediction_frame = pd.read_parquet(prediction_file)
-    prediction_frame = _normalise_prediction_probabilities(prediction_frame)
-    required_prediction_fields = {"model_name", "validation_position", "y_true"}
-    missing = required_prediction_fields - set(prediction_frame.columns)
-    if missing:
+    labels = pd.read_csv(artifacts["validation_labels"])
+    labels = validate_validation_label_evidence(labels, row_keys)
+    if len(duplicate_groups) != len(labels):
         raise CalibrationInputError(
-            f"Validation predictions are missing fields: {sorted(missing)}"
+            "Duplicate-group evidence does not align with canonical labels."
         )
-    first_model = str(prediction_frame["model_name"].iloc[0])
-    first_rows = prediction_frame.loc[
-        prediction_frame["model_name"].astype(str) == first_model
-    ].sort_values("validation_position")
-    labels = first_rows["y_true"].to_numpy()
-    validate_label_distribution(
-        labels,
-        split_manifest["splits"]["validation"]["target_distribution"],
-    )
 
-    cv_table = pd.read_csv(cv_file)
+    predictions = pd.read_parquet(artifacts["predictions"])
+    cv_table = pd.read_csv(artifacts["cv_metrics"])
     required_cv_columns = {
         "model",
         "status",
@@ -1256,44 +1190,14 @@ def run_calibration_from_artifacts(
             f"Model comparison file is missing columns: {sorted(missing)}"
         )
     trained = cv_table.loc[cv_table["status"] == "trained"].copy()
-    if trained.empty:
-        raise CalibrationInputError("No fitted candidate models are available for calibration.")
-
-    model_metadata: dict[str, dict[str, Any]] = {}
-    for model_name in MODELS:
-        rows = trained.loc[trained["model"] == model_name]
-        if rows.empty:
-            continue
-        if len(rows) != 1:
-            raise CalibrationInputError(f"Model comparison has duplicate rows for {model_name}.")
-        model_path = model_dir / f"{model_name}.joblib"
-        manifest_path = model_dir / f"{model_name}.manifest.json"
-        if not model_path.is_file() or not manifest_path.is_file():
-            raise FileNotFoundError(f"Model artifact or manifest is missing for {model_name}.")
-        model_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        actual_hash = sha256_file(model_path)
-        if model_manifest.get("model_name") != model_name:
-            raise CalibrationInputError(f"Model manifest identity mismatch for {model_name}.")
-        if model_manifest.get("artifact_sha256") != actual_hash:
-            raise CalibrationInputError(f"Model checksum mismatch for {model_name}.")
-        if model_manifest.get("validation_split_sha256") != validation_hash:
-            raise CalibrationInputError(f"Model validation split hash mismatch for {model_name}.")
-        if model_manifest.get("test_split_accessed") is not False:
-            raise CalibrationInputError(
-                f"Training manifest does not confirm that test data was untouched for {model_name}."
-            )
-        if not model_manifest.get("mlflow_run_id"):
-            raise CalibrationInputError(f"Model training identifier is missing for {model_name}.")
-        model_metadata[model_name] = {
-            "artifact_path": model_path,
-            "artifact_sha256": actual_hash,
-            "model_version": model_manifest.get("model_version", ""),
-            "training_model_identifier": model_manifest["mlflow_run_id"],
-            "source_git_commit": model_manifest.get("source_git_commit", ""),
-        }
-
-    if not model_metadata:
-        raise CalibrationInputError("No trained models have verified manifests.")
+    if trained["model"].duplicated().any():
+        raise CalibrationInputError("Model comparison contains duplicate candidate rows.")
+    if set(trained["model"].astype(str)) != set(model_metadata):
+        raise CalibrationInputError(
+            "Trained model comparison rows do not match signed handoff candidates."
+        )
+    if not set(trained["model"].astype(str)).issubset(MODELS):
+        raise CalibrationInputError("Model comparison contains an unknown candidate.")
 
     criteria_path = root / "config/validation_criteria.yaml"
     if not criteria_path.is_file():
@@ -1301,23 +1205,34 @@ def run_calibration_from_artifacts(
     with criteria_path.open("r", encoding="utf-8") as handle:
         criteria = yaml.safe_load(handle) or {}
 
-    thresholds = params.get("threshold_selection", {})
+    threshold_config = params.get("threshold_selection", {})
+    false_negative_cost = float(threshold_config.get("false_negative_cost", -1))
+    false_positive_cost = float(threshold_config.get("false_positive_cost", -1))
+    if false_negative_cost != 5.0 or false_positive_cost != 1.0:
+        raise CalibrationInputError(
+            "params.yaml must retain registered threshold costs FN=5 and FP=1."
+        )
+
+    reports_dir = Path(output_dir or root / "reports")
+    calibrated_dir = Path(calibrated_artifact_dir or root / "models/calibrated")
+    if not reports_dir.is_absolute():
+        reports_dir = root / reports_dir
+    if not calibrated_dir.is_absolute():
+        calibrated_dir = root / calibrated_dir
+
     return run_calibration_workflow(
-        prediction_frame,
+        predictions,
+        validation_labels=labels,
         row_keys=row_keys,
-        labels=labels,
         duplicate_group_ids=duplicate_groups,
-        validation_split_hash=validation_hash,
-        split_manifest_sha256=sha256_file(split_manifest_path),
-        validation_predictions_sha256=sha256_file(prediction_file),
-        source_dataframe_sha256=str(split_manifest["source_dataframe_sha256"]),
+        expected_hashes=hashes,
         model_metadata=model_metadata,
         cv_metrics=cv_table,
         criteria=criteria,
         output_dir=reports_dir,
         calibrated_artifact_dir=calibrated_dir,
-        false_negative_cost=float(thresholds.get("false_negative_cost", 5.0)),
-        false_positive_cost=float(thresholds.get("false_positive_cost", 1.0)),
+        false_negative_cost=false_negative_cost,
+        false_positive_cost=false_positive_cost,
         n_splits=n_splits,
         random_state=int(params.get("reproducibility", {}).get("random_seed", 42)),
     )
