@@ -27,14 +27,11 @@ PREDICTION_COLUMNS = (
     "model_name",
     "row_key",
     "target_label",
-    "raw_probability",
     "validation_position",
+    "raw_probability",
     "dataset_sha256",
     "training_split_sha256",
     "validation_split_sha256",
-    "validation_labels_sha256",
-    "split_manifest_sha256",
-    "model_manifest_sha256",
 )
 
 
@@ -342,16 +339,23 @@ def validate_split_evidence(
     manifest: Mapping[str, Any],
     index_rows: pd.DataFrame,
     expected_hashes: Mapping[str, str],
-) -> tuple[list[Any], np.ndarray]:
-    """Validate saved memberships without reading or selecting test outcomes."""
-    required_columns = {"source_row_index", "split", "duplicate_group_id"}
+) -> tuple[list[str], np.ndarray]:
+    """Verify source-index and canonical row-key membership without reading outcomes."""
+    required_columns = {
+        "source_row_index",
+        "row_key",
+        "split",
+        "duplicate_group_id",
+    }
     missing = required_columns - set(index_rows.columns)
     if missing:
         raise CalibrationInputError(f"Split index file is missing columns: {sorted(missing)}")
     if index_rows[list(required_columns)].isna().any().any():
         raise CalibrationInputError("Split index file contains missing row/group identifiers.")
     if index_rows["source_row_index"].duplicated().any():
-        raise CalibrationInputError("Split index file contains duplicate source row keys.")
+        raise CalibrationInputError("Split index file contains duplicate source row indices.")
+    if index_rows["row_key"].duplicated().any():
+        raise CalibrationInputError("Split index file contains duplicate canonical row keys.")
     if set(index_rows["split"].astype(str)) != {"train", "validation", "test"}:
         raise CalibrationInputError(
             "Split index must record train, validation and test membership."
@@ -373,15 +377,59 @@ def validate_split_evidence(
     if (group_splits > 1).any():
         raise CalibrationInputError("A duplicate group crosses data-split boundaries.")
 
+    source_to_row_key = {
+        key_token(row.source_row_index): str(row.row_key)
+        for row in index_rows.itertuples(index=False)
+    }
     for name in ("train", "validation", "test"):
-        saved_keys = saved_splits[name].get("source_row_indices")
-        if not isinstance(saved_keys, list) or not saved_keys:
-            raise CalibrationInputError(f"Split manifest has no row keys for {name}.")
+        saved = saved_splits[name]
+        source_indices = saved.get("source_row_indices")
+        saved_row_keys = saved.get("row_keys")
+        if (
+            not isinstance(source_indices, list)
+            or not source_indices
+            or not isinstance(saved_row_keys, list)
+            or not saved_row_keys
+        ):
+            raise CalibrationInputError(
+                f"Split manifest has no source indices or canonical row keys for {name}."
+            )
+        if len(source_indices) != len(saved_row_keys):
+            raise CalibrationInputError(f"Saved {name} source indices and row keys differ in length.")
         part = index_rows.loc[index_rows["split"] == name]
-        if set(key_tokens(part["source_row_index"])) != set(key_tokens(saved_keys)):
-            raise CalibrationInputError(f"Saved {name} row keys do not match split membership.")
-        if membership_hash(saved_keys) != saved_splits[name].get("membership_sha256"):
+        observed_sources = key_tokens(part["source_row_index"].tolist())
+        if len(observed_sources) != len(source_indices) or set(observed_sources) != set(
+            key_tokens(source_indices)
+        ):
+            raise CalibrationInputError(
+                f"Saved {name} source indices do not match split membership."
+            )
+        if membership_hash(source_indices) != saved.get("membership_sha256"):
             raise CalibrationInputError(f"Saved {name} membership hash is invalid.")
+
+        expected_row_keys = [str(value) for value in saved_row_keys]
+        observed_row_keys = [str(value) for value in part["row_key"].tolist()]
+        if (
+            len(observed_row_keys) != len(expected_row_keys)
+            or set(key_tokens(observed_row_keys)) != set(key_tokens(expected_row_keys))
+        ):
+            raise CalibrationInputError(
+                f"Saved {name} canonical row keys do not match split membership."
+            )
+        if membership_hash(expected_row_keys) != saved.get("row_key_sha256"):
+            raise CalibrationInputError(f"Saved {name} row-key hash is invalid.")
+
+        ordered_row_keys = [
+            source_to_row_key[key_token(source_index)]
+            for source_index in source_indices
+        ]
+        if key_tokens(ordered_row_keys) != key_tokens(expected_row_keys):
+            raise CalibrationInputError(
+                f"Saved {name} source-index to row-key alignment is invalid."
+            )
+        if int(saved.get("row_count", -1)) != len(source_indices):
+            raise CalibrationInputError(f"Saved {name} row count is invalid.")
+
     training_hash = saved_splits["train"].get("membership_sha256")
     if training_hash != expected_hashes["training_split_sha256"]:
         raise CalibrationInputError("Training membership does not match the signed handoff.")
@@ -389,58 +437,218 @@ def validate_split_evidence(
     if validation_hash != expected_hashes["validation_split_sha256"]:
         raise CalibrationInputError("Validation membership does not match the signed handoff.")
 
-    validation_keys = saved_splits["validation"]["source_row_indices"]
+    validation_row_keys = [str(value) for value in saved_splits["validation"]["row_keys"]]
     validation_rows = index_rows.loc[index_rows["split"] == "validation"].copy()
-    group_by_key = {
-        key_token(row.source_row_index): row.duplicate_group_id
+    group_by_row_key = {
+        str(row.row_key): row.duplicate_group_id
         for row in validation_rows.itertuples(index=False)
     }
-    groups = np.asarray([group_by_key[key_token(key)] for key in validation_keys], dtype=object)
-    return validation_keys, groups
+    groups = np.asarray(
+        [group_by_row_key[row_key] for row_key in validation_row_keys],
+        dtype=object,
+    )
+    return validation_row_keys, groups
+
+
 
 
 def validate_validation_label_evidence(
     label_evidence: pd.DataFrame,
     expected_row_keys: Sequence[Any],
 ) -> pd.DataFrame:
-    """Validate canonical row-level labels and order evidence independently of file order."""
-    required = {"row_key", "target_label", "validation_position"}
+    """Validate each canonical row-key/target pair in validation_labels.csv."""
+    required = {"row_key", "target"}
     missing = required - set(label_evidence.columns)
     if missing:
         raise CalibrationInputError(
             f"Canonical validation labels are missing fields: {sorted(missing)}"
         )
-    labels = label_evidence.loc[:, list(required)].copy()
+    labels = label_evidence.loc[:, ["row_key", "target"]].copy()
     if labels.isna().any().any() or labels["row_key"].duplicated().any():
         raise CalibrationInputError(
             "Canonical validation labels contain missing or duplicate rows."
         )
-    expected_tokens = key_tokens(expected_row_keys)
-    actual_tokens = key_tokens(labels["row_key"].tolist())
+
+    expected_keys = [str(value) for value in expected_row_keys]
+    expected_tokens = key_tokens(expected_keys)
+    actual_keys = labels["row_key"].astype(str).tolist()
+    actual_tokens = key_tokens(actual_keys)
     if len(actual_tokens) != len(expected_tokens) or set(actual_tokens) != set(expected_tokens):
         raise CalibrationInputError(
             "Canonical validation-label row keys do not match saved validation membership."
         )
-    positions = pd.to_numeric(labels["validation_position"], errors="coerce")
-    if positions.isna().any() or not np.equal(positions, positions.astype(int)).all():
-        raise CalibrationInputError("Canonical validation positions must be integers.")
-    labels["validation_position"] = positions.astype(int)
-    labels = labels.sort_values("validation_position").reset_index(drop=True)
-    expected_positions = np.arange(len(expected_row_keys), dtype=np.int64)
-    if not np.array_equal(labels["validation_position"].to_numpy(), expected_positions):
-        raise CalibrationInputError("Canonical validation positions are missing or duplicated.")
-    if key_tokens(labels["row_key"].tolist()) != expected_tokens:
-        raise CalibrationInputError(
-            "Canonical row-key order does not match persisted validation membership order."
-        )
-    target = pd.to_numeric(labels["target_label"], errors="coerce")
+
+    positions = {key_token(row_key): position for position, row_key in enumerate(expected_keys)}
+    labels["row_key"] = actual_keys
+    labels["validation_position"] = [
+        positions[key_token(row_key)] for row_key in actual_keys
+    ]
+    target = pd.to_numeric(labels["target"], errors="coerce")
     if target.isna().any() or not target.isin([0, 1]).all():
         raise CalibrationInputError("Canonical validation target labels must be binary 0/1.")
     if target.nunique() != 2:
         raise CalibrationInputError("Canonical validation labels must contain both classes.")
     labels["target_label"] = target.astype(int)
-    return labels
+    return labels.sort_values("validation_position").reset_index(drop=True).loc[
+        :, ["row_key", "target_label", "validation_position"]
+    ]
 
+
+
+
+def validate_prediction_artifact(
+    predictions: pd.DataFrame,
+    label_evidence: pd.DataFrame,
+    expected_row_keys: Sequence[Any],
+    duplicate_group_ids: Sequence[Any],
+    expected_hashes: Mapping[str, str],
+    model_metadata: Mapping[str, Mapping[str, Any]],
+    source_row_key_map: Mapping[Any, Any] | None = None,
+) -> pd.DataFrame:
+    """Validate training predictions against canonical validation labels by row key."""
+    missing = set(PREDICTION_COLUMNS) - set(predictions.columns)
+    if missing:
+        raise CalibrationInputError(
+            f"Validation predictions are missing fields: {sorted(missing)}"
+        )
+    data = predictions.copy()
+    if data[list(PREDICTION_COLUMNS)].isna().any().any():
+        raise CalibrationInputError("Validation prediction artifact contains missing values.")
+    if "split" in data.columns and set(data["split"].astype(str)) != {"validation"}:
+        raise CalibrationInputError("Prediction artifact contains non-validation predictions.")
+
+    candidate_names = set(data["model_name"].astype(str))
+    if not candidate_names or candidate_names != set(model_metadata):
+        raise CalibrationInputError(
+            "Prediction candidates do not exactly match the signed model manifests."
+        )
+
+    expected_keys = [str(value) for value in expected_row_keys]
+    labels = validate_validation_label_evidence(label_evidence, expected_keys)
+    if len(duplicate_group_ids) != len(labels) or pd.isna(duplicate_group_ids).any():
+        raise CalibrationInputError("Validation duplicate-group IDs are missing or misaligned.")
+
+    expected_hash_fields = (
+        "dataset_sha256",
+        "training_split_sha256",
+        "validation_split_sha256",
+    )
+    for field in expected_hash_fields:
+        _require_hash(expected_hashes.get(field), field)
+
+    label_records = {
+        key_token(row.row_key): (
+            int(row.target_label),
+            int(row.validation_position),
+        )
+        for row in labels.itertuples(index=False)
+    }
+    group_by_key = {
+        key_token(row.row_key): duplicate_group_ids[index]
+        for index, row in enumerate(labels.itertuples(index=False))
+    }
+    expected_tokens = set(label_records)
+    source_mapping = (
+        {key_token(source): str(row_key) for source, row_key in source_row_key_map.items()}
+        if source_row_key_map is not None
+        else {}
+    )
+    if source_mapping and len(source_mapping) != len(source_row_key_map):
+        raise CalibrationInputError("Source-row to canonical-row-key mapping is ambiguous.")
+
+    validated = []
+    for model_name in sorted(candidate_names):
+        part = data.loc[data["model_name"].astype(str) == model_name].copy()
+        original_tokens = key_tokens(part["row_key"].tolist())
+        if len(original_tokens) != len(set(original_tokens)):
+            raise CalibrationInputError(f"{model_name} has duplicate validation row keys.")
+
+        if set(original_tokens) == expected_tokens and len(original_tokens) == len(labels):
+            canonical_keys = [str(value) for value in part["row_key"].tolist()]
+        elif source_mapping and set(original_tokens) == set(source_mapping) and (
+            len(original_tokens) == len(labels)
+        ):
+            # Training currently writes X_validation.index in its row_key column.
+            # Resolve those source indices through the persisted split-index mapping.
+            canonical_keys = [source_mapping[token] for token in original_tokens]
+        else:
+            raise CalibrationInputError(
+                f"{model_name} has missing, unexpected or mixed validation row keys."
+            )
+
+        part["row_key"] = canonical_keys
+        canonical_tokens = key_tokens(canonical_keys)
+        if len(canonical_tokens) != len(set(canonical_tokens)):
+            raise CalibrationInputError(f"{model_name} maps to duplicate canonical row keys.")
+
+        positions = pd.to_numeric(part["validation_position"], errors="coerce")
+        if positions.isna().any() or not np.equal(positions, positions.astype(int)).all():
+            raise CalibrationInputError(f"{model_name} validation positions must be integers.")
+        part["validation_position"] = positions.astype(int)
+        if part["validation_position"].duplicated().any():
+            raise CalibrationInputError(f"{model_name} has duplicate validation positions.")
+        if set(part["validation_position"].tolist()) != set(range(len(labels))):
+            raise CalibrationInputError(
+                f"{model_name} has missing or unexpected validation positions."
+            )
+
+        part_labels = []
+        part_groups = []
+        for row in part.itertuples(index=False):
+            token = key_token(row.row_key)
+            if token not in label_records:
+                raise CalibrationInputError(
+                    f"{model_name} contains an unexpected canonical row key {row.row_key}."
+                )
+            target, expected_position = label_records[token]
+            if int(row.validation_position) != expected_position:
+                raise CalibrationInputError(
+                    f"{model_name} row key and validation position do not align."
+                )
+            target_value = pd.to_numeric(
+                pd.Series([row.target_label]),
+                errors="coerce",
+            ).iloc[0]
+            if pd.isna(target_value) or target_value not in (0, 1):
+                raise CalibrationInputError(
+                    f"{model_name} target label is not binary for {row.row_key}."
+                )
+            if int(target_value) != target:
+                raise CalibrationInputError(
+                    f"{model_name} target label does not match canonical "
+                    f"validation_labels.csv evidence for {row.row_key}."
+                )
+            part_labels.append(target)
+            part_groups.append(group_by_key[token])
+
+        probability = pd.to_numeric(part["raw_probability"], errors="coerce")
+        if probability.isna().any() or not np.isfinite(probability.to_numpy()).all():
+            raise CalibrationInputError(f"{model_name} probabilities must be finite.")
+        if ((probability < 0) | (probability > 1)).any():
+            raise CalibrationInputError(f"{model_name} probabilities must be within [0, 1].")
+        for field in expected_hash_fields:
+            unique = set(part[field].astype(str))
+            if unique != {expected_hashes[field]}:
+                raise CalibrationInputError(
+                    f"{model_name} {field} does not match the signed handoff."
+                )
+        if model_name not in model_metadata or not model_metadata[model_name].get(
+            "model_manifest_sha256"
+        ):
+            raise CalibrationInputError(
+                f"{model_name} has no checksummed model manifest in the signed handoff."
+            )
+
+        part["target_label"] = np.asarray(part_labels, dtype=int)
+        part["raw_probability"] = probability.astype(float)
+        part["duplicate_group_id"] = part_groups
+        validated.append(part)
+
+    result = pd.concat(validated, ignore_index=True)
+    result = result.sort_values(
+        ["model_name", "validation_position"]
+    ).reset_index(drop=True)
+    return result
 
 def validate_prediction_artifact(
     predictions: pd.DataFrame,
