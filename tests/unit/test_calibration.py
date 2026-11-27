@@ -149,7 +149,7 @@ def test_duplicate_prediction_row_key_is_rejected():
 
 def test_unexpected_prediction_row_key_is_rejected():
     frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
-    frame.loc[0, "row_key"] = -100
+    frame.loc[0, "row_key"] = "uci-unexpected"
     with pytest.raises(CalibrationInputError, match="missing or unexpected"):
         validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
