@@ -15,11 +15,11 @@ pytest.importorskip("slowapi")
 pytest.importorskip("httpx")
 pytest.importorskip("fastapi")
 
-from conftest import RecordingLogger, valid_record
-from fastapi.testclient import TestClient
+from conftest import RecordingLogger, valid_record  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-from serving.app import AppSettings, create_app
-from serving.schemas import FEATURE_COLUMNS
+from serving.app import AppSettings, create_app  # noqa: E402
+from serving.schemas import FEATURE_COLUMNS  # noqa: E402
 
 
 def test_health_and_readiness_are_public(api_client) -> None:
