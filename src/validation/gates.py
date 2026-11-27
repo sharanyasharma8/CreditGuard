@@ -44,7 +44,7 @@ def sha256_file(path: str | pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-def _canonical_payload(record: dict[str, typing.typing.Any]) -> bytes:
+def _canonical_payload(record: dict[str, typing.Any]) -> bytes:
     unsigned = {key: value for key, value in record.items() if key != "signature_hmac_sha256"}
     return json.dumps(
         unsigned,
@@ -77,7 +77,7 @@ def _verify_supervisor_record(
     freeze_hash: str,
     champion_name: str,
     threshold: float,
-) -> dict[str, typing.typing.Any]:
+) -> dict[str, typing.Any]:
     if not authorization_file.is_file():
         raise TestEvaluationBlocked("Signed supervisor authorization file is missing.")
     try:
@@ -163,7 +163,7 @@ def authorize_final_test_evaluation(
     *,
     authorization_path: str | pathlib.Path,
     consume_authorization: bool = True,
-) -> dict[str, typing.typing.Any]:
+) -> dict[str, typing.Any]:
     """Verify signed supervisor approval and optionally consume it exactly once.
 
     A read-only preflight uses consume_authorization=False. The approved final
