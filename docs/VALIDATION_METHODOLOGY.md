@@ -1,0 +1,179 @@
+# Independent Validation Methodology
+
+## 1. Purpose and independence
+
+This methodology defines the independent assessment calculations and controls for CreditGuard. Validation accepts data frames, row-aligned targets, sensitive attributes, frozen predictions and serialized artifacts through documented interfaces. It does not import `src/development/`, invoke model-training functions or use development-side preprocessing code.
+
+Calculations are implemented independently in `src/validation/`. Validation code must not treat a developer-produced metric or output as proof of its own correctness. Where a training manifest or validation-prediction file is consumed, validation verifies its structure, row membership, hashes and content before using it as evidence.
+
+The data is the historical UCI Default of Credit Card Clients dataset. Any simulation or synthetic example in the validation package is labelled as such. Simulated monitoring results do not establish production stability, real customer performance, regulatory compliance or model suitability.
+
+## 2. Input and data-integrity controls
+
+Before calculating metrics, validation checks:
+
+- Required predictive inputs and their numeric types, missing values and finite values.
+- Binary target labels, both classes present and valid probability values in [0, 1].
+- Exclusion of `ID`, `SEX` and `MARRIAGE` from predictive features; sensitive attributes are carried separately for subgroup testing.
+- Identical ordered row indices across predictive features, labels and sensitive attributes.
+- Unique row membership within train, validation and test, and no overlap between splits.
+- Persisted split manifest and split-index CSV row counts, membership SHA256 values and duplicate-group IDs.
+- Duplicate feature-group IDs remain within one split; no group crosses train, validation or test.
+- Model artifact and manifest SHA256 checks, including an optional pinned manifest hash.
+
+The validator does not recreate the data-preparation transformations. It verifies persisted evidence produced by the data owner. Until the corrected data-preparation split contract is merged and integrated, the required persisted row-index/group-ID files remain an upstream dependency.
+
+## 3. Performance and uncertainty
+
+Let (y_i\in\{0,1\}) be the observed outcome and (p_i\in[0,1]) the predicted default probability.
+
+| Measure | Independent definition |
+|---|---|
+| ROC-AUC | Rank-based area under the ROC curve, using average ranks for tied probabilities |
+| Gini | (2\,\text{ROC-AUC}-1) |
+| KS | Maximum absolute difference between cumulative positive and negative score distributions, evaluated at unique score thresholds |
+| PR-AUC | Stepwise average precision, grouping tied probability thresholds |
+| Precision | (TP/(TP+FP)), defined as 0 when the denominator is 0 |
+| Recall / TPR | (TP/(TP+FN)), defined as 0 when the denominator is 0 |
+| F1 | Harmonic mean of precision and recall, defined as 0 when both are 0 |
+| Accuracy | ((TP+TN)/N) |
+| Confusion matrix | (TN, FP, FN, TP) at the supplied operating threshold |
+| Brier score | (N^{-1}\sum_i(p_i-y_i)^2) |
+
+The operating threshold is an input to classification metrics. It must be frozen from the approved calibration/decision process for formal model assessment; validation must not tune it using the final test set.
+
+### Gains, lift and capture
+
+Rows are sorted by descending predicted default probability and divided into approximately equal-sized score deciles. For each decile:
+
+- observed default rate = defaults / observations;
+- lift = decile default rate / overall default rate;
+- cumulative capture = cumulative defaults captured / all defaults;
+- cumulative population share = cumulative observations / all observations.
+
+Ties are kept together in ranking order where practical; equal-sized array chunks may split tied values across adjacent deciles, so decile summaries are descriptive rank segments rather than hard score cut-offs.
+
+### Bootstrap confidence intervals
+
+The specified implementation uses an ordinary row bootstrap with replacement and percentile intervals. The default workflow uses **1,000 valid resamples**, confidence level 95% and configured random seed 42. The reported interval is the empirical 2.5th and 97.5th percentiles of the valid bootstrap metric values.
+
+ROC-AUC and KS are undefined when a resample contains only one target class. Such a draw is discarded and replaced using the same seeded generator. The output records valid resample count and total attempts. A safety limit prevents an endless loop; if the requested number of valid resamples cannot be obtained, the function raises rather than returning an interval with fewer draws. This is a row bootstrap, not a grouped bootstrap; any dependence structure requiring group-level resampling must be explicitly specified before that method is used.
+
+The existing synthetic regression test uses 50 resamples for speed and checks seed reproducibility and replacement of single-class draws. The function default remains 1,000 for the eventual full validation workflow.
+
+## 4. Calibration diagnostics
+
+Calibration is assessed using frozen raw and calibrated probability vectors with the same aligned labels. Validation does not fit or alter the project calibrator.
+
+- Reliability table: quantile bins of predicted probabilities; report observation count, mean prediction, observed event rate and absolute gap.
+- Expected calibration error (ECE): observation-weighted mean absolute gap across bins.
+- Brier score: mean squared probability error.
+- Log loss: binary cross-entropy.
+- Calibration intercept and slope: logistic regression of observed outcomes against the logit of predicted probabilities. A well-calibrated score ideally has intercept 0 and slope 1.
+
+Probabilities at exactly 0 or 1 are clipped only for the logit/log-loss calculations to avoid infinities; the original accepted probability vector is still validated to be finite and within [0, 1]. Constant-score inputs are represented by one reliability bin. Calibration conclusions require a suitable validation sample and uncertainty/context; synthetic examples are calculation checks only.
+
+## 5. Explainability and effective challenge
+
+Explainability is used to interrogate model behavior, not to infer causal effects.
+
+- Independent logistic challenge: fit a separate statsmodels logistic regression using explicitly coded design preparation and report coefficients, odds ratios, confidence intervals, p-values and VIF.
+- Grouped permutation importance: permute all members of a declared correlated feature group together on supplied validation observations, repeat with a fixed seed and report mean/std AUC reduction.
+- Partial dependence: replace one feature over a grid of observed values and average the frozen estimator's predicted probability across supplied observations.
+- Repayment-direction probes: vary ordinal repayment-status codes and report risk changes. Source codes are ordinal indicators; they must not be described as literal months unless the source documentation supports that interpretation.
+- Group ablation: refit a challenger using training observations after removing a specified feature group, then score on the validation split.
+- SHAP: optional tree explainer summaries may be produced for supported estimators and should be labelled as model-attribution explanations.
+
+Effective challenge also compares an independently fit logistic model with a frozen development model, and can replicate a training candidate from an explicit manifest using training and validation inputs only. Replication must never load test data.
+
+## 6. Fairness and subgroup analysis
+
+Subgroup analysis uses `SEX` and the specified age bands:
+
+- `under_30`: age ≤ 29;
+- `30_39`: age 30–39;
+- `40_49`: age 40–49;
+- `50_plus`: age ≥ 50.
+
+Report subgroup sample size, observed and mean predicted default rate, ROC-AUC where both target classes are present, selection rate, TPR, FPR and precision. Report demographic-parity difference and equalized-odds difference across groups. Decisions must correspond to the supplied frozen threshold; inconsistent probabilities and decisions are rejected.
+
+Bootstrap disparity intervals resample observations within each sensitive group, preserving observed group sizes. Small subgroup counts are explicitly flagged. Differences are descriptive statistical evidence; they are not automatic legal or ethical pass/fail determinations and require contextual review. Any policy thresholds must be registered separately before assessment.
+
+## 7. Sensitivity and robustness
+
+The available experiments use training and validation data only:
+
+- Seed stability: refit using the required 10 seeds on training rows and compare validation ROC-AUC.
+- Numeric input noise: apply reproducible multiplicative perturbations to numeric features and report the AUC change.
+- Missingness stress: blocked unless the serving-owned missing-value rule is supplied. Validation does not invent an imputation policy. The supplied rule must preserve input row indices and columns and return complete data.
+- Prior-probability shift: adjust probability odds to declared hypothetical base rates and report resulting classification/probability measures. These are sensitivity calculations under an assumed prior-shift model, not observed new-population results.
+- Covariate slices: report performance on predeclared upper-quartile slices such as LIMIT_BAL and AGE when both target classes are present.
+- Threshold sweep: calculate trade-offs and average cost using explicit false-negative and false-positive cost weights. The project config currently provides 5.0 and 1.0; these are assumptions that require owner approval for formal decision use.
+- Hyperparameter sensitivity: refit configured alternatives on training observations and score on validation observations; the test split is not used.
+
+An observed change in a synthetic perturbation is not evidence about live production behavior.
+
+## 8. Drift and PSI
+
+Population Stability Index is calculated from a reference distribution and a comparison distribution. Bin cut-points are derived from the reference observations only. Small proportions are floored by epsilon before calculating:
+
+[
+PSI=\sum_j (q_j-p_j)\ln(q_j/p_j)
+]
+
+where (p_j) is the reference share and (q_j) is the comparison share in bin (j).
+
+The existing interpretation labels use conventional exploratory bands: below 0.10 “stable”, 0.10–0.25 “investigate”, above 0.25 “significant shift”. These are not registered model acceptance thresholds, legal standards or proof of model performance. Constant reference distributions with a different comparison distribution are not interpretable with the current quantile-bin method and are reported as such.
+
+When production data is unavailable, use only deterministic simulated distributions and label the results as simulations. A simulated PSI scenario establishes that the calculation behaves as expected; it does not establish actual population or concept drift.
+
+## 9. Findings and severity
+
+Each finding record contains an ID, area, factual description, evidence reference, severity, recommendation, owner and status. The evidence reference should identify a reproducible artifact, test, file/line or source record.
+
+Severity is assigned explicitly by the reviewer; it is never inferred by the findings writer:
+
+- **High:** a confirmed issue that blocks independent verification, safe artifact loading, or a required control; should be resolved before the affected stage proceeds.
+- **Medium:** a confirmed material weakness or evidence gap that may undermine reproducibility, representativeness or a control; requires resolution or documented risk acceptance by the owner.
+- **Low:** a limitation, integration dependency or improvement with bounded immediate impact; must still be recorded with evidence and an owner.
+
+A severity must be justified in the factual description/evidence and approved by the validation owner. A simulation, warning or unverified assumption must not be written as an observed real-world defect. Status values are Open, Remediated or Accepted; accepted risks require documented owner approval and rationale.
+
+## 10. Final test access gate
+
+The current `config/validation_criteria.yaml` remains draft and contains null acceptance thresholds. Do not change it to registered and do not manufacture thresholds.
+
+Final test evaluation remains blocked until all of the following are evidenced:
+
+1. Validation criteria reviewed, approved and registered by the project supervisor before test inspection.
+2. Champion and operating threshold frozen.
+3. Frozen model, calibrator and model manifest exist and their SHA256 checksums match.
+4. Freeze manifest hashes the registered criteria and records frozen state.
+5. Explicit supervisor authorization is supplied and recorded.
+6. The one-time authorization marker does not already exist.
+
+The current CLI supports a read-only gate eligibility preflight only. It does not consume authorization and does not open test data. The future approved evaluator must consume the authorization immediately before opening the final test input and record the resulting consumption. The final test is to be evaluated once. No current validation metric, audit finding or synthetic example authorizes access.
+
+## 11. Current blockers and evidence required
+
+| Blocker | Evidence required to close |
+|---|---|
+| Data-preparation interface is not integrated on main | Reviewed/merged split interface, split manifest and split-index CSV; independent row/group/hash verification |
+| Model-development PR #5 not integrated | Reviewed/merged candidate artifacts and manifests; resolved XGBoost portability issue |
+| Calibration PR #4 not integrated | Frozen calibrator and manifest, source artifact link/hash, validation hash and frozen threshold |
+| Persisted validation input contract | Feature/label/sensitive/group export with stable row keys and hashes bound to split manifest |
+| Serving missing-value behavior | Serving-owner documented rule and synthetic contract tests; no assumed imputation |
+| Full 25-page specification unavailable in repository | Authoritative copy or signed requirements-to-config mapping |
+| Acceptance criteria still draft | Supervisor-approved registered criteria; no post-test changes |
+| No real candidate artifacts or validation predictions | Real train/validation outputs only after dependencies integrate; final test remains separately gated |
+
+## 12. Reproducible synthetic verification
+
+Synthetic tests are under `tests/validation/`, `tests/unit/test_validation_foundation.py` and `tests/validation_gates/`. The diagnostic fixtures use seeded NumPy generators and fixed expected values. Use:
+
+```bash
+PYTHONPATH=src pytest -q tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
+ruff check src/validation tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
+```
+
+A complete run using the project-wide workflow also runs the existing repository EDA pipeline. EDA source-data acquisition and notebook execution do not constitute final model test evaluation, but the validation diagnostic tests themselves use only synthetic data. Actual commands and results must be copied from the relevant CI run; do not treat this document as a record of a passing run until that run completes.
