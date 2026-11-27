@@ -1,0 +1,120 @@
+"""Model/calibrator integrity tests using temporary synthetic artifacts."""
+
+import json
+
+import numpy as np
+import pytest
+
+from serving.model_loader import (
+    ArtifactIntegrityError,
+    load_model_bundle,
+    parse_calibration_mapping,
+)
+
+from conftest import load_test_bundle, valid_record
+from serving.schemas import FEATURE_COLUMNS
+
+
+def _load(artifact_set):
+    return load_model_bundle(
+        model_path=artifact_set["model_path"],
+        model_manifest_path=artifact_set["model_manifest_path"],
+        calibration_path=artifact_set["calibration_path"],
+        calibration_manifest_path=artifact_set["calibration_manifest_path"],
+        risk_band_low_max=0.25,
+        risk_band_medium_max=0.60,
+        risk_band_configuration="provisional",
+    )
+
+
+def test_verified_pipeline_loads_and_scores(artifact_set) -> None:
+    bundle = load_test_bundle(artifact_set)
+    probability = bundle.predict(valid_record(21))
+    assert 0.0 <= probability <= 1.0
+    assert bundle.model_manifest["feature_names_and_order"] == list(FEATURE_COLUMNS)
+
+
+def test_missing_model_artifact_fails_integrity_check(artifact_set) -> None:
+    artifact_set["model_path"].unlink()
+    with pytest.raises(ArtifactIntegrityError, match="Model or calibration artifact is missing"):
+        _load(artifact_set)
+
+
+def test_model_checksum_mismatch_fails_before_deserialization(artifact_set) -> None:
+    artifact_set["model_path"].write_bytes(
+        artifact_set["model_path"].read_bytes() + b"tampered"
+    )
+    with pytest.raises(ArtifactIntegrityError, match="Model artifact SHA256"):
+        _load(artifact_set)
+
+
+def test_calibration_checksum_mismatch_fails(artifact_set) -> None:
+    artifact_set["calibration_path"].write_text("{}", encoding="utf-8")
+    with pytest.raises(ArtifactIntegrityError, match="Calibration artifact SHA256"):
+        _load(artifact_set)
+
+
+def test_model_feature_order_mismatch_fails(artifact_set) -> None:
+    path = artifact_set["model_manifest_path"]
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["feature_names_and_order"] = list(reversed(FEATURE_COLUMNS))
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ArtifactIntegrityError, match="feature names/order"):
+        _load(artifact_set)
+
+
+def test_unapproved_calibrator_fails_closed(artifact_set) -> None:
+    path = artifact_set["calibration_manifest_path"]
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["serving_approved"] = False
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ArtifactIntegrityError, match="serving_approved"):
+        _load(artifact_set)
+
+
+@pytest.mark.parametrize(
+    ("artifact", "manifest", "method"),
+    [
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "platt",
+                "clip": 1e-6,
+                "parameters": {"intercept": -0.2, "slope": 1.1},
+            },
+            {"calibration_method": "platt"},
+            "platt",
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "isotonic",
+                "clip": 1e-6,
+                "parameters": {
+                    "x_thresholds": [0.0, 0.4, 1.0],
+                    "y_thresholds": [0.0, 0.35, 0.95],
+                },
+            },
+            {"calibration_method": "isotonic"},
+            "isotonic",
+        ),
+    ],
+)
+def test_portable_calibration_mappings_are_supported(artifact, manifest, method) -> None:
+    mapping = parse_calibration_mapping(artifact, manifest)
+    result = mapping.transform(np.asarray([0.1, 0.5, 0.9]))
+    assert mapping.method == method
+    assert np.isfinite(result).all()
+    assert ((result >= 0.0) & (result <= 1.0)).all()
+
+
+def test_risk_bands_must_be_explicitly_configured(artifact_set) -> None:
+    with pytest.raises(ArtifactIntegrityError, match="Risk-band cut-offs are not configured"):
+        load_model_bundle(
+            model_path=artifact_set["model_path"],
+            model_manifest_path=artifact_set["model_manifest_path"],
+            calibration_path=artifact_set["calibration_path"],
+            calibration_manifest_path=artifact_set["calibration_manifest_path"],
+            risk_band_low_max=None,
+            risk_band_medium_max=None,
+        )
