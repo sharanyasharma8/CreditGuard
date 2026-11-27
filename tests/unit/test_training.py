@@ -280,10 +280,10 @@ def test_experiment_metadata_separates_parameters_and_provenance_tags() -> None:
         "random_seed": "42",
         "training_split_sha256": "feedface",
     }]
-    assert mlflow.tags == {
+    assert mlflow.tags == [{
         "source_commit": "abc123",
         "dataset_sha256": "deadbeef",
-    }
+    }]
 
 
 def test_three_candidates_write_fitted_models_and_aligned_validation_predictions(
