@@ -14,5 +14,8 @@
 | D-010 | Hosting provider not fixed | Open | Cloud Run preferred; Render fallback; check current account/pricing | Before deployment |
 | D-011 | Regulatory citations require primary-source verification | Open | Avoid incorrect/outdated citations | Before report publication |
 | D-012 | Prefer simplest model within 0.005 validation ROC-AUC of best, subject to calibration slope 0.9–1.1 | Draft | Specification champion rule | Register before comparison |
+| D-013 | Platt scaling operates on logits of clipped raw probabilities; isotonic regression operates on clipped raw probabilities | Confirmed for Account 4 implementation | Both methods use the same probability source with explicit score representations | If Account 3 supplies decision scores rather than probabilities |
+| D-014 | Compare calibration methods using stratified out-of-fold validation predictions; select automatically only when log loss and Brier have the same unique winner | Confirmed for Account 4 implementation | Avoid in-sample optimism and do not invent a metric tie-break | Owner-approved policy change |
+| D-015 | Equal minimum expected threshold cost is resolved by selecting the threshold closest to 0.5, then the higher threshold | Confirmed for Account 4 implementation | Deterministic tie handling while preserving the configured 5:1 FN/FP ratio | Owner changes cost policy |
 
-Record previous decision, new decision, reason, evidence, affected files and date for each change. Never change registered evaluation criteria after viewing test results.
+Do not change registered evaluation criteria after viewing test results.
