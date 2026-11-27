@@ -9,7 +9,6 @@ from scipy.special import logit
 from sklearn.metrics import brier_score_loss, log_loss
 import statsmodels.api as sm
 
-
 class CalibrationInputError(ValueError):
     """Raised when labels and probabilities are not valid aligned vectors."""
 
