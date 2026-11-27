@@ -1,7 +1,10 @@
 """Synthetic tests for threshold-cost and candidate-ranking rules."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from src.development.calibrate import (
     UnregisteredCriteriaError,
@@ -90,6 +93,11 @@ def registered_criteria():
         "status": "registered",
         "selection": {
             "roc_auc_tolerance": 0.005,
+            "simplicity_order": [
+                "logistic_regression",
+                "random_forest",
+                "xgboost",
+            ],
             "calibration_slope": {"minimum": 0.9, "maximum": 1.1},
         },
     }
@@ -114,3 +122,43 @@ def test_no_candidate_is_preferred_when_calibration_slope_is_outside_range():
     assert winner is None
     assert not ranking.eligible.any()
     assert ranking.selection_outcome.eq("No eligible development candidate").all()
+
+
+def test_checked_in_criteria_match_registered_data_engineering_policy():
+    project_root = Path(__file__).resolve().parents[2]
+    criteria_path = project_root / "config" / "validation_criteria.yaml"
+    criteria = yaml.safe_load(criteria_path.read_text(encoding="utf-8"))
+
+    assert criteria["status"] == "registered"
+    assert criteria["selection"]["primary_cv_metric"] == "neg_log_loss"
+    assert criteria["selection"]["secondary_metric"] == "roc_auc"
+    assert criteria["selection"]["roc_auc_tolerance"] == 0.005
+    assert criteria["selection"]["simplicity_order"] == [
+        "logistic_regression",
+        "random_forest",
+        "xgboost",
+    ]
+    assert criteria["selection"]["calibration_slope"] == {
+        "data_split": "validation",
+        "minimum": 0.9,
+        "maximum": 1.1,
+    }
+    assert criteria["acceptance"]["minimum_test_roc_auc"] is None
+    assert criteria["acceptance"]["maximum_train_test_auc_gap"] is None
+    assert criteria["acceptance"]["maximum_subgroup_tpr_gap"] is None
+    assert "choose the simplest model in simplicity_order" in criteria["selection"][
+        "champion_rule"
+    ]
+
+
+def test_default_threshold_cost_sweep_keeps_registered_fn_fp_costs():
+    labels = np.array([1, 1, 0, 0, 1, 0])
+    probabilities = np.array([0.15, 0.45, 0.55, 0.85, 0.75, 0.25])
+    table = threshold_cost_table(labels, probabilities)
+
+    assert table["threshold"].tolist() == pytest.approx(
+        np.round(np.arange(0.1, 1.0, 0.1), 2).tolist()
+    )
+    for row in table.itertuples(index=False):
+        assert row.total_expected_cost == pytest.approx(5 * row.fn + row.fp)
+        assert row.average_expected_cost == pytest.approx(row.total_expected_cost / len(labels))
