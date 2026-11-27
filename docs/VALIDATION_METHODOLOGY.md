@@ -176,4 +176,18 @@ PYTHONPATH=src pytest -q tests/validation tests/unit/test_validation_foundation.
 ruff check src/validation tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
 ```
 
-A complete run using the project-wide workflow also runs the existing repository EDA pipeline. EDA source-data acquisition and notebook execution do not constitute final model test evaluation, but the validation diagnostic tests themselves use only synthetic data. Actual commands and results must be copied from the relevant CI run; do not treat this document as a record of a passing run until that run completes.
+With the complete development dependencies installed (`pip install -r requirements-dev.txt`), run the extended calibration, explainability, fairness, sensitivity and synthetic example tests as part of `pytest -q`. The shared scaffold CI intentionally installs only the base test and EDA packages, so the extended test modules use `pytest.importorskip` for scikit-learn, statsmodels and Fairlearn when those optional development dependencies are absent. Do not interpret a skipped optional suite as a passed test of that suite.
+
+Run the reproducible simulated demonstration from the repository root:
+
+```bash
+PYTHONPATH=src python scripts/run_validation_examples.py \
+  --seed 42 \
+  --observations 1000 \
+  --resamples 1000 \
+  --output-dir reports/synthetic_validation_examples
+```
+
+Every generated CSV and its JSON manifest is labelled `SYNTHETIC_SIMULATION_ONLY`. The run contains no UCI observations, model-development artifacts, production batches or final test records. The script does not create findings, since synthetic demonstrations are not evidence of project defects.
+
+A complete CI run also executes the existing repository EDA pipeline. EDA source-data acquisition and notebook execution do not constitute final model test evaluation. Actual commands and results must be copied from the relevant CI run; do not treat this document as a record of a passing run until that run completes.
