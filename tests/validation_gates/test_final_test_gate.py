@@ -13,8 +13,10 @@ import pytest
 
 from validation.gates import (
     AUTHORIZATION_KEY_ENV,
-    TestEvaluationBlocked as EvaluationBlocked,
     authorize_final_test_evaluation,
+)
+from validation.gates import (
+    TestEvaluationBlocked as EvaluationBlocked,
 )
 
 
