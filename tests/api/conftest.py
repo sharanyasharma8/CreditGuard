@@ -160,6 +160,7 @@ def artifact_set(tmp_path: Path, test_pipeline: Pipeline) -> dict[str, Path | st
         "artifact_sha256": model_hash,
         "feature_names_and_order": list(FEATURE_COLUMNS),
         "excluded_columns": ["ID", "SEX", "MARRIAGE"],
+        "sensitive_attributes_excluded": ["SEX", "MARRIAGE"],
         "test_data_accessed": False,
     }
     model_manifest_path.write_text(
