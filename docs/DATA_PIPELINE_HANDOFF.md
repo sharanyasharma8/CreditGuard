@@ -52,7 +52,9 @@ Each contains SEX and MARRIAGE. Neither is included in X. ID is also excluded. P
 - MARRIAGE value 0 maps to 3; its count is recorded. MARRIAGE remains in the separate sensitive frame, not X.
 - PAY values are kept unchanged as ordinal status codes. Values -2, -1 and 0 are not silently reinterpreted as literal month counts.
 - Negative bill and payment amounts are preserved. Negative BILL_AMT counts are recorded by column.
-- Exact duplicates are defined as rows matching on all source fields except ID, including target. Rows are retained, but every duplicate group is assigned to one split to prevent exact duplicate leakage. The allocator preserves each group within a partition and records measured shares.
+- A feature group is defined by a SHA256 digest of the final processed 21-column model matrix after EDUCATION/MARRIAGE recoding and PAY_0 → PAY_1 mapping. ID, target, SEX and MARRIAGE are excluded from the grouping key because they are not model inputs.
+- Every feature group is assigned wholly to exactly one outer split, whether its target labels agree or conflict. Conflicting-label groups and their row counts are measured separately. No rows are dropped and no conflicting labels are collapsed.
+- Split allocation keeps whole groups together and targets the requested 60/20/20 row shares and per-class proportions. Actual row/default-count deviations and default-rate differences from the full dataset are recorded in `summary` and `split_manifest.json`. Any unavoidable deviation is reported, not hidden.
 
 ## Split interface and files
 
@@ -60,6 +62,8 @@ Each contains SEX and MARRIAGE. Neither is included in X. ID is also excluded. P
 - `X_train`, `X_validation`, `X_test`
 - `y_train`, `y_validation`, `y_test`
 - `sensitive_train`, `sensitive_validation`, `sensitive_test`
+- `duplicate_group_ids_train`, `duplicate_group_ids_validation`, `duplicate_group_ids_test`: index-aligned Series of processed-feature group hashes; use these directly for downstream grouping and evaluation without recomputing hashes.
+- `duplicate_summary`: counts of feature-duplicate groups/rows and conflicting-target groups/rows.
 - `indices`: original source-row indices by split
 - `hashes`: SHA256 membership hashes
 - `summary`: counts, actual shares, target counts/rates and hashes
@@ -67,8 +71,8 @@ Each contains SEX and MARRIAGE. Neither is included in X. ID is also excluded. P
 
 The default output directory is `data/processed/`:
 - `split_manifest.json`: source-data hash, seed, requested/actual shares, target distributions, source mapping, category counts, duplicate policy/counts, negative bill counts and per-split membership hashes.
-- `split_indices.csv`: each source index, split and duplicate-group hash.
-- `split_summary.csv`: compact count/rate/hash table.
+- `split_indices.csv`: each source index, split and processed-feature `duplicate_group_id`; this is the persisted row-level source for all three group-ID Series.
+- `split_summary.csv`: requested versus actual row/default counts, deviations, default-rate deviation in percentage points, duplicate-group counts, conflict-group counts and membership hashes.
 
 The code checks complete row assignment, no overlap, duplicate-group isolation and X/y/sensitive/group index alignment. No resampling is performed on the test set.
 
@@ -117,45 +121,16 @@ The official workbook was acquired and processed in CI run [46038312163](https:/
 - Negative bill rows: BILL_AMT1 = 590, BILL_AMT2 = 669, BILL_AMT3 = 655, BILL_AMT4 = 675, BILL_AMT5 = 655, BILL_AMT6 = 688.
 - No observation-date field is available for an out-of-time split.
 
-## Measured split results
+## Corrected feature-group and split results
 
-The reproducible pipeline ran against the official 30,000-row workbook using seed 42 and the requested stratified 60/20/20 proportions. The duplicate-aware allocator kept all exact duplicate groups within individual splits.
+These results are refreshed from the full official UCI workflow after the processed-feature grouping correction. The latest run and measured values are recorded in the development log and PR description.
 
-| Split | Rows | Share | Defaults | Non-defaults | Default rate |
-|---|---:|---:|---:|---:|---:|
-| Training | 18,000 | 60% | 3,982 | 14,018 | 22.1222% |
-| Validation | 6,000 | 20% | 1,327 | 4,673 | 22.1167% |
-| Test | 6,000 | 20% | 1,327 | 4,673 | 22.1167% |
+- Feature duplicate groups: pending corrected CI run.
+- Rows in feature duplicate groups: pending corrected CI run.
+- Conflicting-target feature groups: pending corrected CI run.
+- Rows in conflicting-target groups: pending corrected CI run.
 
-Source dataframe SHA256:
-
-```text
-e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2
-```
-
-Split membership SHA256 values:
-
-| Split | SHA256 |
-|---|---|
-| Training | `aa14d38ce5a3c28b6877826d473dcd556dbb7efd3c08b66c59fc5590527e3941` |
-| Validation | `d5a7230f9444a6eb38cf3aa94f8297b873016568e05db5c2b7a39224234ee654` |
-| Test | `dd7fa586d5748d28f35d5dca1257b58443a411958f69f1a17b332c9506c4ab4d` |
-
-The full manifest and row membership index are included in the CI artifact `creditguard-data-eda`. The raw workbook remains excluded from Git.
-
-## Verification
-
-GitHub Actions run [46038312163](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46038312163) completed successfully:
-
-- Ruff: all checks passed.
-- Pytest: 34 passed.
-- Official UCI workbook acquisition: passed.
-- Audit tables and figures: generated.
-- Data preparation and split manifest against the official workbook: passed.
-- EDA notebook execution: passed.
-- Artifact upload: passed; `creditguard-data-eda` contains the EDA outputs, source manifest and split evidence.
-
-The branch CI verifies the installed Pandera schemas and the feature-pipeline tests. Model fitting, tuning, calibration, independent validation, API serving and deployment are not part of this handoff.
+The corrected CI artifact contains the row-level `duplicate_group_id` for every split member in `data/processed/split_indices.csv`, plus the requested/actual split and target deviations in `split_summary.csv` and `split_manifest.json`.
 
 ## Downstream boundary
 

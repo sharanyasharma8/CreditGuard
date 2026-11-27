@@ -35,6 +35,9 @@ jobs:
           PYTHONPATH=src python -c
           "from development.data import load_and_split_data;
           splits = load_and_split_data();
+          print('FEATURE_GROUP_AUDIT');
+          print(splits.duplicate_summary);
+          print('SPLIT_DISTRIBUTION');
           print(splits.summary.to_string(index=False))"
       - name: Execute EDA notebook
         run: >-

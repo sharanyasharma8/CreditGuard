@@ -69,6 +69,10 @@ class DataSplits:
     sensitive_train: pd.DataFrame
     sensitive_validation: pd.DataFrame
     sensitive_test: pd.DataFrame
+    duplicate_group_ids_train: pd.Series
+    duplicate_group_ids_validation: pd.Series
+    duplicate_group_ids_test: pd.Series
+    duplicate_summary: dict[str, int]
     indices: dict[str, tuple[Any, ...]]
     hashes: dict[str, str]
     summary: pd.DataFrame
@@ -201,16 +205,30 @@ def _validate_source(frame: pd.DataFrame) -> pd.DataFrame:
     return validate_raw_dataset(working)
 
 
-def _duplicate_groups(frame: pd.DataFrame) -> tuple[pd.Series, dict[str, int]]:
-    duplicates = frame.drop(columns=[ID_COLUMN]).apply(_row_digest, axis=1)
-    duplicates = duplicates.rename("duplicate_group_id")
-    sizes = duplicates.value_counts()
+def _duplicate_groups(
+    features: pd.DataFrame,
+    target: pd.Series,
+) -> tuple[pd.Series, dict[str, int]]:
+    """Hash final model inputs and audit duplicate groups and label conflicts."""
+    group_ids = features.apply(_row_digest, axis=1).rename("duplicate_group_id")
+    sizes = group_ids.value_counts()
+    labels = pd.DataFrame({"group_id": group_ids, "target": target})
+    label_counts = labels.groupby("group_id")["target"].nunique()
+    duplicate_sizes = sizes[sizes > 1]
+    conflict_sizes = sizes.loc[label_counts[label_counts > 1].index]
+    duplicate_rows = int((duplicate_sizes - 1).sum())
+    conflict_rows = int(conflict_sizes.sum())
     summary = {
-        "duplicate_groups": int((sizes > 1).sum()),
-        "duplicate_rows_after_first": int((sizes[sizes > 1] - 1).sum()),
+        "feature_duplicate_groups": int(len(duplicate_sizes)),
+        "feature_duplicate_rows_after_first": duplicate_rows,
+        "conflicting_target_groups": int(len(conflict_sizes)),
+        "conflicting_target_rows": conflict_rows,
+        "conflicting_target_rows_after_first": int((conflict_sizes - 1).sum()),
+        # Keep the previous summary keys available to existing consumers.
+        "duplicate_groups": int(len(duplicate_sizes)),
+        "duplicate_rows_after_first": duplicate_rows,
     }
-    return duplicates, summary
-
+    return group_ids, summary
 
 def _recode_categories(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict[str, int]]]:
     working = frame.copy(deep=True)
@@ -228,12 +246,12 @@ def _recode_categories(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dic
 def prepare_dataset(frame: pd.DataFrame) -> PreparedDataset:
     """Prepare X, y and aligned subgroup fields without changing raw input."""
     source = _validate_source(frame)
-    duplicate_ids, duplicate_summary = _duplicate_groups(source)
     working, recoding_log = _recode_categories(source)
     working = working.rename(columns={"PAY_0": "PAY_1"})
 
     X = working.loc[:, list(MODEL_FEATURE_COLUMNS)].copy()
     y = working.loc[:, TARGET_COLUMN].copy().rename(TARGET_COLUMN)
+    duplicate_ids, duplicate_summary = _duplicate_groups(X, y)
     sensitive = working.loc[:, list(SENSITIVE_COLUMNS)].copy()
     validate_model_input(X)
     validate_target(y)
@@ -270,23 +288,60 @@ def _largest_remainder_counts(total: int, fractions: dict[str, float]) -> dict[s
     return counts
 
 
-def _class_groups(
-    positions: np.ndarray,
-    group_values: np.ndarray,
-) -> list[tuple[str, list[int]]]:
+def _group_members(group_values: np.ndarray) -> dict[str, list[int]]:
+    """Return every source-row position grouped by its processed feature hash."""
     groups: dict[str, list[int]] = defaultdict(list)
-    for position in positions:
-        groups[str(group_values[position])].append(int(position))
-    return list(groups.items())
+    for position, group_id in enumerate(group_values):
+        groups[str(group_id)].append(position)
+    return dict(groups)
+
+
+def _allocation_score(
+    counts: dict[str, dict[Any, int]],
+    targets: dict[str, dict[Any, float]],
+    labels: list[Any],
+) -> float:
+    """Measure class-count deviation from the requested split proportions."""
+    return sum(
+        (
+            (counts[name][label] - targets[name][label])
+            / max(targets[name][label], 1.0)
+        )
+        ** 2
+        for name in SPLIT_NAMES
+        for label in labels
+    )
 
 
 def _allocate_singleton_class(
-    positions: np.ndarray,
-    fractions: dict[str, float],
+    positions: list[int],
+    target_counts: dict[str, float],
+    current_counts: dict[str, int],
     rng: np.random.Generator,
 ) -> dict[str, list[int]]:
+    """Assign one-row feature groups to the remaining per-split class targets."""
     shuffled = rng.permutation(positions).tolist()
-    counts = _largest_remainder_counts(len(shuffled), fractions)
+    remaining = {
+        name: max(target_counts[name] - current_counts[name], 0.0)
+        for name in SPLIT_NAMES
+    }
+    if sum(remaining.values()) == 0:
+        remaining = {name: 1.0 for name in SPLIT_NAMES}
+    total_weight = sum(remaining.values())
+    raw = {
+        name: len(shuffled) * remaining[name] / total_weight
+        for name in SPLIT_NAMES
+    }
+    counts = {name: int(np.floor(raw[name])) for name in SPLIT_NAMES}
+    remainder = len(shuffled) - sum(counts.values())
+    tie_order = {name: float(rng.random()) for name in SPLIT_NAMES}
+    order = sorted(
+        SPLIT_NAMES,
+        key=lambda name: (raw[name] - counts[name], tie_order[name]),
+        reverse=True,
+    )
+    for name in order[:remainder]:
+        counts[name] += 1
     allocated: dict[str, list[int]] = {}
     cursor = 0
     for name in SPLIT_NAMES:
@@ -296,57 +351,142 @@ def _allocate_singleton_class(
     return allocated
 
 
-def _allocate_duplicate_class(
-    groups: list[tuple[str, list[int]]],
-    class_size: int,
-    fractions: dict[str, float],
-    rng: np.random.Generator,
-) -> dict[str, list[int]]:
-    targets = {name: class_size * share for name, share in fractions.items()}
-    ties = {group_id: float(rng.random()) for group_id, _ in groups}
-    groups.sort(key=lambda item: (-len(item[1]), ties[item[0]]))
-    counts = {name: 0 for name in SPLIT_NAMES}
-    allocated = {name: [] for name in SPLIT_NAMES}
-    for _, members in groups:
-        size = len(members)
-        scores = {}
-        for candidate in SPLIT_NAMES:
-            score = 0.0
-            for name in SPLIT_NAMES:
-                proposed = counts[name] + (size if name == candidate else 0)
-                target = max(targets[name], 1.0)
-                score += ((proposed - targets[name]) / target) ** 2
-            scores[candidate] = score
-        chosen = min(SPLIT_NAMES, key=lambda name: (scores[name], SPLIT_NAMES.index(name)))
-        allocated[chosen].extend(members)
-        counts[chosen] += size
-    return allocated
-
-
 def _allocate_group_positions(
     y_values: np.ndarray,
     group_values: np.ndarray,
     fractions: dict[str, float],
     seed: int,
 ) -> dict[str, list[int]]:
-    """Allocate whole duplicate groups without crossing split boundaries."""
+    """Allocate complete processed-feature groups with stratified class targets."""
     rng = np.random.default_rng(seed)
-    result = {name: [] for name in SPLIT_NAMES}
-    for target in np.unique(y_values):
-        positions = np.flatnonzero(y_values == target)
-        groups = _class_groups(positions, group_values)
-        if len(groups) < len(SPLIT_NAMES):
-            raise ValueError(
-                f"Target class {target!r} has fewer than three independent record groups."
-            )
-        if all(len(members) == 1 for _, members in groups):
-            allocated = _allocate_singleton_class(positions, fractions, rng)
-        else:
-            allocated = _allocate_duplicate_class(groups, len(positions), fractions, rng)
-        for name in SPLIT_NAMES:
-            result[name].extend(allocated[name])
-    return {name: sorted(values) for name, values in result.items()}
+    group_map = _group_members(group_values)
+    labels = list(np.unique(y_values))
+    if len(group_map) < len(SPLIT_NAMES):
+        raise ValueError("At least three independent feature groups are required.")
 
+    group_counts: dict[str, dict[Any, int]] = {}
+    for group_id, members in group_map.items():
+        values, counts = np.unique(y_values[members], return_counts=True)
+        group_counts[group_id] = {
+            value: int(count) for value, count in zip(values, counts, strict=True)
+        }
+
+    for label in labels:
+        independent_groups = sum(label in counts for counts in group_counts.values())
+        if independent_groups < len(SPLIT_NAMES):
+            raise ValueError(
+                f"Target class {label!r} occurs in fewer than three feature groups."
+            )
+
+    class_totals = {
+        label: int(np.count_nonzero(y_values == label)) for label in labels
+    }
+    targets = {
+        name: {
+            label: class_totals[label] * fractions[name]
+            for label in labels
+        }
+        for name in SPLIT_NAMES
+    }
+    counts = {
+        name: {label: 0 for label in labels}
+        for name in SPLIT_NAMES
+    }
+    allocated = {name: [] for name in SPLIT_NAMES}
+
+    conflict_groups = [
+        group_id for group_id, label_counts in group_counts.items()
+        if len(label_counts) > 1
+    ]
+    tie_values = {
+        group_id: float(rng.random()) for group_id in group_map
+    }
+    conflict_groups.sort(
+        key=lambda group_id: (-len(group_map[group_id]), tie_values[group_id])
+    )
+
+    for group_id in conflict_groups:
+        members = group_map[group_id]
+        label_counts = group_counts[group_id]
+        candidates = []
+        for name in SPLIT_NAMES:
+            proposed = {
+                split: counts[split].copy()
+                for split in SPLIT_NAMES
+            }
+            for label, amount in label_counts.items():
+                proposed[name][label] += amount
+            candidates.append(
+                (
+                    _allocation_score(proposed, targets, labels),
+                    tie_values[group_id] + SPLIT_NAMES.index(name) * 1e-12,
+                    name,
+                )
+            )
+        chosen = min(candidates)[2]
+        allocated[chosen].extend(members)
+        for label, amount in label_counts.items():
+            counts[chosen][label] += amount
+
+    for label in labels:
+        repeated_groups = [
+            group_id
+            for group_id, label_counts in group_counts.items()
+            if len(group_map[group_id]) > 1
+            and len(label_counts) == 1
+            and label in label_counts
+        ]
+        repeated_groups.sort(
+            key=lambda group_id: (-len(group_map[group_id]), tie_values[group_id])
+        )
+        for group_id in repeated_groups:
+            members = group_map[group_id]
+            amount = len(members)
+            candidates = []
+            for name in SPLIT_NAMES:
+                proposed = {
+                    split: counts[split].copy()
+                    for split in SPLIT_NAMES
+                }
+                proposed[name][label] += amount
+                candidates.append(
+                    (
+                        _allocation_score(proposed, targets, labels),
+                        tie_values[group_id] + SPLIT_NAMES.index(name) * 1e-12,
+                        name,
+                    )
+                )
+            chosen = min(candidates)[2]
+            allocated[chosen].extend(members)
+            counts[chosen][label] += amount
+
+        singleton_positions = [
+            members[0]
+            for group_id, members in group_map.items()
+            if len(members) == 1 and group_counts[group_id].get(label) == 1
+        ]
+        if singleton_positions:
+            class_targets = {
+                name: targets[name][label] for name in SPLIT_NAMES
+            }
+            class_current = {
+                name: counts[name][label] for name in SPLIT_NAMES
+            }
+            singleton_allocations = _allocate_singleton_class(
+                singleton_positions, class_targets, class_current, rng
+            )
+            for name in SPLIT_NAMES:
+                allocated[name].extend(singleton_allocations[name])
+                counts[name][label] += len(singleton_allocations[name])
+
+    for name in SPLIT_NAMES:
+        if not allocated[name]:
+            raise ValueError(f"Group allocation produced an empty {name} split.")
+        if any(counts[name][label] == 0 for label in labels):
+            raise ValueError(
+                f"Group allocation could not place every target class in {name}."
+            )
+    return {name: sorted(values) for name, values in allocated.items()}
 
 def _membership_hash(indices: tuple[Any, ...]) -> str:
     values = [_json_value(value) for value in indices]
@@ -401,16 +541,21 @@ def _build_split_manifest(
     seed: int,
     strategy: str,
     hashes: dict[str, str],
+    summary: pd.DataFrame,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     splits, rows = _split_manifest_entries(prepared, positions, fractions, hashes)
     manifest = {
-        "manifest_version": 1,
+        "manifest_version": 2,
         "target_column": TARGET_COLUMN,
         "row_count": len(prepared.X),
         "random_seed": seed,
         "requested_split_fractions": fractions,
         "strategy": strategy,
-        "duplicate_policy": "retain_exact_duplicates_and_keep_each_group_within_one_split",
+        "duplicate_policy": (
+            "retain_all_rows_and_keep_each_processed_model_feature_group_within_one_split"
+        ),
+        "duplicate_group_key_columns": list(MODEL_FEATURE_COLUMNS),
+        "duplicate_group_key_excludes": [ID_COLUMN, TARGET_COLUMN, *SENSITIVE_COLUMNS],
         "duplicate_summary": prepared.duplicate_summary,
         "source_dataframe_sha256": prepared.source_dataframe_sha256,
         "source_to_prepared_column_mapping": prepared.source_column_mapping,
@@ -423,11 +568,12 @@ def _build_split_manifest(
         ),
         "sensitive_attributes_excluded_from_model_features": list(SENSITIVE_COLUMNS),
         "splits": splits,
+        "stratification_summary": summary.to_dict(orient="records"),
         "all_rows_assigned_once": True,
         "split_overlap": False,
+        "feature_group_overlap": False,
     }
     return manifest, rows
-
 
 def _write_split_artifacts(
     output_dir: Path,
@@ -507,30 +653,57 @@ def _validate_split_positions(
             group = str(group_values[position])
             previous = assigned.setdefault(group, name)
             if previous != name:
-                raise RuntimeError("An exact duplicate group crossed split boundaries.")
+                raise RuntimeError("A processed feature group crossed split boundaries.")
 
 
 def _build_split_summary(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
     hashes: dict[str, str],
+    fractions: dict[str, float],
 ) -> pd.DataFrame:
+    """Report actual split counts and deviations from requested stratification."""
+    total_rows = len(prepared.X)
+    total_defaults = int((prepared.y == 1).sum())
+    global_default_rate = float(prepared.y.mean())
     rows = []
     for name in SPLIT_NAMES:
-        target = prepared.y.iloc[positions[name]]
+        selected = positions[name]
+        target = prepared.y.iloc[selected]
+        group_ids = prepared.duplicate_group_ids.iloc[selected]
+        group_table = pd.DataFrame(
+            {"group_id": group_ids.to_numpy(), "target": target.to_numpy()}
+        )
+        group_sizes = group_table.groupby("group_id").size()
+        target_labels = group_table.groupby("group_id")["target"].nunique()
+        feature_duplicates = group_sizes[group_sizes > 1]
+        conflict_ids = target_labels[target_labels > 1].index
+        conflict_sizes = group_sizes.loc[group_sizes.index.intersection(conflict_ids)]
+        default_rate = float(target.mean())
         rows.append(
             {
                 "split": name,
-                "row_count": len(positions[name]),
-                "share_of_dataset": len(positions[name]) / len(prepared.X),
+                "row_count": len(selected),
+                "requested_row_count": total_rows * fractions[name],
+                "row_count_deviation": len(selected) - total_rows * fractions[name],
+                "share_of_dataset": len(selected) / total_rows,
                 "default_count": int((target == 1).sum()),
+                "requested_default_count": total_defaults * fractions[name],
+                "default_count_deviation": (
+                    int((target == 1).sum()) - total_defaults * fractions[name]
+                ),
                 "non_default_count": int((target == 0).sum()),
-                "default_rate": float(target.mean()),
+                "default_rate": default_rate,
+                "global_default_rate": global_default_rate,
+                "default_rate_deviation_pp": (
+                    default_rate - global_default_rate
+                ) * 100,
+                "feature_duplicate_groups": int(len(feature_duplicates)),
+                "conflicting_target_groups": int(len(conflict_sizes)),
                 "membership_sha256": hashes[name],
             }
         )
     return pd.DataFrame(rows)
-
 
 def _make_data_splits(
     prepared: PreparedDataset,
@@ -551,6 +724,9 @@ def _make_data_splits(
     def sensitive(name: str) -> pd.DataFrame:
         return prepared.sensitive_attributes.iloc[positions[name]].copy()
 
+    def group_ids(name: str) -> pd.Series:
+        return prepared.duplicate_group_ids.iloc[positions[name]].copy()
+
     return DataSplits(
         X_train=features("train"),
         X_validation=features("validation"),
@@ -561,6 +737,10 @@ def _make_data_splits(
         sensitive_train=sensitive("train"),
         sensitive_validation=sensitive("validation"),
         sensitive_test=sensitive("test"),
+        duplicate_group_ids_train=group_ids("train"),
+        duplicate_group_ids_validation=group_ids("validation"),
+        duplicate_group_ids_test=group_ids("test"),
+        duplicate_summary=prepared.duplicate_summary.copy(),
         indices=indices,
         hashes=hashes,
         summary=summary,
@@ -568,7 +748,6 @@ def _make_data_splits(
         split_indices_path=indices_path,
         strategy=strategy,
     )
-
 
 def create_data_splits(
     prepared: PreparedDataset,
@@ -596,13 +775,13 @@ def create_data_splits(
         for name in SPLIT_NAMES
     }
     hashes = {name: _membership_hash(indices[name]) for name in SPLIT_NAMES}
-    summary = _build_split_summary(prepared, positions, hashes)
+    summary = _build_split_summary(prepared, positions, hashes, fractions)
 
     manifest_path = None
     indices_path = None
     if save_dir is not None:
         manifest, index_rows = _build_split_manifest(
-            prepared, positions, fractions, seed, strategy, hashes
+            prepared, positions, fractions, seed, strategy, hashes, summary
         )
         manifest_path, indices_path = _write_split_artifacts(
             save_dir, manifest, index_rows, summary

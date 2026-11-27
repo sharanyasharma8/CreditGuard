@@ -251,6 +251,137 @@ def test_exact_duplicate_rows_are_retained_and_kept_in_one_split(
     assert splits.strategy == "stratified_group_allocation"
 
 
+
+def test_feature_identical_rows_with_same_target_share_a_group_and_split(
+    tmp_path: Path,
+) -> None:
+    raw = make_raw_frame()
+    duplicate = raw.iloc[[0]].copy()
+    duplicate.loc[:, "ID"] = 30001
+    duplicate.loc[:, "SEX"] = 2 if int(raw.iloc[0]["SEX"]) == 1 else 1
+    duplicate.loc[:, "MARRIAGE"] = 3
+    raw = pd.concat([raw, duplicate], ignore_index=True)
+    prepared = prepare_dataset(raw)
+
+    first_id = prepared.duplicate_group_ids.iloc[0]
+    assert prepared.duplicate_group_ids.iloc[-1] == first_id
+    assert prepared.duplicate_summary["conflicting_target_groups"] == 0
+
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+    split_names = [
+        name
+        for name in ("train", "validation", "test")
+        if first_id in getattr(splits, f"duplicate_group_ids_{name}").values
+    ]
+    assert len(split_names) == 1
+    assert splits.duplicate_group_ids_train.index.equals(splits.X_train.index)
+    assert splits.duplicate_group_ids_validation.index.equals(splits.X_validation.index)
+    assert splits.duplicate_group_ids_test.index.equals(splits.X_test.index)
+
+
+def test_feature_identical_rows_with_conflicting_targets_stay_together(
+    tmp_path: Path,
+) -> None:
+    raw = make_raw_frame()
+    duplicate = raw.iloc[[0]].copy()
+    duplicate.loc[:, "ID"] = 30002
+    duplicate.loc[:, TARGET_COLUMN] = 1 - int(raw.iloc[0][TARGET_COLUMN])
+    raw = pd.concat([raw, duplicate], ignore_index=True)
+    prepared = prepare_dataset(raw)
+
+    group_id = prepared.duplicate_group_ids.iloc[0]
+    assert prepared.duplicate_group_ids.iloc[-1] == group_id
+    assert prepared.duplicate_summary["conflicting_target_groups"] == 1
+    assert prepared.duplicate_summary["conflicting_target_rows"] == 2
+    assert prepared.duplicate_summary["conflicting_target_rows_after_first"] == 1
+
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+    group_splits = [
+        name
+        for name in ("train", "validation", "test")
+        if group_id in getattr(splits, f"duplicate_group_ids_{name}").values
+    ]
+    assert len(group_splits) == 1
+    assigned = pd.read_csv(splits.split_indices_path)
+    members = assigned.loc[assigned["duplicate_group_id"] == group_id]
+    assert len(members) == 2
+    assert members["split"].nunique() == 1
+
+
+def test_category_recoding_can_create_a_conflicting_feature_group(
+    tmp_path: Path,
+) -> None:
+    raw = make_raw_frame()
+    first = raw.iloc[[1]].copy()
+    second = raw.iloc[[1]].copy()
+    first.loc[:, "ID"] = 30003
+    second.loc[:, "ID"] = 30004
+    first.loc[:, "EDUCATION"] = 0
+    second.loc[:, "EDUCATION"] = 5
+    first.loc[:, "MARRIAGE"] = 0
+    second.loc[:, "MARRIAGE"] = 3
+    first.loc[:, "SEX"] = 1
+    second.loc[:, "SEX"] = 2
+    first.loc[:, TARGET_COLUMN] = 0
+    second.loc[:, TARGET_COLUMN] = 1
+    raw = pd.concat([raw, first, second], ignore_index=True)
+    prepared = prepare_dataset(raw)
+
+    assert raw.iloc[-2]["EDUCATION"] != raw.iloc[-1]["EDUCATION"]
+    assert prepared.X.iloc[-2].equals(prepared.X.iloc[-1])
+    assert prepared.duplicate_group_ids.iloc[-2] == prepared.duplicate_group_ids.iloc[-1]
+    assert prepared.duplicate_summary["conflicting_target_groups"] >= 1
+
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+    group_id = prepared.duplicate_group_ids.iloc[-2]
+    group_splits = [
+        name
+        for name in ("train", "validation", "test")
+        if group_id in getattr(splits, f"duplicate_group_ids_{name}").values
+    ]
+    assert len(group_splits) == 1
+
+
+def test_no_feature_group_crosses_splits_and_group_ids_are_persisted(
+    tmp_path: Path,
+) -> None:
+    raw = make_raw_frame()
+    repeated = raw.iloc[[2]].copy()
+    repeated.loc[:, "ID"] = 30005
+    repeated.loc[:, TARGET_COLUMN] = 1 - int(raw.iloc[2][TARGET_COLUMN])
+    raw = pd.concat([raw, repeated], ignore_index=True)
+    prepared = prepare_dataset(raw)
+    splits = create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+
+    assigned_groups: dict[str, str] = {}
+    for name in ("train", "validation", "test"):
+        group_ids = getattr(splits, f"duplicate_group_ids_{name}")
+        assert group_ids.index.equals(getattr(splits, f"X_{name}").index)
+        for group_id in group_ids:
+            previous = assigned_groups.setdefault(group_id, name)
+            assert previous == name
+
+    persisted = pd.read_csv(splits.split_indices_path)
+    expected = pd.Series(
+        prepared.duplicate_group_ids.to_numpy(),
+        index=prepared.X.index,
+        name="duplicate_group_id",
+    )
+    actual = persisted.set_index("source_row_index")["duplicate_group_id"]
+    actual.index = actual.index.astype(expected.index.dtype)
+    pd.testing.assert_series_equal(
+        actual.sort_index(), expected.sort_index(), check_names=True
+    )
+
+
 def test_split_configuration_must_sum_to_one(tmp_path: Path) -> None:
     prepared = prepare_dataset(make_raw_frame())
     params = split_params(tmp_path)
