@@ -1,1 +1,141 @@
-"""Placeholder for subgroup performance and disparity assessment."""
+"""Fairlearn-based subgroup metrics and bootstrap disparity intervals."""
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+from fairlearn.metrics import MetricFrame, demographic_parity_difference, equalized_odds_difference
+from sklearn.metrics import precision_score, roc_auc_score
+
+
+def age_band(values: Sequence[int]) -> pd.Series:
+    """Map age to the specified age groups."""
+    age = pd.to_numeric(pd.Series(values), errors="coerce")
+    if age.isna().any():
+        raise ValueError("Age values must be complete numeric values.")
+    return pd.cut(
+        age, bins=[-np.inf, 29, 39, 49, np.inf],
+        labels=["under_30", "30_39", "40_49", "50_plus"], right=True,
+    ).astype("object")
+
+
+def _safe_auc(y_true: Sequence[int], probability: Sequence[float]) -> float:
+    y = np.asarray(y_true, dtype=int)
+    return float(roc_auc_score(y, probability)) if len(np.unique(y)) == 2 else float("nan")
+
+
+def subgroup_metrics(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    decision: Sequence[int],
+    sensitive: pd.DataFrame,
+    *,
+    threshold: float,
+    small_group_size: int = 100,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Use Fairlearn MetricFrame by SEX and age band; include probability diagnostics."""
+    y = np.asarray(y_true, dtype=int)
+    p = np.asarray(probability, dtype=float)
+    pred = np.asarray(decision, dtype=int)
+    if not (len(y) == len(p) == len(pred) == len(sensitive)):
+        raise ValueError("Targets, probabilities, decisions and sensitive data must align.")
+    if not {"SEX", "AGE"}.issubset(sensitive.columns):
+        raise ValueError("Sensitive attributes must include SEX and AGE.")
+    if not 0 < threshold < 1:
+        raise ValueError("threshold must be in (0, 1).")
+    groupings = {
+        "SEX": sensitive["SEX"].astype(str),
+        "AGE_BAND": age_band(sensitive["AGE"]),
+    }
+    rows, gaps = [], []
+    for grouping_name, grouping in groupings.items():
+        frame = MetricFrame(
+            metrics={
+                "selection_rate": lambda truth, prediction: float(np.mean(prediction)),
+                "tpr": lambda truth, prediction: float(
+                    np.sum((truth == 1) & (prediction == 1)) / max(np.sum(truth == 1), 1)
+                ),
+                "fpr": lambda truth, prediction: float(
+                    np.sum((truth == 0) & (prediction == 1)) / max(np.sum(truth == 0), 1)
+                ),
+                "precision": lambda truth, prediction: float(
+                    precision_score(truth, prediction, zero_division=0)
+                ),
+            },
+            y_true=y, y_pred=pred, sensitive_features=grouping,
+        )
+        for group_value in frame.by_group.index:
+            mask = grouping.to_numpy() == group_value
+            group_y, group_p = y[mask], p[mask]
+            rows.append({
+                "grouping": grouping_name, "group": str(group_value),
+                "sample_size": int(mask.sum()), **frame.by_group.loc[group_value].to_dict(),
+                "roc_auc": _safe_auc(group_y, group_p),
+                "mean_predicted_default_rate": float(group_p.mean()),
+                "observed_default_rate": float(group_y.mean()),
+                "small_sample_warning": bool(mask.sum() < small_group_size),
+                "threshold": float(threshold),
+            })
+        gaps.append({
+            "grouping": grouping_name,
+            "demographic_parity_difference": float(
+                demographic_parity_difference(y, pred, sensitive_features=grouping)
+            ),
+            "equalized_odds_difference": float(
+                equalized_odds_difference(y, pred, sensitive_features=grouping)
+            ),
+        })
+    return pd.DataFrame(rows), pd.DataFrame(gaps)
+
+
+def bootstrap_disparity_intervals(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    sensitive: pd.DataFrame,
+    *,
+    threshold: float,
+    n_resamples: int = 1000,
+    random_seed: int = 42,
+    confidence: float = 0.95,
+) -> pd.DataFrame:
+    """Bootstrap DP and EO gaps separately within each sensitive group."""
+    y = np.asarray(y_true, dtype=int)
+    p = np.asarray(probability, dtype=float)
+    if len(y) != len(p) or len(y) != len(sensitive):
+        raise ValueError("Fairness inputs must align.")
+    if n_resamples < 1 or not 0 < confidence < 1:
+        raise ValueError("Invalid bootstrap configuration.")
+    rng = np.random.default_rng(random_seed)
+    alpha = (1 - confidence) / 2
+    rows = []
+    for name, groups in {
+        "SEX": sensitive["SEX"].astype(str).to_numpy(),
+        "AGE_BAND": age_band(sensitive["AGE"]).to_numpy(),
+    }.items():
+        indices = [np.flatnonzero(groups == group) for group in pd.unique(groups)]
+        samples = {"demographic_parity_difference": [], "equalized_odds_difference": []}
+        for _ in range(n_resamples):
+            chosen = np.concatenate([
+                rng.choice(index, size=len(index), replace=True) for index in indices
+            ])
+            prediction = (p[chosen] >= threshold).astype(int)
+            for metric, function in (
+                ("demographic_parity_difference", demographic_parity_difference),
+                ("equalized_odds_difference", equalized_odds_difference),
+            ):
+                try:
+                    samples[metric].append(float(function(
+                        y[chosen], prediction, sensitive_features=groups[chosen]
+                    )))
+                except ValueError:
+                    continue
+        for metric, values in samples.items():
+            if values:
+                lower, upper = np.quantile(values, [alpha, 1 - alpha])
+                rows.append({
+                    "grouping": name, "metric": metric, "lower": float(lower),
+                    "upper": float(upper), "resamples": len(values),
+                    "confidence": confidence,
+                })
+    return pd.DataFrame(rows)
