@@ -71,7 +71,6 @@ The fail-closed gate in `validation.gates.authorize_final_test_evaluation` expec
 {
   "champion_name": "registered model identifier",
   "champion_frozen": true,
-  "supervisor_authorized": true,
   "test_evaluation_consumed": false,
   "threshold": 0.42,
   "criteria_sha256": "sha256 of config/validation_criteria.yaml",
@@ -90,9 +89,11 @@ The fail-closed gate in `validation.gates.authorize_final_test_evaluation` expec
 }
 ```
 
-This is a proposed validation-owned gate interface, not a claim that the model-development or calibration branches already emit it. The supervisor must record explicit authorization in the freeze manifest and pass the explicit authorization flag to the gate. The gate checks the registered criteria, requires non-null acceptance thresholds and verifies all artifact hashes. Its default mode creates an exclusive `<freeze-manifest>.consumed` marker before returning authorization; a second consuming call is blocked. Read-only preflight is available with `consume_authorization=False` and does not create the marker.
+This is a proposed validation-owned gate interface, not a claim that the model-development or calibration branches already emit it. The supervisor must issue a separate HMAC-signed authorization JSON record; a caller-supplied boolean or an unsigned field in the freeze manifest is not accepted. The record contains project (`creditguard`), unique authorization ID, approver label, approval and expiry timestamps, frozen champion name and threshold, criteria SHA256 and freeze-manifest SHA256. The gate verifies the signature with `CREDITGUARD_SUPERVISOR_AUTH_KEY`, a secret provisioned outside Git and configuration in a supervisor-controlled environment. The key must be at least 32 bytes. The supervisor, not the validation workstream, owns key issuance and storage.
 
-The boolean flag is an operator attestation, not cryptographic identity verification. The local marker is not a tamper-proof ledger and can be removed by an operator with write access. Before final evaluation, the supervisor must control the evaluator and preserve authorization/consumption evidence in a durable append-only or otherwise access-controlled record. This operational control is not yet integrated.
+The gate checks registered criteria, requires non-null acceptance thresholds, verifies every frozen artifact checksum and binds the supervisor authorization to the exact freeze and criteria content. Its default mode creates an exclusive `<freeze-manifest>.consumed` marker before returning authorization; a second consuming call is blocked. Read-only preflight is available with `consume_authorization=False` and does not create the marker. The gate never opens test data.
+
+The local marker is not a tamper-proof central ledger and can be removed by an operator with write access. Before final evaluation, the supervisor must control the evaluator and preserve authorization/consumption evidence in a durable append-only or otherwise access-controlled record. This operational control remains outside the validation package.
 
 ## Current command
 
@@ -109,8 +110,8 @@ The current CLI can perform a **read-only eligibility preflight** after the supe
 ```bash
 PYTHONPATH=src python scripts/run_validation.py \
   --check-final-test-gate \
-  --supervisor-authorized \
-  --freeze-manifest models/freeze_manifest.json
+  --freeze-manifest models/freeze_manifest.json \
+  --authorization-record models/supervisor_authorization.json
 ```
 
 This command calls the gate with `consume_authorization=False`. It neither consumes the one-time marker nor loads or scores test data. It is not the final evaluation command.
