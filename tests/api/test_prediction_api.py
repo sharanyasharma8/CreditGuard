@@ -2,13 +2,27 @@
 
 import json
 
-import numpy as np
-import pandas as pd
 import pytest
 
-from serving.schemas import FEATURE_COLUMNS
+try:
+    import pydantic
 
-from conftest import RecordingLogger, valid_record
+    if int(pydantic.__version__.split(".")[0]) < 2:
+        pytest.skip("CreditGuard serving requires Pydantic v2.", allow_module_level=True)
+
+    import numpy as np
+    import pandas as pd
+    from fastapi.testclient import TestClient
+
+    from serving.app import AppSettings, create_app
+    from serving.schemas import FEATURE_COLUMNS
+
+    from conftest import RecordingLogger, valid_record
+except ImportError:
+    pytest.skip(
+        "Serving API tests require FastAPI, Pydantic v2, slowapi and sklearn.",
+        allow_module_level=True,
+    )
 
 
 def test_health_and_readiness_are_public(api_client) -> None:
@@ -164,10 +178,6 @@ def test_model_info_and_metrics_require_api_key(api_client) -> None:
 
 
 def test_request_body_limit_returns_413(test_bundle) -> None:
-    from fastapi.testclient import TestClient
-
-    from serving.app import AppSettings, create_app
-
     app = create_app(
         model_bundle=test_bundle,
         settings=AppSettings(api_key="unit-test-key", max_body_bytes=32),
