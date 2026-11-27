@@ -808,7 +808,6 @@ def run_calibration_workflow(
     false_positive_cost: float = 1.0,
     n_splits: int = 5,
     random_state: int = 42,
-    source_row_key_map: Mapping[Any, Any] | None = None,
 ) -> dict[str, Path]:
     """Calibrate verified validation predictions and write measured outputs."""
     import matplotlib.pyplot as plt
@@ -828,7 +827,6 @@ def run_calibration_workflow(
         duplicate_group_ids,
         expected_hashes,
         model_metadata,
-        source_row_key_map=source_row_key_map,
     )
 
     tables_dir = output_dir / "tables"
@@ -1163,16 +1161,6 @@ def run_calibration_from_artifacts(
     # Check the raw CSV contract here; the workflow repeats this row-level
     # validation at the prediction boundary using the same original label file.
     validate_validation_label_evidence(labels, row_keys)
-    validation_index = split_indices.loc[
-        split_indices["split"].astype(str) == "validation"
-    ]
-    source_row_key_map = dict(
-        zip(
-            validation_index["source_row_index"].tolist(),
-            validation_index["row_key"].astype(str).tolist(),
-            strict=True,
-        )
-    )
     if len(duplicate_groups) != len(labels):
         raise CalibrationInputError(
             "Duplicate-group evidence does not align with canonical labels."
@@ -1237,5 +1225,4 @@ def run_calibration_from_artifacts(
         false_positive_cost=false_positive_cost,
         n_splits=n_splits,
         random_state=int(params.get("reproducibility", {}).get("random_seed", 42)),
-        source_row_key_map=source_row_key_map,
     )
