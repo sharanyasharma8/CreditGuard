@@ -12,6 +12,7 @@ jupyter
 ipykernel
 pytest
 pytest-cov
+httpx==0.27.2
 hypothesis
 ruff
 mypy
