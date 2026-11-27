@@ -97,7 +97,12 @@ def test_group_crossfit_keeps_each_duplicate_group_in_one_fold():
     assert oof.groupby("duplicate_group_id")["fold"].nunique().eq(1).all()
     assert oof["row_index"].tolist() == row_keys.tolist()
     assert set(metrics["method"]) == {"raw", "platt", "isotonic"}
-    assert set(metrics["metric_scope"]) == {"group_out_of_fold_validation"}
+    assert metrics.loc[metrics["method"] == "raw", "metric_scope"].eq(
+        "held_out_validation"
+    ).all()
+    assert metrics.loc[metrics["method"] != "raw", "metric_scope"].eq(
+        "group_out_of_fold_validation"
+    ).all()
     assert details["final_fit_rows"] == len(labels)
     assert set(final_models) == {"platt", "isotonic"}
 
