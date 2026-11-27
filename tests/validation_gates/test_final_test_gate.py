@@ -11,13 +11,7 @@ import types
 
 import pytest
 
-from validation.gates import (
-    AUTHORIZATION_KEY_ENV,
-    authorize_final_test_evaluation,
-)
-from validation.gates import (
-    TestEvaluationBlocked as EvaluationBlocked,
-)
+from validation import gates
 
 
 SYNTHETIC_KEY = "synthetic-only-supervisor-key-for-unit-tests-2026"
@@ -95,12 +89,12 @@ def _criteria_and_freeze(
     }
     auth_path = tmp_path / "supervisor_authorization.json"
     auth_path.write_text(json.dumps(_sign(authorization), sort_keys=True), encoding="utf-8")
-    monkeypatch.setenv(AUTHORIZATION_KEY_ENV, SYNTHETIC_KEY)
+    monkeypatch.setenv(gates.AUTHORIZATION_KEY_ENV, SYNTHETIC_KEY)
     return criteria, freeze, {"authorization": auth_path, "files": files}
 
 
 def _authorize(criteria: pathlib.Path, freeze: pathlib.Path, authorization: pathlib.Path, **kwargs):
-    return authorize_final_test_evaluation(
+    return gates.authorize_final_test_evaluation(
         criteria,
         freeze,
         authorization_path=authorization,
@@ -112,7 +106,7 @@ def test_final_evaluation_blocks_when_signed_supervisor_record_is_missing(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, _ = _criteria_and_freeze(tmp_path, monkeypatch)
-    with pytest.raises(EvaluationBlocked, match="authorization file is missing"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="authorization file is missing"):
         _authorize(criteria, freeze, tmp_path / "missing-auth.json")
 
 
@@ -120,8 +114,8 @@ def test_final_evaluation_blocks_when_supervisor_key_is_not_provisioned(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
-    monkeypatch.delenv(AUTHORIZATION_KEY_ENV)
-    with pytest.raises(EvaluationBlocked, match="key is not provisioned"):
+    monkeypatch.delenv(gates.AUTHORIZATION_KEY_ENV)
+    with pytest.raises(gates.TestEvaluationBlocked, match="key is not provisioned"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -131,7 +125,7 @@ def test_final_evaluation_blocks_unresolved_acceptance_thresholds(
     criteria, freeze, paths = _criteria_and_freeze(
         tmp_path, monkeypatch, unresolved=True
     )
-    with pytest.raises(EvaluationBlocked, match="remain unresolved"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="remain unresolved"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -142,7 +136,7 @@ def test_final_evaluation_rejects_invalid_signed_record(
     record = json.loads(paths["authorization"].read_text(encoding="utf-8"))
     record["approved_by"] = "Untrusted changed content"
     paths["authorization"].write_text(json.dumps(record), encoding="utf-8")
-    with pytest.raises(EvaluationBlocked, match="signature is invalid"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="signature is invalid"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -156,7 +150,7 @@ def test_final_evaluation_rejects_expired_supervisor_approval(
         dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
     ).isoformat()
     paths["authorization"].write_text(json.dumps(_sign(record)), encoding="utf-8")
-    with pytest.raises(EvaluationBlocked, match="has expired"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="has expired"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -182,7 +176,7 @@ def test_final_evaluation_accepts_verified_synthetic_approval_once(
     marker_content = json.loads(marker.read_text(encoding="utf-8"))
     assert marker_content["authorization_id"] == "SYNTHETIC-AUTH-001"
 
-    with pytest.raises(EvaluationBlocked, match="already been consumed"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="already been consumed"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -192,7 +186,7 @@ def test_final_evaluation_rejects_artifact_checksum_change(
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
     champion = pathlib.Path(paths["files"]["champion"]["absolute_path"])
     champion.write_bytes(b"modified synthetic artifact")
-    with pytest.raises(EvaluationBlocked, match="checksum"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="checksum"):
         _authorize(criteria, freeze, paths["authorization"])
 
 
@@ -203,11 +197,11 @@ def test_final_evaluation_rejects_invalid_threshold_and_criteria_hash(
     manifest = json.loads(freeze.read_text(encoding="utf-8"))
     manifest["threshold"] = 1.5
     freeze.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
-    with pytest.raises(EvaluationBlocked, match="threshold"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="threshold"):
         _authorize(criteria, freeze, paths["authorization"])
 
     manifest["threshold"] = 0.42
     manifest["criteria_sha256"] = "0" * 64
     freeze.write_text(json.dumps(manifest, sort_keys=True), encoding="utf-8")
-    with pytest.raises(EvaluationBlocked, match="criteria hash"):
+    with pytest.raises(gates.TestEvaluationBlocked, match="criteria hash"):
         _authorize(criteria, freeze, paths["authorization"])
