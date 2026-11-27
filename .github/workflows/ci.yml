@@ -21,8 +21,26 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install scaffold checks
-        run: python -m pip install --upgrade pip ruff pytest pandas
+        run: python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
       - name: Lint
         run: ruff check .
       - name: Test
         run: pytest -q
+      - name: Acquire official UCI dataset
+        run: python scripts/download_data.py
+      - name: Generate EDA tables and figures
+        run: python scripts/run_eda.py
+      - name: Execute EDA notebook
+        run: >-
+          jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
+          --output /tmp/01_eda.executed.ipynb
+          --ExecutePreprocessor.timeout=300
+      - name: Upload EDA outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-phase1-account1-eda
+          path: |
+            reports/tables/*.csv
+            reports/figures/*.png
+          if-no-files-found: error
+          retention-days: 14
