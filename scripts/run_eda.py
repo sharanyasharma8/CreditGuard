@@ -32,25 +32,68 @@ def run_eda(
     written_figures = create_eda_figures(frame, figure_dir)
 
     overview = tables["dataset_overview"].set_index("metric")["value"]
-    LOGGER.info("Dataset dimensions: %s rows x %s columns", frame.shape[0], frame.shape[1])
-    LOGGER.info("Source dtypes:\\n%s", frame.dtypes.to_string())
-    LOGGER.info("Duplicate rows after first, excluding ID: %s",
-                overview["duplicate_rows_after_first_excluding_ID"])
-    LOGGER.info("Rows in duplicate groups, excluding ID: %s",
-                overview["rows_belonging_to_duplicate_groups_excluding_ID"])
+    LOGGER.info(
+        "Dataset dimensions: %s rows x %s columns",
+        frame.shape[0],
+        frame.shape[1],
+    )
+    LOGGER.info("Source dtypes:\n%s", frame.dtypes.to_string())
+    LOGGER.info(
+        "Duplicate rows after first, excluding ID: %s",
+        overview["duplicate_rows_after_first_excluding_ID"],
+    )
+    LOGGER.info(
+        "Rows in duplicate groups, excluding ID: %s",
+        overview["rows_belonging_to_duplicate_groups_excluding_ID"],
+    )
     LOGGER.info("Missing values across all columns: %s", int(frame.isna().sum().sum()))
-    LOGGER.info("Target distribution:\n%s", tables["target_distribution"].to_string(index=False))
-    LOGGER.info("Out-of-domain source codes:\n%s",
-                tables["out_of_domain_codes"].to_string(index=False))
-    LOGGER.info("Negative bill amounts:\n%s",
-                tables["negative_bill_amounts"].to_string(index=False))
-    LOGGER.info("Invalid target values:\n%s",
-                tables["invalid_target_values"].to_string(index=False))
-    LOGGER.info("Generated %d tables and %d figures.",
-                len(written_tables), len(written_figures))
+    LOGGER.info(
+        "Target distribution:\n%s",
+        tables["target_distribution"].to_string(index=False),
+    )
 
-    return {**written_tables, **{f"figure_{i}": path
-                                 for i, path in enumerate(written_figures)}}
+    for code_column in (
+        "SEX",
+        "EDUCATION",
+        "MARRIAGE",
+        "PAY_0",
+        "PAY_2",
+        "PAY_3",
+        "PAY_4",
+        "PAY_5",
+        "PAY_6",
+    ):
+        frequencies = tables["code_frequencies"]
+        frequencies = frequencies.loc[frequencies["column"] == code_column]
+        LOGGER.info(
+            "%s code frequencies:\n%s",
+            code_column,
+            frequencies[["value", "count", "percentage"]].to_string(index=False),
+        )
+
+    LOGGER.info(
+        "Out-of-domain source codes:\n%s",
+        tables["out_of_domain_codes"].to_string(index=False),
+    )
+    LOGGER.info(
+        "Negative bill amounts:\n%s",
+        tables["negative_bill_amounts"].to_string(index=False),
+    )
+    LOGGER.info(
+        "Invalid target values:\n%s",
+        tables["invalid_target_values"].to_string(index=False),
+    )
+    LOGGER.info(
+        "Generated %d tables and %d figures.",
+        len(written_tables),
+        len(written_figures),
+    )
+
+    figure_outputs = {
+        f"figure_{index}": path
+        for index, path in enumerate(written_figures)
+    }
+    return {**written_tables, **figure_outputs}
 
 
 def main() -> int:
