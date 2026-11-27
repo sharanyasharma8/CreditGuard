@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.development.calibrate import (
+from development.calibrate import (
     CalibrationTradeoffError,
     IsotonicCalibrator,
     PlattCalibrator,

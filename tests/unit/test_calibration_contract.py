@@ -11,7 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from src.development.calibration_contract import (
+from development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
     _canonical_handoff_payload,
@@ -300,7 +300,7 @@ def test_incomplete_or_duplicate_label_evidence_is_rejected(frame):
 def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeypatch):
     params_path = write_file(tmp_path, "params.yaml", b"{}\n")
     monkeypatch.delenv("CREDITGUARD_TRUST_STORE_SHA256", raising=False)
-    from src.development.calibrate import run_calibration_from_artifacts
+    from development.calibrate import run_calibration_from_artifacts
 
     with pytest.raises(RuntimeError, match="protected CREDITGUARD_TRUST_STORE_SHA256"):
         run_calibration_from_artifacts(
@@ -310,7 +310,7 @@ def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeyp
 
 
 def test_membership_hash_matches_data_preparation_scalar_normalization():
-    from src.development.calibration_contract import membership_hash
+    from development.calibration_contract import membership_hash
 
     values = [np.float64(2.5), np.int64(3), np.float64(1.25)]
     normalized = ["2.5", 3, "1.25"]

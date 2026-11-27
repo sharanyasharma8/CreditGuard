@@ -7,15 +7,15 @@ import joblib
 import numpy as np
 import pytest
 
-from serving.calibration import (
-    PortableCalibrationError,
-    apply_portable_calibrator,
-)
-from src.development.calibrate import (
+from development.calibrate import (
     IsotonicCalibrator,
     PlattCalibrator,
     persist_calibrator,
     sha256_file,
+)
+from serving.calibration import (
+    PortableCalibrationError,
+    apply_portable_calibrator,
 )
 
 
