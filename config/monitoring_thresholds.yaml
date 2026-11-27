@@ -1,4 +1,5 @@
-# Provisional starting conventions. Justify with validation evidence before use.
+# All values are provisional starting conventions, not validated production limits.
+# Replace them only through documented model-risk review and validation evidence.
 status: provisional
 psi:
   amber: 0.10
@@ -19,6 +20,11 @@ calibration:
   slope:
     amber_outside: [0.85, 1.15]
     red_outside: [0.70, 1.30]
+  # Additional provisional screen for observed-vs-predicted prevalence mismatch.
+  # The 3pp/8pp cut-offs are simulation conventions pending validation evidence.
+  labelled_prevalence_gap:
+    amber: 0.03
+    red: 0.08
 subgroup:
   tpr_gap_increase:
     amber: 0.03
