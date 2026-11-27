@@ -8,7 +8,7 @@ No model results are approved by this work. Do not process model files or predic
 
 The repository trust store, `config/trusted_supervisor_keys.json`, intentionally contains an empty `trusted_supervisor_keys` list. Consequently, the real-data runner is blocked until the supervisor adds their public key through an independently reviewed repository change and signs the handoff. A handoff's self-declared status is not sufficient.
 
-The validation criteria remain `draft`. No criteria have been registered, no acceptance threshold has been invented, and no champion has been declared.
+The selection criteria are `registered` and synchronized with the data-engineering branch. Their champion rule and simplicity order are preserved exactly. The three empirical acceptance thresholds remain null and unresolved; no champion has been declared.
 
 ## Input contract
 
@@ -44,39 +44,30 @@ The trust store is the root of trust. Adding a key is an approval-controlled sup
 
 All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, training commit and `test_split_accessed: false`. Model version and feature order must be present.
 
-### Prediction Parquet schema
+### Training prediction Parquet schema
 
-Every validation prediction row must include all of the following fields:
+The model-training branch writes these columns:
 
 | Field | Meaning |
 |---|---|
 | `model_name` | Candidate model identifier |
-| `row_key` | Stable source-row key |
-| `target_label` | Binary target label |
-| `raw_probability` | Uncalibrated probability in [0, 1] |
+| `row_key` | Source index value in the current training writer; see the compatibility mapping below |
+| `target_label` | Binary label copied from the validation split |
 | `validation_position` | Zero-based position in the frozen validation order |
+| `raw_probability` | Uncalibrated probability in [0, 1] |
 | `dataset_sha256` | Source dataset checksum |
 | `training_split_sha256` | Frozen training membership checksum |
 | `validation_split_sha256` | Frozen validation membership checksum |
-| `validation_labels_sha256` | Canonical row-level validation-label file checksum |
-| `split_manifest_sha256` | Split manifest checksum |
-| `model_manifest_sha256` | Candidate model manifest checksum |
 
-No alias such as `probability_raw`, `row_index` or `y_true` is silently accepted by the calibration boundary. Each candidate must have every canonical validation row exactly once. Duplicate, missing or unexpected row keys, duplicate/mismatched positions, non-binary labels, non-finite/out-of-range probabilities, mixed hashes, unrecognized candidates or inconsistent model-manifest hashes are rejected.
+**Canonical row-key compatibility:** the current training writer populates its `row_key` column from `X_validation.index`, which is the source row index. The data pipeline's actual stable key is the separate `row_keys_validation` value. To avoid changing training or data-preparation scope in this PR, calibration uses the signed `split_indices.csv` mapping from `source_row_index` to canonical `row_key`, after verifying it against both the split manifest's ordered source indices and ordered row keys. The reader accepts either a fully canonical set of row keys or a complete source-index set; mixed, incomplete or unknown identifiers are rejected. All internal calibration rows use canonical row keys.
 
-The artifact may be shuffled. Integrity checks map records by `row_key`, then verify that the recorded validation position and target label match the canonical evidence for that key. File order is not used as a substitute for row identity.
+The canonical `validation_labels.csv` contract is exactly `row_key,target`. It is checked row by row. Candidate `target_label` is joined to that file by canonical row key and must match the corresponding target; the file's sort order is irrelevant. `validation_position` is derived from the frozen validation order in the split manifest and checked against every candidate prediction. Label class counts alone are never used as evidence.
 
-### Canonical validation-label evidence
+The candidate comparison table uses `model_name,status,cv_log_loss_mean,cv_roc_auc_mean`; calibration reads these field names directly. The handoff checksum covers each artifact, including the labels CSV and split manifest. Their hashes are not fabricated as extra prediction-row columns.
 
-The signed `validation_labels` artifact is a CSV with:
+Each candidate must have every validation row exactly once. Duplicate, missing or unexpected row keys, mismatched positions or labels, non-binary labels, non-finite/out-of-range probabilities, mixed dataset/split hashes and unrecognized candidates are rejected. Predictions can be shuffled because identity is resolved by key and position, not file row order.
 
-```text
-row_key,target_label,validation_position
-```
-
-It must cover the saved validation membership exactly once, include both target classes, and use contiguous zero-based validation positions. The runner verifies every candidate's `target_label` against this row-level evidence, not merely against aggregate target counts.
-
-Duplicate-group IDs are taken from the persisted split index and joined to the canonical validation row keys. The split manifest, row index and signed handoff must agree on source and membership hashes. All three partition membership hashes and duplicate-group isolation are checked. Test membership keys are used only as split evidence; test labels and test outcomes are not loaded, used or evaluated.
+Duplicate-group IDs are taken from the persisted split index and joined to canonical validation row keys. The split manifest, row index and signed handoff must agree on source and membership hashes. All partition membership hashes and duplicate-group isolation are checked. Test membership keys are used only as split evidence; test labels and test outcomes are not loaded, used or evaluated.
 
 ## Calibration and evaluation
 
@@ -113,20 +104,25 @@ models/calibrated/{model_name}_calibrator.json
 models/calibrated/{model_name}_calibration_manifest.json
 ```
 
-The JSON artifact uses `creditguard.portable-calibrator`, schema version 1. It includes:
+The JSON artifact now matches the serving loader's established contract exactly:
 
-- Method and parameters: Platt intercept/slope, or isotonic X/Y thresholds.
-- Probability input schema and clipping value.
-- Prediction schema.
-- Threshold, objective, cost assumptions and search values.
-- Model name/version, model artifact and model-manifest checksums, training identifier and feature order.
-- Dataset, train, validation, validation-label, split-manifest and prediction checksums.
-- Out-of-fold metrics, duplicate-group/fold counts and final fit scope.
-- Python/dependency versions, random seed, training commit and export timestamp.
+```json
+{
+  "schema_version": "creditguard.calibration.v1",
+  "method": "platt",
+  "clip": 0.000001,
+  "parameters": {
+    "intercept": -0.2,
+    "slope": 1.1
+  }
+}
+```
 
-The sidecar manifest records the JSON artifact SHA256 plus the model, model-manifest, dataset, split, label and prediction identifiers/hashes.
+For isotonic calibration, `parameters` contains equally sized, finite, in-range `x_thresholds` and `y_thresholds`; X must be strictly increasing and Y non-decreasing. Identity mappings are accepted by the serving consumer as `method: "none"` with empty parameters, but this calibration workflow exports the selected Platt or isotonic mapping only.
 
-Serving code consumes this JSON through `serving.calibration.apply_portable_calibrator`. It uses only NumPy and the JSON mapping; it does not import development-only calibrator classes or load a Python pickle. Round-trip tests compare portable Platt and isotonic outputs with their fitted development calibrators.
+The sidecar manifest contains the model name/version and original model hash, calibration method and artifact hash, selected threshold, provenance hashes, metrics, threshold objective, feature order and version information. `serving_approved` is written as `false`; this PR does not grant serving approval.
+
+Serving consumes the JSON through `serving.calibration.apply_portable_calibrator`, which follows the same schema and parameter checks as the serving model loader. It uses NumPy only and does not import development-only calibrator classes or load a Python pickle. Synthetic round-trip tests compare exported Platt and isotonic predictions to the fitted development calibrators.
 
 ## Reproducible runner
 
@@ -152,14 +148,14 @@ Figures under `reports/figures/` include reliability plots, calibration mapping 
 
 ## Champion selection and approval gates
 
-The proposed development rule remains the one recorded in project criteria: among models within 0.005 validation ROC-AUC of the best, prefer the simplest candidate whose calibration slope is between 0.9 and 1.1. The current `config/validation_criteria.yaml` is `draft`; the workflow writes a blocked selection report and does not rank or approve a candidate.
+The registered development rule is preserved verbatim in `config/validation_criteria.yaml`: among candidates within 0.005 validation ROC-AUC of the best, choose the simplest model in the registered order (logistic regression, random forest, XGBoost) whose validation calibration slope is between 0.9 and 1.1. Candidate tuning uses training-only cross-validation with negative log loss as the primary metric.
 
-Even after criteria are registered by the project supervisor, a preferred development candidate is not a final champion. Independent validation and explicit supervisor approval remain separate gates. Null test-acceptance thresholds are unresolved; they are not passing values and are not filled in by this implementation.
+The workflow can produce a preferred development candidate only from real, verified validation and training-CV metrics; synthetic fixtures do not create project rankings. A preferred development candidate is not a final champion. Independent validation and explicit supervisor approval remain separate gates. All three empirical test-acceptance thresholds remain null and unresolved; they are not passing values and are not filled in by this implementation.
 
 ## Current limitations and handoff state
 
 - `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the supervisor establishes the trust root and signs the exact artifact handoff.
-- The existing project training interface may emit an older prediction schema. This calibration branch does not edit training or data-preparation code and does not silently translate that schema. The supervisor-coordinated handoff must provide the canonical row-key/label/hash contract above.
+- The current training prediction writer labels source indices as `row_key`; calibration reconciles that documented field through the verified split-index mapping and validates every row against canonical `validation_labels.csv`. Training and data-preparation code remain unchanged in this PR.
 - Synthetic tests verify behavior only. They are not model results and are never used to populate project reports.
 - No real calibration metrics, selected methods, real thresholds, calibrator files or champion result are available until the verified handoff is supplied and processed.
 - Test-set outcomes remain outside the calibration and threshold-selection workflow.
