@@ -5,7 +5,7 @@
 **Reviewed source:** pull request #5, branch `phase1/model-development`, head commit
 `efa24b55362e3b1e6e9cb1e04cfa3baafc10fe53` (the branch head inspected for this audit).
 
-**Comparison material:** `main` project configuration and documentation, plus the data-engineering interfaces on PR #7. The full 25-page Production Build Specification named in `docs/AI_CONTEXT.md` was not present in the repository files inspected. Exact compliance with requirements contained only in that external specification therefore cannot be certified here. Findings below distinguish direct source-code evidence from dependencies and evidence gaps.
+**Comparison material:** `main` project configuration and documentation; current PR #4 calibration head `568c15120ca1ec1bf28defc791cbddaebac86422`; and current PR #7 data-engineering head `03a81507efeb03c2085c9adcbf411de204e997c9`. The full 25-page Production Build Specification named in `docs/AI_CONTEXT.md` was not present in the repository files inspected. Exact compliance with requirements contained only in that external specification therefore cannot be certified here. Findings below distinguish direct source-code evidence from dependencies and evidence gaps.
 
 This audit was read-only. No file on `phase1/model-development` was changed, no model search/training was launched, and no real model artifacts, validation predictions or final test-set rows/labels were opened. The model-development PR and data-engineering PR remain unmerged. Statements about output files describe code paths and synthetic tests, not generated real-model evidence.
 
@@ -169,32 +169,34 @@ The visible repository settings can be checked for internal consistency, but a c
 
 Make the authoritative specification available in the project evidence set or provide a reviewed requirements-to-configuration mapping. Reconcile any differences through documented decisions before real-data training is authorized.
 
-### MDA-07 — Training and calibration artifact schemas are incompatible
+### MDA-07 — PR #4's signed calibration handoff is not produced by PR #5
 
 **Severity: High**
 
-**Status:** Confirmed interface mismatch across the current PR #5 and PR #4 heads; blocks the calibration handoff until reconciled.
+**Status:** Confirmed cross-branch integration gap at the currently inspected PR #4 and PR #5 heads. The earlier row-key/target-label mismatch has been partly resolved in PR #4; the remaining mismatch is broader and now centres on the signed handoff, model-summary schema and missing provenance fields.
 
 **Affected files and locations**
 
-- PR #5 `src/development/train.py:742-758`: training manifest records `test_data_accessed: false`.
-- PR #5 `src/development/train.py:900-928`: comparison rows use `model_name`, `cv_log_loss_mean` and `cv_roc_auc_mean`; validation prediction rows use `row_key`, `target_label`, `validation_position` and `raw_probability`.
-- PR #4 `src/development/calibrate.py:1230-1244`: calibration runner requires `model_name`, `validation_position` and `y_true`, then reads `y_true` for the candidate validation labels.
-- PR #4 `src/development/calibrate.py:1246-1258`: calibration runner requires comparison columns `model`, `status`, `cv_neg_log_loss_mean` and `cv_roc_auc_mean`.
-- PR #4 `src/development/calibrate.py:1279-1284`: calibration runner requires `test_split_accessed is False`.
+- PR #5 `src/development/train.py:762-778`: model manifest records `test_data_accessed: false`, dataset/train/validation split hashes and selected dependency metadata.
+- PR #5 `src/development/train.py:846-864`: per-model manifest adds model identity, artifact SHA256, configuration, CV metrics, MLflow run ID and other metadata.
+- PR #5 `src/development/train.py:900-928`: comparison rows use `model_name`, `cv_log_loss_mean`, `cv_roc_auc_mean`; prediction rows use `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability`, and dataset/train/validation hashes.
+- PR #4 `src/development/calibration_contract.py:18-33`: calibration prediction contract also requires `validation_labels_sha256`, `split_manifest_sha256` and `model_manifest_sha256`.
+- PR #4 `src/development/calibration_contract.py:218-338`: the loader requires a cryptographically verified supervisor training-handoff record, exact artifact set (`predictions`, `validation_labels`, `split_manifest`, `split_indices`, `cv_metrics`), signed candidate/model manifest records and `test_split_accessed: false`.
+- PR #4 `src/development/calibration.py` import contract and `src/development/calibrate.py:1171-1200`: calibration validates persisted row-level labels and expects CV columns `model`, `status`, `cv_neg_log_loss_mean`, `cv_roc_auc_mean`.
 
 **Evidence**
 
-The current training output uses `target_label` rather than `y_true`, and `row_key` rather than `row_index` (the latter is then required by `validate_validation_predictions`). The training comparison table emits `model_name` and `cv_log_loss_mean`, while the calibration runner looks up `model` and `cv_neg_log_loss_mean`. Finally, the training manifest writes `test_data_accessed`, but the calibration runner rejects the manifest unless `test_split_accessed` is explicitly false. The prediction probability field is currently `raw_probability`; PR #4's normalization also supports the older producer name `probability_raw`, but that does not resolve the other field mismatches.
+PR #4 now expects prediction row fields `row_key` and `target_label`, which are present in the PR #5 writer. Those two fields are no longer a mismatch. However, PR #5's prediction export does not include the three additional hashes required by PR #4's `PREDICTION_COLUMNS`. PR #4 also requires a separately persisted row-level validation-label artifact; the inspected PR #5 branch tree has no writer for that artifact or for the signed `artifacts/handoff/training_handoff.json` contract. The PR #5 manifest writes `test_data_accessed`, while PR #4's model-manifest verifier requires `test_split_accessed`. The comparison table field names remain incompatible: PR #5 writes `model_name` and `cv_log_loss_mean`, while PR #4 reads `model` and `cv_neg_log_loss_mean`.
+
+PR #4's signed handoff also requires candidate records with model-artifact and model-manifest path/checksum entries, training identifiers, feature order and a trusted Ed25519 signature. These are not produced by the inspected PR #5 training entry point. PR #7 now persists row-key and duplicate-group evidence in its split files, but the split-index file itself does not provide the separate canonical validation-label artifact required by PR #4.
 
 **Impact**
 
-The PR #4 calibration runner will fail its required-column checks or reject the training manifest when supplied with the current PR #5 outputs. This blocks end-to-end calibration and the later frozen-calibrator handoff even before any real metrics can be assessed. No real artifacts were loaded to reproduce the failure; the incompatibility follows directly from the two source contracts.
+The current PR #5 artifacts cannot be consumed directly by the current PR #4 calibration runner. Calibration will stop at handoff verification or the comparison/prediction contract checks unless a signed handoff is assembled and all required fields, labels and hashes are produced consistently. A matching overall target distribution is not a substitute for row-key-aligned validation-label evidence. This is an integration blocker, not evidence of incorrect calibration calculations or real-data failure.
 
-**Recommended correction for both workstream owners**
+**Recommended correction for the project supervisor and both workstream owners**
 
-Agree and document one canonical artifact schema before either PR is treated as integrated. Either adapt the calibration reader to accept the PR #5 names or make the training writer emit the calibration schema; do not silently alias fields with different meanings. Standardize the test-untouched attestation key as well. Add a small synthetic cross-PR contract test that writes a training-shaped prediction table and manifest, passes them through the calibration reader, and verifies the row keys, labels, model names and split flag. The independent validator should verify the same canonical contract after integration.
-
+Agree one canonical contract and document its producer. The training/data handoff should write row-key-aligned validation labels and their checksum; prediction rows should carry the three missing provenance hashes; CV comparison field names and the test-unaccessed attestation key should be standardized; and a supervisor-controlled signed handoff should bind candidate model/manifest hashes to the exact prediction, label and split artifacts. Add one synthetic end-to-end contract test that feeds PR #5-shaped outputs through PR #4's current `load_verified_training_handoff` and `validate_prediction_artifact` logic. Do not treat a hand-written or unsigned handoff as a production approval. The independent validator should then verify the same canonical contract after integration.
 
 ## Audit checklist summary
 
