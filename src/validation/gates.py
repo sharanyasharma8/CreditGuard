@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+
 class TestEvaluationBlocked(RuntimeError):
     """Raised when final test evaluation has not been explicitly authorized."""
 
