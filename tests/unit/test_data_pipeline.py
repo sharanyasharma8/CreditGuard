@@ -462,6 +462,8 @@ def test_split_seed_diagnostics_include_seed_42_and_keep_groups_intact(
         prepared, params=split_params(tmp_path), output_dir=tmp_path
     )
     diagnostics = pd.read_csv(splits.seed_diagnostics_path)
+    direct = diagnose_split_seeds(prepared)
+    pd.testing.assert_frame_equal(diagnostics, direct)
     assert set(diagnostics["seed"]) == {0, 1, 7, 21, 42, 84, 123}
 
     seed_42 = diagnostics.loc[diagnostics["seed"] == 42].sort_values(
