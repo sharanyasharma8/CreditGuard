@@ -73,13 +73,13 @@ def test_readiness_is_503_when_model_checksum_is_incorrect(artifact_set) -> None
 
 def test_missing_model_artifact_fails_integrity_check(artifact_set) -> None:
     artifact_set["model_path"].unlink()
-    with pytest.raises(ArtifactIntegrityError, match="Model or calibration artifact is missing"):
+    with pytest.raises(ArtifactIntegrityError, match="Model artifact is missing"):
         _load(artifact_set)
 
 
 def test_missing_calibration_artifact_fails_integrity_check(artifact_set) -> None:
     artifact_set["calibration_path"].unlink()
-    with pytest.raises(ArtifactIntegrityError, match="Model or calibration artifact is missing"):
+    with pytest.raises(ArtifactIntegrityError, match="Calibration artifact is missing"):
         _load(artifact_set)
 
 
