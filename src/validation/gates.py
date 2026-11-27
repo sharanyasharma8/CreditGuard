@@ -7,13 +7,13 @@ environment variable. This module never opens final test data.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import json
 import os
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any
+import pathlib
+import typing
 
 
 AUTHORIZATION_KEY_ENV = "CREDITGUARD_SUPERVISOR_AUTH_KEY"
@@ -35,16 +35,16 @@ class TestEvaluationBlocked(RuntimeError):
     """Raised when final test evaluation has not been explicitly authorized."""
 
 
-def sha256_file(path: str | Path) -> str:
+def sha256_file(path: str | pathlib.Path) -> str:
     """Calculate SHA256 without loading the whole file into memory."""
     digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
+    with pathlib.Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
 
 
-def _canonical_payload(record: dict[str, Any]) -> bytes:
+def _canonical_payload(record: dict[str, typing.Any]) -> bytes:
     unsigned = {key: value for key, value in record.items() if key != "signature_hmac_sha256"}
     return json.dumps(
         unsigned,
@@ -67,7 +67,7 @@ def _parse_aware_datetime(value: Any, field: str) -> datetime:
         raise TestEvaluationBlocked(
             f"Supervisor authorization {field} must include a timezone."
         )
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(dt.timezone.utc)
 
 
 def _verify_supervisor_record(
@@ -77,7 +77,7 @@ def _verify_supervisor_record(
     freeze_hash: str,
     champion_name: str,
     threshold: float,
-) -> dict[str, Any]:
+) -> dict[str, typing.Any]:
     if not authorization_file.is_file():
         raise TestEvaluationBlocked("Signed supervisor authorization file is missing.")
     try:
@@ -125,7 +125,7 @@ def _verify_supervisor_record(
 
     authorized_at = _parse_aware_datetime(record.get("authorized_at"), "authorized_at")
     expires_at = _parse_aware_datetime(record.get("expires_at"), "expires_at")
-    now = datetime.now(timezone.utc)
+    now = dt.datetime.now(dt.timezone.utc)
     if expires_at <= now:
         raise TestEvaluationBlocked("Supervisor authorization has expired.")
     if authorized_at > now:
@@ -158,21 +158,21 @@ def _verify_supervisor_record(
 
 
 def authorize_final_test_evaluation(
-    criteria_path: str | Path,
-    freeze_manifest_path: str | Path,
+    criteria_path: str | pathlib.Path,
+    freeze_manifest_path: str | pathlib.Path,
     *,
-    authorization_path: str | Path,
+    authorization_path: str | pathlib.Path,
     consume_authorization: bool = True,
-) -> dict[str, Any]:
+) -> dict[str, typing.Any]:
     """Verify signed supervisor approval and optionally consume it exactly once.
 
     A read-only preflight uses consume_authorization=False. The approved final
     evaluator must use the default True immediately before opening test data.
     No test-set file is read by this gate.
     """
-    criteria_file = Path(criteria_path)
-    freeze_file = Path(freeze_manifest_path)
-    authorization_file = Path(authorization_path)
+    criteria_file = pathlib.Path(criteria_path)
+    freeze_file = pathlib.Path(freeze_manifest_path)
+    authorization_file = pathlib.Path(authorization_path)
     if not criteria_file.is_file() or not freeze_file.is_file():
         raise TestEvaluationBlocked("Criteria file or champion freeze manifest is missing.")
     try:
@@ -225,7 +225,7 @@ def authorize_final_test_evaluation(
         expected = str(entry.get("sha256", ""))
         if not isinstance(raw_path, str) or not raw_path.strip() or len(expected) != 64:
             raise TestEvaluationBlocked(f"Frozen {name} path or checksum is missing.")
-        artifact_path = Path(raw_path)
+        artifact_path = pathlib.Path(raw_path)
         if not artifact_path.is_absolute():
             artifact_path = freeze_file.parent / artifact_path
         if not artifact_path.is_file():
@@ -269,7 +269,7 @@ def authorize_final_test_evaluation(
                 "approved_by": authorization["approved_by"],
                 "champion_name": champion_name,
                 "threshold": threshold,
-                "consumed_at": datetime.now(timezone.utc).isoformat(),
+                "consumed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
             },
             sort_keys=True,
         )
