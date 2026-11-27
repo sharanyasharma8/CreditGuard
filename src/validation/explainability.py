@@ -91,6 +91,8 @@ def grouped_permutation_importance(
     if n_repeats < 1:
         raise ValueError("n_repeats must be positive.")
     target = _binary_target(y, len(X))
+    if isinstance(y, pd.Series) and not X.index.equals(y.index):
+        raise ValueError("Permutation importance features and labels must align by index.")
     if X.empty or X.isna().any().any():
         raise ValueError("Permutation importance requires complete non-empty features.")
 
@@ -200,11 +202,23 @@ def feature_group_ablation(
         raise ValueError("Training and validation features must be non-empty.")
     if X_train.isna().any().any() or X_validation.isna().any().any():
         raise ValueError("Ablation features must not contain missing values.")
+    if isinstance(y_train, pd.Series) and not X_train.index.equals(y_train.index):
+        raise ValueError("Training ablation features and labels must align by index.")
+    if (
+        isinstance(y_validation, pd.Series)
+        and not X_validation.index.equals(y_validation.index)
+    ):
+        raise ValueError("Validation ablation features and labels must align by index.")
     train_target = _binary_target(y_train, len(X_train))
     validation_target = _binary_target(y_validation, len(X_validation))
     rows = []
     for group_name, group_columns in feature_groups.items():
         dropped = set(group_columns)
+        missing = dropped - set(X_train.columns)
+        if not dropped or missing:
+            raise ValueError(
+                f"Ablation {group_name} has empty or unknown features: {sorted(missing)}"
+            )
         retained = [name for name in X_train.columns if name not in dropped]
         if not retained:
             raise ValueError(f"Ablation {group_name} removes every feature.")
