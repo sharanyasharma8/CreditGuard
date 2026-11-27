@@ -107,7 +107,11 @@ jobs:
           if raw_manifest["dataset_sha256"] != dataset_manifest["dataset_sha256"]:
               raise RuntimeError("Downloaded UCI workbook checksum differs from training run.")
 
-          splits = load_and_split_data(params_path=Path("params.yaml"))
+          splits = load_and_split_data(
+              raw_path=Path.cwd() / "data/raw",
+              params_path=Path.cwd() / "params.yaml",
+              output_dir=Path.cwd() / "data/processed",
+          )
           if splits.hashes["train"] != provenance["split_hashes"]["train"]["membership_sha256"]:
               raise RuntimeError("Recreated training split hash differs from training run.")
           if splits.hashes["validation"] != provenance["split_hashes"]["validation"]["membership_sha256"]:
