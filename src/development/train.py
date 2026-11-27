@@ -83,13 +83,6 @@ def _as_series(values: Any, index: pd.Index, name: str) -> pd.Series:
     return result
 
 
-def _validate_group_labels(y: pd.Series, groups: pd.Series) -> None:
-    group_frame = pd.DataFrame({"group": groups, "target": y})
-    target_counts = group_frame.groupby("group", sort=False)["target"].nunique()
-    if (target_counts > 1).any():
-        raise ValueError("Each duplicate group must contain only one target class.")
-
-
 def _group_class_counts(y: pd.Series, groups: pd.Series) -> pd.Series:
     unique_pairs = pd.DataFrame({"group": groups, "target": y}).drop_duplicates()
     return unique_pairs.groupby("target")["group"].nunique()
@@ -111,8 +104,6 @@ def build_group_cv(
         raise ValueError("Duplicate group IDs must not contain missing values.")
     if set(pd.unique(y)) != {0, 1}:
         raise ValueError("Training labels must contain both binary classes.")
-    _validate_group_labels(y, groups)
-
     counts = _group_class_counts(y, groups)
     if set(counts.index) != {0, 1}:
         raise ValueError("Both target classes must be represented by independent groups.")
@@ -279,7 +270,6 @@ class GroupAwareXGBClassifier(ClassifierMixin, BaseEstimator):
             raise ValueError("XGBoost fitting requires duplicate group IDs.")
         y = _as_series(y, X.index, "y")
         groups = _as_series(early_stopping_groups, X.index, "early_stopping_groups")
-        _validate_group_labels(y, groups)
         train_pos, stop_pos = self._split_inner(X, y, groups)
 
         X_fit = X.iloc[train_pos]
@@ -501,7 +491,6 @@ def _validate_inputs(
             raise ValueError(f"Excluded model features found in {name} input: {forbidden}.")
 
     groups_train = _as_series(groups_train, X_train.index, "groups_train")
-    _validate_group_labels(y_train, groups_train)
     if not X_train.columns.tolist() == X_validation.columns.tolist():
         raise ValueError("Training and validation feature names/order must match exactly.")
     if not X_train.index.intersection(X_validation.index).empty:

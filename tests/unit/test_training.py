@@ -123,15 +123,22 @@ def test_group_cv_reduces_fold_count_only_when_five_are_not_feasible() -> None:
         assert set(groups.iloc[train_pos]).isdisjoint(set(groups.iloc[valid_pos]))
 
 
-def test_group_cv_rejects_mixed_target_values_within_duplicate_group() -> None:
+def test_group_cv_keeps_conflicting_target_feature_groups_together() -> None:
     from development.train import build_group_cv
 
     X, y, groups = _make_grouped_data()
+    X.iloc[1] = X.iloc[0]
     groups.iloc[1] = groups.iloc[0]
     y.iloc[1] = 1 - y.iloc[1]
 
-    with pytest.raises(ValueError, match="one target class"):
-        build_group_cv(X, y, groups, requested_folds=5, random_seed=42)
+    assert X.iloc[0].equals(X.iloc[1])
+    assert y.iloc[0] != y.iloc[1]
+
+    _, folds = build_group_cv(X, y, groups, requested_folds=5, random_seed=42)
+    for train_pos, valid_pos in folds:
+        train_groups = set(groups.iloc[train_pos])
+        valid_groups = set(groups.iloc[valid_pos])
+        assert train_groups.isdisjoint(valid_groups)
 
 
 def test_all_searches_use_stratified_group_folds(params: dict, preprocessor) -> None:
