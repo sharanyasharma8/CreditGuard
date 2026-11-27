@@ -182,7 +182,8 @@ def parse_calibration_mapping(
             or len(x_values) != len(y_values)
             or not np.isfinite(x_values + y_values).all()
             or any(right <= left for left, right in zip(x_values, x_values[1:]))
-            or any(value < 0.0 or value > 1.0 for value in y_values)
+            or any(value < 0.0 or value > 1.0 for value in x_values + y_values)
+            or any(right < left for left, right in zip(y_values, y_values[1:]))
         ):
             raise ArtifactIntegrityError("Isotonic thresholds are malformed.")
         return CalibrationMapping(
