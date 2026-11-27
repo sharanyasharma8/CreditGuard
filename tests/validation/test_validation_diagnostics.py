@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-pytest.importorskip("scikit-learn")
+pytest.importorskip("sklearn")
 pytest.importorskip("statsmodels")
 pytest.importorskip("fairlearn")
 
