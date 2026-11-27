@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -67,7 +66,7 @@ def _criteria_and_freeze(
     ):
         path = tmp_path / f"{name}.bin"
         path.write_bytes(body)
-        files[name] = {"path": path.name, "sha256": _sha(path)}
+        files[name] = {"path": path.name, "absolute_path": str(path), "sha256": _sha(path)}
     freeze_manifest = {
         "champion_frozen": True,
         "test_evaluation_consumed": False,
@@ -188,7 +187,7 @@ def test_final_evaluation_rejects_artifact_checksum_change(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     criteria, freeze, paths = _criteria_and_freeze(tmp_path, monkeypatch)
-    champion = Path(paths["files"]["champion"]["path"])
+    champion = Path(paths["files"]["champion"]["absolute_path"])
     champion.write_bytes(b"modified synthetic artifact")
     with pytest.raises(EvaluationBlocked, match="checksum"):
         _authorize(criteria, freeze, paths["authorization"])
