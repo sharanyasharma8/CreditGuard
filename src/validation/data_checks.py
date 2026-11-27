@@ -105,7 +105,7 @@ def validate_model_inputs(
     if not set(pd.unique(y)).issubset({0, 1}) or len(pd.unique(y)) < 2:
         raise DataValidationError("Target labels must contain both binary values 0 and 1.")
     if not X.index.equals(y.index) or not X.index.equals(sensitive.index):
-        raise DataValidationError("Features, labels and sensitive attributes are not index-aligned.")
+        raise DataValidationError(\n            "Features, labels and sensitive attributes are not index-aligned."\n        )
     return {
         "rows": int(len(X)),
         "features": int(X.shape[1]),
@@ -187,10 +187,10 @@ def validate_split_manifest(
         raise DataValidationError("Split manifest is not valid readable JSON.") from error
     if not isinstance(manifest, dict) or not isinstance(manifest.get("splits"), dict):
         raise DataValidationError("Split manifest has no splits mapping.")
-    if manifest.get("all_rows_assigned_once") is not True or manifest.get("split_overlap") is not False:
-        raise DataValidationError("Split manifest does not attest complete disjoint membership.")
+    if (\n        manifest.get("all_rows_assigned_once") is not True\n        or manifest.get("split_overlap") is not False\n    ):
+        raise DataValidationError(\n            "Split manifest does not attest complete disjoint membership."\n        )
     if manifest.get("feature_group_overlap") is not False:
-        raise DataValidationError("Split manifest does not attest duplicate feature-group isolation.")
+        raise DataValidationError(\n            "Split manifest does not attest duplicate feature-group isolation."\n        )
     source_hash = manifest.get("source_dataframe_sha256")
     if not isinstance(source_hash, str) or len(source_hash) != 64:
         raise DataValidationError("Split manifest source-data SHA256 is missing or malformed.")
