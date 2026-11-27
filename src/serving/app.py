@@ -396,10 +396,22 @@ def create_app(
                 status_code=422,
                 detail={"code": "empty_batch", "message": "At least one record is required."},
             )
-        predictions = [
-            await predict_one(item, request, bundle)
-            for item in payload
-        ]
+        async def score_batch():
+            results = []
+            for item in payload:
+                results.append(await predict_one(item, request, bundle))
+            return results
+
+        try:
+            predictions = await asyncio.wait_for(
+                score_batch(),
+                timeout=config.inference_timeout_seconds,
+            )
+        except asyncio.TimeoutError as error:
+            raise HTTPException(
+                status_code=504,
+                detail={"code": "inference_timeout", "message": "Batch prediction exceeded the configured timeout."},
+            ) from error
         return BatchPredictionResponse(
             predictions=predictions,
             count=len(predictions),
@@ -418,7 +430,6 @@ def create_app(
         payload, content_type = render_metrics()
         return Response(content=payload, media_type=content_type)
 
-    application.state.prediction_logger = logger
     return application
 
 
