@@ -181,7 +181,16 @@ PYTHONPATH=src pytest -q tests/validation tests/unit/test_validation_foundation.
 ruff check src/validation tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
 ```
 
-With the complete development dependencies installed (`pip install -r requirements-dev.txt`), run the extended calibration, explainability, fairness, sensitivity and synthetic example tests as part of `pytest -q`. The shared scaffold CI intentionally installs only the base test and EDA packages, so the extended test modules use `pytest.importorskip` for scikit-learn, statsmodels and Fairlearn when those optional development dependencies are absent. Do not interpret a skipped optional suite as a passed test of that suite.
+The dedicated independent-validation workflow installs only the packages used by these tests: `numpy pandas scipy scikit-learn statsmodels fairlearn pytest ruff`. To reproduce it locally:
+
+```bash
+python -m pip install numpy pandas scipy scikit-learn statsmodels fairlearn pytest ruff
+PYTHONPATH=src pytest -q tests/validation tests/unit/test_validation_foundation.py tests/validation_gates
+ruff check src/validation tests/validation tests/validation_gates
+ruff check tests/unit/test_validation_foundation.py scripts/run_validation.py scripts/run_validation_examples.py
+```
+
+The shared scaffold CI intentionally installs only the base test and EDA packages, so the extended diagnostic test modules use `pytest.importorskip` when scikit-learn, statsmodels or Fairlearn are absent. Do not interpret a skipped optional suite as a passed test of that suite. The dedicated workflow installs the required dependencies and must run these modules without skips.
 
 Run the reproducible simulated demonstration from the repository root:
 
