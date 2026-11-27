@@ -1,6 +1,8 @@
 """End-to-end operational alert tests with report generation isolated."""
 
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -36,8 +38,8 @@ def monitor(reference, scenario, tmp_path):
 
 
 def _alert(result, metric):
-    data = pd.read_json(result["alerts_file"])
-    alerts = data.loc[0, "alerts"]
+    payload = json.loads(Path(result["alerts_file"]).read_text(encoding="utf-8"))
+    alerts = payload["alerts"]
     return next(item for item in alerts if item["metric"] == metric)
 
 
@@ -74,7 +76,7 @@ def test_pipeline_break_produces_red_quality_alert(reference, tmp_path):
 
 def test_delayed_labels_do_not_produce_labelled_metrics(reference, tmp_path):
     result = monitor(reference, "delayed_labels", tmp_path)
-    data = pd.read_json(result["alerts_file"])
-    metric_names = {item["metric"] for item in data.loc[0, "alerts"]}
+    payload = json.loads(Path(result["alerts_file"]).read_text(encoding="utf-8"))
+    metric_names = {item["metric"] for item in payload["alerts"]}
     assert "labelled_prevalence_calibration_gap" not in metric_names
     assert "labelled_calibration_slope" not in metric_names
