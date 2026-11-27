@@ -1,0 +1,17 @@
+# Draft criteria. Review and register before model training.
+status: draft
+selection:
+  primary_cv_metric: neg_log_loss
+  secondary_metric: roc_auc
+  roc_auc_tolerance: 0.005
+  calibration_slope:
+    minimum: 0.9
+    maximum: 1.1
+acceptance:
+  minimum_test_roc_auc: null
+  maximum_train_test_auc_gap: null
+  maximum_subgroup_tpr_gap: null
+  require_no_directional_check_violations: true
+notes:
+  - "Do not use the test set for model selection, calibration or threshold tuning."
+  - "Null thresholds are unresolved, not passing."

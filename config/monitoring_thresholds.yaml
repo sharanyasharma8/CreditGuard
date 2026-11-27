@@ -1,0 +1,32 @@
+# Provisional starting conventions. Justify with validation evidence before use.
+status: provisional
+psi:
+  amber: 0.10
+  red: 0.25
+input_quality:
+  missing_or_out_of_range_share:
+    amber: 0.01
+    red: 0.05
+predicted_default_rate:
+  relative_change:
+    amber: 0.15
+    red: 0.30
+performance:
+  roc_auc_drop:
+    amber: 0.02
+    red: 0.04
+calibration:
+  slope:
+    amber_outside: [0.85, 1.15]
+    red_outside: [0.70, 1.30]
+subgroup:
+  tpr_gap_increase:
+    amber: 0.03
+    red: 0.06
+api:
+  error_rate:
+    amber: 0.01
+    red: 0.05
+  p95_latency_ms:
+    amber: 300
+    red: 1000

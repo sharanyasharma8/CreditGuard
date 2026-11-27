@@ -1,0 +1,12 @@
+# Serving dependencies. Versions will be pinned after a successful clean install.
+fastapi
+uvicorn[standard]
+pydantic>=2
+scikit-learn
+xgboost
+numpy
+pandas
+joblib
+prometheus-client
+slowapi
+pyarrow

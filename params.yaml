@@ -1,0 +1,42 @@
+project:
+  name: creditguard
+  version: "0.1.0"
+  python_version: "3.11"
+reproducibility:
+  random_seed: 42
+data:
+  source_name: "UCI Default of Credit Card Clients"
+  target_column: "default payment next month"
+  id_column: "ID"
+  raw_path: "data/raw/"
+  processed_path: "data/processed/"
+  expected_sha256: null
+split:
+  train_size: 0.60
+  validation_size: 0.20
+  test_size: 0.20
+  stratify: true
+  save_indices: true
+  save_hashes: true
+threshold_selection:
+  false_negative_cost: 5.0
+  false_positive_cost: 1.0
+models:
+  logistic_regression:
+    scoring: neg_log_loss
+    cv_folds: 5
+    C: [0.01, 0.1, 1.0, 10.0, 100.0]
+  random_forest:
+    scoring: neg_log_loss
+    cv_folds: 5
+    iterations: 40
+    n_estimators: [200, 400, 600]
+    max_depth: [null, 5, 10, 20]
+    min_samples_leaf: [1, 2, 5, 10]
+    max_features: ["sqrt", "log2", 0.5]
+  xgboost:
+    scoring: neg_log_loss
+    cv_folds: 5
+    iterations: 40
+    scale_pos_weight: 1.0
+    early_stopping: true

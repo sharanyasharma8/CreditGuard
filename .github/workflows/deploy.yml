@@ -1,0 +1,12 @@
+# Placeholder only. Implement after serving and deployment have been reviewed.
+name: CreditGuard Deploy (not implemented)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain status
+        run: echo "Deployment is intentionally not implemented in Phase 0."

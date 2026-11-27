@@ -1,0 +1,12 @@
+# Placeholder only. Implement after simulated monitoring and tests exist.
+name: CreditGuard Monitoring (not implemented)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain status
+        run: echo "Monitoring is intentionally not implemented in Phase 0."

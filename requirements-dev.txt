@@ -1,0 +1,18 @@
+# Development dependencies extend serving dependencies.
+-r requirements-serve.txt
+scipy
+statsmodels
+shap
+fairlearn
+evidently
+pandera
+mlflow
+dvc
+jupyter
+ipykernel
+pytest
+pytest-cov
+hypothesis
+ruff
+mypy
+pre-commit
