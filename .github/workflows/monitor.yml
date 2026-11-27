@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -37,6 +39,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+
+      - name: Run serving and monitoring contract tests
+        run: |
+          pytest -q \
+            tests/api/test_prediction_api.py \
+            tests/unit/test_operational_psi.py \
+            tests/unit/test_simulation_scenarios.py \
+            tests/unit/test_prediction_log.py \
+            tests/unit/test_model_loader.py \
+            tests/unit/test_monitor_runner.py
 
       - name: Generate explicitly simulated batches
         run: |
