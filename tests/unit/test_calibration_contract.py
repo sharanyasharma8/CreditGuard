@@ -69,10 +69,10 @@ def signed_handoff(root):
 
     artifact_bytes = {
         "predictions": b"prediction-fixture",
-        "validation_labels": b"row_key,target_label,validation_position\n1,0,0\n2,1,1\n",
+        "validation_labels": b"row_key,target\nuci-000001,0\nuci-000002,1\n",
         "split_manifest": b'{"split":"fixture"}',
-        "split_indices": b"source_row_index,split,duplicate_group_id\n",
-        "cv_metrics": b"model,status,cv_neg_log_loss_mean,cv_roc_auc_mean\n",
+        "split_indices": b"source_row_index,row_key,split,duplicate_group_id\n",
+        "cv_metrics": b"model_name,status,cv_log_loss_mean,cv_roc_auc_mean\n",
     }
     artifact_paths = {}
     for name, content in artifact_bytes.items():
@@ -209,16 +209,29 @@ def split_fixture():
     index_rows = pd.DataFrame(
         {
             "source_row_index": [1, 2, 3, 4, 5, 6],
+            "row_key": [
+                "uci-000001",
+                "uci-000002",
+                "uci-000003",
+                "uci-000004",
+                "uci-000005",
+                "uci-000006",
+            ],
             "split": ["train", "train", "validation", "validation", "test", "test"],
             "duplicate_group_id": ["a", "b", "c", "d", "e", "f"],
         }
     )
     manifest_splits = {}
     for name in ("train", "validation", "test"):
-        keys = index_rows.loc[index_rows["split"] == name, "source_row_index"].tolist()
+        part = index_rows.loc[index_rows["split"] == name]
+        keys = part["source_row_index"].tolist()
+        row_keys = part["row_key"].tolist()
         manifest_splits[name] = {
             "source_row_indices": keys,
+            "row_keys": row_keys,
             "membership_sha256": membership_hash(keys),
+            "row_key_sha256": membership_hash(row_keys),
+            "row_count": len(keys),
         }
     manifest = {
         "source_dataframe_sha256": "1" * 64,
@@ -238,7 +251,7 @@ def test_split_validation_checks_all_partitions_without_label_access():
     manifest, indices, hashes = split_fixture()
     indices = indices.sample(frac=1, random_state=23).reset_index(drop=True)
     keys, groups = validate_split_evidence(manifest, indices, hashes)
-    assert keys == [3, 4]
+    assert keys == ["uci-000003", "uci-000004"]
     assert groups.tolist() == ["c", "d"]
 
 
@@ -259,35 +272,37 @@ def test_split_validation_rejects_hash_mismatch():
 def test_rowwise_label_evidence_is_validated_by_row_key_not_file_order():
     labels = pd.DataFrame(
         {
-            "row_key": [11, 12, 13, 14],
-            "target_label": [0, 1, 0, 1],
-            "validation_position": [0, 1, 2, 3],
+            "row_key": [
+                "uci-000011",
+                "uci-000012",
+                "uci-000013",
+                "uci-000014",
+            ],
+            "target": [0, 1, 0, 1],
         }
     )
     shuffled = labels.sample(frac=1, random_state=7)
-    result = validate_validation_label_evidence(shuffled, [11, 12, 13, 14])
-    assert result["row_key"].tolist() == [11, 12, 13, 14]
+    result = validate_validation_label_evidence(
+        shuffled,
+        ["uci-000011", "uci-000012", "uci-000013", "uci-000014"],
+    )
+    assert result["row_key"].tolist() == [
+        "uci-000011",
+        "uci-000012",
+        "uci-000013",
+        "uci-000014",
+    ]
     assert result["target_label"].tolist() == [0, 1, 0, 1]
+    assert result["validation_position"].tolist() == [0, 1, 2, 3]
 
 
 @pytest.mark.parametrize(
     "frame",
     [
-        pd.DataFrame({"row_key": [1], "target_label": [0]}),
-        pd.DataFrame(
-            {
-                "row_key": [1, 1],
-                "target_label": [0, 1],
-                "validation_position": [0, 1],
-            }
-        ),
-        pd.DataFrame(
-            {
-                "row_key": [1, 2],
-                "target_label": [0, 1],
-                "validation_position": [0, 0],
-            }
-        ),
+        pd.DataFrame({"row_key": [1], "target": [0]}),
+        pd.DataFrame({"row_key": [1, 1], "target": [0, 1]}),
+        pd.DataFrame({"row_key": [1, 3], "target": [0, 1]}),
+        pd.DataFrame({"row_key": [1, 2], "target": [0, 2]}),
     ],
 )
 def test_incomplete_or_duplicate_label_evidence_is_rejected(frame):
