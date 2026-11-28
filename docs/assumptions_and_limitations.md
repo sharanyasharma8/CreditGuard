@@ -42,7 +42,6 @@ UCI metadata currently reports no missing values. The local audit must confirm w
 - Do not silently clip negative bill amounts.
 - Do not interpret undocumented codes without evidence.
 - No suitable observation timestamp is supplied for an out-of-time test; the eventual validation report must record this limitation.
-- Account 1 does not clean, recode, split or train the data. Those tasks belong to later phases.
 
 ## Dataset generalisation limitations
 

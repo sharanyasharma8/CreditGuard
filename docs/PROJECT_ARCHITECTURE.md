@@ -1,54 +1,92 @@
-# CreditGuard Project Architecture
+# CreditGuard Architecture and Integration Status
 
-Status: planned architecture. The repository is currently a scaffold; components below are not yet implemented.
+**Status date:** 28 November 2026  
+**Verified engineering score:** [45/100 — the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)  
+**Default branch:** `main`, still the acquisition/EDA foundation and original scaffold.  
+**Partial integration branch:** `release/creditguard-integrated`.
 
-## System objective
-Demonstrate reproducible credit-default model development and a separately implemented independent assessment workflow using a public historical dataset.
+## Actual integration status
 
-## High-level flow
+CreditGuard has a partial release branch, not a complete end-to-end application. PR #7 (data preparation), PR #12 (monitoring) and PR #13 (data-quality review) are merged into `release/creditguard-integrated`. The model-training, calibration, independent-validation and serving entry-point modules on that branch are still placeholders. Their fuller implementations remain on separate PR branches.
+
+| Component | Code location | Status and evidence |
+|---|---|---|
+| UCI acquisition and EDA | `scripts/download_data.py`, `scripts/run_eda.py`, `src/common` | Present on `main`; included in release CI |
+| Preparation, grouped splits, sidecars, DQ-01 | `src/development/data.py`, `features.py`, `sidecars.py`; `scripts/export_validation_sidecars.py` | Merged to partial release by PR #7; passed in [CI 46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) |
+| Candidate training | Release `src/development/train.py` is a placeholder; full implementation on PR #5 | PR #5 open, non-mergeable against release (latest branch head includes the merged artifact-review report). Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), paired clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) |
+| Independent validation | Release `src/validation/performance.py` is a placeholder; full implementation on PR #11 | PR #11 open. Current CI 46152309313 and independent suite 46152309302 passed, but workflow still pins duplicate run 46135031900 / artifact 15260665457 rather than corrected 46134589735 / artifact 15260620104 |
+| Calibration | Release `src/development/calibrate.py` is a placeholder; gated implementation on PR #4 | PR #4 open; current head `328a285` has CI [46154448060](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154448060) in progress; prior recent heads failed CI. Real-data preflight remains blocked/unsigned |
+| Serving API and Docker | Release `src/serving/app.py` is a placeholder; full implementation on PR #10 | PR #10 open; current head `1ded23b5f05063dcfb94a0fee802df9a5258dce5` failed general CI [46154366190](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366190) due conflicting pandas 2.2.3/3.1.1 requirements and serving tests [46154366206](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366206) (67 passed, 3 failed, 3 skipped). Prior head `c1e49e6` passed API/unit and synthetic Docker smoke [46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387), but artifact parity used excluded duplicate 15260665457, not corrected artifact 15260620104. API/unit tests: 66 passed, 3 skipped; compatibility: 3 passed but still against excluded duplicate artifact 15260665457; Docker synthetic build/Compose smoke passed, including post-restart fail-closed readiness. This verifies the disposable synthetic fixture and container path, not the corrected UCI bundle or real calibration. |
+| Monitoring | `src/monitoring/`, `scripts/simulate_drift.py` | Merged into partial release by PR #12; six synthetic scenarios passed [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) |
+| CI/reproducibility | `.github/workflows/ci.yml`, `requirements-dev.txt` | PR #16 merged to release in `63e7809`; PR CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) and post-merge release CI [46154017681](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154017681) passed |
+| Training artifact review | `reports/training_artifact_review.md` | PR #14 merged to `phase1/model-development` in `e78a626`; final report-integrity run [46153932784](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153932784) passed |
+| Release documentation | README, architecture, runbook, scorecard and solo-project audit | PR #17 targets `main`; current docs head `68234fb` has CI [46154192268](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154192268) in progress |
+
+PR #18 was closed without merge. Its neutral standards approach is incorporated into PR #17; its stale README was not adopted. See [solo-project audit](SOLO_PROJECT_AUDIT.md).
+
+## Logical workflow and contracts
 
 ```mermaid
 flowchart TD
-    A[Official UCI dataset] --> B[Acquisition and checksum]
-    B --> C[Data audit and preprocessing]
-    C --> D[Persisted train / validation / test splits]
-    D --> E[Model development]
-    E --> F[Logistic Regression]
-    E --> G[Random Forest]
-    E --> H[XGBoost]
-    F --> I[Calibration and threshold selection]
-    G --> I
-    H --> I
-    I --> J[Versioned model artefacts and manifest]
-    J --> K[Independent validation]
-    C --> K
-    K --> L[Findings and validation report]
-    J --> M[FastAPI serving]
-    M --> N[Prediction log]
-    N --> O[Monitoring on observed or simulated batches]
+    A[UCI historical XLS] --> B[Source manifest and SHA256]
+    B --> C[EDA and audit]
+    C --> D[Prepared 21-feature matrix]
+    D --> E[Group-aware train / validation / test split]
+    E --> F[Training-only grouped CV]
+    F --> G[LR / RF / XGBoost]
+    G --> H[Hashed fitted pipelines and raw validation scores]
+    H --> I[Independent train / validation sidecars]
+    I --> J[Independent validation diagnostics]
+    H --> K[Signed supervisor handoff]
+    K --> L[Validation-only calibration / threshold]
+    G --> M[Integrity-checked serving loader]
+    L --> M
+    M --> N[FastAPI scoring contract]
+    N --> O[Separate governed feature-and-score batch]
+    O --> P[Monitoring]
+    P --> Q[Simulated scenarios only; live feed absent]
 ```
 
-## Package responsibilities
-- src/common/: shared config, logging, constants and I/O helpers.
-- src/development/: data preparation, feature pipelines, model training and calibration.
-- src/validation/: independent data/model assessment, performance, calibration, explainability, fairness, sensitivity, effective challenge, drift and findings. It must not import src/development.
-- src/serving/: FastAPI app, schemas, model loading/integrity checks, request logging and metrics. Reuse the saved fitted training pipeline.
-- src/monitoring/: compare reference data with current or explicitly simulated batches; generate reports and alerts.
-- scripts/: CLI entry points; reusable logic belongs in src/.
-- notebooks/: exploration only; notebooks call reusable package functions.
-- reports/ and docs/: generated evidence and governance documentation.
-- tests/: unit, validation-gate and API tests.
+This diagram describes the component interfaces, not a verified run in one checkout. The partial release currently integrates data preparation and monitoring. Training, independent validation, calibration and serving remain separate or placeholder components. The controlled training workflow made a temporary runner-local integration of the model and data branches; it did not merge those PRs.
 
-## Data and modelling
-Use the UCI Default of Credit Card Clients dataset, historical Taiwan 2005. Drop ID from features. Exclude SEX and MARRIAGE from model features but retain separately for subgroup assessment. Retain AGE and EDUCATION and perform the specified ablation. Use stratified 60/20/20 train/validation/test splits with seed 42 and persisted indices/hashes. Fit transforms on training data only. Tune on training CV; use validation for calibration, threshold choice and champion selection. Evaluate the selected champion on test once after criteria are registered.
+## Data source and preparation
 
-## Artefacts and interfaces
-Development will produce serialized fitted pipelines and manifests with model identity/version, training metadata, source commit, data and split hashes, library versions and measured metrics. Agree the manifest schema before implementation and test it. Validation reads persisted data and artefacts through documented interfaces; it does not call developer training functions.
+The source is UCI Machine Learning Repository dataset 350, *Default of Credit Card Clients*. It describes credit-card clients in Taiwan and repayment/billing observations from April through September 2005. The workbook contains 30,000 records and 25 columns, including ID and target. Attribution: Yeh (2009), UCI, [DOI 10.24432/C55S3H](https://doi.org/10.24432/C55S3H); the UCI record lists CC BY 4.0. It is historical data, not current applicant data.
 
-## Planned API
-GET /health; GET /ready; GET /v1/model/info; POST /v1/predict; POST /v1/predict/batch; GET /metrics.
+The 21 model features are `LIMIT_BAL, EDUCATION, AGE, PAY_1..PAY_6, BILL_AMT1..BILL_AMT6, PAY_AMT1..PAY_AMT6`. Source `PAY_0` is mapped to `PAY_1`; the documented EDUCATION recode is applied; negative bill amounts are retained; ID, SEX and MARRIAGE are excluded from the predictive matrix. SEX/MARRIAGE remain aligned for descriptive subgroup assessment.
 
-There is no genuine production traffic. Monitoring demonstrations must be labelled simulated.
+The configured split is 60/20/20 with seed 42 and duplicate-feature groups allocated to one partition. Exported sidecars include row-keyed train/validation features, labels, sensitive attributes and duplicate-group IDs; there is no row-level test-label sidecar.
 
-## Reproducibility
-Use Python 3.11, central YAML config and environment variables, configured seeds, relative/configured paths, tested dependencies and CI. Docker and deployment are later phases.
+**Test-boundary qualification:** the complete target series is used for stratification; test features and sensitive attributes are materialised in the split object, and aggregate test counts remain in the split manifest. Downstream training uses train/validation outcomes; the controlled training run did not use test outcomes for fitting, search, calibration, candidate selection or performance evaluation. No test predictions or test performance metrics exist. It is not accurate to claim zero contact with the test partition. There is no suitable timestamp for out-of-time validation. DQ-01 also found all 17 size-three/four repeated groups (55 rows) assigned to training; allocation impact is not quantified.
+
+## Model artifact and portability
+
+Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) produced three fitted candidates, manifests and 6,000 raw validation predictions per candidate. The paired clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) loaded the standalone joblib pipelines in isolated scoring processes and reproduced predictions. The isolated scoring subprocess blocked development imports; the parent verifier imported development data code to reconstruct splits.
+
+This verifies **standalone model-file portability**, not MLflow tracking-store replay. `mlflow.db` is included, but its run records reference runner-local `mlruns/.../artifacts` paths not included in the archive. See [training artifact review](../reports/training_artifact_review.md).
+
+Grouped CV metrics are development diagnostics only (LR ROC-AUC 0.724758, RF 0.784523, XGBoost 0.786497). They are not final-test results, calibrated performance or a champion selection.
+
+## Independent validation and calibration
+
+The validation branch contains manifest-first sidecar ingestion, group-bootstrap sensitivity, threshold-free subgroup diagnostics, an independent LR challenger, permutation/PDP and bounded input-sensitivity probes. The current PR #11 workflow is not valid for the corrected bundle because it still downloads duplicate run 46135031900/artifact 15260665457 instead of corrected run 46134589735/artifact 15260620104. General CI [46152309313] and independent validation suite [46152309302] passed, but those checks do not replace the incorrectly pinned real-artifact sidecar assessment. Missingness stress is blocked pending an agreed serving policy; threshold-dependent fairness, calibration assessment, champion selection and final-test evaluation were not run.
+
+Calibration requires a signed supervisor handoff, trusted Ed25519 key and protected `CREDITGUARD_TRUST_STORE_SHA256`. The latest preflight is unsigned and blocked; the trust store is empty; `real_calibration_authorized=false` and `serving_approved=false`. No real calibrator, threshold or champion exists. Owner authorization is required.
+
+## Serving, Docker and monitoring
+
+The serving PR defines FastAPI health/readiness, single/batch predictions, model metadata and metrics. The loader verifies hashes, manifests, feature order and explicit serving approval. The release branch still has a placeholder app. On prior PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`, the API/Docker synthetic validation [46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed, but its artifact parity used excluded duplicate 15260665457. The newest head `1ded23b` fails general dependency resolution and three serving-helper tests; the corrected artifact 15260620104 has not been verified by serving. Its synthetic Docker Compose smoke verified health/readiness, authenticated prediction, repeated requests, non-root UID, metadata-only SQLite logging and expected HTTP 503 after withdrawal of synthetic approval. The artifact-compatibility job still downloaded excluded duplicate artifact 15260665457 rather than corrected artifact 15260620104. This is synthetic container validation, not approved real-model serving. The synthetic serving-to-monitoring contract test has passed in the older API suite; no real operational monitoring feed is connected.
+
+Monitoring consumes separate governed reference/current feature-and-score batches; it rejects metadata-only API SQLite logs. Six deterministic scenarios are synthetic; their scores are proxies, not trained-model outputs. No live feed, production alert routing or automated action exists.
+
+## CI and interview summary
+
+The [environment and CI matrix](ENVIRONMENT_AND_CI_MATRIX.md) records runtime manifests, trigger behavior, the current verified workflow paths, resolved-environment evidence and specialist-workflow limitations.
+
+PR #16 is merged into the partial release branch. Its shared CI installs the Python 3.11 development manifest, runs `pip check`, captures `pip freeze --all` and environment metadata, runs Ruff and the applicable pytest suite, acquires UCI, produces EDA, exports sidecars/DQ evidence, executes the notebook and uploads required outputs with 30-day retention. PR CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed; the post-merge push run [46154017681](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154017681) is pending on the actual release merge SHA. This still cannot exercise placeholders for the full model/validation/calibration/serving path.
+
+For runnable commands and current limitations see [LOCAL_DEMO_RUNBOOK.md](LOCAL_DEMO_RUNBOOK.md). Technically, the design separates source preparation, leakage-aware model fitting, independent sidecar validation, signed calibration/selection, integrity-checked API scoring and a separately governed monitoring batch interface. The fitted preprocessing travels with the model. These component boundaries are partly verified but not fully integrated.
+
+## Disclaimer
+
+CreditGuard is not affiliated with, endorsed by, or sponsored by American Express. It does not use AmEx customer data and is not an AmEx model. It is educational research, not a production credit-decision system, lending policy, legal/regulatory validation or a recommendation for real credit decisions.
