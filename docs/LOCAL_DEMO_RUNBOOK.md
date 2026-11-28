@@ -107,9 +107,9 @@ The current preflight is unsigned and `preflight_blocked`; the trust store is em
 
 ## 7. Docker demo — latest serving branch is not currently verified
 
-The FastAPI/Docker implementation remains on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. On PR #10 SHA `f3fce7553196e2e7d3d5884719813ad41b678a97`, the API lint/unit job passed and includes the synthetic serving-to-monitoring test; the separate compatibility job passed but used excluded duplicate artifact 15260665457. Docker image build completed (616 MiB) and container started, but `/health` failed with `ConnectionResetError`; logs were not preserved, so the app startup exception is unknown. A newer head `5ff8e62b66af876454c136e037d316992f0f1d34` has fresh validation workflows in progress. Historical run [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) only passed liveness and expected HTTP 503 readiness.
+The FastAPI/Docker implementation remains on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. On PR #10 head `5ff8e62b66af876454c136e037d316992f0f1d34`, API lint/unit tests passed and the artifact-parity job passed only against excluded duplicate artifact 15260665457. Docker validation [46152637186](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152637186) is still running. The preceding head's container reset `/health` after a successful image build (616 MiB); the updated workflow now prints Compose logs on failure. Do not call the Docker demo verified until the new run is green. Historical run [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) only passed liveness and expected HTTP 503 readiness.
 
-The configured safe-state demo commands are below, but they must not be presented as current-head verification until PR #10 lint is repaired and Docker is rerun:
+The configured synthetic Docker demo commands are below. They are not current-head verification while run 46152637186 is pending; the run must finish all HTTP health/readiness/authenticated prediction and container checks:
 
 ```bash
 git fetch origin
