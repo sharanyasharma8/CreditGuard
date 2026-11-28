@@ -508,8 +508,16 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
         assert manifest["source_git_commit"] == "test-revision"
         assert manifest["test_data_accessed"] is False
         assert manifest["validation_used_for_search"] is False
-        assert manifest["dependency_versions"]["scikit-learn"]
+        import importlib.metadata
+
+        for distribution in ("numpy", "pandas", "scikit-learn", "joblib"):
+            assert manifest["dependency_versions"][distribution] == (
+                importlib.metadata.version(distribution)
+            )
         if name == "xgboost":
+            assert manifest["dependency_versions"]["xgboost"] == (
+                importlib.metadata.version("xgboost")
+            )
             assert type(loaded.named_steps["model"]).__module__.startswith("xgboost.")
             assert not type(loaded).__module__.startswith("development.")
         expected = fitted.best_estimator.predict_proba(X_validation)[:, 1]
