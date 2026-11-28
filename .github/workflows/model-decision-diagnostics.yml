@@ -1,0 +1,96 @@
+name: Development candidate and fairness diagnostics
+
+on:
+  push:
+    branches: [phase2/model-decision-diagnostics]
+    paths:
+      - "src/validation/decision_diagnostics.py"
+      - "scripts/run_model_decision_diagnostics.py"
+      - "tests/validation/test_decision_diagnostics.py"
+      - ".github/workflows/model-decision-diagnostics.yml"
+  pull_request:
+    branches: [release/creditguard-integrated]
+    paths:
+      - "src/validation/decision_diagnostics.py"
+      - "scripts/run_model_decision_diagnostics.py"
+      - "tests/validation/test_decision_diagnostics.py"
+      - ".github/workflows/model-decision-diagnostics.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  decision-diagnostics:
+    name: Controlled candidate and validation fairness evidence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up the recorded model runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.18"
+      - name: Install artifact-compatible dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            "numpy==2.4.6" "pandas==3.1.1" "scikit-learn==1.9.1" \
+            "xgboost==3.2.0" "joblib==1.6.0" "statsmodels==0.14.6" \
+            "PyYAML==6.0.4" pytest ruff
+          python -m pip check
+      - name: Verify immutable upstream artifact IDs and archive digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test "$(gh api repos/${{ github.repository }}/actions/artifacts/15260620104 --jq .digest)" = \
+            "sha256:8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+          test "$(gh api repos/${{ github.repository }}/actions/artifacts/15264840781 --jq .digest)" = \
+            "sha256:16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
+      - name: Download corrected controlled training artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          path: artifacts/training
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46134589735
+      - name: Download controlled Data Engineering validation sidecars
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-data-eda
+          path: artifacts/data-engineering
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46147611839
+      - name: Lint specialist implementation and tests
+        run: ruff check src/validation/decision_diagnostics.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py
+      - name: Run specialist unit tests
+        env:
+          PYTHONPATH: src
+        run: pytest -q tests/validation/test_decision_diagnostics.py
+      - name: Reproduce controlled candidate and fairness evidence
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/run_model_decision_diagnostics.py \
+            --training-dir artifacts/training \
+            --data-engineering-dir artifacts/data-engineering \
+            --output-dir reports/decision_diagnostics \
+            --bootstrap-resamples 1000 --seed 42
+      - name: Check machine-readable result files
+        run: |
+          test -s reports/decision_diagnostics/candidate_comparison.json
+          test -s reports/decision_diagnostics/candidate_comparison.csv
+          test -s reports/decision_diagnostics/threshold_fairness_validation.json
+          test -s reports/decision_diagnostics/threshold_fairness_validation.csv
+          test -s reports/decision_diagnostics/threshold_fairness_gaps.csv
+          test -s reports/decision_diagnostics/model_decision_diagnostics.json
+          test -s reports/decision_diagnostics/MODEL_DECISION_AND_FAIRNESS_REPORT.md
+      - name: Upload reproducible diagnostic outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-model-decision-diagnostics
+          path: reports/decision_diagnostics/
+          if-no-files-found: error
+          retention-days: 30
