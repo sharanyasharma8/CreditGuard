@@ -19,6 +19,7 @@ from development.calibration_security import (
     _issue_calibration_authorization,
     verify_github_actions_runtime,
 )
+
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40,64}$")
 HANDOFF_ARTIFACTS = (
