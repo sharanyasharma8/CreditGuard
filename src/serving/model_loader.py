@@ -36,7 +36,10 @@ REQUIRED_CALIBRATION_FIELDS = {
     "model_name",
     "model_version",
     "original_model_sha256",
+    "model_manifest_sha256",
+    "feature_names_and_order",
     "calibration_method",
+    "calibrator_artifact",
     "calibrator_sha256",
     "selected_threshold",
     "serving_approved",
@@ -321,6 +324,10 @@ def load_model_bundle(
         raise ArtifactIntegrityError(
             "Model manifest feature names/order do not match the API schema."
         )
+    if calibration_manifest["feature_names_and_order"] != list(FEATURE_COLUMNS):
+        raise ArtifactIntegrityError(
+            "Calibration manifest feature names/order do not match the API schema."
+        )
     excluded = set(model_manifest["excluded_columns"])
     if not {"ID", "SEX", "MARRIAGE"}.issubset(excluded):
         raise ArtifactIntegrityError(
@@ -352,6 +359,10 @@ def load_model_bundle(
         model_manifest["artifact_sha256"],
         "Model manifest artifact_sha256",
     )
+    expected_model_manifest_hash = _valid_sha256(
+        calibration_manifest["model_manifest_sha256"],
+        "Calibration manifest model_manifest_sha256",
+    )
     expected_calibration_hash = _valid_sha256(
         calibration_manifest["calibrator_sha256"],
         "Calibration manifest calibrator_sha256",
@@ -361,10 +372,18 @@ def load_model_bundle(
         "Calibration manifest original_model_sha256",
     )
     actual_model_hash = sha256_file(model_path)
+    actual_model_manifest_hash = sha256_file(model_manifest_path)
     actual_calibration_hash = sha256_file(calibration_path)
     if not hmac.compare_digest(actual_model_hash, expected_model_hash):
         raise ArtifactIntegrityError(
             "Model artifact SHA256 does not match its manifest."
+        )
+    if not hmac.compare_digest(
+        actual_model_manifest_hash,
+        expected_model_manifest_hash,
+    ):
+        raise ArtifactIntegrityError(
+            "Model manifest SHA256 does not match the calibration manifest."
         )
     if not hmac.compare_digest(actual_calibration_hash, expected_calibration_hash):
         raise ArtifactIntegrityError(
@@ -375,12 +394,13 @@ def load_model_bundle(
             "Calibration manifest references a different model artifact."
         )
 
-    if calibration_manifest.get("calibrator_artifact"):
-        expected_name = Path(str(calibration_manifest["calibrator_artifact"])).name
-        if expected_name != calibration_path.name:
-            raise ArtifactIntegrityError(
-                "Calibration artifact filename differs from its manifest."
-            )
+    expected_calibration_name = Path(
+        str(calibration_manifest["calibrator_artifact"])
+    ).name
+    if expected_calibration_name != calibration_path.name:
+        raise ArtifactIntegrityError(
+            "Calibration artifact filename differs from its manifest."
+        )
 
     threshold_value = calibration_manifest["selected_threshold"]
     if isinstance(threshold_value, bool) or not isinstance(

@@ -161,6 +161,7 @@ def artifact_set(tmp_path: Path, test_pipeline) -> dict[str, Path | str]:
         json.dumps(model_manifest, indent=2),
         encoding="utf-8",
     )
+    model_manifest_hash = sha256_file(model_manifest_path)
 
     calibration_artifact = {
         "schema_version": "creditguard.calibration.v1",
@@ -177,6 +178,8 @@ def artifact_set(tmp_path: Path, test_pipeline) -> dict[str, Path | str]:
         "model_name": model_name,
         "model_version": model_version,
         "original_model_sha256": model_hash,
+        "model_manifest_sha256": model_manifest_hash,
+        "feature_names_and_order": list(FEATURE_COLUMNS),
         "calibration_method": "none",
         "calibrator_artifact": calibration_path.name,
         "calibrator_sha256": calibration_hash,
