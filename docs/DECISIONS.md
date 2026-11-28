@@ -19,3 +19,4 @@
 | D-015 | Equal minimum expected threshold cost is resolved by selecting the threshold closest to 0.5, then the higher threshold | Confirmed for Account 4 implementation | Deterministic tie handling while preserving the configured 5:1 FN/FP ratio | Owner changes cost policy |
 
 Do not change registered evaluation criteria after viewing test results.
+| D-016 | Raw/no-calibration eligibility versus mandatory improvement over raw on both log loss and Brier | Open — owner decision required | The registered selection rules do not state whether raw is an eligible final method or merely a benchmark. The two interpretations have different release consequences; see docs/CALIBRATION_METHOD_POLICY_DECISION.md. | Before any real calibration run |

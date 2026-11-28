@@ -146,7 +146,9 @@ Expected report files under `reports/tables/`:
 
 Figures under `reports/figures/` include reliability plots, calibration mapping plots and threshold-cost comparisons.
 
-## Real-data preflight: training run 46069817208
+> **Historical record only:** the run 46069817208 preflight below is retained for audit history. It is not the corrected artifact source and none of its hashes, model identifiers or artifact IDs may be copied into a new handoff.
+
+## Historical preflight record: run 46069817208 (not current source)
 
 The local-integration/UCI training workflow completed successfully on 2026-11-27. Its uploaded artifact bundle is recorded in `reports/training_handoff_preflight_run_46069817208.json`. The bundle digest was verified against GitHub's artifact digest before inspection. The recorded training and data branch heads were `913de830bd61a97b65bc306c532fe51441e0ec80` and `c84f779246088d40124eba9603e298635a4e6e1e`; the local-only integration commit was `b0d55431132db1c44df850b09fd6191943c5d370`.
 
@@ -163,6 +165,14 @@ Preflight findings:
 The preflight file records the **exact five artifact categories** required by the signed handoff (`predictions`, `validation_labels`, `split_manifest`, `split_indices`, and `cv_metrics`) with project-relative paths and checked SHA256 values, plus each candidate model and manifest path/hash. It is explicitly unsigned and has `status: preflight_unsigned`; it is not accepted by the calibration runner and does not replace `artifacts/handoff/training_handoff.json`. The supervisor must review the run, populate the trusted-key store through the approved process, create the signed `supervisor_verified` handoff, and provision the protected trust-store checksum before calibration can run.
 
 The actual training-only CV metrics are retained in the bundle and preflight record as provenance. They do not, by themselves, establish the registered development shortlist: that rule also requires validation ROC-AUC proximity and a validation calibration slope in [0.9, 1.1]. The latter must be measured by the signed, validation-only calibration workflow. No calibration result, selected method, operating threshold or champion is declared by this preflight.
+
+## Current corrected-training gate — confirmation pending
+
+The supervisor's coordination note designates training run https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735 and clean-environment verifier https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121 as the controlled pair for model-development source revision db0e12a2dc0d18d7a3befe2028992bbcc001ecd5. It also identifies run 46135031900 as an accidental duplicate that must not be used.
+
+At the last status check on 2026-11-28, the controlled training run was still in the training step and the verifier was still waiting for its selected training run. No final supervisor confirmation, completed verifier report, corrected workflow artifact ID or corrected artifact digest was available. Therefore no corrected unsigned preflight has been regenerated yet. The historical run 46069817208 preflight above is not a fallback.
+
+Regenerate the unsigned preflight only after the supervisor confirms that both designated workflows completed successfully and the exact artifact ID/digest are recorded. Recompute all artifact and manifest hashes from the corrected bundle; do not copy historical values. Follow docs/TRAINING_HANDOFF_OWNER_CHECKLIST.md. The empty trust store remains unchanged and the signature gate remains blocking.
 
 ## Champion selection and approval gates
 

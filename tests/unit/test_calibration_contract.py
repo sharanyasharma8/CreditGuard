@@ -598,3 +598,19 @@ def test_membership_hash_matches_data_preparation_scalar_normalization():
         separators=(",", ":"),
     )
     assert membership_hash(values) == digest(payload.encode("utf-8"))
+
+
+def test_registered_threshold_costs_and_empirical_acceptance_fields_are_unchanged():
+    import yaml
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    params = yaml.safe_load((root / "params.yaml").read_text(encoding="utf-8"))
+    criteria = yaml.safe_load(
+        (root / "config/validation_criteria.yaml").read_text(encoding="utf-8")
+    )
+    assert params["threshold_selection"]["false_negative_cost"] == 5.0
+    assert params["threshold_selection"]["false_positive_cost"] == 1.0
+    assert criteria["acceptance"]["minimum_test_roc_auc"] is None
+    assert criteria["acceptance"]["maximum_train_test_auc_gap"] is None
+    assert criteria["acceptance"]["maximum_subgroup_tpr_gap"] is None
