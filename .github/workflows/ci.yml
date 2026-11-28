@@ -20,8 +20,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install scaffold checks
-        run: python -m pip install --upgrade pip ruff pytest pandas scikit-learn pyyaml pandera xlrd matplotlib nbconvert ipykernel
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install the documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
       - name: Lint
         run: ruff check .
       - name: Test
@@ -56,4 +63,4 @@ jobs:
             data/processed/validation_sidecars/*.csv
             data/processed/validation_sidecars/*.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
