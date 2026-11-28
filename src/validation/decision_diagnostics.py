@@ -297,10 +297,8 @@ def threshold_fairness_sweep(
     """
     y = _as_binary_labels(labels)
     n = len(y)
-    if set(probabilities) != set(CANDIDATES):
-        raise DecisionDiagnosticsError(
-            "Probability mapping must contain all three candidates exactly."
-        )
+    if not probabilities or any(not str(name).strip() for name in probabilities):
+        raise DecisionDiagnosticsError("At least one named model probability vector is required.")
     if not groupings:
         raise DecisionDiagnosticsError("At least one sensitive grouping is required.")
     if bootstrap_resamples < 50:
@@ -357,8 +355,7 @@ def threshold_fairness_sweep(
 
     metric_rows: list[dict[str, Any]] = []
     gap_rows: list[dict[str, Any]] = []
-    for model_name in CANDIDATES:
-        probability = probability_arrays[model_name]
+    for model_name, probability in probability_arrays.items():
         for threshold in threshold_values:
             predicted = probability >= threshold
             for grouping_name, observed_groups in group_values.items():
@@ -468,6 +465,75 @@ def threshold_fairness_sweep(
                         ),
                         "bootstrap_resamples": int(bootstrap_resamples),
                     })
+                selection_bootstrap = bootstrap_metrics["selection_rate"]
+                tpr_bootstrap = bootstrap_metrics["true_positive_rate"]
+                fpr_bootstrap = bootstrap_metrics["false_positive_rate"]
+                selection_point = point_metrics["selection_rate"]
+                tpr_point = point_metrics["true_positive_rate"]
+                fpr_point = point_metrics["false_positive_rate"]
+                dp_point = (
+                    float(np.max(selection_point) - np.min(selection_point))
+                    if np.isfinite(selection_point).all()
+                    else float("nan")
+                )
+                eo_point = (
+                    float(
+                        max(
+                            np.max(tpr_point) - np.min(tpr_point),
+                            np.max(fpr_point) - np.min(fpr_point),
+                        )
+                    )
+                    if np.isfinite(tpr_point).all() and np.isfinite(fpr_point).all()
+                    else float("nan")
+                )
+                dp_valid = np.isfinite(selection_bootstrap).all(axis=1)
+                dp_bootstrap = np.full(bootstrap_resamples, np.nan, dtype=float)
+                dp_bootstrap[dp_valid] = (
+                    selection_bootstrap[dp_valid].max(axis=1)
+                    - selection_bootstrap[dp_valid].min(axis=1)
+                )
+                eo_valid = (
+                    np.isfinite(tpr_bootstrap).all(axis=1)
+                    & np.isfinite(fpr_bootstrap).all(axis=1)
+                )
+                eo_bootstrap = np.full(bootstrap_resamples, np.nan, dtype=float)
+                if eo_valid.any():
+                    tpr_gap = (
+                        tpr_bootstrap[eo_valid].max(axis=1)
+                        - tpr_bootstrap[eo_valid].min(axis=1)
+                    )
+                    fpr_gap = (
+                        fpr_bootstrap[eo_valid].max(axis=1)
+                        - fpr_bootstrap[eo_valid].min(axis=1)
+                    )
+                    eo_bootstrap[eo_valid] = np.maximum(tpr_gap, fpr_gap)
+                for metric_name, point_gap_value, bootstrap_gap_values in (
+                    ("demographic_parity_difference", dp_point, dp_bootstrap),
+                    ("equalized_odds_difference", eo_point, eo_bootstrap),
+                ):
+                    lower, upper, valid = _interval(bootstrap_gap_values)
+                    gap_rows.append({
+                        "model": model_name,
+                        "grouping": grouping_name,
+                        "threshold": float(threshold),
+                        "metric": metric_name,
+                        "maximum_subgroup_gap": point_gap_value,
+                        "ci_95_lower": lower,
+                        "ci_95_upper": upper,
+                        "ci_valid_resamples": valid,
+                        "subgroups_compared": len(categories),
+                        "gap_requires_all_subgroups_defined": True,
+                        "unstable_estimate_flag": bool(
+                            not np.isfinite(point_gap_value)
+                            or valid < int(0.95 * bootstrap_resamples)
+                        ),
+                        "bootstrap_resamples": int(bootstrap_resamples),
+                        "gap_definition": (
+                            "max(selection_rate)-min(selection_rate)"
+                            if metric_name == "demographic_parity_difference"
+                            else "max(TPR range, FPR range)"
+                        ),
+                    })
 
     metrics_frame = pd.DataFrame(metric_rows).sort_values(
         ["model", "grouping", "threshold", "subgroup", "metric"], ignore_index=True
@@ -478,7 +544,12 @@ def threshold_fairness_sweep(
     metadata = {
         "status": "completed",
         "scope": "validation_only",
+        "models": list(probability_arrays),
         "metrics": list(FAIRNESS_METRICS),
+        "group_gap_metrics": [
+            "demographic_parity_difference",
+            "equalized_odds_difference",
+        ],
         "thresholds": [float(value) for value in threshold_values],
         "threshold_grid_is_diagnostic_only": True,
         "operating_threshold_selected_or_recommended": False,
@@ -502,6 +573,8 @@ def threshold_fairness_sweep(
             "max(subgroup metric) - min(subgroup metric); "
             "unavailable if any subgroup metric is undefined"
         ),
+        "demographic_parity_definition": "max subgroup selection rate minus min subgroup selection rate",
+        "equalized_odds_definition": "maximum of the subgroup TPR range and subgroup FPR range",
         "fairness_certification": False,
         "threshold_selection_performed": False,
     }
