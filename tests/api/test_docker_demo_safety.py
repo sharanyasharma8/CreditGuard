@@ -46,3 +46,38 @@ def test_demo_refuses_to_overwrite_existing_model_artifact(tmp_path: Path) -> No
     assert existing_model.read_bytes() == original
     assert not env_file.exists()
     assert not request_file.exists()
+
+
+
+def test_demo_refuses_to_overwrite_existing_request_file(tmp_path: Path) -> None:
+    models_dir = tmp_path / "synthetic-models"
+    env_file = tmp_path / "demo.env"
+    request_file = tmp_path / "request.json"
+    original = '{"keep": true}\n'
+    request_file.write_text(original, encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="Refusing to overwrite existing request file"):
+        prepare(models_dir, env_file, request_file)
+
+    assert request_file.read_text(encoding="utf-8") == original
+    assert not models_dir.exists()
+    assert not env_file.exists()
+
+
+def test_demo_writes_compose_mount_paths_into_temporary_env(tmp_path: Path) -> None:
+    models_dir = tmp_path / "synthetic-models"
+    env_file = tmp_path / "demo.env"
+    request_file = tmp_path / "request.json"
+
+    prepare(models_dir, env_file, request_file)
+
+    variables = dict(
+        line.split("=", maxsplit=1)
+        for line in env_file.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    )
+    assert variables["SERVING_ENV_FILE"] == str(env_file.resolve())
+    assert variables["MODEL_ARTIFACTS_DIR"] == str(models_dir.resolve())
+    assert (models_dir / "logistic_regression.joblib").is_file()
+    assert (models_dir / "calibrated/logistic_regression_calibrator.json").is_file()
+    assert request_file.is_file()
