@@ -1138,6 +1138,61 @@ def build_report(
     performance = frames["age_performance"]
     age_gaps = frames["age_gaps"]
     metadata = bootstrap["threshold_sweep"]
+    if provenance.get("execution_mode") == "local":
+        provenance_lines = [
+            "- Execution mode: local clean-clone inputs (not a frozen GitHub artifact).",
+            f"- Source Git commit: {provenance.get('source_commit') or 'unavailable'}.",
+            f"- Local input files SHA256-verified: {len(provenance['input_sha256'])}.",
+            (
+                f"- Dataset/train/validation split SHA256: "
+                f"{provenance['dataset_sha256']} / "
+                f"{provenance['training_split_sha256']} / "
+                f"{provenance['validation_split_sha256']}."
+            ),
+            (
+                f"- Training/validation rows: {provenance['training_rows']:,}/"
+                f"{provenance['validation_rows']:,}; validation defaults/"
+                f"non-defaults: {metadata['validation_positive_count']:,}/"
+                f"{metadata['validation_negative_count']:,}."
+            ),
+            (
+                f"- Training model source commit: "
+                f"{provenance.get('model_source_commit') or 'unavailable'}."
+            ),
+            "- Model manifests, sidecar SHA256, feature/split provenance, row-key "
+            "coverage/order and persisted validation prediction parity were verified.",
+            "- No GitHub Actions run IDs or pinned archive hashes are asserted for this local run.",
+            "- Only train/validation data were read; final-test rows/outcomes were not accessed.",
+        ]
+    else:
+        provenance_lines = [
+            (
+                f"- Training run/artifact: {provenance['training_artifact']['run_id']} / "
+                f"{provenance['training_artifact']['artifact_id']}; archive SHA256 "
+                f"{provenance['training_artifact']['archive_sha256']}."
+            ),
+            (
+                f"- Data Engineering run/artifact: "
+                f"{provenance['data_engineering_artifact']['run_id']} / "
+                f"{provenance['data_engineering_artifact']['artifact_id']}; archive SHA256 "
+                f"{provenance['data_engineering_artifact']['archive_sha256']}."
+            ),
+            (
+                f"- Dataset/training split/validation split SHA256: "
+                f"{provenance['dataset_sha256']} / {provenance['training_split_sha256']} / "
+                f"{provenance['validation_split_sha256']}."
+            ),
+            f"- Runtime: {json.dumps(provenance['runtime'], sort_keys=True)}.",
+            (
+                f"- {provenance['training_rows']:,} training rows; "
+                f"{provenance['validation_rows']:,} validation rows; validation "
+                "defaults/non-defaults "
+                f"{metadata['validation_positive_count']:,}/"
+                f"{metadata['validation_negative_count']:,}."
+            ),
+            "- Only train and validation sidecars were loaded. No final-test labels, "
+            "outcomes, predictions or metrics were read.",
+        ]
     candidate_lines = [
         "| Candidate | CV negative log loss (higher is better) | CV ROC-AUC | "
         "Validation ROC-AUC | "
@@ -1269,26 +1324,7 @@ def build_report(
             "",
             "## Controlled provenance and scope",
             "",
-            f"- Training run/artifact: {provenance['training_artifact']['run_id']} / "
-            f"{provenance['training_artifact']['artifact_id']}; archive SHA256 "
-            f"{provenance['training_artifact']['archive_sha256']}.",
-            f"- Data Engineering run/artifact: "
-            f"{provenance['data_engineering_artifact']['run_id']} / "
-            f"{provenance['data_engineering_artifact']['artifact_id']}; archive SHA256 "
-            f"{provenance['data_engineering_artifact']['archive_sha256']}.",
-            f"- Dataset/training split/validation split SHA256: "
-            f"{provenance['dataset_sha256']} / {provenance['training_split_sha256']} / "
-            f"{provenance['validation_split_sha256']}.",
-            f"- Runtime: {json.dumps(provenance['runtime'], sort_keys=True)}.",
-            (
-                f"- {provenance['training_rows']:,} training rows; "
-                f"{provenance['validation_rows']:,} validation rows; validation "
-                "defaults/non-defaults "
-                f"{metadata['validation_positive_count']:,}/"
-                f"{metadata['validation_negative_count']:,}."
-            ),
-            "- Only train and validation sidecars were loaded. No final-test labels, "
-            "outcomes, predictions or metrics were read.",
+            *provenance_lines,
             "",
             "## Part A — registered candidate decision",
             "",
@@ -1388,9 +1424,10 @@ def build_report(
             "## Reproduction",
             "",
             (
-                "The runner verifies its local or pinned model and sidecar inputs, "
-                "reproduces candidate disposition, performs training-only AGE-excluded "
-                "refits, and writes the complete evidence tables and provenance."
+                "Local mode verifies locally trained candidate models, CV metrics, "
+                "persisted validation predictions and row-keyed train/validation sidecars. "
+                "Pinned mode preserves the separate frozen GitHub artifact run IDs and "
+                "archive digest checks."
             ),
             "",
         ]
