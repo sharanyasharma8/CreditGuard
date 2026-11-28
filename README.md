@@ -2,19 +2,19 @@
 
 CreditGuard is an educational credit-default modelling and assessment project using the UCI *Default of Credit Card Clients* dataset. The records describe credit-card customers in Taiwan during 2005.
 
-The engineering focus is reproducible data preparation, leakage control, duplicate-feature groups, portable model artifacts, independent assessment and carefully governed scoring. The project is not a production lending system, regulatory validation or recommendation for real credit decisions.
+The engineering focus is reproducible data preparation, leakage control, duplicate-feature groups, portable model artifacts, independent assessment and carefully governed scoring. It is not a production lending system, regulatory validation or recommendation for real credit decisions.
 
 ## Current implementation
 
-The integrated release foundation provides source acquisition and audit, exploratory analysis, a canonical 21-feature preparation pipeline, deterministic duplicate-aware splits, row-keyed train/validation sidecars, DQ-01 evidence and a deterministic monitoring prototype.
+The integrated foundation provides UCI source acquisition and audit, exploratory analysis, a canonical 21-feature preparation pipeline, deterministic duplicate-aware splits, row-keyed train/validation sidecars, DQ-01 evidence and a deterministic monitoring prototype.
 
-This branch adds the three-candidate model-development implementation (Logistic Regression, Random Forest and XGBoost). Training uses group-aware cross-validation and fold-local preprocessing. The exported inference artifacts are standard scikit-learn pipelines containing the already-fitted preprocessor and estimator; the custom XGBoost training wrapper is not serialized. Each candidate manifest binds the model file to its checksum, feature order, model version and data provenance.
+Candidate development covers Logistic Regression, Random Forest and XGBoost. Training uses group-aware cross-validation and fold-local preprocessing. The exported inference artifacts are standard scikit-learn pipelines containing the already-fitted preprocessor and estimator; the custom XGBoost training wrapper is not serialized. Controlled training run **46134589735** (artifact **15260620104**) and paired clean-process verification **46135028121** confirmed that all three pipelines load without importing the development package and reproduce 6,000 validation predictions per candidate. This is artifact-portability evidence, not a champion selection or final-test result.
 
-The controlled real-data training run **46134589735** (artifact **15260620104**) completed, and paired clean-process verification **46135028121** confirmed that all three pipelines load without importing the development package and reproduce 6,000 validation predictions per candidate. This is artifact-portability evidence, not a champion selection or final-test result.
+The codebase also contains a verifier-gated validation-only calibration workflow. It checks the signed training handoff, trusted Ed25519 key, OIDC runtime identity and artifact/model digests before any real score or label payload is used. The trust store is intentionally empty and no real signed handoff exists, so real calibration remains blocked; no calibrator, threshold or champion has been produced.
 
-Independent validation, signed calibration authorization and the model-backed FastAPI/Docker service remain separate components under integration review. Real calibration remains blocked until the owner-controlled trust root and signed training handoff are established. Serving remains fail-closed without explicit approval. Monitoring scenarios are simulations, not live telemetry.
+Independent validation and the model-backed FastAPI/Docker service are developed as separate components and are still being reconciled with the integrated release. The serving branch has passed corrected-artifact parity and a synthetic Docker/Compose smoke, but no owner-approved calibration or serving manifest exists. Monitoring scenarios are simulations, not live telemetry.
 
-See [the model artifact contract](docs/MODEL_ARTIFACT_PORTABILITY.md), [architecture and integration boundaries](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md), [project standards](docs/PROJECT_STANDARDS.md), [local runbook](docs/LOCAL_DEMO_RUNBOOK.md) and [verified release scorecard](docs/RELEASE_READINESS_SCORECARD.md).
+See the [model artifact contract](docs/MODEL_ARTIFACT_PORTABILITY.md), [calibration security and handoff](docs/CALIBRATION_HANDOFF.md), [architecture](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md), [project standards](docs/PROJECT_STANDARDS.md), [local runbook](docs/LOCAL_DEMO_RUNBOOK.md) and [verified release scorecard](docs/RELEASE_READINESS_SCORECARD.md).
 
 ## Reproduce the data workflow
 
@@ -53,11 +53,11 @@ Yeh and Lien's *Default of Credit Card Clients* dataset is available from the [U
 | Location | Purpose |
 |---|---|
 | `src/common/` | Shared schemas, configuration, source-data checks and utilities |
-| `src/development/` | Data preparation, feature processing, candidate training and calibration interfaces |
+| `src/development/` | Data preparation, feature processing, candidate training and calibration |
 | `src/validation/` | Independent assessment routines |
 | `src/serving/` | API schemas, model loading and prediction logging |
 | `src/monitoring/` | Governed-batch checks and simulated monitoring |
-| `scripts/` | Acquisition, EDA, sidecar export and training entry points |
+| `scripts/` | Acquisition, EDA, sidecar export, training and calibration entry points |
 | `notebooks/` | Exploratory analysis and model-development entry point |
 | `docs/` | Architecture, data contracts, decisions and operating guidance |
 | `reports/` | Evidence, limitations and review outputs |
