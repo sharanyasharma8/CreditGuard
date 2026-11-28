@@ -358,6 +358,7 @@ def _load_verified_training_handoff(
             "validation_labels_sha256": artifact_entries["validation_labels"]["sha256"],
             "split_manifest_sha256": artifact_entries["split_manifest"]["sha256"],
             "validation_predictions_sha256": artifact_entries["predictions"]["sha256"],
+            "split_indices_sha256": artifact_entries["split_indices"]["sha256"],
             "cv_metrics_sha256": artifact_entries["cv_metrics"]["sha256"],
         }
     )
