@@ -79,4 +79,4 @@ This verifies the partial release components. It does **not** run model training
 
 ## Release boundary
 
-The 90% gate is not met; the current 47/100 score is recorded in [RELEASE_READINESS_SCORECARD.md](RELEASE_READINESS_SCORECARD.md). No final-test result, champion selection, real calibration, production serving or live monitoring is claimed.
+The 90% gate is not met; the current 47/100 score is recorded in [RELEASE_READINESS_SCORECARD.md](RELEASE_READINESS_SCORECARD.md). The final item-by-item release state is in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). No final-test result, champion selection, real calibration, production serving or live monitoring is claimed.
