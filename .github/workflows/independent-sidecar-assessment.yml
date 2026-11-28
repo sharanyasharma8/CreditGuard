@@ -1,0 +1,72 @@
+name: Independent train-validation sidecar assessment
+
+on:
+  push:
+    branches: [phase2/validation-foundation]
+    paths:
+      - ".github/workflows/independent-sidecar-assessment.yml"
+      - "scripts/run_validation_sidecar_assessment.py"
+      - "src/validation/**"
+      - "tests/validation/**"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sidecar-assessment:
+    name: Train-only challenger, subgroup and feature challenge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out independent validation branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the exact frozen training environment and independent diagnostics
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            numpy==2.4.6 \
+            pandas==3.1.1 \
+            scikit-learn==1.9.1 \
+            joblib==1.6.0 \
+            xgboost==3.2.0 \
+            pyarrow==26.0.1 \
+            statsmodels==0.15.0 \
+            fairlearn==0.15.0
+      - name: Download frozen model artifacts and validation predictions
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          run-id: 46069817208
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-training-artifact
+      - name: Download approved train-validation sidecars
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-data-eda
+          run-id: 46137103698
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-data-artifact
+      - name: Verify sidecars and run independent diagnostics
+        env:
+          PYTHONPATH: src
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          python scripts/run_validation_sidecar_assessment.py \
+            --training-artifact-dir /tmp/creditguard-training-artifact \
+            --data-artifact-dir /tmp/creditguard-data-artifact \
+            --output-dir /tmp/creditguard-independent-validation-extension \
+            --permutation-repeats 5 \
+            --random-seed 42
+      - name: Upload independent validation extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-independent-validation-extension-46069817208
+          path: /tmp/creditguard-independent-validation-extension/
+          if-no-files-found: error
+          retention-days: 30
