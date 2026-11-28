@@ -32,6 +32,7 @@ jobs:
   decision-diagnostics:
     name: Controlled candidate and validation fairness evidence
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -86,6 +87,83 @@ jobs:
           pytest -q tests/validation/test_decision_diagnostics.py \
             tests/validation/test_fairness.py \
             tests/validation/test_model_decision_local_mode.py
+      - name: Assemble clean-clone local input workspace
+        run: |
+          set -euo pipefail
+          LOCAL_ROOT=/tmp/creditguard-local-mode
+          mkdir -p \
+            "$LOCAL_ROOT/models" \
+            "$LOCAL_ROOT/reports/tables" \
+            "$LOCAL_ROOT/data/processed" \
+            "$LOCAL_ROOT/config"
+          cp artifacts/training/models/*.joblib "$LOCAL_ROOT/models/"
+          cp artifacts/training/models/*.manifest.json "$LOCAL_ROOT/models/"
+          cp artifacts/training/reports/tables/model_cv_comparison.csv \
+            "$LOCAL_ROOT/reports/tables/"
+          cp artifacts/training/data/processed/split_manifest.json \
+            "$LOCAL_ROOT/data/processed/"
+          cp artifacts/training/data/processed/split_indices.csv \
+            "$LOCAL_ROOT/data/processed/"
+          cp artifacts/training/data/processed/validation_predictions.parquet \
+            "$LOCAL_ROOT/data/processed/"
+          cp -R artifacts/data-engineering/data/processed/validation_sidecars \
+            "$LOCAL_ROOT/data/processed/"
+          cp config/validation_criteria.yaml "$LOCAL_ROOT/config/"
+          python scripts/download_data.py --output-dir "$LOCAL_ROOT/data/raw"
+      - name: Reproduce full diagnostics from local clean-clone inputs
+        env:
+          PYTHONPATH: src
+          CREDITGUARD_SOURCE_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python scripts/run_model_decision_diagnostics.py \
+            --project-root /tmp/creditguard-local-mode \
+            --output-dir reports/validation/fairness \
+            --report-path reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md \
+            --input-mode local --bootstrap-resamples 100 --seed 42
+      - name: Validate local-mode outputs and provenance separation
+        env:
+          CREDITGUARD_SOURCE_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("/tmp/creditguard-local-mode/reports/validation/fairness")
+          summary = json.loads((root / "summary.json").read_text())
+          provenance = json.loads((root / "provenance.json").read_text())
+          findings = root / "findings.csv"
+          assert findings.is_file() and findings.stat().st_size > 0
+          assert summary["execution_mode"] == "local"
+          assert summary["final_test_accessed"] is False
+          assert provenance["execution_mode"] == "local"
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert provenance["test_rows_or_outcomes_read"] is False
+          assert provenance["calibration_fitted"] is False
+          assert provenance["operating_threshold_selected_or_recommended"] is False
+          assert provenance["production_champion_declared"] is False
+          assert provenance["fairness_certification"] is False
+          assert "training_artifact" not in provenance
+          assert "data_engineering_artifact" not in provenance
+          assert "workflow_run_id" not in provenance
+          assert provenance["input_sha256"]
+          assert provenance["output_sha256"]
+          assert all(not key.startswith("/") for key in provenance["input_sha256"])
+          assert all(not key.startswith("/") for key in provenance["output_sha256"])
+          assert {
+              "summary.json",
+              "provenance.json",
+              "findings.csv",
+              "candidate_comparison.csv",
+              "threshold_fairness_validation.csv",
+              "threshold_fairness_gaps.csv",
+              "subgroup_risk_profiles.csv",
+              "age_ablation_comparison.csv",
+              "age_ablation_gap_comparison.csv",
+          }.issubset(
+              {Path(key).name for key in provenance["output_sha256"]}
+          )
+          PY
       - name: Reproduce controlled candidate and fairness evidence
         env:
           PYTHONPATH: src
