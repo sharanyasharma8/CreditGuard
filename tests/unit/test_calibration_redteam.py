@@ -11,9 +11,9 @@ import pandas as pd
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+import development.calibrate as calibration
 import development.calibration_contract as calibration_contract
 import development.calibration_security as security
-import development.calibrate as calibration
 
 
 def _signed_oidc_token(private_key, **overrides):
