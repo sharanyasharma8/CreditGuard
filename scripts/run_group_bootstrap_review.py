@@ -84,15 +84,25 @@ def load_and_validate_inputs(
     training_hashes = provenance["split_hashes"]
     if training_dataset != EXPECTED_PROVENANCE["dataset_sha256"]:
         raise ValueError("Training provenance source-data SHA256 does not match the frozen split.")
-    for split_name, field in (("train", "training_split_sha256"), ("validation", "validation_split_sha256")):
+    for split_name, field in (
+        ("train", "training_split_sha256"),
+        ("validation", "validation_split_sha256"),
+    ):
         if training_hashes[split_name]["membership_sha256"] != EXPECTED_PROVENANCE[field]:
-            raise ValueError(f"Training provenance {split_name} membership hash mismatch.")
+            raise ValueError(
+                f"Training provenance {split_name} membership hash mismatch."
+            )
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("source_dataframe_sha256") != EXPECTED_PROVENANCE["dataset_sha256"]:
         raise ValueError("Split manifest source-data SHA256 mismatch.")
-    if manifest.get("split_overlap") is not False or manifest.get("all_rows_assigned_once") is not True:
-        raise ValueError("Split manifest does not confirm complete non-overlapping partitions.")
+    if (
+        manifest.get("split_overlap") is not False
+        or manifest.get("all_rows_assigned_once") is not True
+    ):
+        raise ValueError(
+            "Split manifest does not confirm complete non-overlapping partitions."
+        )
 
     labels = pd.read_csv(labels_path)
     if labels.columns.tolist() != ["row_key", "target"]:
@@ -121,9 +131,15 @@ def load_and_validate_inputs(
     indices = pd.read_csv(indices_path, usecols=[
         "source_row_index", "row_key", "split", "duplicate_group_id"
     ])
-    if indices.empty or indices[["source_row_index", "row_key", "split", "duplicate_group_id"]].isna().any().any():
+    membership_columns = [
+        "source_row_index", "row_key", "split", "duplicate_group_id"
+    ]
+    if indices.empty or indices[membership_columns].isna().any().any():
         raise ValueError("Persisted split indices contain missing membership fields.")
-    if indices["row_key"].duplicated().any() or indices["source_row_index"].duplicated().any():
+    if (
+        indices["row_key"].duplicated().any()
+        or indices["source_row_index"].duplicated().any()
+    ):
         raise ValueError("Persisted split indices contain duplicate row membership.")
     if set(indices["split"].astype(str)) != {"train", "validation", "test"}:
         raise ValueError("Persisted split index must include the three named partitions.")
@@ -174,7 +190,10 @@ def load_and_validate_inputs(
         if not np.array_equal(candidate["target_label"].to_numpy(), expected_labels):
             raise ValueError(f"{model_name} embedded labels differ from canonical truth.")
         probabilities = candidate["raw_probability"].to_numpy(dtype=float)
-        if not np.isfinite(probabilities).all() or ((probabilities < 0) | (probabilities > 1)).any():
+        if (
+            not np.isfinite(probabilities).all()
+            or ((probabilities < 0) | (probabilities > 1)).any()
+        ):
             raise ValueError(f"{model_name} raw probabilities are invalid.")
         candidate_frames.append(candidate)
 
@@ -210,7 +229,7 @@ def run_group_bootstrap(
     row_intervals = pd.read_csv(row_bootstrap_path)
     required_row_columns = {"candidate", "metric", "estimate", "lower", "upper", "confidence", "resamples"}
     if not required_row_columns.issubset(row_intervals.columns):
-        raise ValueError("Existing row-bootstrap table is missing required columns.")
+        raise ValueError("Existing row-bootstrap table lacks required columns.")
     if len(row_intervals) != len(EXPECTED_MODELS) * 4:
         raise ValueError("Existing row-bootstrap table must contain four metrics per candidate.")
 
@@ -240,7 +259,9 @@ def run_group_bootstrap(
         validate="one_to_one",
     )
     if len(comparison) != len(EXPECTED_MODELS) * 4:
-        raise ValueError("Row and group bootstrap tables do not have matching candidate/metric rows.")
+        raise ValueError(
+            "Row and group bootstrap tables have mismatched candidate/metric rows."
+        )
     if not np.allclose(
         comparison["estimate_row"].to_numpy(dtype=float),
         comparison["estimate_group"].to_numpy(dtype=float),
