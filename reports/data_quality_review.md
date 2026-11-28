@@ -169,4 +169,4 @@ The refreshed sidecar manifest identifies source revision `43f4895873ca1b6ca95ab
 
 ## CI scope
 
-This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; data acquisition, split-generation and sidecar checks remain attached to implementation PR #7. The report-integrity check deliberately preserves valid Markdown hard line breaks while checking UTF-8 structure and review-scope markers.
+This pull request refreshes only the independent assessment document. Its report-integrity workflow checks UTF-8 decoding, Markdown structure and required provenance/scope markers; it deliberately preserves valid Markdown hard line breaks. Data acquisition, split generation and sidecar checks remain anchored to PR #7 implementation CI evidence and are not duplicated here.
