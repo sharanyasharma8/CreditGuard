@@ -1,6 +1,6 @@
 # Owner checklist — corrected training handoff and calibration authorization
 
-**Current status:** Corrected training run 46134589735 and paired clean verifier 46135028121 both completed successfully. The supervisor confirmed the producer contract and three-way revision mapping in PR #5 comment 7238756487. The unsigned read-only preflight is recorded at reports/training_handoff_preflight_run_46134589735.json. Calibration remains blocked by the intentionally empty supervisor trust store and owner verification/provisioning of the protected trust-store hash.
+**Current status:** Corrected training run 46134589735 and paired clean verifier 46135028121 both completed successfully. The supervisor confirmed the producer contract and three-way revision mapping in PR #5 comment 7238756487. The unsigned read-only preflight is recorded at reports/training_handoff_preflight_run_46134589735.json. Calibration remains blocked by the intentionally empty supervisor trust store, unsigned handoff, and owner-controlled configuration of the protected `calibration-production` GitHub Environment.
 
 ## 1. Confirm the exact corrected training evidence
 
@@ -45,7 +45,7 @@ Keep the prior run 46069817208 preflight as historical evidence only. Do not edi
 
 ## 3. Establish the supervisor public-key trust root
 
-The current config/trusted_supervisor_keys.json intentionally has an empty trusted_supervisor_keys list. The owner must keep the trust check in place. The current empty trust-store file SHA256 is 48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29; do not set this as the final protected pin while the store contains no approved key. The protected variable's current configuration is not visible through the available GitHub API and must be verified by the Environment owner.
+The current `config/trusted_supervisor_keys.json` intentionally has an empty `trusted_supervisor_keys` list. The production verifier uses a source-controlled SHA256 pin in `src/development/calibration_security.py`; it does not read a locally supplied environment variable or CLI pin. The current empty-store SHA256 is `48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29`. This only pins the empty file; it is not an approved production trust root. The owner must establish the approved key and source pin through independent review. The repository owner must separately configure the `calibration-production` GitHub Environment with required reviewers and protected-`main` deployment restrictions.
 
 1. The project supervisor creates an Ed25519 key pair in an approved local or hardware-backed key store. The private signing key remains with the supervisor. **Do not ask the supervisor to send it, do not put it in CI, and never commit it.**
 2. The supervisor provides only the raw 32-byte public key, base64-encoded, plus their approved GitHub login. Compute the key ID as the lowercase SHA256 hex digest of the raw 32 public-key bytes (not the base64 text).
@@ -54,9 +54,9 @@ The current config/trusted_supervisor_keys.json intentionally has an empty trust
 
    sha256sum config/trusted_supervisor_keys.json
 
-5. Store that value as CREDITGUARD_TRUST_STORE_SHA256 in the protected GitHub Environment used for calibration. Configure the Environment with required reviewers and branch restrictions, and ensure the calibration job is explicitly attached to that Environment. The digest is an integrity pin, not a private credential. Any reviewed trust-store change or key rotation requires recomputing and updating the protected digest.
+5. Update `TRUST_STORE_SHA256_PIN` in `src/development/calibration_security.py` to the SHA256 of the exact reviewed trust-store bytes, in the same independently reviewed change that provisions or rotates the key. The pin is source-controlled and cannot be overridden by local process environment or CLI arguments. Keep the GitHub `calibration-production` Environment attached to the production workflow, require independent reviewers, and restrict deployments to protected `main`. The environment approval is the execution gate; the source pin is the trust-store integrity gate.
 
-For a local preflight invocation, the same exact value may be exported into the process environment. Never weaken or skip the hash comparison in verify_supervisor_signature.
+Do not run the production runner locally. `scripts/run_calibration.py` requires a GitHub-issued OIDC token with claims for the exact repository, protected `main`, manual-dispatch workflow and `calibration-production` Environment. Local invocation and any workflow lacking those claims fail closed. Never weaken or skip the source-pinned trust-store comparison.
 
 ## 4. Supervisor-signed handoff
 
@@ -79,7 +79,7 @@ The project supervisor signs locally with their private key. Do not commit or tr
 A valid signature verifies provenance and supervisor identity; it is not, by itself, permission for a contributor to begin calibration. The project owner must separately record explicit authorization to run calibration after confirming:
 
 - The corrected preflight is accepted.
-- The public key is independently trusted and the protected digest matches the exact trust-store file.
+- The public key is independently approved and committed, and the source-controlled trust-store pin matches the exact file bytes.
 - The exact signed handoff verifies and every checksum passes.
 - The raw/no-calibration methodology decision in docs/CALIBRATION_METHOD_POLICY_DECISION.md has an approved interpretation.
 - FN cost remains 5 and FP cost remains 1.
