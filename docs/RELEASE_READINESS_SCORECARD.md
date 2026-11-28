@@ -1,74 +1,62 @@
 # CreditGuard — Verified Engineering Completion Scorecard
 
 **Assessment date:** 28 November 2026  
-**Repository default branch:** `main` at `39f164f6409aced822b21426947b708741ce4e28`  
-**Assessment boundary:** visible implementation branches and their exact recorded workflow evidence; no claim that the branches form one integrated release.
+**Default branch:** `main` (acquisition/EDA foundation and original scaffold)  
+**Partial integration branch:** `release/creditguard-integrated`  
+**Assessment basis:** verified code, exact workflow commit/run and documentation. This is not a claim that the entire product is integrated.
 
 ## Result
 
-# 60 / 100 — below the 90% release gate
-
-The score is a weighted engineering-evidence score, not a statement that 60% of a commercial system is deployable. Credit is limited to subrequirements for which implementation, verification and documentation are all present. The open/unmerged branch status, missing integration evidence and blocked approval gates prevent full category credit.
+# 43 / 100 — 90% completion gate not met
 
 | Category | Weight | Awarded | Credit basis | Withheld |
 |---|---:|---:|---|---|
-| Data engineering and quality | 10 | **8** | UCI acquisition, preparation, grouped split/sidecar contracts, DQ evidence and current branch CI | DQ-01 repeated-group composition/impact still needs an explicit disposition; no temporal split is possible from this dataset |
-| Model development and portability | 15 | **10** | Three real-data candidates, grouped CV, hashed manifests, controlled artifact, clean-process loading and validation-prediction parity | MLflow artifact-store replay is not portable; no champion; model branch is unmerged and not proven in one integrated release |
-| Independent validation | 15 | **10** | Independent sidecar reader, integrity gates, group-bootstrap sensitivity, threshold-free subgroup diagnostics, independent challenger and explainability probes | Missingness stress blocked; no threshold-dependent fairness analysis, calibration assessment, champion review or final-test evaluation |
-| Calibration security and implementation | 15 | **5** | Calibration code and fail-closed signed-handoff/trust-store preflight controls are implemented and CI-tested | Current preflight is unsigned and blocked; trusted key list empty; no real calibration, selected calibrator or threshold |
-| Serving API and Docker | 15 | **8** | FastAPI contract, artifact-integrity tests, synthetic portable-calibration compatibility, Docker build and runtime health/readiness smoke | No approved real model/calibrator bundle; no real artifact scoring through a ready service; no integrated serving-to-monitoring test |
-| Monitoring | 10 | **7** | Governed batch-input contract, runner, focused tests and six deterministic simulation scenarios with output checks | All scenario scores are synthetic/proxy; no governed real feed, production telemetry, label join or alert routing |
-| CI, integration and reproducibility | 10 | **5** | Shared development requirements in PR #16, `pip check`, resolved-environment capture, opt-in expensive training, specialist workflows and retained evidence | No integrated release branch or complete single-checkout suite; MLflow replay limitation; no verified serving-to-monitoring integration |
-| Documentation and release readiness | 10 | **7** | Updated README, architecture, branch-specific runbook, standards, audit trail and this evidence-backed scorecard | No integrated local full-stack demo is possible while implementation PRs remain separate; main has not gained the complete workflow |
-| **Total** | **100** | **60** | | **40** |
+| Data engineering and quality | 10 | **8** | Preparation, grouped split, train/validation sidecars and DQ-01 export are merged into the partial release. PR #16 run [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed install, `pip check`, environment capture, full applicable pytest, Ruff, UCI acquisition, EDA, sidecars/DQ, notebook and required uploads. | All 17 repeated groups of size 3/4 (55 rows) landed in training; impact not measured. Dataset has no suitable timestamp for out-of-time validation. |
+| Model development and portability | 15 | **7** | Three real-data candidates, fitted pipelines, manifests and grouped-CV results exist on PR #5. Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) plus paired verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) verify standalone model loading and reproduction of 6,000 validation predictions per candidate. Current training source files match the pinned run revision. | Release training module remains a placeholder; PR #5 is open/non-mergeable and has no current-head CI. MLflow DB artifact URIs point to absent runner-local artifact folders. No champion. |
+| Independent validation | 15 | **3** | Independent sidecar reader, group bootstrap, subgroup and feature diagnostics exist in PR #11; historical focused diagnostics passed. | PR #11 workflow still pins prohibited duplicate run 46135031900 / artifact 15260665457, not corrected run 46134589735 / artifact 15260620104. Current general CI [46151678794](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151678794) failed; current sidecar run [46151674514](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151674514) was in progress and uses the wrong run. No final-test evaluation, threshold-dependent fairness or calibration assessment. |
+| Calibration security and implementation | 15 | **2** | Signed-handoff, Ed25519 trust-store and fail-closed preflight code exists in PR #4. Real-data preflight is `preflight_blocked`, unsigned, zero trusted keys, `real_calibration_authorized=false`, `serving_approved=false`. | No real calibrator, threshold or champion. Earlier head failed Ruff; latest head workflow was in progress at review. Owner-controlled trust key, secret pin and signature are outstanding. |
+| Serving API and Docker | 15 | **2** | API, integrity loader, Docker definition and serving-to-monitoring test exist on PR #10. Older smoke [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) verified liveness and fail-closed HTTP 503 readiness. | Release serving app remains a placeholder. Latest PR #10 head has no completed green validation. Earlier runs failed Ruff before API tests; Docker/real-artifact jobs skipped. Integration test has not passed CI. No approved real bundle. |
+| Monitoring | 10 | **7** | Monitoring code and batch contract are merged into the partial release. Six deterministic scenarios passed [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807). | Synthetic features/proxy scores only; no governed live feed, outcome join, production alert routing or automatic response. Serving-to-monitoring test not verified. |
+| CI, integration and reproducibility | 10 | **7** | PR #16 head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41` passed [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047): requirements manifest, `pip check`, pip freeze/environment metadata, lint, full applicable tests, dataset, EDA, sidecar/DQ export, notebook and required 30-day uploads. | PR #16 remains open. No complete single-checkout run covers training, validation, calibration, serving and monitoring because release modules still have placeholders. |
+| Documentation and release readiness | 10 | **7** | README, architecture, runbook, scorecard, neutral standards, solo-project audit and artifact review updated. PR #14 integrity run [46151526236](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151526236) and PR #17 check [46151699873](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151699873) passed on their respective tested heads. | Latest architecture/runbook/scorecard edits require a fresh PR #17 check. Docs are still a PR, not integrated into main; project is not release-ready. |
+| **Total** | **100** | **43** | | **57** |
 
-### Scoring discipline
+## Exact current evidence and branch status
 
-- A point is awarded only for a bounded subrequirement whose code/configuration exists, a successful applicable test or workflow checks that exact implementation, and the documentation describes its actual scope.
-- A workflow run on an earlier commit is not attributed to a later head. Historical evidence remains labelled by its original run and source revision.
-- An open PR can earn partial credit for verified branch-level engineering; it cannot receive full category credit while unmerged and unintegrated.
-- Synthetic fixture success is not real artifact compatibility. Docker build success alone is not an application smoke test. Here, serving credit relies on the separate successful health/readiness runtime smoke, not just the build.
-- The clean model verifier establishes standalone pipeline loading and validation-prediction parity. It does not establish full MLflow tracking-store replay or real serving approval.
-- Owner-controlled authorizations are not silently counted as engineering work. They are recorded separately below.
+| Area | Code revision / PR status | Verification |
+|---|---|---|
+| Partial release | `release/creditguard-integrated`; PRs #7 data, #12 monitoring and #13 data-quality merged into it | No dedicated release-branch run. PR #16 exercises the partial release in its PR merge context. |
+| Data | PR #7 merged; data branch head `43f4895873ca1b6ca95ab47284f4bdd6e82267a7` | [46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839); plus PR #16 run 46151521047 |
+| Model | PR #5 open/draft, base release, head `ecac41a0c5bb939988a5f96d0b61a09e2de8c996`, non-mergeable | No current-head CI. Controlled run 46134589735 and clean verifier 46135028121 are pinned to the earlier exact source revision. |
+| Independent validation | PR #11 open, head `3965c703c9c159bdcff565188226a73e4cd59050` | Current general CI 46151678794 failed; current sidecar job 46151674514 uses duplicate run 46135031900; current suite 46151678783 was in progress. |
+| Calibration | PR #4 open, head `ae83a50c281dd4ce42d1c82ac56c94771994817d` | Current CI 46151789589 was in progress; earlier head run 46151201519 failed Ruff. Preflight still unsigned/blocked. |
+| Serving | PR #10 open, head `27df22f7b9a0c330589087d2ebc986bdd280c38e` | No completed green check at that exact head. Run 46151334251 failed Ruff and skipped Docker/real-artifact jobs on an earlier head. |
+| Monitoring | PR #12 merged into partial release | Six-scenario run 46147289807 passed on specialist branch; simulation only. |
+| CI/reproducibility | PR #16 open to release, head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41` | Run 46151521047 passed all configured steps on this head; pandas constrained to 2.2.3 after a prior pandas 3.x fixture incompatibility. |
+| Training review | PR #14 open, head `6ffdf33e55b54a697e33e27e94de06512a6f023f` | Report-integrity run 46151526236 passed on this report head. |
+| Documentation | PR #17 open to main, head `80ca5974e7f9113682f4c9ead7328ce8f8785e02` at last check | Run 46151699873 passed on that head; subsequent architecture/runbook/scorecard edits need a fresh run. |
+| Solo-project standards | PR #18 closed without merge | Neutral standards/test pattern incorporated into PR #17; stale PR #18 README not adopted. |
 
-## Exact evidence matrix
+## Owner-controlled approval gates — separate from the score
 
-| Workstream | Current code revision / PR | Relevant verification | Result and interpretation |
-|---|---|---|---|
-| Data preparation | PR #7, `43f4895873ca1b6ca95ab47284f4bdd6e82267a7` | [CI 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839); [sidecar artifact run 46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698) | Current lint/tests/acquisition/EDA/split export passed; the separately identified sidecar artifact is pinned to its own earlier source revision |
-| Model unit/CI | PR #5, `1c7a62aa23eab9ecf7390b6743eb0f9707f0d7a1` | [Model tests 46147725884](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147725884); [CI 46147725929](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147725929) | Current unit/lint/general CI passed; these are not a fresh model-training run |
-| Controlled model artifact | Pinned source `db0e12a2dc0d18d7a3befe2028992bbcc001ecd5` | [Training run 46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104 | Real UCI candidate training, artifact and manifests generated; archive digest verified |
-| Clean artifact load | Same controlled training artifact | [Verifier 46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480 | All three stand-alone pipelines loaded in isolated scoring processes and reproduced 6,000 validation predictions each |
-| Independent validation | PR #11, `f6298c06ad3e9611f61c86b143d4686cec529110` | [Current CI 46148097026](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097026); [current validation suite 46148097078](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078); [sidecar assessment 46143786373](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46143786373); [group bootstrap 46143640573](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46143640573) | Independent train/validation evidence completed with explicit blocked/not-run items; no test set evaluation |
-| Calibration | PR #4, `a0eaaff9df96050c21ca2cab9d1d64b2b874a7bd` | [Calibration/general CI 46141737851](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46141737851) and pinned preflight JSON | Workflow passed its checks, but report status is `preflight_blocked`, unsigned; no real calibration |
-| Serving and Docker | PR #10, `5ac74de62bce9670b2c1c4e23fcb4d1827ed8f2f` | [Serving API validation 46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) | API/artifact-integrity tests plus Docker build, image measurement, liveness and fail-closed readiness smoke passed; readiness is expected HTTP 503 |
-| Calibration-serving compatibility | PR #15, `509e67afc28b236126284343d88cd695e5dd379c` | [Synthetic compatibility 46146962563](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46146962563) | Synthetic portable JSON compatibility only; no real artifact approval |
-| Monitoring | PR #12, `8c0b8840ef0b4bd70d49d2e2e527d4c8046fbe61` | [Six-scenario simulation 46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807); [CI 46147289808](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289808) | Focused tests and six explicitly simulated scenarios passed; not live monitoring |
-| General CI | PR #16, updated head recorded on the PR | [CI 46147347838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147347838) | Shared manifest install, `pip check`, resolved dependency capture, lint, tests, UCI, EDA, notebook and required uploads passed on that run's then-current PR head |
-| Documentation | PR #17 | [CI 46147596682](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147596682) | Previous docs revision passed scaffold/EDA CI; report-integrity run [46147661079](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147661079) checked the prior PR #14 report revision. New commits require fresh checks |
+1. An independently reviewed Ed25519 public key must be added to the trust store; owner sets protected `CREDITGUARD_TRUST_STORE_SHA256` to the exact approved file hash.
+2. An authorized supervisor reviews the corrected training identity, source-revision mapping and hashes, then signs the exact handoff. No private key belongs in Git or CI.
+3. Owner decides whether raw/no-calibration is eligible and registers non-null final-test acceptance criteria before any one-time test evaluation.
+4. Real calibration and later champion/threshold decisions require explicit authorization and registered acceptance rules.
+5. Serving readiness requires approval of the exact model/calibrator pair and risk-band cut-offs.
 
+These governance gates are not engineering points and must not be bypassed by changing manifests or approval flags.
 
-## Owner-controlled approvals — separate from score
+## Remaining engineering work
 
-These are governance decisions and must not be performed by changing a status field or by contributor inference:
+- Integrate model, calibration, independent validation and serving code into the release branch; resolve PR #5 merge conflicts.
+- Re-pin PR #11 sidecar workflow to corrected training run 46134589735 / artifact 15260620104; verify the corresponding data-sidecar split hashes. Correct the addendum's overbroad test-data statement.
+- Resolve PR #4 lint findings and pass security/fail-closed tests on its final revision.
+- Fix PR #10 Ruff findings; then run API/artifact tests, the serving-to-monitoring contract test, Docker runtime smoke and permitted real-artifact load/parity on the final commit.
+- Package MLflow artifact directories with portable URIs or state explicitly that the SQLite-only export cannot replay the tracking store.
+- Run complete tests and serving-to-monitoring integration on the exact merged release SHA. Historical branch runs do not substitute.
+- Re-run Docker demonstration from a clean environment after the serving fix; prior verified Docker smoke was only liveness plus blocked readiness.
 
-1. Establish the trusted Ed25519 public key through an independently reviewed process; update the trust store and protected `CREDITGUARD_TRUST_STORE_SHA256` secret to the exact approved file digest.
-2. The authorised supervisor signs the exact handoff after confirming its run/artifact identity, three-way source-revision mapping and required file hashes. The private key remains outside the repository and CI artifacts.
-3. The project owner resolves whether raw/no-calibration is a permitted candidate, and approves non-null final-test acceptance thresholds before any one-time final-test authorization.
-4. Explicitly authorize a real calibration run and any subsequent model/champion decision.
-5. Approve the exact model/calibrator pairing, operating threshold and risk-band cut-offs before serving readiness may open.
+## Release decision
 
-## Engineering work still required to reach 90%
-
-- Integrate PRs in a dependency-reviewed order and run the complete suite on one release commit.
-- Add and pass a genuine serving-to-monitoring contract/integration test using a permitted, integrity-verified scoring bundle or a narrowly defined test bundle that does not bypass approval.
-- Resolve MLflow artifact-store portability: package the actual referenced artifacts with portable URIs or remove the false implication that the DB alone is a replayable store.
-- Complete the documented DQ-01 review for repeated groups and retain its evidence.
-- Establish the serving missing-value policy, then complete the blocked missingness validation stress test.
-- Re-run all integration checks after merges; historical component runs cannot substitute for tests on the integrated release SHA.
-- Demonstrate the Docker application from a clean environment. Current evidence is a CI runtime smoke of liveness and fail-closed readiness, not a ready model-serving demo.
-- Reconcile the project README, architecture and runbook again against the actual release tree after integration.
-
-## Release gate
-
-**The 90% gate is not met. Current score: 60/100.** The project is not an integrated release, and the owner-controlled approvals above remain closed. No production, regulatory, real-calibration, champion, final-test or serving-approval claim is made.
+**43/100. The 90% completion gate is not met.** The release branch is partial. No champion, real calibration, final-test result, serving approval or live monitoring is claimed.
