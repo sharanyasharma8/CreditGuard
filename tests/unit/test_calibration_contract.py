@@ -143,6 +143,7 @@ def signed_handoff(
         ),
         "approved_at_utc": "2026-11-28T00:00:00Z",
         "training_commit_sha": "a" * 40,
+        "training_source_revision": "b" * 40,
         "hashes": {
             "dataset_sha256": "1" * 64,
             "training_split_sha256": "2" * 64,
@@ -213,6 +214,8 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
     ] is False
     assert verified["artifacts"]["validation_labels"].is_file()
     assert verified["hashes"]["validation_split_sha256"] == "3" * 64
+    assert verified["model_metadata"]["logistic_regression"]["source_git_commit"] == "a" * 40
+    assert verified["model_metadata"]["logistic_regression"]["training_source_revision"] == "b" * 40
 
 
 def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
@@ -249,6 +252,13 @@ def test_modified_trust_store_is_rejected_before_signature_verification(tmp_path
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="key store"):
         verify_supervisor_signature(handoff, trust_path, "0" * 64)
+
+
+def test_signed_handoff_requires_separate_training_source_revision(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    handoff.pop("training_source_revision")
+    with pytest.raises(UnverifiedTrainingHandoffError, match="missing fields"):
+        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
 
 
 def test_modified_signed_handoff_is_rejected(tmp_path):
