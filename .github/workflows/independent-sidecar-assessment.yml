@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          training_run="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46135031900")"
+          training_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46135031900")"
           jq -e '
             .id == 46135031900 and
             .name == "Real-data model training" and
@@ -63,17 +63,17 @@ jobs:
             .head_branch == "phase1/model-development" and
             .head_sha == "9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78" and
             .status == "completed" and .conclusion == "success"
-          ' <<<"\${training_run}" >/dev/null
-          training_artifacts="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46135031900/artifacts")"
+          ' <<<"${training_run}" >/dev/null
+          training_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46135031900/artifacts")"
           jq -e '
             [.artifacts[] | select(
               .id == 15260665457 and
               .name == "creditguard-real-data-model-training" and
               .expired == false
             )] | length == 1
-          ' <<<"\${training_artifacts}" >/dev/null
+          ' <<<"${training_artifacts}" >/dev/null
 
-          data_run="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46147611839")"
+          data_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46147611839")"
           jq -e '
             .id == 46147611839 and
             .name == "CreditGuard CI" and
@@ -81,15 +81,15 @@ jobs:
             .head_branch == "phase1/data-engineering" and
             .head_sha == "43f4895873ca1b6ca95ab47284f4bdd6e82267a7" and
             .status == "completed" and .conclusion == "success"
-          ' <<<"\${data_run}" >/dev/null
-          data_artifacts="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46147611839/artifacts")"
+          ' <<<"${data_run}" >/dev/null
+          data_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46147611839/artifacts")"
           jq -e '
             [.artifacts[] | select(
               .id == 15264840781 and
               .name == "creditguard-data-eda" and
               .expired == false
             )] | length == 1
-          ' <<<"\${data_artifacts}" >/dev/null
+          ' <<<"${data_artifacts}" >/dev/null
           echo "Selected training and data runs are successful, exact-branch and unexpired."
 
       - name: Download newest frozen real-data model artifact
