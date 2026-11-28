@@ -9,6 +9,7 @@ from validation.fairness import (
     AGE_BAND_LABELS,
     age_band,
     registered_groupings,
+    subgroup_probability_metrics,
     subgroup_risk_profiles,
 )
 
@@ -39,13 +40,16 @@ def profile_fixture():
                 probabilities["logistic_regression"].append(score)
                 probabilities["random_forest"].append(min(0.99, score + 0.02))
                 probabilities["xgboost"].append(max(0.01, score - 0.02))
-    sensitive = pd.DataFrame({"SEX": sex, "MARRIAGE": marriage})
+    sensitive = pd.DataFrame(
+        {"SEX": sex, "MARRIAGE": marriage, "AGE": ages}
+    )
     groupings = registered_groupings(sensitive, ages)
     return (
         np.asarray(labels, dtype=np.int8),
         {key: np.asarray(value, dtype=float) for key, value in probabilities.items()},
         groupings,
         np.asarray(group_ids),
+        sensitive,
     )
 
 
@@ -68,7 +72,7 @@ def test_age_band_uses_all_four_registered_non_overlapping_labels():
 
 
 def test_registered_groupings_keep_sex_age_and_marriage():
-    labels, probabilities, groupings, groups = profile_fixture()
+    labels, probabilities, groupings, groups, sensitive = profile_fixture()
     assert set(groupings) == {"SEX", "AGE_BAND", "MARRIAGE"}
     assert set(groupings["AGE_BAND"]) == set(AGE_BAND_LABELS)
     assert len(groupings["SEX"]) == len(labels)
@@ -133,3 +137,34 @@ def test_risk_profile_bootstrap_is_reproducible_for_a_fixed_seed():
     )
     pd.testing.assert_frame_equal(first[0], second[0])
     assert first[1] == second[1]
+
+def test_legacy_subgroup_probability_api_retains_report_builder_columns():
+    labels, probabilities, _, groups, sensitive = profile_fixture()
+    result = subgroup_probability_metrics(
+        labels,
+        probabilities["random_forest"],
+        sensitive,
+        duplicate_group_ids=groups,
+        n_resamples=100,
+        random_seed=31,
+    )
+    required = {
+        "group",
+        "grouping",
+        "sample_size",
+        "default_count",
+        "non_default_count",
+        "roc_auc",
+        "roc_auc_ci_lower",
+        "roc_auc_ci_upper",
+        "brier_score",
+        "brier_ci_lower",
+        "brier_ci_upper",
+        "mean_predicted_default_rate",
+        "observed_default_rate",
+        "small_sample_warning",
+    }
+    assert required.issubset(result.columns)
+    assert set(result["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
+    assert result["brier_score"].between(0, 1).all()
+    assert result["sample_size"].sum() == 3 * len(labels)
