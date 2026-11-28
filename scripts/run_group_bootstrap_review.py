@@ -225,6 +225,23 @@ def run_group_bootstrap(
     ordered_keys = labels["row_key"].astype(str).tolist()
     y = y_by_key.reindex(ordered_keys).to_numpy(dtype=int)
     group_values = groups.reindex(ordered_keys).to_numpy()
+    group_profile = pd.DataFrame({"duplicate_group_id": group_values, "target": y})
+    group_summary = group_profile.groupby("duplicate_group_id").agg(
+        group_size=("target", "size"),
+        distinct_target_count=("target", "nunique"),
+    )
+    repeated_group_mask = group_summary["group_size"] > 1
+    group_diagnostics = {
+        "unique_groups": int(len(group_summary)),
+        "singleton_groups": int((~repeated_group_mask).sum()),
+        "repeated_groups": int(repeated_group_mask.sum()),
+        "rows_in_repeated_groups": int(
+            group_summary.loc[repeated_group_mask, "group_size"].sum()
+        ),
+        "conflicting_target_groups": int(
+            (group_summary["distinct_target_count"] > 1).sum()
+        ),
+    }
 
     row_intervals = pd.read_csv(row_bootstrap_path)
     required_row_columns = {
@@ -298,8 +315,11 @@ def run_group_bootstrap(
         "source_data_artifact_id": DATA_ARTIFACT_ID,
         "source_training_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
         "source_data_revision": "59030e946ec74b5ddda1934f07c44ea5c15f1b41",
+        "source_training_artifact_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+        "source_data_artifact_sha256": "88418c12ac615f6e4b5a24ec8bb4c6f6d94beb63696322c1b9894641eeebf2f3",
         "validation_rows": inputs["validation_rows"],
         "validation_group_count": inputs["validation_group_count"],
+        "group_diagnostics": group_diagnostics,
         "n_resamples": int(n_resamples),
         "confidence": 0.95,
         "random_seed": int(random_seed),

@@ -27,18 +27,17 @@ SOURCE_PATH = str(PROJECT_ROOT / "src")
 if SOURCE_PATH not in sys.path:
     sys.path.insert(0, SOURCE_PATH)
 
-from validation.challenge import fit_independent_logistic_challenger  # noqa: E402
 from validation.explainability import (  # noqa: E402
     grouped_permutation_importance,
     partial_dependence_table,
     repayment_direction_checks,
 )
 from validation.fairness import subgroup_probability_metrics  # noqa: E402
+from validation.sensitivity import bounded_monetary_noise_sensitivity  # noqa: E402
 from validation.sidecars import (  # noqa: E402
     MODEL_FEATURE_COLUMNS,
     read_validation_sidecar_manifest,
 )
-from validation.sensitivity import bounded_monetary_noise_sensitivity  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 TRAINING_RUN_ID = 46134589735
@@ -50,7 +49,9 @@ EXPECTED_DATA_REVISION = "59030e946ec74b5ddda1934f07c44ea5c15f1b41"
 EXPECTED_TRAINING_INTEGRATION_REVISION = "c79791388979f8f40d2722ea1ceb697cca012278"
 EXPECTED_SPLIT_MANIFEST_SHA256 = "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
 EXPECTED_SPLIT_INDICES_SHA256 = "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
-EXPECTED_VALIDATION_LABELS_SHA256 = "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+EXPECTED_VALIDATION_LABELS_SHA256 = (
+    "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+)
 EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
 EXPECTED_MODELS = ("logistic_regression", "random_forest", "xgboost")
 PREDICTION_COLUMNS = [
@@ -203,9 +204,13 @@ def _validate_predictions(
     validation: dict[str, Any],
 ) -> dict[str, pd.DataFrame]:
     path = training_artifact_dir / "data/processed/validation_predictions.parquet"
-    expected_hash = training_provenance["output_sha256"]["data/processed/validation_predictions.parquet"]
+    expected_hash = training_provenance["output_sha256"][
+        "data/processed/validation_predictions.parquet"
+    ]
     if sha256_file(path) != expected_hash or expected_hash != EXPECTED_PREDICTIONS_SHA256:
-        raise ValueError("Validation prediction Parquet SHA256 differs from the corrected frozen artifact.")
+        raise ValueError(
+            "Validation prediction Parquet SHA256 differs from the corrected frozen artifact."
+        )
     predictions = pd.read_parquet(path)
     if predictions.columns.tolist() != PREDICTION_COLUMNS:
         raise ValueError("Validation prediction Parquet schema does not match the frozen contract.")
@@ -432,14 +437,28 @@ def run_assessment(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
-        "subgroup_probability_metrics": output_dir / "real_data_validation_subgroup_probability_metrics.csv",
-        "independent_challenger_coefficients": output_dir / "real_data_validation_independent_logistic_coefficients.csv",
-        "independent_challenger_cv_folds": output_dir / "real_data_validation_independent_logistic_grouped_cv_folds.csv",
-        "grouped_permutation_importance": output_dir / "real_data_validation_grouped_permutation_importance.csv",
+        "subgroup_probability_metrics": (
+            output_dir / "real_data_validation_subgroup_probability_metrics.csv"
+        ),
+        "independent_challenger_coefficients": (
+            output_dir / "real_data_validation_independent_logistic_coefficients.csv"
+        ),
+        "independent_challenger_cv_folds": (
+            output_dir / "real_data_validation_independent_logistic_grouped_cv_folds.csv"
+        ),
+        "grouped_permutation_importance": (
+            output_dir / "real_data_validation_grouped_permutation_importance.csv"
+        ),
         "partial_dependence": output_dir / "real_data_validation_partial_dependence.csv",
-        "repayment_direction_challenges": output_dir / "real_data_validation_repayment_direction_challenges.csv",
-        "monetary_input_sensitivity": output_dir / "real_data_validation_monetary_input_sensitivity.csv",
-        "independent_challenger_metrics": output_dir / "real_data_validation_independent_logistic_challenger.json",
+        "repayment_direction_challenges": (
+            output_dir / "real_data_validation_repayment_direction_challenges.csv"
+        ),
+        "monetary_input_sensitivity": (
+            output_dir / "real_data_validation_monetary_input_sensitivity.csv"
+        ),
+        "independent_challenger_metrics": (
+            output_dir / "real_data_validation_independent_logistic_challenger.json"
+        ),
         "feature_challenge_metadata": output_dir / "real_data_validation_feature_challenge.json",
     }
     subgroup_metrics.to_csv(outputs["subgroup_probability_metrics"], index=False)
@@ -517,10 +536,22 @@ def run_assessment(
         "partial_dependence_features": ["LIMIT_BAL", "AGE", "PAY_1"],
         "repayment_direction_features": [f"PAY_{number}" for number in range(1, 7)],
         "interpretation_limitations": [
-            "Grouped permutation measures validation discrimination sensitivity, not causal feature effects.",
-            "Partial dependence averages model predictions after replacing one feature; correlated features can make these synthetic combinations less representative.",
-            "Repayment-direction checks probe ordinal codes only and do not interpret them as literal month counts.",
-            "Small or unusual feature combinations may be under-represented; these outputs are challenge signals for review, not automatic rejection rules.",
+            (
+                "Grouped permutation measures validation discrimination sensitivity, "
+                "not causal feature effects."
+            ),
+            (
+                "Partial dependence averages predictions after replacing one feature; "
+                "correlated features can make the resulting combinations less representative."
+            ),
+            (
+                "Repayment-direction checks probe ordinal codes only; they do not "
+                "interpret them as literal month counts."
+            ),
+            (
+                "Small or unusual feature combinations may be under-represented; "
+                "these outputs are challenge signals, not automatic rejection rules."
+            ),
         ],
         "training_features_and_labels_used_only_for_independent_logistic_fit": True,
         "validation_features_used_for_feature_explainability": True,
