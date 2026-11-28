@@ -178,36 +178,79 @@ def test_portable_calibration_loads_and_single_batch_api_match_offline(
     paths = _write_portable_bundle(tmp_path, test_pipeline)
     logger = RecordingLogger()
     records = [_synthetic_record(seed) for seed in (701, 702, 703, 704)]
+    assert len(FEATURE_COLUMNS) == 21
     frame = pd.DataFrame(records, columns=list(FEATURE_COLUMNS))
+    assert tuple(frame.columns) == FEATURE_COLUMNS
 
     positive_class = int(np.flatnonzero(test_pipeline.classes_ == 1)[0])
     raw = test_pipeline.predict_proba(frame)[:, positive_class]
     expected = _offline_platt(raw)
+
+    # JSON object key order is not semantic; the request model must still project
+    # values into the canonical serving feature order.
+    reversed_record = dict(reversed(list(records[0].items())))
+    missing_feature_record = dict(records[0])
+    missing_feature_record.pop(FEATURE_COLUMNS[-1])
 
     app = _app(paths, logger)
     with TestClient(app) as client:
         client.headers.update({"X-API-Key": "calibration-integration-test-key"})
 
         ready = client.get("/ready")
-        single = client.post("/v1/predict", json=records[0])
+        single = client.post("/v1/predict", json=reversed_record)
         batch = client.post("/v1/predict/batch", json=records)
+        missing_feature = client.post(
+            "/v1/predict",
+            json=missing_feature_record,
+        )
 
     assert ready.status_code == 200
     assert ready.json()["status"] == "ready"
     assert single.status_code == 200
     assert batch.status_code == 200
+    assert missing_feature.status_code == 422
+    assert missing_feature.json()["error"]["code"] == "validation_error"
 
-    single_probability = single.json()["probability_of_default"]
+    prediction_fields = {
+        "probability_of_default",
+        "risk_band",
+        "decision",
+        "threshold",
+        "model_version",
+        "request_id",
+    }
+    single_payload = single.json()
+    batch_payload = batch.json()
+    assert set(single_payload) == prediction_fields
+    assert set(batch_payload) == {"predictions", "count", "request_id"}
+    assert all(set(item) == prediction_fields for item in batch_payload["predictions"])
+    assert single.headers["X-Request-ID"] == single_payload["request_id"]
+    assert batch.headers["X-Request-ID"] == batch_payload["request_id"]
+    assert all(
+        item["request_id"] == batch_payload["request_id"]
+        for item in batch_payload["predictions"]
+    )
+    assert batch_payload["count"] == len(records)
+
+    single_probability = single_payload["probability_of_default"]
     batch_probabilities = np.asarray(
-        [item["probability_of_default"] for item in batch.json()["predictions"]],
+        [item["probability_of_default"] for item in batch_payload["predictions"]],
         dtype=float,
     )
     assert abs(single_probability - expected[0]) <= 1e-9
     assert batch_probabilities.shape == expected.shape
     assert np.max(np.abs(batch_probabilities - expected)) <= 1e-9
 
-    # The serving logger receives prediction metadata only, not the raw feature columns.
+    # The API logger contract is an explicit metadata allowlist, never model inputs.
+    allowed_log_fields = {
+        "request_id",
+        "model_version",
+        "customer_reference",
+        "probability",
+        "decision",
+    }
     assert len(logger.rows) == len(records) + 1
+    assert all(set(row) == allowed_log_fields for row in logger.rows)
     assert all(not (set(row) & set(FEATURE_COLUMNS)) for row in logger.rows)
 
 
@@ -221,6 +264,8 @@ def test_portable_calibration_loads_and_single_batch_api_match_offline(
         "model_manifest_checksum_binding",
         "model_feature_order",
         "calibration_feature_order",
+        "calibration_model_version_mismatch",
+        "approval_metadata_missing",
         "not_approved",
     ],
 )
@@ -258,6 +303,18 @@ def test_readiness_fails_closed_for_missing_or_invalid_artifacts(
             paths["calibration_manifest_path"].read_text(encoding="utf-8")
         )
         manifest["feature_names_and_order"] = list(reversed(FEATURE_COLUMNS))
+        _rewrite_json(paths["calibration_manifest_path"], manifest)
+    elif invalid_case == "calibration_model_version_mismatch":
+        manifest = json.loads(
+            paths["calibration_manifest_path"].read_text(encoding="utf-8")
+        )
+        manifest["model_version"] = "incompatible-model-version"
+        _rewrite_json(paths["calibration_manifest_path"], manifest)
+    elif invalid_case == "approval_metadata_missing":
+        manifest = json.loads(
+            paths["calibration_manifest_path"].read_text(encoding="utf-8")
+        )
+        manifest.pop("serving_approved")
         _rewrite_json(paths["calibration_manifest_path"], manifest)
     elif invalid_case == "not_approved":
         manifest = json.loads(
