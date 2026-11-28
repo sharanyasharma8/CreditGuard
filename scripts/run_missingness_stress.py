@@ -293,19 +293,24 @@ def _markdown(report: dict[str, Any]) -> str:
         f"**Seed:** {report['seed']}  ",
         f"**Synthetic rows:** {report['synthetic_validation_rows']}  ",
         f"**Features:** {report['feature_count']}  ",
-        "**Scope:** synthetic validation-shaped inputs only; no real labels, predictions or final-test outcomes.",
+        "**Scope:** synthetic validation-shaped inputs only; no real labels, predictions or "
+        "final-test outcomes.",
         "",
         "## Result",
         "",
         f"- Scenarios: **{report['scenario_count']}**.",
-        f"- Duplicate-group lineage checks passed: **{report['duplicate_group_preservation_pass_count']}/{report['scenario_count']}**.",
+        f"- Duplicate-group lineage checks passed: "
+        f"**{report['duplicate_group_preservation_pass_count']}/"
+        f"{report['scenario_count']}**.",
         f"- Baseline rejected rows: **{report['baseline']['rejected_rows']}**.",
         "- Imputation: **not applied**. Prediction scoring: **not run**.",
         "- Predictive robustness: **not assessed**; rejected requests were not scored.",
         "",
-        "The input policy is fail-closed: all 21 canonical features are required, numeric and finite. "
+        "The input policy is fail-closed: all 21 canonical features are required, "
+        "numeric and finite. " 
         "Integer/domain constraints are enforced for EDUCATION, AGE and repayment statuses. "
-        "Missing or invalid values are rejected; no boundary imputation or silent coercion is allowed.",
+        "Missing or invalid values are rejected; no boundary imputation or silent "
+        "coercion is allowed.",
         "",
         "## Row missingness",
         "",
@@ -384,25 +389,32 @@ def _markdown(report: dict[str, Any]) -> str:
             "",
             f"- Reviewed head: {report['serving_contract_review']['branch_head']}.",
             f"- API workflow: {SERVING_RUN_URL}.",
-            "- Account 4's Pydantic request model requires the canonical 21 fields, forbids extras, "
+            "- Account 4's Pydantic request model requires the canonical 21 fields, "
+            "forbids extras, "
             "and validates strict integer/domain fields and finite numeric amounts.",
-            "- Existing FastAPI request-validation failures return HTTP 422, error code validation_error.",
+            "- Existing FastAPI request-validation failures return HTTP 422, "
+            "error code validation_error.",
             "- Existing API tests cover missing required fields, malformed/non-numeric values, "
             "boolean and non-finite amounts, range constraints and schema drift.",
-            "- Serving branch was not modified; this is independent evidence, not a test run on this branch.",
+            "- Serving branch was not modified; this is independent evidence, "
+            "not a test run on this branch.",
             "",
             "## Limitations",
             "",
             "- Synthetic data does not estimate real-world missingness prevalence.",
             "- Rejection rates describe input-contract behavior, not model resilience.",
-            "- Negative bill/payment amounts remain allowed because no additional amount bounds are documented.",
-            "- DQ-01 remains an accepted Medium representativeness limitation, not cross-split leakage; "
+            "- Negative bill/payment amounts remain allowed because no additional "
+            "amount bounds are documented.",
+            "- DQ-01 remains an accepted Medium representativeness limitation, "
+            "not cross-split leakage; "
             "no measured model-performance or fairness impact is claimed.",
-            "- No allocator, model, calibration, serving implementation or final-test outcome was changed or used.",
+            "- No allocator, model, calibration, serving implementation or "
+            "final-test outcome was changed or used.",
             "",
             "## Reproduction",
             "",
-            "Command: PYTHONPATH=src python scripts/run_missingness_stress.py --seed 42 --rows 600 --output-dir reports",
+            "Command: PYTHONPATH=src python scripts/run_missingness_stress.py "
+            "--seed 42 --rows 600 --output-dir reports",
         ]
     )
     return "\n".join(lines) + "\n"

@@ -160,7 +160,9 @@ def assess_duplicate_group_preservation(
         "row_count_after": len(after_keys),
         "duplicate_group_count_before": len(before_counts),
         "repeated_group_count_before": sum(count > 1 for count in before_counts.values()),
-        "rows_in_repeated_groups_before": sum(count for count in before_counts.values() if count > 1),
+        "rows_in_repeated_groups_before": sum(
+            count for count in before_counts.values() if count > 1
+        ),
         "missing_row_count": len(missing),
         "extra_row_count": len(extra),
         "reassigned_group_row_count": len(reassigned),
