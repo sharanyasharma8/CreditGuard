@@ -30,19 +30,7 @@ jobs:
         run: python scripts/download_data.py
       - name: Generate EDA tables and figures
         run: python scripts/run_eda.py
-      - name: Prepare model inputs and persist split evidence
-        run: >-
-          PYTHONPATH=src python -c
-          "import pandas as pd;
-          from development.data import load_and_split_data;
-          splits = load_and_split_data();
-          print('FEATURE_GROUP_AUDIT');
-          print(splits.duplicate_summary);
-          print('SPLIT_DISTRIBUTION');
-          print(splits.summary.to_string(index=False));
-          print('MULTI_SEED_DIAGNOSTICS');
-          print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))"
-      - name: Export independent-validation sidecars and DQ-01 training evidence
+      - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
         env:
           CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: PYTHONPATH=src python scripts/export_validation_sidecars.py
