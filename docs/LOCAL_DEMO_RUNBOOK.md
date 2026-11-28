@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 44/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 45/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -218,7 +218,7 @@ rm -f models/logistic_regression.joblib models/logistic_regression.manifest.json
 rm -rf models/calibrated .artifacts
 ```
 
-**Latest evidence at this runbook revision:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8` has API lint/unit and artifact-parity jobs passed in [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387); the artifact job still consumes excluded duplicate artifact 15260665457. The Docker job is queued. The preceding run 46152637186 passed initial container startup, health/readiness, authenticated synthetic prediction, 40 requests, non-root UID and metadata-only log checks, then failed during post-restart readiness polling because the helper did not catch `ConnectionResetError`. The current workflow now catches `OSError`; run 46153102387 must finish successfully before the complete synthetic Docker demo can be called verified. Even a passing run validates only the synthetic fixture, not the corrected UCI model artifact or real serving approval.
+**Latest verified evidence:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed all three jobs. The API lint/unit job passed 66 tests with 3 skipped; the artifact-compatibility job passed 3 tests but still used excluded duplicate artifact 15260665457. The Docker build/Compose smoke passed using the disposable synthetic fixture: health/readiness, authenticated prediction, repeated requests, non-root execution, metadata-only logging and post-restart fail-closed HTTP 503 were verified. This validates the synthetic container demo only; it does not establish compatibility with corrected artifact 15260620104 or real serving approval.
 
 ## 8. Feature/test matrix
 
@@ -238,4 +238,4 @@ rm -rf models/calibrated .artifacts
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. The API branch's serving-to-monitoring test is not CI-verified. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 44/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 45/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
