@@ -14,15 +14,28 @@ from src.development.calibrate import (
 )
 
 
-def test_expected_cost_uses_configured_fn_fp_ratio():
+def synthetic_authorization(monkeypatch):
+    import development.calibration_security as security
+
+    monkeypatch.setattr(
+        security, "_validate_github_oidc_token", lambda _token: {"test_only": True}
+    )
+    return security._issue_calibration_authorization(
+        "synthetic-unit-test-token", "a" * 64, "b" * 64
+)
+
+
+def test_expected_cost_uses_configured_fn_fp_ratio(monkeypatch):
     labels = np.array([1, 1, 0, 0])
     probs = np.array([0.2, 0.8, 0.7, 0.1])
+    authorization = synthetic_authorization(monkeypatch)
     table = threshold_cost_table(
         labels,
         probs,
         thresholds=[0.5],
         false_negative_cost=5,
         false_positive_cost=1,
+        authorization=authorization,
     )
     row = table.iloc[0]
     assert (row.fn, row.fp) == (1, 1)
@@ -30,22 +43,24 @@ def test_expected_cost_uses_configured_fn_fp_ratio():
     assert row.average_expected_cost == 1.5
 
 
-def test_default_threshold_is_present_in_sweep():
+def test_default_threshold_is_present_in_sweep(monkeypatch):
     labels = np.array([0, 0, 1, 1, 1, 0])
     probs = np.array([0.1, 0.4, 0.45, 0.6, 0.8, 0.9])
-    table = threshold_cost_table(labels, probs)
+    authorization = synthetic_authorization(monkeypatch)
+    table = threshold_cost_table(labels, probs, authorization=authorization)
     assert 0.5 in table.threshold.values
     assert set(np.round(table.threshold, 2)) == set(np.round(np.arange(0.1, 0.91, 0.1), 2))
 
 
-def test_equal_cost_tie_prefers_nearest_half_then_higher():
+def test_equal_cost_tie_prefers_nearest_half_then_higher(monkeypatch):
     table = pd.DataFrame(
         {
             "threshold": [0.2, 0.4, 0.6, 0.8],
             "average_expected_cost": [2, 1, 1, 2],
         }
     )
-    assert select_cost_minimizing_threshold(table) == 0.6
+    authorization = synthetic_authorization(monkeypatch)
+    assert select_cost_minimizing_threshold(table, authorization=authorization) == 0.6
 
 
 def candidate_rows(slope=1.0):
@@ -103,13 +118,15 @@ def registered_criteria():
     }
 
 
-def test_draft_criteria_block_candidate_ranking():
+def test_draft_criteria_block_candidate_ranking(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     with pytest.raises(UnregisteredCriteriaError):
-        select_champion(candidate_rows(), {"status": "draft"})
+        select_champion(candidate_rows(), {"status": "draft"}, authorization=authorization)
 
 
-def test_simplest_eligible_development_candidate_is_preferred():
-    winner, ranking = select_champion(candidate_rows(), registered_criteria())
+def test_simplest_eligible_development_candidate_is_preferred(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
+    winner, ranking = select_champion(candidate_rows(), registered_criteria(), authorization=authorization)
     assert winner == "random_forest"
     outcome = ranking.loc[
         ranking.model_name == "random_forest", "selection_outcome"
@@ -117,14 +134,15 @@ def test_simplest_eligible_development_candidate_is_preferred():
     assert outcome == "Preferred development candidate; independent review required"
 
 
-def test_no_candidate_is_preferred_when_calibration_slope_is_outside_range():
-    winner, ranking = select_champion(candidate_rows(slope=1.2), registered_criteria())
+def test_no_candidate_is_preferred_when_calibration_slope_is_outside_range(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
+    winner, ranking = select_champion(candidate_rows(slope=1.2), registered_criteria(), authorization=authorization)
     assert winner is None
     assert not ranking.eligible.any()
     assert ranking.selection_outcome.eq("No eligible development candidate").all()
 
 
-def test_checked_in_criteria_match_registered_data_engineering_policy():
+def test_checked_in_criteria_match_registered_data_engineering_policy(monkeypatch):
     project_root = Path(__file__).resolve().parents[2]
     criteria_path = project_root / "config" / "validation_criteria.yaml"
     criteria = yaml.safe_load(criteria_path.read_text(encoding="utf-8"))
@@ -149,15 +167,17 @@ def test_checked_in_criteria_match_registered_data_engineering_policy():
     assert "choose the simplest model in simplicity_order" in criteria["selection"][
         "champion_rule"
     ]
-    winner, ranking = select_champion(candidate_rows(), criteria)
+    authorization = synthetic_authorization(monkeypatch)
+    winner, ranking = select_champion(candidate_rows(), criteria, authorization=authorization)
     assert winner == "random_forest"
     assert ranking.loc[ranking["model_name"] == winner, "eligible"].item()
 
 
-def test_default_threshold_cost_sweep_keeps_registered_fn_fp_costs():
+def test_default_threshold_cost_sweep_keeps_registered_fn_fp_costs(monkeypatch):
     labels = np.array([1, 1, 0, 0, 1, 0])
     probabilities = np.array([0.15, 0.45, 0.55, 0.85, 0.75, 0.25])
-    table = threshold_cost_table(labels, probabilities)
+    authorization = synthetic_authorization(monkeypatch)
+    table = threshold_cost_table(labels, probabilities, authorization=authorization)
 
     assert table["threshold"].tolist() == pytest.approx(
         np.round(np.arange(0.1, 1.0, 0.1), 2).tolist()
