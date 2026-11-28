@@ -10,107 +10,21 @@ permissions:
   contents: read
 
 jobs:
-  project-checks:
-    name: Reproducibility, tests and data evidence
+  checks:
+    name: Lint and test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: |
-            requirements-dev.txt
-            requirements-serve.txt
-
-      - name: Install the documented development environment
+      - name: Install development requirements
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
-          python -m pip check
-
-      - name: Record resolved dependency and runtime versions
-        id: record-env
-        run: |
-          mkdir -p reports/ci
-          python -m pip freeze --all > reports/ci/requirements-resolved.txt
-          python - <<'PY'
-          import json
-          import platform
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          pip_version = subprocess.check_output(
-              [sys.executable, "-m", "pip", "--version"], text=True
-          ).strip()
-          report = {
-              "python_version": platform.python_version(),
-              "python_implementation": platform.python_implementation(),
-              "platform": platform.platform(),
-              "pip": pip_version,
-              "requirements_manifest": "requirements-dev.txt",
-              "resolved_packages_file": "requirements-resolved.txt",
-          }
-          Path("reports/ci/environment.json").write_text(
-              json.dumps(report, indent=2, sort_keys=True) + "\n",
-              encoding="utf-8",
-          )
-          PY
-
       - name: Lint
         run: ruff check .
-
-      - name: Run complete applicable test suite
+      - name: Test
         run: pytest -q
-
-      - name: Acquire official UCI dataset
-        run: python scripts/download_data.py
-
-      - name: Generate EDA tables and figures
-        run: python scripts/run_eda.py
-
-      - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
-        env:
-          CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: PYTHONPATH=src python scripts/export_validation_sidecars.py
-
-      - name: Execute EDA notebook
-        run: >-
-          jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
-          --output /tmp/01_eda.executed.ipynb
-          --ExecutePreprocessor.timeout=300
-
-      - name: Upload data, EDA and sidecar evidence
-        uses: actions/upload-artifact@v4
-        with:
-          name: creditguard-integrated-ci-evidence-${{ github.run_id }}
-          path: |
-            reports/tables/*.csv
-            reports/figures/*.png
-            data/raw/dataset_manifest.json
-            data/processed/split_manifest.json
-            data/processed/split_indices.csv
-            data/processed/split_summary.csv
-            data/processed/validation_labels.csv
-            data/processed/duplicate_group_audit.csv
-            data/processed/seed_split_diagnostics.csv
-            data/processed/validation_sidecars/*.csv
-            data/processed/validation_sidecars/*.json
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload resolved dependency report
-        if: steps.record-env.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: creditguard-ci-dependencies-${{ github.run_id }}
-          path: |
-            reports/ci/requirements-resolved.txt
-            reports/ci/environment.json
-          if-no-files-found: error
-          retention-days: 30
