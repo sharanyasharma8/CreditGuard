@@ -652,9 +652,9 @@ def _persist_calibrator_authorized(
     )
     signed_metadata = model_metadata_record
     expected_metadata_fields = {
-        "artifact_path": str(original_model_path),
+        "artifact_path": Path(original_model_path).resolve(),
         "artifact_sha256": original_model_sha256,
-        "manifest_path": str(signed_metadata["manifest_path"]),
+        "manifest_path": Path(signed_metadata["manifest_path"]).resolve(),
         "model_manifest_sha256": model_manifest_sha256,
         "model_version": model_version,
         "training_model_identifier": training_model_identifier,
@@ -663,12 +663,21 @@ def _persist_calibrator_authorized(
         "training_source_revision": training_source_revision,
         "integration_provenance": dict(integration_provenance or {}),
     }
-    if any(
-        signed_metadata.get(name) != value
-        for name, value in expected_metadata_fields.items()
-    ):
+    metadata_mismatches = []
+    for name, expected in expected_metadata_fields.items():
+        actual = signed_metadata.get(name)
+        if name in {"artifact_path", "manifest_path"}:
+            try:
+                actual = Path(actual).resolve()
+            except (TypeError, ValueError, OSError):
+                metadata_mismatches.append(name)
+                continue
+        if actual != expected:
+            metadata_mismatches.append(name)
+    if metadata_mismatches:
         raise CalibrationInputError(
-            "Portable calibrator metadata differs from the signed candidate handoff."
+            "Portable calibrator metadata differs from the signed candidate handoff: "
+            + ", ".join(metadata_mismatches)
         )
     if not original_model_path.is_file():
         raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
