@@ -318,7 +318,7 @@ CreditGuard is not affiliated with American Express, uses no AmEx customer data 
 
 ## 10. Release evidence and current limitations
 
-The [weighted release scorecard](RELEASE_READINESS_SCORECARD.md) records the current verified engineering score and exact evidence for each area. It records 60/100, below the requested 90% gate. The [solo-project audit](SOLO_PROJECT_AUDIT.md) records the current-tree presentation cleanup and the historical workflow-authored report provenance.
+The [weighted release scorecard](RELEASE_READINESS_SCORECARD.md) records verified engineering progress, evidence and remaining requirements.
 
 There is no single integrated checkout at present. Do not bypass the calibration or final-test gate by editing manifests, fabricating a trusted key, copying synthetic fixtures into a real artifact directory, or changing approval markers. The only Docker demo documented here is liveness plus fail-closed readiness.
 
