@@ -6,7 +6,7 @@ CreditGuard is presented as an individually maintained portfolio project. Public
 
 ## Current-tree presentation
 
-The documentation branch replaces account-oriented/internal task instructions with this neutral project standards guide, removes the obsolete account handoff, and updates the development log to describe workstreams as technical components. These files are removed only from the current tree on this branch; historical commits remain.
+PR #17 merged the neutral project standards guide, the document-presence test, README/architecture/runbook, and current-tree cleanup into `main` at `d37378522c2fde4850bf343568888c00ca3ef9af`. The obsolete `docs/AI_CONTEXT.md` and `docs/ACCOUNT1_DATA_HANDOFF.md` files are absent from the current `main` tree. The obsolete Account 1 assignment was also removed from `docs/assumptions_and_limitations.md`. The current tree no longer contains account-specific task instructions or external-assistant identity files; technical data handoff documents on the release branch describe data contracts, not people or task allocation.
 
 The project workstream names (data engineering, model development, validation, calibration, serving, monitoring) are component boundaries, not claims about separate human contributors.
 
@@ -26,4 +26,4 @@ No history rewrite was performed. Internal content removed from the active branc
 
 ## Conclusion
 
-Current-tree portfolio presentation is being made consistent with a single-owner project, while preserving legitimate source/CI provenance and explicitly documenting incomplete integration and approval gates.
+Current-tree portfolio presentation is consistent with an individually maintained project; PR #17's post-merge main CI [46154822420](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154822420) passed. Legitimate source/CI provenance is retained and incomplete integration/approval gates are explicitly documented.
