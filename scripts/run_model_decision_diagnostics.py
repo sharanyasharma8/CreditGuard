@@ -393,10 +393,16 @@ def validate_local_prediction_export(
         subset = predictions.loc[
             predictions["model_name"].astype(str) == candidate
         ].copy()
-        subset["validation_position"] = pd.to_numeric(
+        positions = pd.to_numeric(
             subset["validation_position"],
             errors="coerce",
+        ).to_numpy(dtype=float)
+        require(
+            np.isfinite(positions).all()
+            and np.array_equal(positions, np.floor(positions)),
+            f"{candidate} validation prediction positions must be finite integers.",
         )
+        subset["validation_position"] = positions.astype(np.int64)
         subset = subset.sort_values("validation_position", kind="stable")
         require(
             len(subset) == len(labels),
@@ -420,6 +426,7 @@ def validate_local_prediction_export(
         ).to_numpy(dtype=float)
         require(
             np.isfinite(observed_labels).all()
+            and np.isin(observed_labels, [0, 1]).all()
             and np.array_equal(observed_labels.astype(np.int8), labels),
             f"{candidate} validation prediction labels do not match the canonical sidecar.",
         )
@@ -1696,15 +1703,20 @@ def write_outputs(
         encoding="utf-8",
     )
     if input_mode == "local":
+        project_root = Path(local_provenance.pop("_project_root")).resolve()
         output_hashes = {}
         for generated in sorted(output.rglob("*")):
             if generated.is_file() and generated.name not in {
                 "provenance.json",
                 "provenance_manifest.json",
             }:
-                output_hashes[str(generated.relative_to(output))] = sha256(generated)
+                output_hashes[str(generated.relative_to(project_root))] = sha256(
+                    generated
+                )
         if report_path.is_file():
-            output_hashes[str(report_path)] = sha256(report_path)
+            output_hashes[str(report_path.relative_to(project_root))] = sha256(
+                report_path
+            )
         provenance["output_sha256"] = output_hashes
         write_json(output / "provenance_manifest.json", provenance)
         write_json(output / "provenance.json", provenance)
@@ -1782,6 +1794,13 @@ def main() -> int:
 
     local_provenance: dict[str, Any] | None = None
     if args.input_mode == "local":
+        try:
+            output.relative_to(project_root)
+            report_path.relative_to(project_root)
+        except ValueError as error:
+            raise RuntimeError(
+                "Local output and report paths must remain inside the project root."
+            ) from error
         (
             sidecar_manifest,
             train,
@@ -1791,6 +1810,7 @@ def main() -> int:
             baseline_probabilities,
             local_provenance,
         ) = load_local_inputs(project_root, runtime)
+        local_provenance["_project_root"] = str(project_root)
         criteria_relative = str(criteria_path.relative_to(project_root))
         local_provenance["criteria_sha256"] = sha256(criteria_path)
         local_provenance["input_sha256"][criteria_relative] = (
