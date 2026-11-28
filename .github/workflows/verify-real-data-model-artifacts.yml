@@ -14,20 +14,57 @@ jobs:
   verify-artifacts:
     name: Clean-environment artifact load and prediction parity
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
+    env:
+      TRAINING_WORKFLOW_RUN_ID: "46134589735"
+      TRAINING_SOURCE_SHA: "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
     steps:
-      - name: Check out the exact model source revision used for training
+      - name: Check out the exact training source revision
         uses: actions/checkout@v4
         with:
-          ref: ed0ccc5f1ef4762ba953140686232869cfce986a
+          ref: db0e12a2dc0d18d7a3befe2028992bbcc001ecd5
           fetch-depth: 0
 
-      - name: Download the completed real-data training artifact
+      - name: Verify the selected training run and locate its artifact
+        id: training
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEADLINE=$((SECONDS + 10200))
+          while true; do
+            RUN_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${TRAINING_WORKFLOW_RUN_ID}")"
+            RUN_STATUS="$(jq -r '.status' <<<"${RUN_JSON}")"
+            if [[ "${RUN_STATUS}" == "completed" ]]; then
+              break
+            fi
+            if (( SECONDS >= DEADLINE )); then
+              echo "Selected training workflow did not complete before the verification timeout." >&2
+              exit 1
+            fi
+            echo "Selected training workflow is still ${RUN_STATUS}; checking again in 30 seconds."
+            sleep 30
+          done
+          jq -e \
+            --arg sha "${TRAINING_SOURCE_SHA}" \
+            --arg branch "phase1/model-development" \
+            '.head_sha == $sha and .head_branch == $branch and .status == "completed" and .conclusion == "success" and .name == "Real-data model training" and .workflow_id == 433133803' \
+            <<<"${RUN_JSON}" >/dev/null
+
+          ARTIFACTS_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${TRAINING_WORKFLOW_RUN_ID}/artifacts")"
+          ARTIFACT_COUNT="$(jq '[.artifacts[] | select(.name == "creditguard-real-data-model-training" and .expired == false)] | length' <<<"${ARTIFACTS_JSON}")"
+          test "${ARTIFACT_COUNT}" = "1"
+          ARTIFACT_ID="$(jq -r '.artifacts[] | select(.name == "creditguard-real-data-model-training" and .expired == false) | .id' <<<"${ARTIFACTS_JSON}")"
+          echo "artifact_id=${ARTIFACT_ID}" >> "${GITHUB_OUTPUT}"
+          echo "Verified training run ${TRAINING_WORKFLOW_RUN_ID}, source ${TRAINING_SOURCE_SHA}, artifact ${ARTIFACT_ID}."
+
+      - name: Download the selected real-data training artifact
         uses: actions/download-artifact@v4
         with:
           name: creditguard-real-data-model-training
           repository: ${{ github.repository }}
-          run-id: 46064526878
+          run-id: ${{ env.TRAINING_WORKFLOW_RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/creditguard-training
 
@@ -36,9 +73,10 @@ jobs:
         run: |
           set -euo pipefail
           PATCH="${{ runner.temp }}/creditguard-training/reports/local-integration.patch"
-          test -s "$PATCH"
-          git apply --check "$PATCH"
-          git apply "$PATCH"
+          test -s "${PATCH}"
+          git apply --check "${PATCH}"
+          git apply "${PATCH}"
+          test "$(git rev-parse HEAD)" = "${TRAINING_SOURCE_SHA}"
           git status --short
 
       - name: Set up clean Python runtime
@@ -46,7 +84,7 @@ jobs:
         with:
           python-version: "3.11.18"
 
-      - name: Install the exact recorded model runtime
+      - name: Install the recorded model runtime
         run: |
           python -m pip install --upgrade pip
           python -m pip install \
@@ -62,10 +100,12 @@ jobs:
             xlrd==2.0.2
           python -m pip install --no-deps --no-build-isolation .
 
-      - name: Recreate the approved data split and verify all saved models
+      - name: Verify source data, provenance, manifests and clean-process predictions
         env:
           ARTIFACT_ROOT: ${{ runner.temp }}/creditguard-training
+          TRAINING_ARTIFACT_ID: ${{ steps.training.outputs.artifact_id }}
         run: |
+          set -euo pipefail
           python scripts/download_data.py
           python - <<'PY'
           import hashlib
@@ -73,9 +113,11 @@ jobs:
           import json
           import os
           import platform
+          import subprocess
+          import sys
+          import tempfile
           from pathlib import Path
 
-          import joblib
           import numpy as np
           import pandas as pd
 
@@ -87,6 +129,14 @@ jobs:
               "random_forest",
               "xgboost",
           )
+          expected_features = [
+              "LIMIT_BAL", "EDUCATION", "AGE",
+              "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+              "BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
+              "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+              "PAY_AMT1", "PAY_AMT2", "PAY_AMT3",
+              "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+          ]
 
           def sha256(path: Path) -> str:
               digest = hashlib.sha256()
@@ -95,41 +145,77 @@ jobs:
                       digest.update(chunk)
               return digest.hexdigest()
 
-          provenance = json.loads(
-              (root / "reports/training_run_provenance.json").read_text()
-          )
+          provenance_path = root / "reports/training_run_provenance.json"
+          provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+          if provenance["status"] != "completed":
+              raise RuntimeError("Training provenance does not record a completed run.")
+          if provenance["test_data_accessed"] is not False:
+              raise RuntimeError("Training provenance does not preserve the test-data boundary.")
+          integration = provenance["integration"]
+          if integration["model_branch_sha"] != os.environ["TRAINING_SOURCE_SHA"]:
+              raise RuntimeError("Training provenance source SHA differs from the selected workflow.")
+          if integration["model_branch"] != "phase1/model-development":
+              raise RuntimeError("Training provenance model branch is unexpected.")
+
           dataset_manifest = json.loads(
-              (root / "data/raw/dataset_manifest.json").read_text()
+              (root / "data/raw/dataset_manifest.json").read_text(encoding="utf-8")
           )
           raw_manifest = json.loads(
-              Path("data/raw/dataset_manifest.json").read_text()
+              Path("data/raw/dataset_manifest.json").read_text(encoding="utf-8")
           )
           if raw_manifest["dataset_sha256"] != dataset_manifest["dataset_sha256"]:
-              raise RuntimeError("Downloaded UCI workbook checksum differs from training run.")
+              raise RuntimeError("Downloaded UCI workbook checksum differs from the training artifact.")
+          if provenance["dataset"]["raw_file_sha256"] != dataset_manifest["dataset_sha256"]:
+              raise RuntimeError("Training provenance raw-data checksum differs from its manifest.")
+
+          for relative_path, expected_hash in provenance["output_sha256"].items():
+              output_path = root / relative_path
+              if not output_path.is_file():
+                  raise RuntimeError(f"Training output listed in provenance is missing: {relative_path}")
+              if sha256(output_path) != expected_hash:
+                  raise RuntimeError(f"Training output checksum mismatch: {relative_path}")
 
           splits = load_and_split_data(
               raw_path=Path.cwd() / "data/raw",
               params_path=Path.cwd() / "params.yaml",
               output_dir=Path.cwd() / "data/processed",
           )
+          if splits.X_train.columns.tolist() != expected_features:
+              raise RuntimeError("Recreated training split does not use the canonical 21-feature order.")
+          if splits.X_validation.columns.tolist() != expected_features:
+              raise RuntimeError("Recreated validation split does not use the canonical 21-feature order.")
+          if len(expected_features) != 21:
+              raise RuntimeError("Verifier feature contract must contain exactly 21 inputs.")
           if splits.hashes["train"] != provenance["split_hashes"]["train"]["membership_sha256"]:
-              raise RuntimeError("Recreated training split hash differs from training run.")
+              raise RuntimeError("Recreated training split hash differs from the recorded training split.")
           if splits.hashes["validation"] != provenance["split_hashes"]["validation"]["membership_sha256"]:
-              raise RuntimeError("Recreated validation split hash differs from training run.")
-          if splits.row_keys_validation.tolist() == []:
-              raise RuntimeError("Recreated validation split is empty.")
+              raise RuntimeError("Recreated validation split hash differs from the recorded validation split.")
+          if not splits.row_keys_validation.is_unique:
+              raise RuntimeError("Recreated canonical validation row keys are not unique.")
+          if not splits.row_keys_validation.map(
+              lambda value: isinstance(value, str) and bool(value.strip())
+          ).all():
+              raise RuntimeError("Recreated canonical validation row keys are invalid.")
 
           saved_labels = pd.read_csv(root / "data/processed/validation_labels.csv")
           if saved_labels["row_key"].tolist() != splits.row_keys_validation.tolist():
-              raise RuntimeError("Saved validation row keys differ from reconstructed split.")
+              raise RuntimeError("Saved validation row keys differ from the canonical split order.")
           if saved_labels["target"].tolist() != splits.y_validation.tolist():
-              raise RuntimeError("Saved validation labels differ from reconstructed split.")
+              raise RuntimeError("Saved validation labels differ from the canonical validation labels.")
 
-          predictions_path = root / "data/processed/validation_predictions.parquet"
-          saved_predictions = pd.read_parquet(predictions_path)
-          comparison = pd.read_csv(root / "reports/tables/model_cv_comparison.csv")
+          saved_predictions = pd.read_parquet(
+              root / "data/processed/validation_predictions.parquet"
+          )
           if set(saved_predictions["model_name"]) != set(expected_models):
-              raise RuntimeError("Validation prediction file is missing a candidate model.")
+              raise RuntimeError("Validation predictions do not contain exactly all three candidates.")
+          if saved_predictions.groupby("model_name").size().nunique() != 1:
+              raise RuntimeError("Candidate validation prediction row counts differ.")
+
+          comparison = pd.read_csv(root / "reports/tables/model_cv_comparison.csv")
+          if set(comparison["model_name"]) != set(expected_models):
+              raise RuntimeError("CV comparison does not contain exactly all three candidates.")
+          if comparison["model_name"].duplicated().any():
+              raise RuntimeError("CV comparison contains duplicate candidate rows.")
 
           runtime_packages = {
               "numpy": "numpy",
@@ -145,70 +231,178 @@ jobs:
               for name, distribution in runtime_packages.items()
           }
 
-          model_results = []
-          for name in expected_models:
-              artifact = root / "models" / f"{name}.joblib"
-              manifest_path = root / "models" / f"{name}.manifest.json"
-              manifest = json.loads(manifest_path.read_text())
-              actual_hash = sha256(artifact)
-              if actual_hash != manifest["artifact_sha256"]:
-                  raise RuntimeError(f"{name} artifact checksum mismatch.")
-              if manifest["test_data_accessed"] is not False:
-                  raise RuntimeError(f"{name} manifest does not preserve the test-data boundary.")
-              if manifest["validation_used_for_search"] is not False:
-                  raise RuntimeError(f"{name} used validation during model search.")
-              if manifest["cross_validation_folds"] != 5:
-                  raise RuntimeError(f"{name} was not trained with five CV folds.")
+          clean_process_script = r'''
+          import importlib.abc
+          import json
+          import sys
 
-              for package, version in manifest["dependency_versions"].items():
-                  if package in runtime_versions and runtime_versions[package] != version:
+          class BlockDevelopmentImports(importlib.abc.MetaPathFinder):
+              def find_spec(self, fullname, path=None, target=None):
+                  if (
+                      fullname == "development"
+                      or fullname.startswith("development.")
+                      or fullname == "src.development"
+                      or fullname.startswith("src.development.")
+                  ):
                       raise RuntimeError(
-                          f"{name} environment mismatch for {package}: "
-                          f"{runtime_versions[package]} != {version}"
+                          "portable artifact attempted to import the development package"
                       )
+                  return None
 
-              fitted = joblib.load(artifact)
-              probabilities = fitted.predict_proba(splits.X_validation)[:, 1]
-              rows = saved_predictions.loc[
-                  saved_predictions["model_name"] == name
-              ].sort_values("validation_position")
-              if rows["row_key"].tolist() != splits.row_keys_validation.tolist():
-                  raise RuntimeError(f"{name} saved prediction row keys are misaligned.")
-              if rows["target_label"].tolist() != splits.y_validation.tolist():
-                  raise RuntimeError(f"{name} saved validation labels are misaligned.")
-              if rows["validation_position"].tolist() != list(range(len(splits.X_validation))):
-                  raise RuntimeError(f"{name} validation positions are not consecutive.")
-              if not np.allclose(
-                  probabilities,
-                  rows["raw_probability"].to_numpy(dtype=float),
-                  rtol=1e-7,
-                  atol=1e-8,
-              ):
-                  raise RuntimeError(f"{name} clean-load predictions differ from saved export.")
+          sys.meta_path.insert(0, BlockDevelopmentImports())
 
-              candidate = comparison.loc[comparison["model_name"] == name].iloc[0]
-              model_results.append({
-                  "model_name": name,
-                  "artifact_sha256": actual_hash,
-                  "manifest_sha256": sha256(manifest_path),
-                  "mlflow_run_id": manifest["mlflow_run_id"],
-                  "cv_folds": manifest["cross_validation_folds"],
-                  "cv_log_loss_mean": manifest["cross_validation_metrics"]["cv_log_loss_mean"],
-                  "cv_log_loss_std": manifest["cross_validation_metrics"]["cv_log_loss_std"],
-                  "cv_roc_auc_mean": manifest["cross_validation_metrics"]["cv_roc_auc_mean"],
-                  "cv_roc_auc_std": manifest["cross_validation_metrics"]["cv_roc_auc_std"],
-                  "training_time_seconds": manifest["training_time_seconds"],
-                  "convergence_warnings": manifest["convergence_warnings"],
-                  "loaded_class": type(fitted).__name__,
-                  "prediction_parity_rows": len(probabilities),
-              })
+          import joblib
+          import numpy as np
+          import pandas as pd
+
+          artifact_path, feature_path, feature_names_json, output_path = sys.argv[1:]
+          expected = json.loads(feature_names_json)
+          model = joblib.load(artifact_path)
+          if model.__class__.__name__ != "Pipeline":
+              raise RuntimeError("Portable artifact is not a standard sklearn Pipeline.")
+          if not callable(getattr(model, "predict_proba", None)):
+              raise RuntimeError("Loaded artifact does not expose predict_proba.")
+          if list(model.feature_names_in_) != expected:
+              raise RuntimeError("Loaded artifact feature order differs from the 21-column contract.")
+          if model.n_features_in_ != 21:
+              raise RuntimeError("Loaded artifact does not expose exactly 21 input features.")
+
+          features = pd.read_csv(feature_path)
+          if features.columns.tolist() != expected:
+              raise RuntimeError("Scoring input columns differ from the canonical feature order.")
+          probabilities = model.predict_proba(features)
+          if probabilities.shape != (len(features), 2):
+              raise RuntimeError("Loaded artifact returned an unexpected probability shape.")
+          if not np.isfinite(probabilities).all():
+              raise RuntimeError("Loaded artifact returned non-finite probabilities.")
+          if (probabilities < 0).any() or (probabilities > 1).any():
+              raise RuntimeError("Loaded artifact probabilities are outside [0, 1].")
+          if any(
+              name == "development"
+              or name.startswith("development.")
+              or name == "src.development"
+              or name.startswith("src.development.")
+              for name in sys.modules
+          ):
+              raise RuntimeError("Development package was imported during clean-process scoring.")
+          np.save(output_path, probabilities)
+          '''
+
+          model_results = []
+          with tempfile.TemporaryDirectory(prefix="creditguard-clean-load-") as temporary_dir:
+              temporary = Path(temporary_dir)
+              feature_path = temporary / "validation-features.csv"
+              splits.X_validation.to_csv(feature_path, index=False)
+
+              for name in expected_models:
+                  artifact = root / "models" / f"{name}.joblib"
+                  manifest_path = root / "models" / f"{name}.manifest.json"
+                  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                  actual_hash = sha256(artifact)
+                  manifest_hash = sha256(manifest_path)
+                  if actual_hash != manifest["artifact_sha256"]:
+                      raise RuntimeError(f"{name} model artifact checksum mismatch.")
+                  if manifest["test_data_accessed"] is not False:
+                      raise RuntimeError(f"{name} manifest does not preserve the test-data boundary.")
+                  if manifest["validation_used_for_search"] is not False:
+                      raise RuntimeError(f"{name} manifest records validation use during model search.")
+                  if manifest["cross_validation_folds"] != 5:
+                      raise RuntimeError(f"{name} was not trained with five CV folds.")
+                  if manifest["feature_names_and_order"] != expected_features:
+                      raise RuntimeError(f"{name} manifest has an unexpected feature order.")
+                  if manifest["source_git_commit"] != integration["local_integration_commit"]:
+                      raise RuntimeError(f"{name} manifest source integration revision is inconsistent.")
+
+                  for package, version in manifest["dependency_versions"].items():
+                      if package in runtime_versions and runtime_versions[package] != version:
+                          raise RuntimeError(
+                              f"{name} runtime mismatch for {package}: "
+                              f"{runtime_versions[package]} != {version}"
+                          )
+
+                  record = next(
+                      item for item in provenance["models"]
+                      if item["model_name"] == name
+                  )
+                  if record["artifact_sha256"] != actual_hash:
+                      raise RuntimeError(f"{name} provenance artifact checksum mismatch.")
+                  if record["manifest_sha256"] != manifest_hash:
+                      raise RuntimeError(f"{name} provenance manifest checksum mismatch.")
+
+                  output_path = temporary / f"{name}-probabilities.npy"
+                  subprocess.run(
+                      [
+                          sys.executable,
+                          "-I",
+                          "-c",
+                          clean_process_script,
+                          str(artifact),
+                          str(feature_path),
+                          json.dumps(expected_features),
+                          str(output_path),
+                      ],
+                      check=True,
+                      capture_output=True,
+                      text=True,
+                      timeout=180,
+                  )
+                  probabilities = np.load(output_path)
+                  rows = saved_predictions.loc[
+                      saved_predictions["model_name"] == name
+                  ].sort_values("validation_position")
+                  if rows["row_key"].tolist() != splits.row_keys_validation.tolist():
+                      raise RuntimeError(f"{name} saved prediction row keys are not canonical.")
+                  if rows["target_label"].tolist() != splits.y_validation.tolist():
+                      raise RuntimeError(f"{name} saved validation labels are not canonical.")
+                  if rows["validation_position"].tolist() != list(range(len(splits.X_validation))):
+                      raise RuntimeError(f"{name} validation positions are not consecutive.")
+                  if not np.allclose(
+                      probabilities[:, 1],
+                      rows["raw_probability"].to_numpy(dtype=float),
+                      rtol=1e-7,
+                      atol=1e-8,
+                  ):
+                      raise RuntimeError(f"{name} clean-process predictions differ from the saved validation export.")
+
+                  model_result = {
+                      "model_name": name,
+                      "artifact_sha256": actual_hash,
+                      "manifest_sha256": manifest_hash,
+                      "mlflow_run_id": manifest["mlflow_run_id"],
+                      "cv_folds": manifest["cross_validation_folds"],
+                      "cv_log_loss_mean": manifest["cross_validation_metrics"]["cv_log_loss_mean"],
+                      "cv_log_loss_std": manifest["cross_validation_metrics"]["cv_log_loss_std"],
+                      "cv_roc_auc_mean": manifest["cross_validation_metrics"]["cv_roc_auc_mean"],
+                      "cv_roc_auc_std": manifest["cross_validation_metrics"]["cv_roc_auc_std"],
+                      "training_time_seconds": manifest["training_time_seconds"],
+                      "artifact_format": manifest.get("artifact_format"),
+                      "prediction_parity_rows": len(probabilities),
+                      "development_import_blocked": True,
+                  }
+                  if name == "xgboost":
+                      if manifest.get("artifact_format") != "sklearn.pipeline.Pipeline":
+                          raise RuntimeError("XGBoost artifact is not the portable sklearn Pipeline format.")
+                      if manifest.get("artifact_steps") != ["preprocessor", "model"]:
+                          raise RuntimeError("XGBoost portable artifact steps are unexpected.")
+                  if name == "random_forest":
+                      gap = manifest.get("generalization_gap")
+                      if not isinstance(gap, dict):
+                          raise RuntimeError("Random Forest generalization gap diagnostic is missing.")
+                      if gap.get("interpretation") != "diagnostic_only":
+                          raise RuntimeError("Random Forest generalization gap must remain diagnostic only.")
+                      if gap.get("hyperparameters_changed_to_reduce_gap") is not False:
+                          raise RuntimeError("Random Forest hyperparameters were changed to reduce the displayed gap.")
+                      model_result["generalization_gap"] = gap
+                  model_results.append(model_result)
 
           report = {
               "status": "verified",
-              "training_workflow_run_id": 46064526878,
-              "training_model_branch_sha": provenance["integration"]["model_branch_sha"],
-              "data_preparation_branch_sha": provenance["integration"]["data_branch_sha"],
-              "local_integration_commit": provenance["integration"]["local_integration_commit"],
+              "training_workflow_run_id": int(os.environ["TRAINING_WORKFLOW_RUN_ID"]),
+              "training_artifact_id": int(os.environ["TRAINING_ARTIFACT_ID"]),
+              "training_source_revision": os.environ["TRAINING_SOURCE_SHA"],
+              "training_model_branch_sha": integration["model_branch_sha"],
+              "data_preparation_branch_sha": integration["data_branch_sha"],
+              "local_integration_commit": integration["local_integration_commit"],
               "verification_python": platform.python_version(),
               "verification_dependency_versions": runtime_versions,
               "source_dataset_sha256": dataset_manifest["dataset_sha256"],
@@ -216,9 +410,11 @@ jobs:
               "training_split_sha256": splits.hashes["train"],
               "validation_split_sha256": splits.hashes["validation"],
               "validation_rows": len(splits.X_validation),
+              "canonical_feature_names_and_order": expected_features,
               "test_labels_or_metrics_accessed": False,
               "models": model_results,
-              "all_artifacts_loaded": True,
+              "all_artifacts_loaded_in_clean_processes": True,
+              "development_package_imported_during_scoring": False,
               "all_validation_predictions_reproduced": True,
               "calibration_performed": False,
               "champion_selected": False,
