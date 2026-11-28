@@ -100,7 +100,7 @@ This section supersedes the older run and artifact IDs in the historical provena
 
 ### Latest upstream provenance
 
-- Training run **46135031900**, artifact **15260665457**, model source SHA 9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78, archive SHA256 358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729. Training provenance records local integration commit 2cd303d0be340ae64650af4bb81b42653547b0cc and Data Engineering source SHA 28c066294de346c32a53f8ac425fa7f2159f3d7d.
+- Controlled training run **46134589735**, artifact **15260620104**, model source SHA db0e12a2dc0d18d7a3befe2028992bbcc001ecd5, archive SHA256 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449. Training provenance records local integration commit c79791388979f8f40d2722ea1ceb697cca012278 and Data Engineering source SHA 28c066294de346c32a53f8ac425fa7f2159f3d7d. The duplicate run 46135031900 / artifact 15260665457 is not part of the selected evidence.
 - Current Data Engineering run **46147611839**, artifact **15264840781**, source SHA 43f4895873ca1b6ca95ab47284f4bdd6e82267a7, archive SHA256 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca.
 - These training and Data Engineering source revisions differ. The verifier records this difference; compatibility is established by matching prepared-data hash, split membership hashes, prediction/label hashes, split manifest/index hashes, sidecar file hashes and row-key/group joins, not by claiming identical commits.
 - Prepared data SHA256: e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2. Training membership SHA256: cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8. Validation membership SHA256: c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b.
@@ -183,3 +183,13 @@ The last implementation/documentation head tested for PR #11 is **852531ac3becce
 - Independent train-validation sidecar assessment **46151899953** — success; artifact **15265713290**. The clean-load JSON SHA256 is **1db9f7221e844cc151b3752d28f0be93a5115d683c3f47cd3a2b95b4c35a2fdf**. It records all three candidate prediction reproductions at maximum absolute difference 0.0, verified artifact hashes, no development import and no test labels/features/predictions/performance read.
 
 No model, calibration, threshold, champion or serving-readiness behavior was changed. This is the tested implementation SHA; the follow-up documentation update does not change implementation behavior.
+
+## Current artifact integrity refresh — 28 November 2026
+
+The current input-sidecar refresh is documented in `reports/current_artifact_validation_refresh.md`. It supersedes the older Data Engineering sidecar source ID recorded in the earlier assessment sections above, but does not silently relabel or recalculate the historical numeric results.
+
+The selected current inputs are training run **46134589735** / artifact **15260620104** (archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) and Data Engineering run **46147611839** / artifact **15264840781** (archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`). All eight train/validation sidecars in the current data archive were checked against their manifest hashes; row counts, unique row keys, dataset hash and train/validation membership hashes match the controlled handoff. The frozen validation predictions, canonical labels, split-manifest and split-index hashes also match the controlled training bundle.
+
+The current real-data assessment path has been changed so it does not fit the independent Logistic Regression challenger. Existing challenger CV/metric tables in this document belong to the earlier, explicitly separate baseline experiment and are not results from the current no-refit refresh. The current run may load the three already-fitted candidates for validation prediction parity and diagnostics only. No new fitting or retraining, hyperparameter search, calibration, threshold selection, champion selection, or final-test evaluation is authorized or performed in this refresh.
+
+Test sidecars are absent from the current data artifact; the data manifest records `test_data_exported: false`, and the frozen training provenance records `test_data_accessed: false`. Split membership metadata remains available for provenance checks, but no test feature, label, sensitive-attribute, prediction or performance values are exported or used.
