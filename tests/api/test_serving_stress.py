@@ -25,6 +25,19 @@ from serving.app import AppSettings, create_app  # noqa: E402
 from serving.prediction_log import PredictionLogger  # noqa: E402
 
 
+class _ClientAddressOverride:
+    """Inject a deterministic ASGI peer address for per-client rate-limit tests."""
+
+    def __init__(self, app, host: str, port: int) -> None:
+        self.app = app
+        self.client = (host, port)
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http":
+            scope = {**scope, "client": self.client}
+        await self.app(scope, receive, send)
+
+
 def test_concurrent_authenticated_predictions_are_isolated(api_client) -> None:
     client, logger, bundle = api_client
     count = 48
@@ -100,7 +113,8 @@ def test_rate_limits_are_isolated_per_authenticated_client(test_bundle) -> None:
         settings=AppSettings(api_key="per-client-key", rate_limit="2/minute"),
         prediction_logger=RecordingLogger(),
     )
-    with TestClient(app, client=("198.51.100.10", 41001)) as client_a:
+    app_a = _ClientAddressOverride(app, "198.51.100.10", 41001)
+    with TestClient(app_a) as client_a:
         headers = {"X-API-Key": "per-client-key"}
         first = client_a.post("/v1/predict", json=valid_record(31), headers=headers)
         second = client_a.post("/v1/predict", json=valid_record(32), headers=headers)
@@ -110,7 +124,8 @@ def test_rate_limits_are_isolated_per_authenticated_client(test_bundle) -> None:
         assert limited.status_code == 429
         assert limited.json()["error"]["code"] == "rate_limit_exceeded"
 
-    with TestClient(app, client=("198.51.100.11", 41002)) as client_b:
+    app_b = _ClientAddressOverride(app, "198.51.100.11", 41002)
+    with TestClient(app_b) as client_b:
         independent = client_b.post(
             "/v1/predict",
             json=valid_record(34),
