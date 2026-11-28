@@ -113,6 +113,57 @@ docker compose up --build
 
 Docker Compose expects .env and a models/ directory containing the approved model and calibration files. The image runs as a non-root user and excludes data, notebooks, MLflow files, reports, tests, scripts, development, validation and monitoring code.
 
+## Reproducible synthetic Docker demonstration
+
+This demonstration creates a disposable sklearn Logistic Regression bundle and one synthetic request. It does not use any real candidate, project data split, validation/test rows or labels. The helper writes a local `.env`, temporary `models/logistic_regression*` files, `models/calibrated/*` files and a synthetic request; remove these after the demonstration. Its temporary `serving_approved: true` is only a test fixture, never an owner approval for a real candidate.
+
+From the repository root with Docker Engine/Compose and Python 3.11:
+
+~~~bash
+python -m pip install -r requirements-serve.txt
+python tests/api/prepare_docker_demo.py \
+  --models-dir models \
+  --env-file .env \
+  --request-file .artifacts/docker-request.json
+
+docker compose config --quiet
+docker compose build --pull
+docker compose up -d
+
+# Liveness and synthetic readiness
+curl --fail http://127.0.0.1:8080/health
+curl --fail http://127.0.0.1:8080/ready
+
+# Authenticated metadata and one synthetic prediction
+curl --fail -H "X-API-Key: creditguard-docker-smoke-only" \
+  http://127.0.0.1:8080/v1/model/info
+curl --fail -H "X-API-Key: creditguard-docker-smoke-only" \
+  -H "Content-Type: application/json" \
+  --data-binary @.artifacts/docker-request.json \
+  http://127.0.0.1:8080/v1/predict
+
+# Prove approval is fail-closed even while liveness remains healthy
+python - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("models/calibrated/logistic_regression_calibration_manifest.json")
+payload = json.loads(path.read_text(encoding="utf-8"))
+payload["serving_approved"] = False
+path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+docker compose restart api
+curl --fail http://127.0.0.1:8080/health
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  http://127.0.0.1:8080/ready)" = "503"
+
+docker compose down -v --remove-orphans
+rm -f .env models/logistic_regression.joblib models/logistic_regression.manifest.json
+rm -rf models/calibrated .artifacts
+~~~
+
+The workflow uses the same throwaway bundle and exercises these checks plus image size, startup, repeated synthetic API latency, non-root UID and SQLite privacy verification. Its recorded environment and benchmark values, when available, are in the workflow run summary. Do not copy this demo's synthetic approval flag or credentials into a real deployment.
+
 ## Verification and release boundary
 
 The standard API and calibration tests use disposable synthetic sklearn pipelines and synthetic requests. The dedicated real-artifact compatibility test separately loads the three SHA-pinned model artifacts from training workflow `46135031900` and compares single/batch API probabilities with each loaded pipeline's offline `predict_proba` on newly generated synthetic feature rows (maximum absolute tolerance `1e-9`). That test uses a temporary identity-calibration manifest with `serving_approved: true` only inside the test fixture; it does **not** approve the real model/calibrator pairing.
