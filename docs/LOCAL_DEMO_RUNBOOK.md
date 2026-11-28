@@ -11,6 +11,8 @@ PR #16 CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/r
 
 ## 2. Environment setup
 
+For the full manifest comparison, trigger matrix and artifact-retention policy, see [ENVIRONMENT_AND_CI_MATRIX.md](ENVIRONMENT_AND_CI_MATRIX.md).
+
 Python 3.11 is the target. Clone and create an isolated environment:
 
 ```bash
