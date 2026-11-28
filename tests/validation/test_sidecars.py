@@ -115,6 +115,43 @@ def test_sidecar_provenance_must_match_all_frozen_hashes():
         validate(provenance=bad)
 
 
+def test_sidecar_artifact_hashes_are_checked_before_parsing(tmp_path):
+    import hashlib
+
+    records = {}
+    for name in ("features", "labels", "sensitive", "duplicate_groups"):
+        path = tmp_path / f"{name}.csv"
+        path.write_text(f"row_key,{name}\nuci-00001,value\n", encoding="utf-8")
+        records[name] = {
+            "path": path.name,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+
+    verified = verify_sidecar_artifact_hashes(tmp_path, records)
+    assert set(verified) == {"features", "labels", "sensitive", "duplicate_groups"}
+    assert all(path.is_file() for path in verified.values())
+
+
+def test_sidecar_artifact_hash_and_path_escape_are_rejected(tmp_path):
+    records = {}
+    for name in ("features", "labels", "sensitive", "duplicate_groups"):
+        path = tmp_path / f"{name}.csv"
+        path.write_text("fixture", encoding="utf-8")
+        records[name] = {"path": path.name, "sha256": "0" * 64}
+    with pytest.raises(SidecarValidationError, match="SHA256 mismatch"):
+        verify_sidecar_artifact_hashes(tmp_path, records)
+
+    records["features"]["path"] = "../outside.csv"
+    records["features"]["sha256"] = "0" * 64
+    with pytest.raises(SidecarValidationError, match="escapes"):
+        verify_sidecar_artifact_hashes(tmp_path, records)
+
+
+def test_sidecar_artifact_manifest_requires_all_four_categories(tmp_path):
+    with pytest.raises(SidecarValidationError, match="exactly features"):
+        verify_sidecar_artifact_hashes(tmp_path, {"features": {"path": "x", "sha256": "0" * 64}})
+
+
 def test_sidecar_rejects_noncanonical_row_keys():
     frames = list(sidecar_frames())
     frames[0].loc[0, "row_key"] = "source-index-7"
