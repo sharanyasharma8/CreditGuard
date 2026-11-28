@@ -13,8 +13,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
-from conftest import valid_record
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -39,6 +39,7 @@ def valid_record(seed: int) -> dict[str, int | float]:
     ):
         record[name] = float(rng.normal(20_000, 35_000))
     return record
+
 
 def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
     model_name = "logistic_regression"
