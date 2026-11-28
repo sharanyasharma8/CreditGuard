@@ -8,7 +8,9 @@ import pandas as pd
 from validation.fairness import (
     AGE_BAND_LABELS,
     age_band,
+    bootstrap_disparity_intervals,
     registered_groupings,
+    subgroup_metrics,
     subgroup_probability_metrics,
     subgroup_risk_profiles,
 )
@@ -172,3 +174,39 @@ def test_legacy_subgroup_probability_api_retains_report_builder_columns():
     assert set(result["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
     assert result["brier_score"].between(0, 1).all()
     assert result["sample_size"].sum() == 3 * len(labels)
+
+
+
+def test_legacy_threshold_and_bootstrap_helpers_keep_dp_eo_and_group_contract():
+    labels, probabilities, _, groups, sensitive = profile_fixture()
+    probability = probabilities["random_forest"]
+    threshold = 0.5
+    decision = (probability >= threshold).astype(int)
+    rates, gaps = subgroup_metrics(
+        labels,
+        probability,
+        decision,
+        sensitive,
+        threshold=threshold,
+        small_group_size=10,
+    )
+    assert {"group", "tpr", "fpr", "precision", "roc_auc"}.issubset(rates.columns)
+    assert {"demographic_parity_difference", "equalized_odds_difference"}.issubset(
+        gaps.columns
+    )
+    intervals = bootstrap_disparity_intervals(
+        labels,
+        probability,
+        sensitive,
+        threshold=threshold,
+        duplicate_group_ids=groups,
+        n_resamples=100,
+        random_seed=17,
+    )
+    assert set(intervals["metric"]) == {
+        "demographic_parity_difference",
+        "equalized_odds_difference",
+    }
+    assert {"lower", "upper", "resamples"}.issubset(intervals.columns)
+    assert intervals["lower"].dropna().between(0, 1).all()
+    assert intervals["upper"].dropna().between(0, 1).all()
