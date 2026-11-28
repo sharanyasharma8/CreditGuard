@@ -1,12 +1,27 @@
-# Draft criteria. Review and register before model training.
-status: draft
+# Registered before candidate model training or final test evaluation.
+# Acceptance thresholds left null are unresolved and are not considered passing.
+status: registered
+registration:
+  date: "2026-11-27"
+  test_set_used: false
+  note: "Selection rules are pre-registered; empirical acceptance thresholds require a first development run and owner review."
 selection:
   primary_cv_metric: neg_log_loss
   secondary_metric: roc_auc
   roc_auc_tolerance: 0.005
+  simplicity_order:
+    - logistic_regression
+    - random_forest
+    - xgboost
   calibration_slope:
+    data_split: validation
     minimum: 0.9
     maximum: 1.1
+  champion_rule: >-
+    Among candidates with validation ROC-AUC no more than 0.005 below the best
+    candidate, choose the simplest model in simplicity_order, provided its
+    validation calibration slope is between 0.9 and 1.1. Candidate tuning uses
+    training-only cross-validation with negative log loss as the primary metric.
 acceptance:
   minimum_test_roc_auc: null
   maximum_train_test_auc_gap: null
@@ -14,4 +29,5 @@ acceptance:
   require_no_directional_check_violations: true
 notes:
   - "Do not use the test set for model selection, calibration or threshold tuning."
-  - "Null thresholds are unresolved, not passing."
+  - "Null thresholds are unresolved, not passing; do not invent values before evidence and owner review."
+  - "The champion rule is registered before model training and must not be altered after test results are viewed."

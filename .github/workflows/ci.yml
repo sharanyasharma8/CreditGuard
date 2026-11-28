@@ -20,8 +20,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install scaffold checks
-        run: python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install the documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
       - name: Lint
         run: ruff check .
       - name: Test
@@ -30,6 +37,10 @@ jobs:
         run: python scripts/download_data.py
       - name: Generate EDA tables and figures
         run: python scripts/run_eda.py
+      - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
+        env:
+          CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: PYTHONPATH=src python scripts/export_validation_sidecars.py
       - name: Execute EDA notebook
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
@@ -38,10 +49,18 @@ jobs:
       - name: Upload EDA outputs
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-phase1-account1-eda
+          name: creditguard-data-eda
           path: |
             reports/tables/*.csv
             reports/figures/*.png
             data/raw/dataset_manifest.json
+            data/processed/split_manifest.json
+            data/processed/split_indices.csv
+            data/processed/split_summary.csv
+            data/processed/validation_labels.csv
+            data/processed/duplicate_group_audit.csv
+            data/processed/seed_split_diagnostics.csv
+            data/processed/validation_sidecars/*.csv
+            data/processed/validation_sidecars/*.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
