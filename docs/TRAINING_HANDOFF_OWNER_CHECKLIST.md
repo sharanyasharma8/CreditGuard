@@ -1,6 +1,6 @@
 # Owner checklist — corrected training handoff and calibration authorization
 
-**Current status:** Awaiting final project-supervisor confirmation of the corrected training run and its paired clean-environment verification. This checklist is preparatory; it does not authorize calibration.
+**Current status:** Corrected training run 46134589735 and paired clean verifier 46135028121 both completed successfully. The unsigned read-only preflight is recorded at reports/training_handoff_preflight_run_46134589735.json. Calibration is still blocked by the intentionally empty supervisor trust store, owner-confirmed protected-hash provisioning, and explicit supervisor reconciliation of the two source revisions.
 
 ## 1. Confirm the exact corrected training evidence
 
@@ -9,9 +9,11 @@ The supervisor's coordination note designates this controlled pair:
 - Training workflow: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735
 - Clean-environment verifier: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121
 - Corrected model-development source revision: db0e12a2dc0d18d7a3befe2028992bbcc001ecd5
+- Training artifact: [15260620104](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735/artifacts/15260620104), SHA256 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449
+- Clean verifier artifact: [15260038480](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121/artifacts/15260038480), SHA256 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e
 - Duplicate full-training run to ignore: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135031900
 
-Before handoff generation, the project supervisor must confirm in writing that the designated training run completed successfully and that its paired verifier completed successfully against that exact run and source revision. Record the exact workflow artifact ID and GitHub artifact SHA256 digest. A workflow merely being queued, in progress, or having an artifact uploaded is not sufficient.
+The designated workflows and artifact digests are now independently confirmed and inventoried in reports/training_handoff_preflight_run_46134589735.json. The owner/supervisor must still explicitly accept the two-revision mapping in Section 4 before signing. A successful workflow is necessary evidence, not supervisor approval.
 
 Do not use run 46069817208 or any hashes copied from its historical preflight as a substitute for the corrected artifact. Do not use artifacts from the duplicate run.
 
@@ -19,7 +21,7 @@ Do not use run 46069817208 or any hashes copied from its historical preflight as
 
 After supervisor confirmation and artifact availability, use only the downloaded artifact from the confirmed run. Recompute, do not copy, every hash.
 
-The unsigned preflight must identify the exact training workflow run, source revision, artifact ID, archive SHA256, model/data branch revisions and local integration commit. Its project-relative handoff categories must be exactly:
+The current unsigned preflight records the exact training workflow run, source revision, artifact ID, archive SHA256, model/data branch revisions and local integration commit. Any refreshed preflight must preserve those fields. Its project-relative handoff categories must be exactly:
 
 1. predictions — the full validation prediction Parquet.
 2. validation_labels — canonical row_key,target CSV.
@@ -36,14 +38,14 @@ The reviewer must check:
 - Split manifest and split-index rows agree on train/validation/test membership, source-index-to-row-key mapping, membership hashes, row-key hashes, row counts, and duplicate-group isolation. Test membership is structural evidence only; do not read test labels, outcomes or metrics.
 - CV comparison contains one trained row per candidate and finite, valid CV log-loss, ROC-AUC and fold-count fields. These are training-only evidence, not a candidate ranking or champion decision.
 - Dataset/source-data, training-split and validation-split hashes agree across the provenance record, split manifest, predictions and all three candidate manifests.
-- Every candidate manifest has test_data_accessed: false and validation_used_for_search: false, with the expected source integration commit, model run identifier, dataset/train/validation digests, model version and canonical 21-feature order.
+- Every candidate manifest has test_data_accessed: false and validation_used_for_search: false, with source_git_commit equal to the local integration commit c79791388979f8f40d2722ea1ceb697cca012278, model run identifier, dataset/train/validation digests, model version and canonical 21-feature order. The original training source revision db0e12a2dc0d18d7a3befe2028992bbcc001ecd5 is kept separately in signed top-level training_source_revision.
 - The preflight is labelled preflight_unsigned, contains no signature, and does not claim supervisor verification.
 
 Keep the prior run 46069817208 preflight as historical evidence only. Do not edit its hashes to make it appear current.
 
 ## 3. Establish the supervisor public-key trust root
 
-The current config/trusted_supervisor_keys.json intentionally has an empty trusted_supervisor_keys list. The owner must keep the trust check in place.
+The current config/trusted_supervisor_keys.json intentionally has an empty trusted_supervisor_keys list. The owner must keep the trust check in place. The current empty trust-store file SHA256 is 48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29; do not set this as the final protected pin while the store contains no approved key. The protected variable's current configuration is not visible through the available GitHub API and must be verified by the Environment owner.
 
 1. The project supervisor creates an Ed25519 key pair in an approved local or hardware-backed key store. The private signing key remains with the supervisor. **Do not ask the supervisor to send it, do not put it in CI, and never commit it.**
 2. The supervisor provides only the raw 32-byte public key, base64-encoded, plus their approved GitHub login. Compute the key ID as the lowercase SHA256 hex digest of the raw 32 public-key bytes (not the base64 text).
@@ -62,13 +64,14 @@ Only after reviewing the new unsigned preflight should the supervisor create art
 
 - schema_version: 1, status: supervisor_verified, approved supervisor login and key ID.
 - A timezone-aware UTC approved_at_utc and an approval reference to the reviewed GitHub PR/review.
-- The exact local integration commit used by the candidate manifests.
+- training_commit_sha: the exact local integration commit c79791388979f8f40d2722ea1ceb697cca012278 used by the candidate manifests as source_git_commit.
+- training_source_revision: the original model-development branch revision db0e12a2dc0d18d7a3befe2028992bbcc001ecd5, recorded separately in training provenance and the clean verifier report.
 - Recomputed dataset, training-split and validation-split hashes.
 - Exactly the five artifact path/SHA256 records above.
 - Exactly the three candidate model identifiers plus model-artifact and model-manifest path/SHA256 records.
 - An Ed25519 signature over canonical UTF-8 JSON: sorted keys, compact separators, ensure_ascii=False, with the signature member excluded. The signature is base64-encoded.
 
-The project supervisor signs locally with their private key. Do not commit or transmit the private key. The handoff's self-declared status is not evidence without the trusted public key and protected trust-store digest.
+The project supervisor signs locally with their private key. Do not commit or transmit the private key. The handoff's self-declared status is not evidence without the trusted public key and protected trust-store digest. The model-development owner/supervisor has been asked in PR #5 comment 7238619910 to confirm the two distinct source fields before signing; preserve both values and do not silently substitute one for the other.
 
 ## 5. Explicit authorization and policy approval
 
