@@ -315,8 +315,12 @@ def run_group_bootstrap(
         "source_data_artifact_id": DATA_ARTIFACT_ID,
         "source_training_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
         "source_data_revision": "59030e946ec74b5ddda1934f07c44ea5c15f1b41",
-        "source_training_artifact_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
-        "source_data_artifact_sha256": "88418c12ac615f6e4b5a24ec8bb4c6f6d94beb63696322c1b9894641eeebf2f3",
+        "source_training_artifact_sha256": (
+            "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+        ),
+        "source_data_artifact_sha256": (
+            "88418c12ac615f6e4b5a24ec8bb4c6f6d94beb63696322c1b9894641eeebf2f3"
+        ),
         "validation_rows": inputs["validation_rows"],
         "validation_group_count": inputs["validation_group_count"],
         "group_diagnostics": group_diagnostics,
