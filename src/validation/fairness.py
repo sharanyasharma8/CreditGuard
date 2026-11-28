@@ -25,6 +25,65 @@ def _safe_auc(y_true: Sequence[int], probability: Sequence[float]) -> float:
     return float(roc_auc_score(y, probability)) if len(np.unique(y)) == 2 else float("nan")
 
 
+def subgroup_probability_metrics(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    sensitive: pd.DataFrame,
+    *,
+    minimum_group_size: int = 100,
+) -> pd.DataFrame:
+    """Report threshold-free probability diagnostics for SEX, MARRIAGE and age bands.
+
+    This helper deliberately does not require a decision threshold and does not
+    calculate selection-rate, TPR or FPR disparities. Those decision metrics need
+    a separately frozen operating threshold from the calibration owner.
+    """
+    y = np.asarray(y_true)
+    p = np.asarray(probability, dtype=float)
+    required = {"SEX", "MARRIAGE", "AGE"}
+    if y.ndim != 1 or p.ndim != 1 or len(y) == 0 or len(y) != len(p):
+        raise ValueError("Labels and probabilities must be non-empty aligned vectors.")
+    if not isinstance(sensitive, pd.DataFrame) or len(sensitive) != len(y):
+        raise ValueError("Sensitive attributes must be an aligned DataFrame.")
+    if not required.issubset(sensitive.columns):
+        raise ValueError("Sensitive attributes must include SEX, MARRIAGE and AGE.")
+    if sensitive[list(required)].isna().any().any():
+        raise ValueError("Sensitive attributes must not contain missing values.")
+    if pd.isna(y).any() or not set(np.unique(y)).issubset({0, 1}):
+        raise ValueError("Targets must contain binary labels only.")
+    if set(np.unique(y)) != {0, 1}:
+        raise ValueError("Both target classes must be present.")
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("Probabilities must be finite and in [0, 1].")
+    if not isinstance(minimum_group_size, int) or minimum_group_size < 1:
+        raise ValueError("minimum_group_size must be a positive integer.")
+
+    groupings = {
+        "SEX": sensitive["SEX"].astype(str).to_numpy(),
+        "MARRIAGE": sensitive["MARRIAGE"].astype(str).to_numpy(),
+        "AGE_BAND": age_band(sensitive["AGE"]).to_numpy(),
+    }
+    rows = []
+    for name, groups in groupings.items():
+        for group_value in pd.unique(groups):
+            mask = groups == group_value
+            group_y, group_p = y[mask].astype(int), p[mask]
+            rows.append({
+                "grouping": name,
+                "group": str(group_value),
+                "sample_size": int(mask.sum()),
+                "positive_count": int(group_y.sum()),
+                "negative_count": int((group_y == 0).sum()),
+                "observed_default_rate": float(group_y.mean()),
+                "mean_predicted_default_rate": float(group_p.mean()),
+                "roc_auc": _safe_auc(group_y, group_p),
+                "brier_score": float(np.mean((group_p - group_y) ** 2)),
+                "small_sample_warning": bool(mask.sum() < minimum_group_size),
+                "minimum_group_size": int(minimum_group_size),
+            })
+    return pd.DataFrame(rows)
+
+
 def subgroup_metrics(
     y_true: Sequence[int],
     probability: Sequence[float],
@@ -34,7 +93,7 @@ def subgroup_metrics(
     threshold: float,
     small_group_size: int = 100,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Use Fairlearn MetricFrame by SEX and age band; include probability diagnostics."""
+    """Use Fairlearn MetricFrame by SEX, MARRIAGE and age band."""
     y = np.asarray(y_true, dtype=int)
     p = np.asarray(probability, dtype=float)
     pred = np.asarray(decision, dtype=int)
@@ -42,9 +101,9 @@ def subgroup_metrics(
         raise ValueError("Targets, probabilities and decisions must be one-dimensional.")
     if not (len(y) == len(p) == len(pred) == len(sensitive)) or len(y) == 0:
         raise ValueError("Targets, probabilities, decisions and sensitive data must align.")
-    if not {"SEX", "AGE"}.issubset(sensitive.columns):
-        raise ValueError("Sensitive attributes must include SEX and AGE.")
-    if sensitive[["SEX", "AGE"]].isna().any().any():
+    if not {"SEX", "MARRIAGE", "AGE"}.issubset(sensitive.columns):
+        raise ValueError("Sensitive attributes must include SEX, MARRIAGE and AGE.")
+    if sensitive[["SEX", "MARRIAGE", "AGE"]].isna().any().any():
         raise ValueError("Sensitive attributes must not contain missing values.")
     if not 0 < threshold < 1:
         raise ValueError("threshold must be in (0, 1).")
@@ -60,6 +119,7 @@ def subgroup_metrics(
         raise ValueError("Decisions must match the supplied probability threshold.")
     groupings = {
         "SEX": sensitive["SEX"].astype(str),
+        "MARRIAGE": sensitive["MARRIAGE"].astype(str),
         "AGE_BAND": age_band(sensitive["AGE"]),
     }
     rows, gaps = [], []
@@ -139,6 +199,7 @@ def bootstrap_disparity_intervals(
     rows = []
     for name, groups in {
         "SEX": sensitive["SEX"].astype(str).to_numpy(),
+        "MARRIAGE": sensitive["MARRIAGE"].astype(str).to_numpy(),
         "AGE_BAND": age_band(sensitive["AGE"]).to_numpy(),
     }.items():
         indices = [np.flatnonzero(groups == group) for group in pd.unique(groups)]
