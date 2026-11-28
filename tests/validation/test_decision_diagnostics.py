@@ -196,7 +196,18 @@ def test_threshold_sweep_emits_rates_gaps_counts_and_cluster_intervals():
         "false_positive_rate",
         "precision",
     }
-    assert set(gaps["metric"]) == set(rows["metric"])
+    assert set(gaps["metric"]) == set(rows["metric"]) | {
+        "demographic_parity_difference",
+        "equalized_odds_difference",
+    }
+    group_gap_rows = gaps.loc[
+        gaps["metric"].isin(
+            ["demographic_parity_difference", "equalized_odds_difference"]
+        )
+    ]
+    assert len(group_gap_rows) == 3 * 3 * 2 * 2
+    assert group_gap_rows["ci_95_lower"].dropna().between(0, 1).all()
+    assert group_gap_rows["ci_95_upper"].dropna().between(0, 1).all()
     assert rows["sample_size"].sum() > 0
     assert rows["positive_count"].sum() > 0 and rows["negative_count"].sum() > 0
     assert rows["ci_95_lower"].dropna().between(0, 1).all()
