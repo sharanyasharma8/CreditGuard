@@ -229,7 +229,8 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
     assert verified["hashes"]["validation_split_sha256"] == "3" * 64
     assert verified["model_metadata"]["logistic_regression"]["source_git_commit"] == "a" * 40
     assert verified["model_metadata"]["logistic_regression"]["training_source_revision"] == "b" * 40
-    assert verified["model_metadata"]["logistic_regression"]["integration_provenance"]["data_branch_sha"] == "c" * 40
+    integration = verified["model_metadata"]["logistic_regression"]["integration_provenance"]
+    assert integration["data_branch_sha"] == "c" * 40
 
 
 def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
