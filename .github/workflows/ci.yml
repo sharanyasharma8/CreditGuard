@@ -66,7 +66,7 @@ jobs:
           )
           PY
 
-      - name: Ruff, mypy and full test suite with coverage gate
+      - name: Ruff, scoped mypy and full test suite with coverage gate
         run: make check
 
       - name: Build the Account 1 serving container

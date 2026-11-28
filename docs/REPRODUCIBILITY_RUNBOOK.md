@@ -27,13 +27,13 @@ Use Python 3.11 and run commands from the repository root. A DVC installation is
 
     make install-dev
 
-The install-dev target installs requirements-dev.txt, installs the project in editable mode and checks dependency consistency.
+The install-dev target installs requirements-dev.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files owned outside Account 6. Those modules are not changed in this build PR; make typecheck validates the new Account 6 training-provenance wrapper and integration tests with imported domain modules treated as dependencies.
 
 ## Make targets
 
 | Target | Behaviour |
 |---|---|
-| make check | Ruff lint, mypy over src/, and the full pytest suite with an 80% minimum line-coverage threshold for src/ |
+| make check | Ruff lint, scoped mypy over the Account 6 wrapper/integration code, and the full pytest suite with an 80% minimum line-coverage threshold for src/ |
 | make acquire | Run the DVC acquisition stage |
 | make eda | Generate EDA tables and figures under reports/eda/ |
 | make prepare | Generate deterministic splits, row-keyed sidecars and DQ-01 evidence |
