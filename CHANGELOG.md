@@ -4,10 +4,12 @@
 
 - Data preparation, grouped train/validation sidecars and DQ-01 export, plus the monitoring prototype, are merged into `release/creditguard-integrated` (PRs #7, #12 and #13).
 - Training, calibration, independent validation and FastAPI serving still have placeholders on the partial release branch; complete implementations remain on specialist PRs.
-- PR #16 was merged into `release/creditguard-integrated` at `63e7809`. It standardizes Python 3.11 development CI, direct dependencies, `pip check`, resolved environment capture, data-sidecar/DQ evidence and 30-day artifact retention. PR CI 46151521047 passed; the post-merge release run 46154017681 is pending.
+- PR #16 was merged into `release/creditguard-integrated` at `63e7809`. It standardizes Python 3.11 development CI, direct dependencies, `pip check`, resolved environment capture, data-sidecar/DQ evidence and 30-day artifact retention. PR CI 46151521047 and post-merge release CI 46154681904 both passed.
 - Corrected controlled training run 46134589735 and clean-process verifier 46135028121 verify standalone model loading and validation prediction reproduction; full MLflow tracking-store replay remains unverified.
-- PR #14 was merged into the model-development evidence branch at `e78a626` after report-integrity check 46153932784 passed. Updated training artifact review, README, architecture, local runbook, weighted completion scorecard, environment/CI matrix and solo-project audit.
-- Current verified engineering score: **45/100**. PR #16 post-merge CI passed on `63e7809`; the score was reduced after the newest PR #10 head failed dependency and serving-helper checks. The 90% gate is not met.
+- PR #14 was merged into the model-development evidence branch at `e78a626` after report-integrity check 46153932784 passed. Updated training artifact review, README, architecture, local runbook, weighted completion scorecard, environment/CI matrix, solo-project audit and final release checklist.
+- PR #17 was merged into `main` at `d373785`; post-merge main CI 46154822420 passed. PR #18 was closed without merging; its neutral standards and scaffold-test requirements were incorporated into PR #17. The solo-project audit preserves workflow-authored provenance and notes that historical content remains in Git history.
+- PR #10 current head `7d45963` passed general CI 46154900844 and synthetic serving/Docker validation 46154900748. Its artifact-parity job still uses the excluded duplicate artifact 15260665457, so corrected bundle serving is not verified.
+- Current verified engineering score: **47/100**. The 90% gate is not met.
 
 This is not a full release. No real calibration, champion selection, final-test result, serving approval or live monitoring is claimed.
 
