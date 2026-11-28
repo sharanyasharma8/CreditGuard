@@ -1,0 +1,105 @@
+"""Opt-in clean-checkout integration test for all currently executable stages.
+
+Run with make integration from a fresh checkout. It downloads the public UCI
+workbook and performs the complete configured model-training search, so it is
+intentionally excluded from the normal fast unit-test/CI path.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command,
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.slow
+@pytest.mark.skipif(
+    os.environ.get("CREDITGUARD_RUN_FULL_PIPELINE") != "1",
+    reason="Set CREDITGUARD_RUN_FULL_PIPELINE=1 to run the networked training integration.",
+)
+def test_clean_checkout_acquisition_training_and_preflight(tmp_path: Path) -> None:
+    """Verify source hashes, prepared lineage, training outputs and preflight boundary."""
+    _run(["make", "data"])
+
+    raw_path = ROOT / "data/raw/default of credit card clients.xls"
+    acquisition_path = ROOT / "data/raw/dataset_manifest.json"
+    split_path = ROOT / "data/processed/split_manifest.json"
+    assert raw_path.is_file()
+    acquisition = json.loads(acquisition_path.read_text(encoding="utf-8"))
+    raw_hash = hashlib.sha256(raw_path.read_bytes()).hexdigest()
+    assert acquisition["dataset_sha256"] == raw_hash
+
+    split = json.loads(split_path.read_text(encoding="utf-8"))
+    assert split["row_count"] > 0
+    assert split["test_label_evidence_persisted"] is False
+    assert (ROOT / "data/processed/validation_sidecars").is_dir()
+    assert (ROOT / "reports/eda/tables/dataset_overview.csv").is_file()
+
+    _run(["make", "train"])
+    provenance_path = ROOT / "reports/training_run_provenance.json"
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    assert provenance["status"] == "completed"
+    assert provenance["dataset"]["raw_file_sha256"] == raw_hash
+    assert provenance["training"]["test_data_accessed"] is False
+    assert provenance["training"]["validation_used_for_search"] is False
+    assert len(provenance["models"]) == 3
+    for model in provenance["models"]:
+        artifact_path = ROOT / model["artifact"]
+        assert hashlib.sha256(artifact_path.read_bytes()).hexdigest() == model["artifact_sha256"]
+
+    result = _run(["make", "preflight"])
+    preflight = json.loads(result.stdout)
+    assert preflight["mode"] == "preflight"
+    assert preflight["test_data_loaded"] is False
+
+    missingness_dir = tmp_path / "missingness"
+    _run(
+        [
+            sys.executable,
+            "scripts/run_missingness_stress.py",
+            "--rows",
+            "600",
+            "--seed",
+            "42",
+            "--output-dir",
+            str(missingness_dir),
+        ]
+    )
+    assert (missingness_dir / "missingness_stress.json").is_file()
+    assert (missingness_dir / "missingness_stress.md").is_file()
+
+    synthetic_validation_dir = tmp_path / "synthetic-validation"
+    _run(
+        [
+            sys.executable,
+            "scripts/run_validation_examples.py",
+            "--seed",
+            "42",
+            "--observations",
+            "1000",
+            "--resamples",
+            "1000",
+            "--output-dir",
+            str(synthetic_validation_dir),
+        ]
+    )
+    assert synthetic_validation_dir.is_dir()
+    assert any(synthetic_validation_dir.iterdir())

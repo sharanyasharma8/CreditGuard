@@ -19,6 +19,7 @@ Thumbs.db
 .pytest_cache/
 .coverage
 .coverage.*
+coverage.xml
 htmlcov/
 .mypy_cache/
 .ruff_cache/
@@ -28,12 +29,17 @@ htmlcov/
 .idea/
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/.gitignore
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/.gitignore
 data/prediction_log/
 models/*
 !models/.gitkeep
+!models/.gitignore
 mlruns/
+mlartifacts/
+mlflow.db
 .dvc/cache/
 *.joblib
 *.pkl
@@ -44,4 +50,5 @@ reports/figures/*
 !reports/figures/.gitkeep
 reports/tables/*
 !reports/tables/.gitkeep
+!reports/tables/.gitignore
 reports/*.pdf

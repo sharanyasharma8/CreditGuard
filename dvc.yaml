@@ -1,2 +1,71 @@
-# DVC stages will be added once their scripts are implemented.
-stages: {}
+# The DVC graph deliberately stops at training. The integrated independent-
+# validation and final-report CLIs are not yet available on this release branch.
+stages:
+  acquire:
+    cmd: python scripts/download_data.py
+    deps:
+      - scripts/download_data.py
+    outs:
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+
+  eda:
+    cmd: >-
+      python scripts/run_eda.py
+      --dataset "data/raw/default of credit card clients.xls"
+      --tables reports/eda/tables
+      --figures reports/eda/figures
+    deps:
+      - scripts/run_eda.py
+      - src/common
+      - data/raw/default of credit card clients.xls
+    outs:
+      - reports/eda
+
+  prepare:
+    cmd: python scripts/export_validation_sidecars.py
+    deps:
+      - scripts/export_validation_sidecars.py
+      - src/common
+      - src/development
+      - data/raw/default of credit card clients.xls
+    params:
+      - reproducibility.random_seed
+      - data.raw_path
+      - data.processed_path
+      - split.train_size
+      - split.validation_size
+      - split.test_size
+      - split.stratify
+      - split.save_indices
+      - split.save_hashes
+    outs:
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/split_summary.csv
+      - data/processed/validation_labels.csv
+      - data/processed/duplicate_group_audit.csv
+      - data/processed/seed_split_diagnostics.csv
+      - data/processed/validation_sidecars
+
+  train:
+    cmd: python scripts/run_training_with_provenance.py
+    deps:
+      - scripts/run_training_with_provenance.py
+      - scripts/train_models.py
+      - src/common
+      - src/development
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_labels.csv
+    params:
+      - project
+      - reproducibility.random_seed
+      - models
+    outs:
+      - models
+      - data/processed/validation_predictions.parquet
+      - reports/tables/model_cv_comparison.csv
+      - reports/training_run_provenance.json
