@@ -281,9 +281,18 @@ def run_group_bootstrap(
         "raw_validation_review_repeated": False,
         "limitations": [
             "Group bootstrap intervals treat duplicate feature groups as the sampling units.",
-            "There are 23 repeated validation groups among 6,000 validation rows; the remaining validation rows are singleton groups.",
-            "The cluster bootstrap is a sensitivity comparison to the already-completed row bootstrap, not a correction for every possible source of dependence.",
-            "No fairness, feature-based challenger or explainability analysis is performed by this runner.",
+            (
+                "There are 23 repeated validation groups among 6,000 validation rows; "
+                "the remaining validation rows are singleton groups."
+            ),
+            (
+                "The cluster bootstrap is a sensitivity comparison to the already-completed "
+                "row bootstrap, not a correction for every possible source of dependence."
+            ),
+            (
+                "No fairness, feature-based challenger or explainability analysis is "
+                "performed by this runner."
+            ),
         ],
     }
     metadata_path.write_text(
