@@ -20,6 +20,9 @@ mlruns/
 reports/
 tests/
 scripts/
+!scripts/
+scripts/*
+!scripts/bootstrap_render_model.py
 src/development/
 src/validation/
 src/monitoring/
