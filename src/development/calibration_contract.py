@@ -304,7 +304,7 @@ def _verify_supervisor_signature_with_pin(
         ) from error
 
 
-def __load_verified_training_handoff(
+def _load_verified_training_handoff(
     project_root: Path,
     handoff_path: Path,
     trusted_keys_path: Path,
