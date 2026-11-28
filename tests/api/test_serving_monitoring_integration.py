@@ -11,9 +11,9 @@ from datetime import datetime, timezone
 
 import pandas as pd
 import pytest
+from conftest import RecordingLogger, valid_record
 from fastapi.testclient import TestClient
 
-from conftest import RecordingLogger, valid_record
 from serving.app import AppSettings, create_app
 from serving.schemas import FEATURE_COLUMNS
 
