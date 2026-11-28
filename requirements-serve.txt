@@ -1,5 +1,5 @@
 # Python 3.11 serving runtime aligned to the verified model artifact manifests.
-# sklearn/joblib/NumPy/pandas/XGBoost pins match model training run 46135031900.
+# sklearn/joblib/NumPy/pandas/XGBoost pins match canonical training run 46134589735, artifact 15260620104 (SHA256 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449).
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 pydantic==2.10.4

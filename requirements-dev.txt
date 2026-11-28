@@ -1,4 +1,4 @@
-# Development dependencies extend the artifact-pinned serving/runtime dependencies.
+# Development dependencies extend the canonical artifact-pinned serving/runtime dependencies.
 -r requirements-serve.txt
 
 # Scientific computing and model assessment
@@ -16,7 +16,7 @@ dvc
 
 # Notebook and source-data tooling
 jupyter
-# pandas is intentionally inherited from requirements-serve.txt (3.1.1), matching the serialized model artifacts.
+# pandas is intentionally inherited from requirements-serve.txt (3.1.1), matching the canonical serialized model artifacts.
 xlrd>=2.0.1
 matplotlib>=3.8
 nbconvert>=7.16
@@ -32,3 +32,7 @@ httpx==0.27.2
 ruff
 mypy
 pre-commit
+
+# Calibration handoff signature and OIDC verification
+cryptography>=42
+PyJWT[crypto]>=2.8,<3

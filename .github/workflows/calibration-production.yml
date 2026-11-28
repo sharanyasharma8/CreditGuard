@@ -1,0 +1,49 @@
+name: Protected CreditGuard calibration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  calibration:
+    name: Verify handoff and run validation-only calibration
+    if: github.repository == 'sharanyasharma8/CreditGuard' && github.ref == 'refs/heads/main'
+    environment:
+      name: calibration-production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out protected main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Run protected calibration entry point
+        run: python scripts/run_calibration.py --n-splits 5
+      - name: Upload calibration diagnostics
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-calibration-diagnostics
+          path: |
+            reports/tables/calibration_*.csv
+            reports/tables/selected_calibration_methods.csv
+            reports/tables/threshold_*.csv
+            reports/figures/reliability_*.png
+            reports/figures/mapping_*.png
+            reports/figures/threshold_expected_cost.png
+            models/calibrated/*_calibrator.json
+            models/calibrated/*_calibration_manifest.json
+          if-no-files-found: error
+          retention-days: 14
