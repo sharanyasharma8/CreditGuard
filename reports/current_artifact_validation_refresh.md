@@ -128,3 +128,19 @@ The group-bootstrap run uploaded artifact **15268790752** (archive SHA256 `9d125
 - PR #11 remains open and unmerged. No merge, retraining, model tuning or test evaluation was performed by this workstream.
 
 Companion machine-readable evidence summary: [current_artifact_validation_refresh.json](current_artifact_validation_refresh.json).
+
+
+## Latest corrected-artifact assessment — 28 November 2026
+
+The previous exact-head workflow references above are historical. The validation implementation has since been reconciled with the model-aware release foundation. On branch head `fb4028519975c08b58d9aca0e511192e944859d4`, the current workflow results are:
+
+| Check | Workflow | Result |
+|---|---:|---|
+| Repository CI | [46158767260](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767260) | Success — Ruff, applicable full suite, acquisition, EDA, sidecar/DQ export and notebook execution |
+| Synthetic independent validation | [46158767234](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767234) | Success |
+| Corrected real-data sidecar assessment | [46158767253](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767253) | Success; uploaded artifact 15268542637, SHA256 `e7bd0651aa87f7e563dcac98d7f3da6beed127d6491e2d8771c9a7f55014715c` |
+| Group-aware uncertainty | [46158767352](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767352) | Success; uploaded artifact 15268867040, SHA256 `7d5d909a49d8f50cd2038d1ae725ee704ad6b082f3f96673ed67561067f02f0e` |
+
+The current assessment downloaded and verified controlled training artifact **15260620104** (run 46134589735; SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) and current train/validation sidecar artifact **15264840781** (run 46147611839; SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`). All three candidate models loaded in clean processes and reproduced their 6,000 frozen validation predictions. Eight sidecar hashes, row counts, unique keys and membership hashes passed. The workflow generated subgroup probability and grouped permutation diagnostics.
+
+Safety disposition from the current run: calibration not performed; champion not selected; no test rows written; no test labels, feature values, predictions or performance metrics read. The test partition appears only in split-membership metadata. No refitting, tuning or independent-challenger fit was performed. Missingness stress remains blocked by the unresolved serving missing-value policy. These results do not certify fairness, authorize a champion, approve serving or constitute final-test evaluation.
