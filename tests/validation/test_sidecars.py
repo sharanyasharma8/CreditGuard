@@ -1,0 +1,123 @@
+"""Synthetic tests for the independent row-keyed sidecar contract."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from validation.sidecars import SidecarValidationError, validate_split_sidecars
+
+
+FEATURES = ("AGE", "LIMIT_BAL")
+EXPECTED_KEYS = ("uci-000001", "uci-000002", "uci-000003")
+HASHES = {
+    "dataset_sha256": "1" * 64,
+    "training_split_sha256": "2" * 64,
+    "validation_split_sha256": "3" * 64,
+}
+
+
+def sidecar_frames():
+    source_order = ["uci-000003", "uci-000001", "uci-000002"]
+    features = pd.DataFrame({
+        "row_key": source_order,
+        "AGE": [45, 25, 35],
+        "LIMIT_BAL": [30000.0, 10000.0, 20000.0],
+    })
+    labels = pd.DataFrame({
+        "row_key": source_order,
+        "target": [1, 0, 1],
+    })
+    sensitive = pd.DataFrame({
+        "row_key": source_order,
+        "SEX": [2, 1, 2],
+        "MARRIAGE": [1, 2, 3],
+    })
+    groups = pd.DataFrame({
+        "row_key": source_order,
+        "duplicate_group_id": ["g3", "g1", "g2"],
+    })
+    return features, labels, sensitive, groups
+
+
+def validate(frames=None, provenance=None):
+    values = frames or sidecar_frames()
+    return validate_split_sidecars(
+        *values,
+        expected_row_keys=EXPECTED_KEYS,
+        provenance=provenance or HASHES,
+        expected_provenance=HASHES,
+        feature_columns=FEATURES,
+    )
+
+
+def test_sidecars_align_by_canonical_row_key_not_file_order():
+    result = validate()
+    assert result["row_keys"] == list(EXPECTED_KEYS)
+    assert result["X"].index.tolist() == list(EXPECTED_KEYS)
+    assert result["X"]["AGE"].tolist() == [25, 35, 45]
+    assert result["y"].tolist() == [0, 1, 1]
+    assert result["sensitive"]["MARRIAGE"].tolist() == [2, 3, 1]
+    assert result["duplicate_group_ids"].tolist() == ["g1", "g2", "g3"]
+    assert result["row_count"] == 3
+    assert result["row_key_alignment_verified"] is True
+
+
+def test_sidecar_rejects_missing_or_unexpected_row_keys():
+    frames = list(sidecar_frames())
+    frames[1] = frames[1].iloc[:-1].copy()
+    with pytest.raises(SidecarValidationError, match="coverage mismatch"):
+        validate(frames)
+
+
+def test_sidecar_rejects_duplicate_row_keys():
+    frames = list(sidecar_frames())
+    frames[2].loc[1, "row_key"] = frames[2].loc[0, "row_key"]
+    with pytest.raises(SidecarValidationError, match="duplicate row_key"):
+        validate(frames)
+
+
+def test_sidecar_requires_exact_feature_column_order():
+    frames = list(sidecar_frames())
+    frames[0] = frames[0][["row_key", "LIMIT_BAL", "AGE"]]
+    with pytest.raises(SidecarValidationError, match="columns must be exactly"):
+        validate(frames)
+
+
+def test_sidecar_rejects_unapproved_sensitive_or_identifier_columns():
+    frames = list(sidecar_frames())
+    frames[0]["SEX"] = [1, 2, 1]
+    with pytest.raises(SidecarValidationError, match="columns must be exactly"):
+        validate(frames)
+
+
+def test_sidecar_rejects_missing_or_blank_duplicate_group_ids():
+    frames = list(sidecar_frames())
+    frames[3].loc[0, "duplicate_group_id"] = " "
+    with pytest.raises(SidecarValidationError, match="must not be blank"):
+        validate(frames)
+
+
+def test_sidecar_rejects_invalid_labels_and_missing_sensitive_values():
+    frames = list(sidecar_frames())
+    frames[1].loc[0, "target"] = 2
+    with pytest.raises(SidecarValidationError, match="binary labels"):
+        validate(frames)
+
+    frames = list(sidecar_frames())
+    frames[2].loc[0, "SEX"] = float("nan")
+    with pytest.raises(SidecarValidationError, match="missing values"):
+        validate(frames)
+
+
+def test_sidecar_provenance_must_match_all_frozen_hashes():
+    bad = dict(HASHES)
+    bad["validation_split_sha256"] = "f" * 64
+    with pytest.raises(SidecarValidationError, match="provenance mismatch"):
+        validate(provenance=bad)
+
+
+def test_sidecar_rejects_noncanonical_row_keys():
+    frames = list(sidecar_frames())
+    frames[0].loc[0, "row_key"] = "source-index-7"
+    with pytest.raises(SidecarValidationError, match="non-canonical"):
+        validate(frames)
