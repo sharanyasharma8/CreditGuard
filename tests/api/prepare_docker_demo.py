@@ -57,6 +57,22 @@ def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
         calibration_dir / f"{model_name}_calibration_manifest.json"
     )
 
+    # Never overwrite real candidate artifacts or an operator's local secrets.
+    if env_file.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing environment file: {env_file}"
+        )
+    if models_dir.exists() and (
+        not models_dir.is_dir() or any(models_dir.iterdir())
+    ):
+        raise FileExistsError(
+            f"Refusing to overwrite files in model staging directory: {models_dir}; "
+            "use a fresh, dedicated synthetic-demo directory."
+        )
+
+    models_dir.mkdir(parents=True, exist_ok=True)
+    env_file.parent.mkdir(parents=True, exist_ok=True)
+
     rows = [valid_record(index + 20_000) for index in range(300)]
     frame = pd.DataFrame(rows, columns=list(FEATURE_COLUMNS))
     labels = (
@@ -138,6 +154,8 @@ def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
     env_file.write_text(
         "\n".join(
             [
+                f"SERVING_ENV_FILE={env_file.resolve()}",
+                f"MODEL_ARTIFACTS_DIR={models_dir.resolve()}",
                 "API_KEY=creditguard-docker-smoke-only",
                 f"MODEL_NAME={model_name}",
                 f"MODEL_PATH=/app/models/{model_path.name}",
