@@ -193,3 +193,52 @@ def test_risk_bands_must_be_explicitly_configured(artifact_set) -> None:
             risk_band_low_max=None,
             risk_band_medium_max=None,
         )
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("algorithm", "DevelopmentOnlyClassifier", "algorithm must be"),
+        ("artifact_format", "custom.joblib", "Only fitted sklearn.pipeline.Pipeline"),
+        ("dependency_versions", {"scikit-learn": "0.0.0"}, "runtime dependency versions"),
+    ],
+)
+def test_unsupported_model_metadata_fails_before_deserialization(
+    artifact_set,
+    field,
+    value,
+    message,
+):
+    path = artifact_set["model_manifest_path"]
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest[field] = value
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ArtifactIntegrityError, match=message):
+        _load(artifact_set)
+
+
+def test_bundle_rejects_missing_unexpected_and_non_numeric_features(artifact_set):
+    bundle = load_test_bundle(artifact_set)
+    record = valid_record(9001)
+
+    missing = dict(record)
+    missing.pop(FEATURE_COLUMNS[-1])
+    with pytest.raises(ValueError, match="exactly the canonical 21 features"):
+        bundle.predict(missing)
+
+    unexpected = dict(record)
+    unexpected["customer_id"] = "synthetic-customer"
+    with pytest.raises(ValueError, match="exactly the canonical 21 features"):
+        bundle.predict(unexpected)
+
+    malformed = dict(record)
+    malformed["BILL_AMT1"] = float("nan")
+    with pytest.raises(ValueError, match="finite numeric value"):
+        bundle.predict(malformed)
+
+    invalid_integer = dict(record)
+    invalid_integer["PAY_1"] = 1.5
+    with pytest.raises(ValueError, match="must be an integer"):
+        bundle.predict(invalid_integer)
