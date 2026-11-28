@@ -399,3 +399,41 @@ This is the final release-engineering refresh after merging the owned PRs. It su
 The [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) records **45/100**. The CI category has 8/10 because PR #16 is merged and its actual release-commit CI passed. Serving credit is held to 3/15 because the latest tested serving head failed despite the prior successful synthetic Docker commit.
 
 **The 90% gate is not met.** The release branch is partial; real corrected-artifact validation, calibration authorization, champion selection, final-test evaluation, real serving and live monitoring remain incomplete. The project remains on HOLD.
+
+
+---
+
+## Account 6 final release reconciliation — 28 November 2026
+
+This addendum records the final state after the release-engineering PRs were merged. Earlier dated assessments above remain historical snapshots and should not be re-labelled as if they used later runs.
+
+### Owned PR disposition and post-merge verification
+
+- **PR #14 — merged** into `phase1/model-development` at `e78a626915d3801b414eaef6b213e644cf31a0ad`. The final reviewed report-integrity check [46153932784](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153932784) passed.
+- **PR #16 — merged** into `release/creditguard-integrated` at `63e7809d6ddf39ce9e9b688299c1447e01520955`. PR CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) and the post-merge release CI [46154681904](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154681904) passed. The latter ran on release head `290a6406194f43eac1d1a21b7d47bc7ed9a0a628`.
+- **PR #17 — merged** into `main` at `d37378522c2fde4850bf343568888c00ca3ef9af`. Post-merge main CI [46154822420](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154822420) passed.
+- **PR #18 — closed without merge.** Its neutral project standards and documentation-presence test were incorporated into PR #17; its stale README text was not adopted.
+
+### Current serving and Docker evidence
+
+PR #10 head `7d459638b28521ddaf9f6d7cd888a82be6ca5802` passed general CI [46154900844](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900844) and all three jobs in serving validation [46154900748](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900748):
+
+- API lint/unit job: **71 passed, 3 skipped**.
+- Real-artifact compatibility job: **3 passed**, but the logs show it downloaded excluded duplicate training run **46135031900**, artifact **15260665457**, archive SHA256 `358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729`. This is not the corrected controlled artifact.
+- Docker build and Compose runtime job: **passed** using the disposable synthetic pipeline. The image measured 616 MiB; API health/readiness, authenticated synthetic prediction, repeated requests, container UID 10001, metadata-only SQLite logging (46 rows, no feature payload), and readiness HTTP 503 after withdrawing synthetic approval all passed. The synthetic latency run reported mean 3.34 ms, p50 3.25 ms and p95 4.11 ms in that CI environment.
+
+The corrected training evidence remains run **46134589735**, artifact **15260620104**, archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`, plus clean-load verifier **46135028121**, artifact **15260038480**. PR #10 must replace its artifact pin with this exact run/artifact/hash and pass the compatibility job again before the corrected model is described as API-compatible. The synthetic Docker success does not imply real model compatibility, real calibration or serving approval.
+
+### Remaining component dependencies
+
+- **PR #5 model development:** current head `02044fe96e678391e51f764f499c3ddb722ab65d` remains open and non-mergeable against the partial release. No current-head workflow result is recorded. The real-data model artifact is verified as a standalone portable pipeline, but release `src/development/train.py` remains a placeholder.
+- **PR #11 independent validation:** current head `21091f807c27ca218ef6cca04c95f32d846c4bb6` passed general CI [46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313) and its independent validation suite [46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302). Its current real-data sidecar workflow still pins excluded run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104. Corrected-artifact validation remains unverified.
+- **PR #4 calibration:** latest head `106a504d6dbabb64e571bcdb9c6639de19e85e86` has no completed green check in the available workflow evidence. The latest known Ruff failure, [46151863621](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151863621), was on an earlier head. Real-data preflight remains unsigned and blocked: no trusted supervisor key, no signature, `real_calibration_authorized=false`, and `serving_approved=false`.
+
+### Current weighted score and release decision
+
+The updated [release scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md) records **47/100**. This awards partial credit for standalone real model portability, data/monitoring integration, passing post-merge CI, full synthetic serving/Docker smoke and merged release documentation. It withholds credit for the wrong artifact pins, placeholder release modules, unsigned calibration, missing integrated release tests and absent real operational monitoring.
+
+The release branch remains partial. There is no champion, real calibration, final-test result, corrected-artifact serving approval, production deployment or live monitoring. Owner-controlled trust-key provisioning, protected secret pin, signed handoff and final-test authorization remain separate approval gates.
+
+**Release recommendation: HOLD. The 90% completion gate is not met.**
