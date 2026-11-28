@@ -229,13 +229,13 @@ rm -rf models/calibrated .artifacts
 | Model training | No; placeholder | Controlled specialist run only |
 | Independent validation | No; placeholder | PR #11 has incorrect training run pin/current CI failure |
 | Calibration | No; placeholder | Unsigned blocked preflight |
-| FastAPI serving | No; placeholder | PR #10 current head has no completed green checks |
-| Serving-to-monitoring integration | No | Test exists on PR #10 but has not passed CI |
+| FastAPI serving | No; placeholder in release branch | Separate PR #10 has passing API/unit and synthetic Docker smoke (46153102387); corrected UCI artifact serving is not verified |
+| Serving-to-monitoring integration | No real release integration | Synthetic contract test passes within PR #10 API suite; no real governed monitoring feed is connected |
 | Monitoring simulations | Yes | Specialist simulation run 46147289807; synthetic only |
 | Docker liveness/readiness | No serving app in release | Older PR #10 smoke only; rerun required |
 
 ## 9. Limitations and release status
 
-No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. The API branch's serving-to-monitoring test is not CI-verified. The UCI dataset does not support a genuine out-of-time split.
+No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
 The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 45/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
