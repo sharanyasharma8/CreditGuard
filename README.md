@@ -27,7 +27,7 @@ The training workflow locally integrates the model-development and data-engineer
 
 ## Project standards and release evidence
 
-The neutral development rules are in [docs/PROJECT_STANDARDS.md](docs/PROJECT_STANDARDS.md). The evidence-backed [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records **60/100**, below the 90% target. The [solo-project presentation audit](docs/SOLO_PROJECT_AUDIT.md) records the documentation cleanup and historical-provenance boundary.
+The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) tracks verified engineering progress and outstanding requirements against the 90% integration gate.
 
 PR #18 was closed without merging. Its neutral standards document and document-presence test have been incorporated into this documentation PR; its outdated README was not adopted.
 
@@ -142,7 +142,7 @@ For architecture and integration boundaries, see [docs/PROJECT_ARCHITECTURE.md](
 - [Serving artifact and API contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/serving-api/docs/SERVING_HANDOFF.md)
 - [Calibration/serving compatibility evidence](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/calibration-serving-compat/docs/SERVING_CALIBRATION_COMPATIBILITY.md)
 - [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_plan.md) and [input contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_input_contract.md)
-- [Weighted release scorecard](docs/RELEASE_READINESS_SCORECARD.md) and [solo-project presentation audit](docs/SOLO_PROJECT_AUDIT.md)
+- [Weighted release scorecard](docs/RELEASE_READINESS_SCORECARD.md)
 - [Serving and Docker smoke](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469), [six monitoring simulations](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807), and [independent-validation suite](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078)
 
 ## License and use
