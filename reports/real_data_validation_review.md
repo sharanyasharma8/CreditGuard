@@ -124,17 +124,21 @@ A fail-closed validator is now provided in `src/validation/sidecars.py`. The agr
 
 ## Sample-size and interpretation limitations
 
-The validation set has 6,000 rows and 1,327 defaults (22.12%). It contains 23 repeated feature groups (46 rows), including 6 groups with conflicting labels. Row bootstrap treats records independently; nominal intervals may be optimistic when repeated rows are dependent.
+The validation set has 6,000 rows and 1,327 defaults (22.12%). It contains 23 repeated feature groups (46 rows), including 6 groups with conflicting labels. The row bootstrap treats records independently; the separate group bootstrap keeps the persisted duplicate-feature groups intact. Their intervals are similar for this split and are not uniformly wider under group resampling. This does not establish that other sources of dependence are absent; it only shows the effect of this specific duplicate-group sampling unit.
 
 The source training run records local-only integration: the data/model branches were not merged. Results apply to the identified frozen artifact; they are not evidence of an integrated main-branch pipeline.
 
 ## Machine-readable outputs
 
 - real_data_validation_review.json
+- real_data_validation_group_bootstrap.json
+- real_data_validation_extended_status.csv
 - tables/real_data_validation_performance.csv
 - tables/real_data_validation_confidence_intervals.csv
 - tables/real_data_validation_gains_lift.csv
 - tables/real_data_validation_prior_shift_sensitivity.csv
 - tables/real_data_validation_rf_cv_gap.csv
+- tables/real_data_validation_group_bootstrap.csv
+- tables/real_data_validation_group_vs_row_bootstrap.csv
 
 **Disposition:** performance and integrity review of the available raw validation predictions is complete. Fairness, challenge and feature-dependent diagnostics remain unsupported by supplied inputs. No candidate is selected or approved.
