@@ -1,0 +1,65 @@
+name: CreditGuard data-quality and missingness stress
+
+on:
+  push:
+    branches: [main, release/creditguard-integrated, feature/data-quality-missingness-stress]
+    paths:
+      - "src/validation/missingness.py"
+      - "scripts/run_missingness_stress.py"
+      - "tests/unit/test_missingness.py"
+      - ".github/workflows/data-quality-missingness.yml"
+  pull_request:
+    branches: [main, release/creditguard-integrated]
+    paths:
+      - "src/validation/missingness.py"
+      - "scripts/run_missingness_stress.py"
+      - "tests/unit/test_missingness.py"
+      - ".github/workflows/data-quality-missingness.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  missingness-assessment:
+    name: Input-quality tests and reproducible synthetic stress
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      - name: Lint
+        run: >-
+          ruff check src/validation/missingness.py scripts/run_missingness_stress.py
+          tests/unit/test_missingness.py
+
+      - name: Run deterministic missingness tests
+        run: pytest -q tests/unit/test_missingness.py
+
+      - name: Generate synthetic stress evidence
+        run: >-
+          PYTHONPATH=src python scripts/run_missingness_stress.py
+          --seed 42 --rows 600 --output-dir reports
+
+      - name: Upload missingness assessment
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-missingness-stress-${{ github.run_id }}
+          path: |
+            reports/missingness_stress.json
+            reports/missingness_stress.md
+          if-no-files-found: error
+          retention-days: 30
