@@ -31,12 +31,16 @@ Public `run_calibration_workflow()` rejects caller-supplied DataFrames, and
 public `persist_calibrator()` rejects direct persistence. Raw-data calibrator
 fitting, cross-fit evaluation, reliability metrics, method comparison,
 threshold-cost calculations and candidate ranking also require the same
-verifier-issued capability. The protected artifact orchestrator receives that
-process-local capability only after GitHub OIDC and signed handoff verification;
-internal calculation and persistence workers require it as well. Synthetic
-tests use temporary artifacts and keys, with an isolated OIDC-verifier stub in
-the producer/consumer test and separate RSA-signed OIDC tests. No test uses
-production training data or production credentials.
+verifier-issued capability. Its registry is closure-held rather than a
+caller-mutable module global, and capability minting re-verifies the GitHub OIDC
+JWT instead of trusting caller-provided claims or an approval flag. The
+capability is bound to the signed handoff and trust-store digests, all five
+producer artifact digests, and each candidate model/manifest digest. The
+calculation worker verifies the complete artifact/model digest maps; persistence
+checks the model and manifest digests for the candidate being exported.
+Synthetic tests use temporary artifacts and keys, with an isolated OIDC
+verifier stub in the producer/consumer test and separate RSA-signed OIDC tests.
+No test uses production training data or production credentials.
 
 The checked-in trust store remains empty and the real handoff remains unsigned.
 No real calibration or serving approval is authorized.
