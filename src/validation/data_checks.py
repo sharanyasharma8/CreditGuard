@@ -447,6 +447,24 @@ def validate_sidecar_directory(
         if groups["duplicate_group_id"].isna().any() or groups["duplicate_group_id"].astype(str).str.strip().eq("").any():
             raise DataValidationError(f"{split} duplicate-group identifiers are missing.")
 
+        # Duplicate-group metadata must still identify rows with identical model
+        # features, not merely have matching row counts and disjoint split IDs.
+        group_frame = loaded[split]["features"].merge(
+            loaded[split]["duplicate_groups"], on="row_key", validate="one_to_one"
+        )
+        for _, group_rows in group_frame.groupby("duplicate_group_id", sort=False):
+            if len(group_rows) > 1 and len(group_rows[feature_names].drop_duplicates()) != 1:
+                raise DataValidationError(
+                    f"{split} duplicate group contains different model feature rows."
+                )
+        sensitive_values = loaded[split]["sensitive_attributes"]
+        if not set(sensitive_values["SEX"].dropna().unique()).issubset({1, 2}):
+            raise DataValidationError(f"{split} SEX values are outside the registered 1/2 domain.")
+        if not set(sensitive_values["MARRIAGE"].dropna().unique()).issubset({1, 2, 3}):
+            raise DataValidationError(
+                f"{split} MARRIAGE values are outside the registered 1/2/3 domain."
+            )
+
     train_keys = set(loaded["train"]["features"]["row_key"].astype(str))
     validation_keys = set(loaded["validation"]["features"]["row_key"].astype(str))
     if train_keys.intersection(validation_keys):
