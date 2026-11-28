@@ -127,7 +127,7 @@ def test_sidecar_artifact_hashes_are_checked_before_parsing(tmp_path):
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
 
-    verified = sidecars.sidecars.verify_sidecar_artifact_hashes(tmp_path, records)
+    verified = sidecars.verify_sidecar_artifact_hashes(tmp_path, records)
     assert set(verified) == {"features", "labels", "sensitive", "duplicate_groups"}
     assert all(path.is_file() for path in verified.values())
 
@@ -155,7 +155,10 @@ def test_sidecar_artifact_hash_and_path_escape_are_rejected(tmp_path):
 
 def test_sidecar_artifact_manifest_requires_all_four_categories(tmp_path):
     with pytest.raises(sidecars.SidecarValidationError, match="exactly features"):
-        verify_sidecar_artifact_hashes(tmp_path, {"features": {"path": "x", "sha256": "0" * 64}})
+        sidecars.verify_sidecar_artifact_hashes(
+            tmp_path,
+            {"features": {"path": "x", "sha256": "0" * 64}},
+        )
 
 
 def test_sidecar_rejects_noncanonical_row_keys():
