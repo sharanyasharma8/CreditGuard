@@ -80,7 +80,7 @@ def test_registered_groupings_keep_sex_age_and_marriage():
 
 
 def test_subgroup_risk_profiles_report_counts_auc_rates_and_cluster_intervals():
-    labels, probabilities, groupings, groups = profile_fixture()
+    labels, probabilities, groupings, groups, _ = profile_fixture()
     profiles, metadata = subgroup_risk_profiles(
         labels,
         probabilities,
@@ -101,6 +101,9 @@ def test_subgroup_risk_profiles_report_counts_auc_rates_and_cluster_intervals():
         "roc_auc",
         "roc_auc_ci_95_lower",
         "roc_auc_ci_95_upper",
+        "brier_score",
+        "brier_ci_95_lower",
+        "brier_ci_95_upper",
         "mean_predicted_default_rate",
         "mean_predicted_default_rate_ci_95_lower",
         "mean_predicted_default_rate_ci_95_upper",
@@ -128,7 +131,7 @@ def test_subgroup_risk_profiles_report_counts_auc_rates_and_cluster_intervals():
 
 
 def test_risk_profile_bootstrap_is_reproducible_for_a_fixed_seed():
-    labels, probabilities, groupings, groups = profile_fixture()
+    labels, probabilities, groupings, groups, _ = profile_fixture()
     first = subgroup_risk_profiles(
         labels, probabilities, groupings, groups, n_resamples=100, random_seed=11
     )
@@ -137,6 +140,7 @@ def test_risk_profile_bootstrap_is_reproducible_for_a_fixed_seed():
     )
     pd.testing.assert_frame_equal(first[0], second[0])
     assert first[1] == second[1]
+
 
 def test_legacy_subgroup_probability_api_retains_report_builder_columns():
     labels, probabilities, _, groups, sensitive = profile_fixture()
