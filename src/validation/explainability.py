@@ -87,7 +87,7 @@ def grouped_permutation_importance(
     n_repeats: int = 10,
     random_seed: int = 42,
 ) -> pd.DataFrame:
-    """Permute all columns in each correlated group together on supplied validation data."""
+    """Permute correlated groups together; batch repeats for bounded inference."""
     if n_repeats < 1:
         raise ValueError("n_repeats must be positive.")
     target = _binary_target(y, len(X))
@@ -95,8 +95,7 @@ def grouped_permutation_importance(
         raise ValueError("Permutation importance features and labels must align by index.")
     if X.empty or X.isna().any().any():
         raise ValueError("Permutation importance requires complete non-empty features.")
-
-    baseline = roc_auc_score(target, estimator.predict_proba(X)[:, 1])
+    baseline = float(roc_auc_score(target, estimator.predict_proba(X)[:, 1]))
     rng = np.random.default_rng(random_seed)
     rows = []
     for group_name, columns in feature_groups.items():
@@ -104,19 +103,27 @@ def grouped_permutation_importance(
         missing = set(selected) - set(X.columns)
         if not selected or missing:
             raise ValueError(f"Invalid feature group {group_name}: missing {sorted(missing)}")
-        drops = []
+        shuffled_frames = []
         for _ in range(n_repeats):
             shuffled = X.copy(deep=True)
             order = rng.permutation(len(shuffled))
             shuffled.loc[:, selected] = X.iloc[order][selected].to_numpy()
-            score = roc_auc_score(target, estimator.predict_proba(shuffled)[:, 1])
-            drops.append(float(baseline - score))
+            shuffled_frames.append(shuffled)
+        probabilities = np.asarray(
+            estimator.predict_proba(pd.concat(shuffled_frames, ignore_index=True))[:, 1],
+            dtype=float,
+        ).reshape(n_repeats, len(X))
+        scores = [roc_auc_score(target, row) for row in probabilities]
+        drops = [float(baseline - score) for score in scores]
         rows.append({
             "feature_group": group_name,
-            "baseline_auc": float(baseline),
+            "baseline_auc": baseline,
             "importance_mean": float(np.mean(drops)),
             "importance_std": float(np.std(drops, ddof=1)) if n_repeats > 1 else 0.0,
+            "importance_min": float(np.min(drops)),
+            "importance_max": float(np.max(drops)),
             "repeats": int(n_repeats),
+            "random_seed": int(random_seed),
         })
     return pd.DataFrame(rows).sort_values("importance_mean", ascending=False)
 
@@ -271,11 +278,7 @@ def permutation_importance_table(
     n_repeats: int = 10,
     random_seed: int = 42,
 ) -> pd.DataFrame:
-    """Return row-wise single-feature permutation importance on the supplied holdout.
-
-    Correlated features can share predictive information, so individual importance
-    is not additive and must be read beside grouped permutation results.
-    """
+    """Return individual feature permutation AUC drops using batched repeats."""
     if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
         raise ValueError("X must be a non-empty DataFrame with unique columns.")
     if n_repeats < 1:
@@ -288,30 +291,31 @@ def permutation_importance_table(
     numeric = X.select_dtypes(include=np.number)
     if not np.isfinite(numeric.to_numpy(dtype=float)).all():
         raise ValueError("Permutation importance features must be finite.")
-
     baseline = float(roc_auc_score(target, estimator.predict_proba(X)[:, 1]))
     rng = np.random.default_rng(random_seed)
     rows = []
     for feature in X.columns:
-        drops = []
+        shuffled_frames = []
         for _ in range(n_repeats):
             shuffled = X.copy(deep=True)
             order = rng.permutation(len(X))
             shuffled[feature] = X.iloc[order][feature].to_numpy()
-            score = roc_auc_score(target, estimator.predict_proba(shuffled)[:, 1])
-            drops.append(float(baseline - score))
-        rows.append(
-            {
-                "feature": str(feature),
-                "baseline_auc": baseline,
-                "importance_mean": float(np.mean(drops)),
-                "importance_std": float(np.std(drops, ddof=1)) if n_repeats > 1 else 0.0,
-                "importance_min": float(np.min(drops)),
-                "importance_max": float(np.max(drops)),
-                "repeats": int(n_repeats),
-                "random_seed": int(random_seed),
-            }
-        )
+            shuffled_frames.append(shuffled)
+        probabilities = np.asarray(
+            estimator.predict_proba(pd.concat(shuffled_frames, ignore_index=True))[:, 1],
+            dtype=float,
+        ).reshape(n_repeats, len(X))
+        drops = [float(baseline - roc_auc_score(target, row)) for row in probabilities]
+        rows.append({
+            "feature": str(feature),
+            "baseline_auc": baseline,
+            "importance_mean": float(np.mean(drops)),
+            "importance_std": float(np.std(drops, ddof=1)) if n_repeats > 1 else 0.0,
+            "importance_min": float(np.min(drops)),
+            "importance_max": float(np.max(drops)),
+            "repeats": int(n_repeats),
+            "random_seed": int(random_seed),
+        })
     return pd.DataFrame(rows).sort_values("importance_mean", ascending=False).reset_index(drop=True)
 
 
