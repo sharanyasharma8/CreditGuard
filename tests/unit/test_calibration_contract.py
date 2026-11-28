@@ -144,6 +144,19 @@ def signed_handoff(
         "approved_at_utc": "2026-11-28T00:00:00Z",
         "training_commit_sha": "a" * 40,
         "training_source_revision": "b" * 40,
+        "integration_provenance": {
+            "model_branch": "phase1/model-development",
+            "model_branch_sha": "b" * 40,
+            "data_branch": "phase1/data-engineering",
+            "data_branch_sha": "c" * 40,
+            "local_integration_commit": "a" * 40,
+            "training_workflow_run_id": 12345,
+            "training_artifact_id": 23456,
+            "training_archive_sha256": "4" * 64,
+            "verification_workflow_run_id": 34567,
+            "verification_artifact_id": 45678,
+            "verification_archive_sha256": "5" * 64,
+        },
         "hashes": {
             "dataset_sha256": "1" * 64,
             "training_split_sha256": "2" * 64,
@@ -216,6 +229,7 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
     assert verified["hashes"]["validation_split_sha256"] == "3" * 64
     assert verified["model_metadata"]["logistic_regression"]["source_git_commit"] == "a" * 40
     assert verified["model_metadata"]["logistic_regression"]["training_source_revision"] == "b" * 40
+    assert verified["model_metadata"]["logistic_regression"]["integration_provenance"]["data_branch_sha"] == "c" * 40
 
 
 def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
@@ -252,6 +266,20 @@ def test_modified_trust_store_is_rejected_before_signature_verification(tmp_path
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="key store"):
         verify_supervisor_signature(handoff, trust_path, "0" * 64)
+
+
+def test_signed_handoff_requires_complete_integration_provenance(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    handoff.pop("integration_provenance")
+    with pytest.raises(UnverifiedTrainingHandoffError, match="missing fields"):
+        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
+
+
+def test_signed_handoff_rejects_mismatched_integration_commit_role(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    handoff["integration_provenance"]["local_integration_commit"] = "9" * 40
+    with pytest.raises(UnverifiedTrainingHandoffError, match="does not match"):
+        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
 
 
 def test_signed_handoff_requires_separate_training_source_revision(tmp_path):
