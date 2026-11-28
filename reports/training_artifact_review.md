@@ -150,4 +150,4 @@ Before finishing, ask: Can the project owner explain this confidently? Is there 
 
 ## CI scope
 
-This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; model training, artifact provenance and clean-environment verification remain attached to implementation PR #5.
+This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; model training, artifact provenance and clean-environment verification remain attached to implementation PR #5. The report-integrity check deliberately preserves valid Markdown hard line breaks while checking UTF-8 structure and review-scope markers.
