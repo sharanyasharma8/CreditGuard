@@ -77,11 +77,23 @@ def make_evidence(root: Path) -> None:
         },
     }
     write_json(root, "training/split_manifest.json", split)
-    write_json(root, "training/training_run_provenance.json", {
-        "status": "completed", "test_data_accessed": False,
-        "dataset": {"source_dataframe_sha256": DATASET_SHA, "raw_file_sha256": CANONICAL_RAW_SHA},
-        "output_sha256": {"data/processed/split_manifest.json": digest(root / "training/split_manifest.json")},
-    })
+    write_json(
+        root,
+        "training/training_run_provenance.json",
+        {
+            "status": "completed",
+            "test_data_accessed": False,
+            "dataset": {
+                "source_dataframe_sha256": DATASET_SHA,
+                "raw_file_sha256": CANONICAL_RAW_SHA,
+            },
+            "output_sha256": {
+                "data/processed/split_manifest.json": digest(
+                    root / "training/split_manifest.json"
+                )
+            },
+        },
+    )
     write_json(root, "data/data_quality_summary.json", {
         "source": {"dataset_sha256": DATASET_SHA}, "dataset": {"rows": 30000},
     })
@@ -145,7 +157,10 @@ def make_evidence(root: Path) -> None:
         "candidate_comparison": {"selected_development_candidate": "random_forest"},
     })
     write_json(root, "missingness/missingness_stress.json", {
-        "serving_policy": {"missing_or_invalid_feature_behavior": "reject_input", "imputation_applied": False},
+        "serving_policy": {
+            "missing_or_invalid_feature_behavior": "reject_input",
+            "imputation_applied": False,
+        },
         "serving_contract_review": {"branch_head": SERVING_REVISION},
         "release_base_sha": "d34845259f0f356c250f0e87843ae93997a20446",
         "data_boundary": {"final_test_accessed": False}, "predictive_robustness_claim": False,
@@ -155,16 +170,38 @@ def make_evidence(root: Path) -> None:
         "error_count": 0, "requests": 160,
     })
     csv_headers = {
-        "training/model_cv_comparison.csv": "model_name,metric,value\nmodel,cv_auc,0.7\n",
-        "validation/grouped_permutation_importance.csv": "candidate,feature_group,importance_mean,importance_std\nmodel,repayment,0.1,0.01\n",
-        "validation/partial_dependence.csv": "feature,grid_value,predicted_probability\nAGE,40,0.2\n",
-        "validation/repayment_direction_challenges.csv": "candidate,directional_violation\nmodel,false\n",
-        "validation/subgroup_probability_metrics.csv": "candidate,grouping,group,sample_size,roc_auc,brier_score,small_sample_warning\nmodel,SEX,1,100,0.7,0.2,false\n",
-        "validation/group_type_metrics.csv": "candidate,group_type,roc_auc,brier_score\nmodel,singleton,0.7,0.2\n",
-        "validation/monetary_input_sensitivity.csv": "candidate,noise_5_percent,noise_10_percent\nmodel,0,0\n",
-        "group_bootstrap/real_data_validation_group_bootstrap.csv": "candidate,metric,estimate,lower,upper\nmodel,roc_auc,0.7,0.6,0.8\n",
-        "group_bootstrap/real_data_validation_group_vs_row_bootstrap.csv": "candidate,metric,estimate,lower,upper\nmodel,roc_auc,0.7,0.6,0.8\n",
-        "decision_preliminary/threshold_fairness_gaps_prior_head.csv": "model,grouping,metric,gap\nmodel,SEX,TPR,0.1\n",
+        "training/model_cv_comparison.csv": (
+            "model_name,metric,value\\nmodel,cv_auc,0.7\\n"
+        ),
+        "validation/grouped_permutation_importance.csv": (
+            "candidate,feature_group,importance_mean,importance_std\\n"
+            "model,repayment,0.1,0.01\\n"
+        ),
+        "validation/partial_dependence.csv": (
+            "feature,grid_value,predicted_probability\\nAGE,40,0.2\\n"
+        ),
+        "validation/repayment_direction_challenges.csv": (
+            "candidate,directional_violation\\nmodel,false\\n"
+        ),
+        "validation/subgroup_probability_metrics.csv": (
+            "candidate,grouping,group,sample_size,roc_auc,brier_score,"
+            "small_sample_warning\\nmodel,SEX,1,100,0.7,0.2,false\\n"
+        ),
+        "validation/group_type_metrics.csv": (
+            "candidate,group_type,roc_auc,brier_score\\nmodel,singleton,0.7,0.2\\n"
+        ),
+        "validation/monetary_input_sensitivity.csv": (
+            "candidate,noise_5_percent,noise_10_percent\\nmodel,0,0\\n"
+        ),
+        "group_bootstrap/real_data_validation_group_bootstrap.csv": (
+            "candidate,metric,estimate,lower,upper\\nmodel,roc_auc,0.7,0.6,0.8\\n"
+        ),
+        "group_bootstrap/real_data_validation_group_vs_row_bootstrap.csv": (
+            "candidate,metric,estimate,lower,upper\\nmodel,roc_auc,0.7,0.6,0.8\\n"
+        ),
+        "decision_preliminary/threshold_fairness_gaps_prior_head.csv": (
+            "model,grouping,metric,gap\\nmodel,SEX,TPR,0.1\\n"
+        ),
     }
     for rel, content in csv_headers.items():
         path = root / rel
@@ -212,9 +249,22 @@ def make_evidence(root: Path) -> None:
 
 
 def command(evidence: Path, output: Path | None = None) -> subprocess.CompletedProcess[str]:
-    args = [sys.executable, str(BUILDER), "--evidence-root", str(evidence), "--check-only"]
+    args = [
+        sys.executable,
+        str(BUILDER),
+        "--evidence-root",
+        str(evidence),
+        "--check-only",
+    ]
     if output is not None:
-        args = [sys.executable, str(BUILDER), "--evidence-root", str(evidence), "--output-root", str(output)]
+        args = [
+            sys.executable,
+            str(BUILDER),
+            "--evidence-root",
+            str(evidence),
+            "--output-root",
+            str(output),
+        ]
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, check=False)
 
 
