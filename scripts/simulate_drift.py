@@ -118,8 +118,6 @@ def load_reference(path: Path | str) -> pd.DataFrame:
         if not set(labels.unique()).issubset({0, 1}):
             raise ValueError("Held-out labels must be binary.")
     frame = frame.copy()
-    if "label_available_at" not in frame:
-        frame["label_available_at"] = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
     frame["simulation_source"] = "held_out_reference_simulation"
     return frame
 
