@@ -34,35 +34,52 @@ The calibration branch proposes persisted calibration objects and manifests unde
 
 The calibration workflow reads validation predictions and split evidence. It must not read test rows or labels. Calibration artefacts and thresholds must be frozen before any final test run.
 
-### Current PR #4 / PR #5 handoff mismatch
+### Frozen training artifact snapshot (run 46069817208)
 
-The current PR #4 calibration branch now expects a **signed training-handoff bundle**, not merely a prediction Parquet and split manifest. The required artifact set is exact:
+The independent review consumed the frozen training artifact from run 46069817208 (artifact ID 15234114129) and the Data Engineering split artifact from run 46134112503 (artifact ID 15258679325). The training manifest and prediction columns were inspected directly. The training manifest uses the canonical safety attestation `test_data_accessed: false`; validation does not expect an alternate field name.
 
-- `predictions`
-- `validation_labels`
-- `split_manifest`
-- `split_indices`
-- `cv_metrics`
+The persisted training comparison CSV uses `model_name`, `status`, `cv_log_loss_mean` and `cv_roc_auc_mean` (plus fold counts, standard deviations, and provenance columns). The validation prediction Parquet contains exactly:
 
-The supervisor signature and trusted-key store bind the handoff to the exact files, source revision and candidate model/manifest checksums. The validator then compares row-key-aligned prediction labels against a separate canonical validation-label file.
+- `model_name`
+- `row_key` — canonical UCI row key copied from `row_keys_validation`
+- `target_label`
+- `validation_position` — zero-based frozen validation position
+- `raw_probability`
+- `dataset_sha256`
+- `training_split_sha256`
+- `validation_split_sha256`
 
-The current PR #5 training writer does not yet produce this entire handoff contract. The remaining mismatches are:
+The canonical validation label file contains exactly `row_key,target`. The Data Engineering split-index CSV contains `source_row_index,row_key,split,duplicate_group_id`. The validation review joins by `row_key`, checks every prediction's `target_label` against canonical `target`, and checks row-key/position order against the split manifest. The split-index source-index mapping is an independent membership check; it is not used to translate prediction keys.
 
-| Contract item | PR #5 training writer | PR #4 calibration reader |
+The completed follow-on group bootstrap used only the frozen validation predictions, validation labels and validation duplicate-group IDs from those two artifacts. It did not deserialize fitted model objects, repeat the raw performance review or open test outcomes.
+
+## Required persisted data contract for independent analysis
+
+The data-preparation implementation exposes features, labels, sensitive attributes and duplicate-group IDs in its in-memory `DataSplits` interface. Independent validation cannot import or rely on that Python object. For each of the **training** and **validation** splits, Data Engineering should persist these four row-keyed sidecars:
+
+| Sidecar | Exact columns | Notes |
 |---|---|---|
-| Candidate name in comparison CSV | `model_name` | `model` |
-| Mean CV log-loss field | `cv_log_loss_mean` | `cv_neg_log_loss_mean` |
-| Prediction provenance hashes | dataset, training split, validation split | additionally requires validation-label, split-manifest and model-manifest SHA256 |
-| Canonical row-level validation labels | labels are embedded in prediction rows as `target_label` | separate `validation_labels` artifact with `row_key`, `target_label`, `validation_position` |
-| Training handoff | no signed handoff writer found in the PR #5 branch snapshot | requires signed handoff with path/checksum entries for all five artifacts plus signed candidate records |
-| Test-unaccessed model-manifest attestation | `test_data_accessed: false` | requires `test_split_accessed: false` |
+| Predictive features | `row_key` followed by the 21 model features in canonical order | Keep AGE here; exclude ID, SEX and MARRIAGE |
+| Target labels | `row_key,target` | Training labels are not yet persisted; validation labels already exist |
+| Sensitive attributes | `row_key,SEX,MARRIAGE` | Do not join these fields into the predictive feature matrix |
+| Duplicate groups | `row_key,duplicate_group_id` | Values must match split-index group membership |
 
-The prediction key and label field names `row_key` and `target_label` now align with PR #4; they are not currently mismatched. Both branches use `raw_probability`.
+The 21 feature columns, in order, are:
 
-The current PR #4 reader expects `model`/ `cv_neg_log_loss_mean` in the summary file and a distinct validation-label artifact. PR #7's split membership file carries source-row index, row key, split and duplicate-group ID, but not the canonical row-level validation labels. Therefore, membership and target-distribution checks alone do not prove each predicted label belongs to its source row.
+```text
+LIMIT_BAL, EDUCATION, AGE,
+PAY_1, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6,
+BILL_AMT1, BILL_AMT2, BILL_AMT3, BILL_AMT4, BILL_AMT5, BILL_AMT6,
+PAY_AMT1, PAY_AMT2, PAY_AMT3, PAY_AMT4, PAY_AMT5, PAY_AMT6
+```
 
-This is a confirmed source-level integration gap, not a real-data failure. The validation audit records it as MDA-07. The model and calibration owners have been notified; they should agree one canonical producer/consumer contract before real calibration artifacts are generated.
+The feature, label, sensitive and group files may be shuffled independently, but every file must contain exactly the canonical row-key membership for its split. Validation aligns by key into the frozen split-manifest order; it rejects missing, extra, duplicate or non-canonical row keys. Predictive feature column order is exact and is not inferred. Target labels must be complete binary values; SEX/MARRIAGE values and features must be finite and non-missing; duplicate-group IDs must be complete and non-blank.
 
+A per-split sidecar manifest must bind the exact four project-relative file paths to their SHA256 digests and repeat all three provenance digests: `dataset_sha256`, `training_split_sha256` and `validation_split_sha256`. Validation checks file hashes before parsing, then compares the provenance digests with the reviewed dataset/split manifest and model/prediction provenance. The independent implementation is `validation.sidecars.verify_sidecar_artifact_hashes` plus `validation.sidecars.validate_split_sidecars`; it does not import `src/development`.
+
+**Current delivery state:** the latest Data Engineering artifact (run 46134112503) contains the split manifest, split indices, validation labels, split summary, duplicate-group audit and seed diagnostics. Its split-index file already provides validation group IDs, which supports the group bootstrap. It does not contain either feature matrix, a row-level training-label file or separately keyed SEX/MARRIAGE sidecars. AGE is in the absent feature matrix. Consequently, fairness, the independent Logistic Regression challenger and feature-based explainability remain blocked until the owner supplies and approves these sidecars. The validation package does not synthesize missing data or read test-split contents to fill the gap.
+
+The split manifest and split-index artifacts must still preserve train/validation/test membership and group isolation. Test feature, label and prediction sidecars must not be supplied to this pre-test validation runner.
 
 ## Required persisted data contract for independent analysis
 
