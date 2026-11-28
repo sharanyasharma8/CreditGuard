@@ -193,6 +193,21 @@ def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
     return max(recalls) - min(recalls) if len(recalls) >= 2 else None
 
 
+def _timezone_aware_utc_series(values: pd.Series) -> pd.Series:
+    """Parse explicit-offset timestamps and normalize them to UTC."""
+    parsed = []
+    for value in values:
+        try:
+            timestamp = pd.Timestamp(value)
+        except (TypeError, ValueError, OverflowError):
+            timestamp = pd.NaT
+        if pd.isna(timestamp) or timestamp.tzinfo is None:
+            parsed.append(pd.NaT)
+        else:
+            parsed.append(timestamp.tz_convert("UTC"))
+    return pd.Series(parsed, index=values.index, dtype="datetime64[ns, UTC]")
+
+
 def _validate_batch_metadata(frame: pd.DataFrame, label: str) -> str:
     """Require one model version and a valid scoring timestamp for every row."""
     required = {"model_version", "scored_at_utc"}
@@ -209,10 +224,10 @@ def _validate_batch_metadata(frame: pd.DataFrame, label: str) -> str:
             f"{label} batch must contain one non-empty model_version for all rows."
         )
 
-    timestamps = pd.to_datetime(frame["scored_at_utc"], utc=True, errors="coerce")
+    timestamps = _timezone_aware_utc_series(frame["scored_at_utc"])
     if timestamps.isna().any():
         raise ValueError(
-            f"{label} batch scored_at_utc values must be valid UTC timestamps."
+            f"{label} batch scored_at_utc values must be valid timezone-aware UTC timestamps."
         )
     return str(versions.iloc[0])
 
@@ -222,7 +237,7 @@ def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
     if "y_true" not in frame or "label_available_at" not in frame:
         return frame.iloc[0:0].copy()
     mask = frame["y_true"].notna()
-    available = pd.to_datetime(frame["label_available_at"], utc=True, errors="coerce")
+    available = _timezone_aware_utc_series(frame["label_available_at"])
     mask &= available.notna() & (available <= pd.Timestamp(as_of))
     return frame.loc[mask].copy()
 
