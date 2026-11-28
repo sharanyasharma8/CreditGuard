@@ -1,140 +1,149 @@
-# Real-Data Training Artifact Review
+# CreditGuard — Real-Data Training and Integration Supervisory Review
 
-**Review date:** 2026-11-28  
+**Review date:** 28 November 2026  
 **Repository:** `sharanyasharma8/CreditGuard`  
 **Training PR:** [#5](https://github.com/sharanyasharma8/CreditGuard/pull/5)  
-**Training branch snapshot:** `91f4431d1409211604242a39ea602fcf98a489c4`  
-**Workflow run:** [46064545594 — Real-data model training](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46064545594)  
-**Serving contract reviewed:** [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10), head `efb87bdc3be810c6e6b9c7d5fccf54875ac35950`  
-**Calibration contract reviewed:** [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4), head `cdd0893bc721264027f463e8a71a159dff578de2`  
-**Data interface reviewed:** [PR #7](https://github.com/sharanyasharma8/CreditGuard/pull/7), head `03a81507efeb03c2085c9adcbf411de204e997c9`
+**Data-preparation PR:** [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7)  
+**Calibration PR:** [#4](https://github.com/sharanyasharma8/CreditGuard/pull/4)  
+**Independent-validation PR:** [#11](https://github.com/sharanyasharma8/CreditGuard/pull/11)  
+**Serving API PR:** [#10](https://github.com/sharanyasharma8/CreditGuard/pull/10)  
+**Monitoring PR:** [#12](https://github.com/sharanyasharma8/CreditGuard/pull/12)
 
-## Supervisory decision
+## Supervisory disposition
 
-**NO-GO — do not pass this run's artifacts to calibration yet.**
+**HOLD — the corrected model export is being retrained and its clean-environment verification is still running. Do not approve calibration, choose a champion, run the final test evaluation, or approve serving.**
 
-This is an evidence-readiness decision, not a judgement about candidate quality. At the latest GitHub snapshot checked for this review:
+The first successful real-data training evidence is valid for its recorded source revision. A later export defect was then fixed in the model-development branch. The replacement training and clean-environment verification are the required evidence for the corrected portable artifacts; until those workflows complete, the corrected artifacts are not verified.
 
-- Workflow run `46064545594` was still `in_progress`.
-- The step **Train all configured candidates on the training split** was `in_progress`.
-- **Capture environment and verify validation exports** and **Upload reproducible training outputs** were both `pending`.
-- The run had **zero uploaded artifacts**.
+This is an evidence-readiness decision, not a negative model-quality decision.
 
-Therefore, no actual model file, manifest, comparison table, validation-prediction Parquet file, MLflow record or run-provenance file from this execution was available for independent inspection. It is not possible to confirm that all three real-data candidate runs completed, that the files exist, or that their actual checksums and row-level exports are correct.
+## 1. Verified real-data training evidence
 
-Do not interpret the NO-GO as a failed model result. Re-open this review after the same run has completed and its artifact `creditguard-real-data-model-training` is available. Do not launch a duplicate training run solely to satisfy this review.
+### Frozen training run 46069817208
 
-## 1. Workflow state and available evidence
+- Workflow: [Real-data model training — run 46069817208](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46069817208)
+- Status: **completed successfully**
+- Model-development source revision: `913de830bd61a97b65bc306c532fe51441e0ec80`
+- Uploaded artifact: `creditguard-real-data-model-training`
+- Artifact ID: `15234114129`
+- Artifact SHA256: `395380f430ec865c05d88d0f3a9c164dbfe6f255ba71f308883378dce72be8b0`
+- Data-preparation source revision used by the local integration: `c84f779246088d40124eba9603e298635a4e6e1e`
+- Local integration commit recorded in the artifact/preflight: `b0d55431132db1c44df850b09fd6191943c5d370`
+- Dataset: UCI Default of Credit Card Clients, historical Taiwan data; 30,000 rows.
+- Split: 18,000 training / 6,000 validation / 6,000 test rows.
+- Random seed: 42; five `StratifiedGroupKFold` folds for each candidate.
 
-The current workflow definition has a six-hour job timeout and the following sequence:
+The workflow completed candidate training, validation-export checks and artifact upload. Calibration PR #4 independently downloaded the artifact, checked the archive digest, and ran an unsigned handoff preflight. Its report records matching candidate artifact/manifest hashes, 18,000 raw validation prediction rows (6,000 per candidate), canonical row-key/label alignment, split evidence and duplicate-group isolation. The preflight remains explicitly `preflight_unsigned`; it is not a signed handoff.
 
-| Step | Latest observed state |
-|---|---|
-| Checkout model-development branch | Passed |
-| Integrate data-preparation branch locally | Passed |
-| Set up Python and install development requirements | Passed |
-| Lint and complete test suite | Passed |
-| Acquire and verify official UCI workbook | Passed |
-| Train all configured candidates | **In progress** |
-| Capture environment and verify validation exports | Pending |
-| Upload reproducible training outputs | Pending |
+### Training cross-validation results
 
-The artifact endpoint returned an empty list. The job-log download endpoint did not provide readable logs while the job was running. The last workflow metadata update reported by GitHub was `2026-11-27T20:34:26Z`; this review does not infer progress or completion beyond the returned status.
+These are **training-only cross-validation** results. They are not held-out validation metrics and do not select a champion.
 
-The workflow is configured to upload the three model files and manifests, `reports/tables/model_cv_comparison.csv`, `data/processed/validation_predictions.parquet`, the canonical validation labels and split evidence, MLflow database/artifacts, environment capture, and `reports/training_run_provenance.json`. These are configured output paths, not evidence that the files were produced.
+| Candidate | Mean CV log loss | SD | Mean CV ROC-AUC | SD | Mean train-fold CV log loss | Mean train-fold CV ROC-AUC | Search/refit time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.465180 | 0.004705 | 0.724758 | 0.010270 | 0.462993 | 0.727102 | 3.65 s |
+| Random Forest | 0.426555 | 0.009622 | 0.784523 | 0.011865 | 0.326972 | 0.926741 | 1,896.73 s |
+| XGBoost | 0.425370 | 0.008529 | 0.786497 | 0.011345 | 0.410411 | 0.807564 | 378.26 s |
 
-## 2. Candidate coverage and validation export — static contract review only
+Recorded search configurations:
 
-The training implementation declares the candidate set as:
+- Logistic Regression: `model__C=0.1`.
+- Random Forest: `max_depth=20`, `max_features=sqrt`, `min_samples_leaf=10`, `n_estimators=400`.
+- XGBoost: `colsample_bytree=0.7`, `learning_rate=0.05`, `max_depth=4`, `min_child_weight=5`, `n_estimators=600`, `reg_lambda=10`, `subsample=0.7`.
 
-- `logistic_regression`
-- `random_forest`
-- `xgboost`
+The Random Forest train-fold versus held-out-fold gap is substantial (mean ROC-AUC 0.9267 versus 0.7845; mean log loss 0.3270 versus 0.4266). Independent validation later corroborated a material generalisation-risk signal, but this is not by itself an automatic failure finding. Do not react by changing hyperparameters without a documented, authorised development task. The XGBoost search's configured `n_estimators=600` is the search setting; the fitted wrapper records its internal `final_n_estimators_` separately.
 
-For each candidate, it writes:
+### Test-data boundary
 
-- `models/<model_name>.joblib`
-- `models/<model_name>.manifest.json`
+The source run's manifests record `test_data_accessed: false` and `validation_used_for_search: false`. The training API does not accept test labels. No test metrics, calibration, champion decision or final test evaluation are reported or authorised in this review.
 
-It then writes:
+## 2. Independent clean-environment verification — distinguish old and corrected artifacts
 
-- `reports/tables/model_cv_comparison.csv`
-- `data/processed/validation_predictions.parquet`
+### Earlier verification is not verification of run 46069817208
 
-The prediction writer emits one row per validation observation per candidate, with the fields `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability`, `dataset_sha256`, `training_split_sha256` and `validation_split_sha256`. The code checks for all three candidate names, aligned validation row keys and labels, consecutive positions, and finite probabilities in [0, 1].
+[Run 46069812197](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46069812197) completed successfully, but the verifier definition at the time explicitly checked out source commit `ed0ccc5f1ef4762ba953140686232869cfce986a` and downloaded training run `46064526878`. It therefore verifies the earlier artifact from run 46064526878, not the later artifact from run 46069817208 at `913de830bd61a97b65bc306c532fe51441e0ec80`. The successful status must not be attributed to the later run.
 
-The workflow's post-training verification additionally requires each candidate to cover every row in `validation_labels.csv`, with matching labels and valid probabilities. It checks each model file against the manifest's artifact checksum and verifies the test-data and validation-search flags.
+### Corrected XGBoost export and current verification
 
-**Not verified from real outputs:** all three models' completion status, file existence, file sizes, SHA256 values, manifest contents, validation row counts, candidate-specific probability distributions, actual comparison metrics, MLflow run records, and the training provenance hashes. These checks remain pending because the workflow has not reached export or upload.
+A real serialization issue was found in the XGBoost export: the exporter attempted to assign to read-only scikit-learn `Pipeline.n_features_in_` / `feature_names_in_` properties. The narrow fix is recorded in commit [`db0e12a`](https://github.com/sharanyasharma8/CreditGuard/commit/db0e12a2dc0d18d7a3befe2028992bbcc001ecd5). The fitted preprocessing/model pipeline now provides its feature metadata naturally.
 
-## 3. Canonical validation-label and test-data boundary
+Checks on that fix passed:
 
-### Validation labels
+- [Model training checks #46134589737](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589737): success.
+- [CreditGuard CI #46134589736](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589736): success.
 
-The data-preparation contract defines `validation_labels.csv` as exactly `row_key,target`, with one row per validation observation and sorted `row_key` values. The training prediction writer uses the aligned `row_keys_validation` and `y_validation` arrays and preserves a zero-based `validation_position`.
+The corrected real-data training workflow [#46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) was **in progress at review time**, on exact model source revision `db0e12a2dc0d18d7a3befe2028992bbcc001ecd5`. The clean-environment verifier [#46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) was also **in progress** and explicitly targets that training run and source revision. It checks a clean Python runtime, model/manifest/provenance hashes, and prediction parity in isolated processes that block imports from the development package.
 
-The training workflow's post-run check compares the prediction row-key and target-label lists against the canonical CSV lists. That comparison is order-sensitive. The calibration contract is more robust: it validates the canonical key set and joins labels to predictions by `row_key`, while checking that `validation_position` matches the frozen validation ordering. The completed run must pass its workflow check, and the actual Parquet must also pass the calibration contract's key/position/label checks before handoff.
+A second real-data training run, [#46135031900](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135031900), was also triggered on head `9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78`. The only difference between `db0e12a` and `9fbed7d` is the verifier workflow file; the model implementation itself is unchanged. The verifier deliberately targets the first controlled run, #46134589735. Do not start another training run just to change report text or workflow metadata.
 
-No claim is made here that the predictions match the canonical CSV: the actual files were not available.
+**Current requirement:** record the corrected run's final outcome and artifact ID/digest, then verify that exact artifact with the clean-environment job. A pending/in-progress workflow is not evidence of success. If the workflow fails, diagnose the failing step and rerun only what is necessary.
 
-### Final test partition
+## 3. Independent raw-validation review
 
-Static code inspection supports a strict test boundary:
+The independent validation review of the frozen run-46069817208 artifact completed successfully in [workflow #46135145024](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135145024). Its output is committed on PR #11 as `reports/real_data_validation_review.md` with machine-readable tables.
 
-- `DataSplits` exposes `X_test` and non-label test metadata, but deliberately does not expose `y_test`.
-- `run_training_from_splits` passes only `X_train`, `y_train`, training duplicate-group IDs, `X_validation`, `y_validation` and validation row keys into model training.
-- Candidate search and fitting operate on training rows; the shared validation rows are used to produce raw validation probabilities, not to tune the model search.
-- The candidate manifest currently records `test_data_accessed: false` and `validation_used_for_search: false`.
-- The comparison output records cross-validation metrics. The training code does not calculate or write final test performance metrics.
+The review used only the 6,000-row validation partition and raw, uncalibrated candidate probabilities. It verified canonical row-key/label alignment, provenance, prediction bounds, split membership and duplicate-group isolation. No candidate estimator was deserialised or refitted. No test labels, features, predictions or performance were accessed.
 
-This is a code-level boundary review. Since the run is incomplete, the actual manifests and provenance record have not yet been inspected. **No final test labels or metrics were examined in this review, and no final test evaluation is authorized.**
+Raw validation results:
 
-## 4. Calibration handoff compatibility
+| Candidate | ROC-AUC | Gini | KS | PR-AUC | Brier |
+|---|---:|---:|---:|---:|---:|
+| Logistic Regression | 0.7162 | 0.4323 | 0.3863 | 0.4976 | 0.1457 |
+| Random Forest | 0.7836 | 0.5672 | 0.4394 | 0.5504 | 0.1345 |
+| XGBoost | 0.7884 | 0.5768 | 0.4445 | 0.5567 | 0.1332 |
 
-The prediction table's intended schema matches the calibration contract's required `PREDICTION_COLUMNS`. The comparison table is designed to include `model_name`, `status`, `cv_log_loss_mean` and `cv_roc_auc_mean`, which the calibration runner reads. The calibration runner independently checks row-key membership, canonical target agreement, validation position, probability bounds, per-row provenance hashes, and model-manifest hashes.
+The report identifies the Random Forest generalisation gap as a risk signal and gives 1,000-resample row-bootstrap intervals. Those intervals do not account for repeated-group dependence. No fairness subgroup analysis, challenge-model comparison or feature-based explainability was run because row-aligned validation feature and sensitive-attribute sidecars were not present in the frozen training artifact. These are input limitations, not evidence that the relevant risks are absent.
 
-There is, however, a **blocking manifest-field mismatch**:
+The validation work did **not** calibrate probabilities, assess calibration, sweep/select thresholds, select a model, or declare a champion. Its prior-prevalence sensitivity table is hypothetical, not evidence of observed population drift.
 
-- PR #5 writes `test_data_accessed: false` in each model manifest.
-- PR #4's `load_verified_training_handoff` requires the exact field `test_split_accessed: false` when validating every candidate manifest.
+## 4. Calibration handoff blockers
 
-The calibration verifier compares the required field/value directly. The current PR #5 manifest does not set `test_split_accessed`, so a signed handoff built around these manifests will be rejected even if the training outputs otherwise verify. This must be reconciled between the training and calibration contracts before calibration handoff. This review does not change either implementation.
+Calibration PR #4 has already reconciled the manifest safety-field mismatch: the calibration verifier now requires the training manifest's canonical `test_data_accessed: false` field. Its tests reject `true`. It also contains a project-relative, checksum-backed unsigned preflight for run 46069817208.
 
-The calibration runner also requires a supervisor-signed `artifacts/handoff/training_handoff.json`, a trusted key in `config/trusted_supervisor_keys.json`, and the protected `CREDITGUARD_TRUST_STORE_SHA256` value. The reviewed trust-store file currently contains an empty `trusted_supervisor_keys` list. The training workflow uploads `training_run_provenance.json`, but does not itself create the signed supervisor handoff. Calibration therefore remains blocked until the trust-store and approval process is separately completed. This review does not add a trust key, sign a handoff, or authorize calibration.
+The following controls remain mandatory:
 
-## 5. Serving API compatibility
+1. `config/trusted_supervisor_keys.json` currently contains an empty `trusted_supervisor_keys` list. A trusted Ed25519 **public** key must be established by the project owner through a separately reviewed secure process.
+2. The protected `CREDITGUARD_TRUST_STORE_SHA256` repository secret must equal the approved trust-store file digest.
+3. The signed `artifacts/handoff/training_handoff.json` must bind the exact verified training artifact, source/model manifests, validation labels, predictions, split manifest/index and CV comparison by path and SHA256.
+4. The private Ed25519 signing key must never be committed, pasted into a pull request, or included in the artifact. Do not fabricate a signature or bypass the empty trust store.
+5. The current preflight points to run 46069817208. After the corrected portable-artifact run is verified, Account 4 must regenerate the preflight against that exact run and artifact rather than reuse stale hashes.
+6. The registered threshold costs remain FN=5 and FP=1. Empirical acceptance thresholds in `config/validation_criteria.yaml` remain null; they must not be invented or populated by a contributor without owner approval.
 
-The PR #10 loader requires the model manifest to contain `model_name`, `model_version`, `artifact_filename`, `artifact_sha256`, `feature_names_and_order`, `excluded_columns`, `sensitive_attributes_excluded` and `test_data_accessed`. PR #5's manifest-generation code sets these fields. The default model and manifest paths also align:
+No real calibration run has been authorised here.
 
-- `models/<model_name>.joblib`
-- `models/<model_name>.manifest.json`
+## 5. Serving and monitoring readiness
 
-The 21 feature names and their order in the data handoff match the API's `FEATURE_COLUMNS`. The API expects the saved fitted pipeline to expose `predict_proba` and binary classes `0` and `1`.
+PR #10 provides the serving API contract and fails readiness closed until required real model/calibration artifacts satisfy their manifests. PR #15 supplies a synthetic compatibility test using a portable standard pipeline and calibration JSON; it does not approve a real calibration artifact.
 
-| Candidate | Static artifact-format assessment |
-|---|---|
-| Logistic Regression | **Structurally compatible.** The training code saves a fitted scikit-learn preprocessing/model `Pipeline`. Actual checksum, load and prediction parity remain unverified. |
-| Random Forest | **Structurally compatible.** The training code saves a fitted scikit-learn preprocessing/model `Pipeline`. Actual checksum, load and prediction parity remain unverified. |
-| XGBoost | **Not portable to the current serving image.** The saved object is the custom `development.train.GroupAwareXGBClassifier`, not a plain scikit-learn inference pipeline. The Docker image copies `src/serving` and excludes `src/development`; PR #10 explicitly notes that an artifact referencing this custom class cannot be unpickled there and will fail closed. |
+The calibration manifest intentionally records `serving_approved: false`. Keep it false. A real model may not be declared serving-ready merely because the model file loads: the selected model, signed calibration handoff, model/calibrator binding, checksums, feature order, parity and release approval must all pass.
 
-This does not prevent an in-development calibration calculation from using already-exported validation probabilities, but it is a real serving-integration blocker for the XGBoost artifact. Do not work around it by importing development code into the serving image. A later model-artifact handoff should export a serving-portable fitted inference pipeline (preprocessor plus fitted XGBClassifier) or another explicitly agreed portable format, then test it through the real serving loader.
+PR #12's governed feature-and-score batch contract and simulated monitoring scenarios are separate from API request logging. The API SQLite prediction log remains metadata-only; no raw customer feature values or identifiers are to be added. Simulated monitor output is not production monitoring, and monitoring thresholds remain provisional.
 
-The current calibration implementation in PR #4 emits the portable JSON mapping expected by PR #10: schema `creditguard.calibration.v1`, method, clip and parameters. Its manifest includes the loader's required calibration fields. It deliberately writes `serving_approved: false`; PR #10 requires exactly `true`. That fail-closed flag must remain false until a separate release/governance approval. This review does not approve serving.
+## 6. Outstanding technical and governance requirements
 
-## 6. Required checks before changing the decision
+| Area | Outstanding evidence / action | Owner |
+|---|---|---|
+| Corrected model export | Complete run #46134589735 and clean verification #46135028121; record exact resulting artifact identity | Model Development |
+| Validation inputs | Export only validation model features and separately retained sensitive attributes, keyed by row_key and bound by hashes; no test rows | Data Engineering |
+| Data-quality DQ-01 | Assess the 17 size-3/4 duplicate groups' feature/target composition and document disposition; do not change allocator unless a correctness issue is demonstrated | Data Engineering |
+| Independent validation | Extend fairness/challenge/explainability and dependence-aware uncertainty analysis when approved validation sidecars are available | Independent Validation |
+| Calibration | Regenerate checksum preflight for corrected artifact; keep real calibration blocked until trusted signature and owner approval | Calibration |
+| API integration | Test real portable model loading and parity; retain fail-closed behavior and serving_approved=false | Serving API |
+| Monitoring | Keep governed batch input separate from API logs; retain provisional thresholds and explicitly simulated scenarios | Serving/Monitoring |
+| Release governance | Approve the intended evaluation plan, acceptance criteria, calibration, champion and serving decisions explicitly | Project owner |
 
-After run `46064545594` completes and its artifact is available:
+## 7. Recommended integration order
 
-1. Confirm successful completion of training, export verification and artifact upload.
-2. Verify all three `.joblib` files and manifests exist; independently recompute each model SHA256 and compare it with the manifest and training provenance.
-3. Verify exactly 6,000 validation prediction rows per candidate, unique canonical row keys, one-to-one coverage of `validation_labels.csv`, correct target labels by `row_key`, consistent validation positions and finite probabilities within [0, 1].
-4. Confirm the candidate comparison contains all three candidates and only the intended training-CV metrics; verify provenance and split hashes are consistent across manifests and prediction rows.
-5. Confirm `test_data_accessed: false` and the absence of any test-label or test-performance output. Reconcile the `test_split_accessed` calibration-contract mismatch before creating any signed calibration handoff.
-6. Resolve the empty trusted-supervisor-key gate through its separately reviewed process. Do not self-approve or bypass it.
-7. Treat XGBoost's serving portability as a separate issue; a calibration-ready prediction file does not make the XGBoost joblib artifact serving-ready.
+1. Complete the corrected model training run and clean-environment verification. Freeze the artifact identity and provenance; do not tune models or run new searches.
+2. Complete the validation-only feature and sensitive-attribute sidecar export. Keep sensitive fields separate from the model matrix and do not export test rows/labels for these analyses.
+3. Extend the independent validation report with the available fairness, challenge and explainability analyses, and document limitations/uncertainty. Keep calibration and threshold selection out of this package.
+4. Regenerate the unsigned calibration preflight from the corrected verified artifact. The owner then establishes the trusted public key and protected trust-store digest and signs the handoff through the secure process. Only after that may the separately approved calibration task proceed.
+5. Test the actual portable model through the serving loader and compatibility contract. The calibrator must remain unapproved until governance signs off; API readiness must fail closed.
+6. Conduct a project-owner review of DQ-01, acceptance criteria and the evidence package. Only the owner can separately authorise final test evaluation, champion selection and serving approval.
+7. Merge PRs in the agreed dependency order only after their interfaces and latest checks are re-reviewed. No PR is merged by this report.
 
-## Scope and engineering standard
+## Engineering standard
 
-This review is limited to supervisory inspection and this report. It does not change PR #5 model-development code, PR #10 serving code, PR #4 calibration code or the trust store. It does not select or approve a champion, set empirical acceptance thresholds, sign a calibration handoff, or authorize final test evaluation.
+Understandability comes before sophistication. Prefer the simplest correct and defensible implementation. Every module must have one clear responsibility, and every important method or engineering decision must have an understandable purpose and documented rationale. Review existing code before proposing additions or dependencies. Avoid speculative features and complexity added merely for appearance. Tests must demonstrate meaningful behaviour and edge cases. Do not sacrifice correctness or mandatory requirements for simplicity.
 
-The review adds no dependencies or speculative modules. The outstanding contract changes should be resolved at the narrowest interface boundary and verified with meaningful tests. The implementation and handoff should remain understandable enough for the project owner to explain the purpose of each artifact, manifest field, test boundary and portability decision confidently.
+Before finishing, ask: Can the project owner explain this confidently? Is there a simpler equivalent? Are responsibilities clear? Is the work interview-defensible?
