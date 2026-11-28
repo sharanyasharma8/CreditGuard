@@ -4,7 +4,6 @@ from __future__ import annotations
 import importlib.metadata
 import json
 import logging
-import os
 import platform
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,6 +37,7 @@ from development.calibration_contract import (
     validate_split_evidence,
     validate_validation_label_evidence,
 )
+from development.calibration_security import require_calibration_authorization
 
 LOGGER = logging.getLogger(__name__)
 MODELS = ("logistic_regression", "random_forest", "xgboost")
@@ -567,9 +567,10 @@ def _portable_json_value(value: Any) -> Any:
     return value
 
 
-def persist_calibrator(
+def _persist_calibrator_authorized(
     calibrator: IdentityCalibrator,
     *,
+    authorization: Any,
     output_dir: Path,
     model_name: str,
     model_version: str,
@@ -594,7 +595,8 @@ def persist_calibrator(
     training_source_revision: str = "",
     integration_provenance: Mapping[str, Any] | None = None,
 ) -> tuple[Path, Path]:
-    """Export the serving JSON mapping and keep review/provenance in its manifest."""
+    """Export only after protected handoff authorization."""
+    require_calibration_authorization(authorization)
     if not original_model_path.is_file():
         raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
     actual_model_hash = sha256_file(original_model_path)
@@ -729,6 +731,13 @@ def persist_calibrator(
     return artifact_path, manifest_path
 
 
+def persist_calibrator(*args: Any, **kwargs: Any) -> tuple[Path, Path]:
+    """Reject direct persistence outside the protected artifact runner."""
+    raise UnverifiedTrainingHandoffError(
+        "Direct calibrator persistence is disabled; use the protected artifact runner."
+    )
+
+
 def _write_reliability_plot(
     frame: pd.DataFrame,
     model_name: str,
@@ -798,9 +807,17 @@ def _write_mapping_plot(
     plt.close(fig)
 
 
-def run_calibration_workflow(
+def run_calibration_workflow(*args: Any, **kwargs: Any) -> dict[str, Path]:
+    """Reject caller-supplied DataFrames as an unauthorized calibration route."""
+    raise UnverifiedTrainingHandoffError(
+        "Direct raw-data calibration is disabled; use the protected artifact runner."
+    )
+
+
+def _run_calibration_workflow_authorized(
     predictions: pd.DataFrame,
     *,
+    authorization: Any,
     validation_labels: pd.DataFrame,
     row_keys: Sequence[Any],
     duplicate_group_ids: Sequence[Any],
@@ -815,7 +832,8 @@ def run_calibration_workflow(
     n_splits: int = 5,
     random_state: int = 42,
 ) -> dict[str, Path]:
-    """Calibrate verified validation predictions and write measured outputs."""
+    """Process only the bundle authorized by the protected handoff loader."""
+    require_calibration_authorization(authorization)
     import matplotlib.pyplot as plt
 
     if false_negative_cost != 5.0 or false_positive_cost != 1.0:
@@ -1000,8 +1018,9 @@ def run_calibration_workflow(
                 "tp": int(selected_cost_row["tp"]),
             },
         }
-        artifact_path, manifest_path = persist_calibrator(
+        artifact_path, manifest_path = _persist_calibrator_authorized(
             final_models[selected_method],
+            authorization=authorization,
             output_dir=calibrated_artifact_dir,
             model_name=model_name,
             model_version=str(meta["model_version"]),
@@ -1121,86 +1140,50 @@ def run_calibration_workflow(
     return written
 
 
-def run_calibration_from_artifacts(
-    project_root: Path = Path("."),
-    *,
-    handoff_path: Path = Path("artifacts/handoff/training_handoff.json"),
-    trusted_keys_path: Path = Path("config/trusted_supervisor_keys.json"),
-    params_path: Path | None = None,
-    output_dir: Path | None = None,
-    calibrated_artifact_dir: Path | None = None,
-    n_splits: int = 5,
-) -> dict[str, Path]:
-    """Run only after a cryptographically verified supervisor handoff is available."""
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def run_calibration_from_artifacts(*, n_splits: int = 5) -> dict[str, Path]:
+    """Run only the fixed protected handoff route; disable path/trust overrides."""
     import yaml
 
-    root = Path(project_root).resolve()
-    params_file = Path(params_path) if params_path else root / "params.yaml"
-    if not params_file.is_absolute():
-        params_file = root / params_file
-    with params_file.open("r", encoding="utf-8") as handle:
-        params = yaml.safe_load(handle) or {}
-
-    trust_store_sha256 = os.environ.get("CREDITGUARD_TRUST_STORE_SHA256")
-    if not trust_store_sha256:
-        raise UnverifiedTrainingHandoffError(
-            "Set the protected CREDITGUARD_TRUST_STORE_SHA256 variable before calibration."
-        )
-    verified = load_verified_training_handoff(
-        root,
-        Path(handoff_path),
-        Path(trusted_keys_path),
-        trust_store_sha256,
-    )
+    verified = load_verified_training_handoff()
+    authorization = verified["authorization"]
+    root = PROJECT_ROOT.resolve()
     artifacts = verified["artifacts"]
     hashes = verified["hashes"]
     model_metadata = verified["model_metadata"]
 
-    split_manifest = json.loads(
-        artifacts["split_manifest"].read_text(encoding="utf-8")
-    )
+    # Signature, source-pinned trust root, five required artifact hashes and
+    # candidate model/manifest checksums are verified before labels/predictions open.
+    with (root / "params.yaml").open("r", encoding="utf-8") as handle:
+        params = yaml.safe_load(handle) or {}
+    split_manifest = json.loads(artifacts["split_manifest"].read_text(encoding="utf-8"))
     split_indices = pd.read_csv(artifacts["split_indices"])
-    row_keys, duplicate_groups = validate_split_evidence(
-        split_manifest,
-        split_indices,
-        hashes,
-    )
+    row_keys, duplicate_groups = validate_split_evidence(split_manifest, split_indices, hashes)
     labels = pd.read_csv(artifacts["validation_labels"])
-    # Check the raw CSV contract here; the workflow repeats this row-level
-    # validation at the prediction boundary using the same original label file.
     validate_validation_label_evidence(labels, row_keys)
     if len(duplicate_groups) != len(labels):
         raise CalibrationInputError(
             "Duplicate-group evidence does not align with canonical labels."
         )
-
     predictions = pd.read_parquet(artifacts["predictions"])
-    cv_table = pd.read_csv(artifacts["cv_metrics"])
-    cv_table = validate_cv_metrics_artifact(cv_table, tuple(model_metadata))
-
+    cv_table = validate_cv_metrics_artifact(
+        pd.read_csv(artifacts["cv_metrics"]), tuple(model_metadata)
+    )
     criteria_path = root / "config/validation_criteria.yaml"
     if not criteria_path.is_file():
         raise FileNotFoundError(f"Validation criteria file not found: {criteria_path}")
     with criteria_path.open("r", encoding="utf-8") as handle:
         criteria = yaml.safe_load(handle) or {}
-
     threshold_config = params.get("threshold_selection", {})
-    false_negative_cost = float(threshold_config.get("false_negative_cost", -1))
-    false_positive_cost = float(threshold_config.get("false_positive_cost", -1))
-    if false_negative_cost != 5.0 or false_positive_cost != 1.0:
-        raise CalibrationInputError(
-            "params.yaml must retain registered threshold costs FN=5 and FP=1."
-        )
-
-    reports_dir = Path(output_dir or root / "reports")
-    calibrated_dir = Path(calibrated_artifact_dir or root / "models/calibrated")
-    if not reports_dir.is_absolute():
-        reports_dir = root / reports_dir
-    if not calibrated_dir.is_absolute():
-        calibrated_dir = root / calibrated_dir
-
-    return run_calibration_workflow(
+    fn_cost = float(threshold_config.get("false_negative_cost", -1))
+    fp_cost = float(threshold_config.get("false_positive_cost", -1))
+    if fn_cost != 5.0 or fp_cost != 1.0:
+        raise CalibrationInputError("params.yaml must retain FN=5 and FP=1.")
+    return _run_calibration_workflow_authorized(
         predictions,
+        authorization=authorization,
         validation_labels=labels,
         row_keys=row_keys,
         duplicate_group_ids=duplicate_groups,
@@ -1208,10 +1191,10 @@ def run_calibration_from_artifacts(
         model_metadata=model_metadata,
         cv_metrics=cv_table,
         criteria=criteria,
-        output_dir=reports_dir,
-        calibrated_artifact_dir=calibrated_dir,
-        false_negative_cost=false_negative_cost,
-        false_positive_cost=false_positive_cost,
+        output_dir=root / "reports",
+        calibrated_artifact_dir=root / "models/calibrated",
+        false_negative_cost=fn_cost,
+        false_positive_cost=fp_cost,
         n_splits=n_splits,
         random_state=int(params.get("reproducibility", {}).get("random_seed", 42)),
     )
