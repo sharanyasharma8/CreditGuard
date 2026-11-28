@@ -4,7 +4,10 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from validation.sidecars import SidecarValidationError, validate_split_sidecars
+from validation.sidecars import (
+    SidecarValidationError,
+    validate_split_sidecars,
+)
 
 
 FEATURES = ("AGE", "LIMIT_BAL")
@@ -93,7 +96,7 @@ def test_sidecar_rejects_unapproved_sensitive_or_identifier_columns():
 def test_sidecar_rejects_missing_or_blank_duplicate_group_ids():
     frames = list(sidecar_frames())
     frames[3].loc[0, "duplicate_group_id"] = " "
-    with pytest.raises(SidecarValidationError, match="must not be blank"):
+    with pytest.raises(SidecarValidationError, match="missing group IDs"):
         validate(frames)
 
 
