@@ -13,11 +13,9 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-monitor_module = pytest.importorskip("monitoring.run_monitor")
-
-from conftest import RecordingLogger, valid_record  # noqa: E402
-from serving.app import AppSettings, create_app  # noqa: E402
-from serving.schemas import FEATURE_COLUMNS  # noqa: E402
+from conftest import RecordingLogger, valid_record
+from serving.app import AppSettings, create_app
+from serving.schemas import FEATURE_COLUMNS
 
 
 def test_serving_batch_scores_satisfy_governed_monitor_input_contract(
@@ -25,6 +23,8 @@ def test_serving_batch_scores_satisfy_governed_monitor_input_contract(
     tmp_path,
     monkeypatch,
 ):
+    monitor_module = pytest.importorskip("monitoring.run_monitor")
+
     def write_report(reference, current, output_path):
         output_path.write_text(
             "<html><body>synthetic serving/monitor compatibility</body></html>",
