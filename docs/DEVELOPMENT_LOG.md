@@ -1,20 +1,17 @@
 # CreditGuard Development Log
 
-Record factual progress only. A task is complete only when files exist and the described checks have actually run.
+Record factual repository-visible progress only. A task is complete only when the relevant files exist and the described checks ran on the recorded revision.
 
-| Date | Phase | Task | Files | Commands/tests | Actual result | Outstanding issues | Next step |
-|---|---|---|---|---|---|---|---|
-| 2026-11-27 | Phase 0 | Initial repository scaffold and shared documentation | Initial scaffold; see commit | GitHub Actions runs 46030873279 and 46030869409 | Scaffold lint and tests passed; 10 tests passed in the first verified run | YAML/TOML and broader integration checks remain part of later phases | Phase 1 data acquisition |
+| Date | Area | Change / evidence | Verification | Limitations / next step |
+|---|---|---|---|---|
+| 2026-11-27 | Repository foundation | Initial project scaffold, configuration and documentation | GitHub Actions 46030873279 and 46030869409; first scaffold run reported 10 passing tests | Initial scaffold did not constitute a model workflow |
+| 2026-11-27 | Data acquisition and EDA | Official UCI XLS acquisition, checksum manifest, audit tables/figures and EDA notebook; see `scripts/download_data.py`, `scripts/run_eda.py`, `src/common/data_audit.py` | GitHub Actions [46032285854](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46032285854); Ruff, pytest (12 passed), downloader, EDA script and notebook execution passed on that revision | Workbook remains untracked by design; grouped split and documented category treatment are implemented in a separate data workstream |
+| 2026-11-28 | Data preparation | Group-aware 60/20/20 splits, row-keyed train/validation sidecars and DQ-01 evidence | Current data branch CI [46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839); controlled sidecar artifact [46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698) | Split/sidecar artifact has its own pinned source revision; repeated-group composition and its impact remain a documented limitation |
+| 2026-11-28 | Model development | Three real-data candidates, grouped CV, model manifests and validation predictions | Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735); clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121); current model branch checks [46147725884](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147725884) | Full MLflow artifact-store replay, champion selection and serving approval remain incomplete |
+| 2026-11-28 | Independent validation | Train/validation sidecar assessment, group bootstrap and descriptive subgroup/challenger diagnostics | Sidecar assessment [46143786373](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46143786373); group bootstrap [46143640573](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46143640573); current branch suite [46148097078](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078) | Missingness stress, threshold-dependent fairness, calibration, champion and final-test evaluation are blocked or not run |
+| 2026-11-28 | Serving and monitoring prototypes | FastAPI contract, Docker liveness/readiness smoke and six explicitly simulated monitoring scenarios | Serving/Docker [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469); monitoring [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) | No approved real serving bundle, live monitoring feed or serving-to-monitoring integration test |
+| 2026-11-28 | Release documentation and CI | Shared dependency manifest, CI environment capture, updated architecture/runbook and release evidence scorecard | See open PRs [#14](https://github.com/sharanyasharma8/CreditGuard/pull/14), [#16](https://github.com/sharanyasharma8/CreditGuard/pull/16), [#17](https://github.com/sharanyasharma8/CreditGuard/pull/17) and their current PR checks | Branch-specific success is not an integrated release check; the scorecard records 60/100 and the remaining requirements |
 
-## Entry template
-Date:
-Phase:
-Task:
-Files created/modified:
-Tests/commands executed:
-Actual result:
-Outstanding issues:
-Next step:
+## Recording format
 
-
-| 2026-11-27 | Phase 1 / Account 1 | Official UCI acquisition and end-to-end EDA | `scripts/download_data.py`, `scripts/run_eda.py`, `src/common/data_audit.py`, `notebooks/01_eda.ipynb`, Account 1 tests, dependency/CI docs | GitHub Actions run 46032285854; `ruff check .`; `pytest -q`; official downloader; `python scripts/run_eda.py`; notebook execution with nbconvert | CI passed; 12 tests passed; official XLS downloaded and checksum recorded; 30,000 x 25 workbook; 10 CSV tables and 16 figures generated; notebook executed successfully | Raw workbook remains untracked by design; duplicate handling and undocumented code treatment require development decisions | Hand off measured data findings to Account 2 |
+For new entries, include the date, area, exact changed files, commands or workflow URLs, the commit SHA tested, the observed result, and any dependency or limitation. Do not assign work to fictional contributors or describe component boundaries as people.
