@@ -9,6 +9,7 @@ on:
       - "scripts/run_model_decision_diagnostics.py"
       - "tests/validation/test_decision_diagnostics.py"
       - "tests/validation/test_fairness.py"
+      - "tests/validation/test_model_decision_local_mode.py"
       - "reports/validation/fairness/README.md"
       - ".github/workflows/model-decision-diagnostics.yml"
   pull_request:
@@ -42,7 +43,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install \
             "numpy==2.4.6" "pandas==3.1.1" "scikit-learn==1.9.1" \
-            "xgboost==3.2.0" "joblib==1.6.0" "statsmodels==0.14.6" \
+            "xgboost==3.2.0" "joblib==1.6.0" "pyarrow==26.0.1" \
+            "statsmodels==0.14.6" \
             "PyYAML==6.0.4" pytest ruff
           python -m pip check
       - name: Verify immutable upstream artifact IDs and archive digests
@@ -70,11 +72,19 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 46147611839
       - name: Lint specialist implementation and tests
-        run: ruff check src/validation/decision_diagnostics.py src/validation/fairness.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py tests/validation/test_fairness.py
+        run: |
+          ruff check src/validation/decision_diagnostics.py src/validation/fairness.py
+          ruff check scripts/run_model_decision_diagnostics.py
+          ruff check tests/validation/test_decision_diagnostics.py
+          ruff check tests/validation/test_fairness.py
+          ruff check tests/validation/test_model_decision_local_mode.py
       - name: Run specialist unit tests
         env:
           PYTHONPATH: src
-        run: pytest -q tests/validation/test_decision_diagnostics.py tests/validation/test_fairness.py
+        run: |
+          pytest -q tests/validation/test_decision_diagnostics.py \
+            tests/validation/test_fairness.py \
+            tests/validation/test_model_decision_local_mode.py
       - name: Reproduce controlled candidate and fairness evidence
         env:
           PYTHONPATH: src
@@ -133,7 +143,10 @@ jobs:
           assert set(age["age_excluded_refits"]) == {
               "logistic_regression", "random_forest", "xgboost"
           }
-          assert all(item["age_feature_excluded"] is True for item in age["age_excluded_refits"].values())
+          assert all(
+              item["age_feature_excluded"] is True
+              for item in age["age_excluded_refits"].values()
+          )
           assert all(item["test_accessed"] is False for item in age["age_excluded_refits"].values())
           metadata = fairness["metadata"]
           assert len(metadata["thresholds"]) == 17
