@@ -260,7 +260,6 @@ def test_empty_trust_store_blocks_even_a_handoff_claiming_supervisor_verificatio
         _verify_supervisor_signature_with_pin(handoff, empty_store, sha256_file(empty_store))
 
 
-
 def test_unknown_supervisor_signer_is_rejected(tmp_path):
     handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
     handoff["supervisor_login"] = "untrusted-signer"
@@ -604,8 +603,6 @@ def test_canonical_label_file_rejects_unregistered_columns():
         validate_validation_label_evidence(labels, ["uci-000001", "uci-000002"])
 
 
-
-
 def test_calibration_runner_requires_protected_github_actions_runtime(monkeypatch):
     from development.calibration_contract import load_verified_training_handoff
     from development.calibration_security import CalibrationAuthorizationError
@@ -724,7 +721,6 @@ def test_registered_threshold_costs_and_empirical_acceptance_fields_are_unchange
     assert criteria["acceptance"]["maximum_subgroup_tpr_gap"] is None
 
 
-
 def test_trust_store_replacement_after_hash_cannot_inject_signer(tmp_path, monkeypatch):
     """A path swap after hash verification must not replace the parsed trust root."""
     handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
@@ -807,7 +803,6 @@ def test_candidate_manifest_replacement_after_hash_is_not_parsed(tmp_path, monke
     )
     assert verified["model_metadata"]["logistic_regression"]["model_version"] == "0.1"
     assert not replaced
-
 
 
 @pytest.mark.parametrize(
