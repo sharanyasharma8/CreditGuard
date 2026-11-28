@@ -15,7 +15,11 @@ import pandas as pd
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from development.calibrate import run_calibration_from_artifacts
+from development.calibrate import (
+    PlattCalibrator,
+    persist_calibrator,
+    run_calibration_from_artifacts,
+)
 from development.calibration_contract import (
     MODEL_CANDIDATES,
     MODEL_FEATURE_ORDER,
@@ -311,3 +315,57 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
 
     assert all(path.is_file() for path in model_paths.values())
     assert all(path.is_relative_to(tmp_path) for path in model_paths.values())
+
+
+def test_synthetic_sidecar_preserves_both_training_revisions(tmp_path):
+    """Keep manifest provenance distinct without changing serving JSON."""
+    original_model = _write_bytes(
+        tmp_path,
+        "models/synthetic-logistic-regression.joblib",
+        b"synthetic-only-model-bytes",
+    )
+    probabilities = np.linspace(0.1, 0.9, 100)
+    labels = np.tile(np.array([0, 1], dtype=np.int64), 50)
+    calibrator = PlattCalibrator().fit(probabilities, labels)
+
+    artifact_path, manifest_path = persist_calibrator(
+        calibrator,
+        output_dir=tmp_path / "models/calibrated",
+        model_name="logistic_regression",
+        model_version="synthetic-0.0.1",
+        original_model_path=original_model,
+        original_model_sha256=sha256_file(original_model),
+        model_manifest_sha256="a" * 64,
+        training_model_identifier="synthetic-mlflow-run",
+        dataset_sha256="b" * 64,
+        training_split_sha256="c" * 64,
+        validation_split_sha256="d" * 64,
+        validation_labels_sha256="e" * 64,
+        split_manifest_sha256="f" * 64,
+        validation_predictions_sha256="0" * 64,
+        feature_names_and_order=MODEL_FEATURE_ORDER,
+        oof_metrics={
+            "validation_rows": 100,
+            "duplicate_groups": 100,
+            "folds": 5,
+        },
+        threshold=0.5,
+        threshold_objective={"name": "synthetic-test-only"},
+        false_negative_cost=5.0,
+        false_positive_cost=1.0,
+        random_seed=17,
+        source_commit="1" * 40,
+        training_source_revision="2" * 40,
+    )
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    serving_artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+    assert manifest["source_git_commit"] == "1" * 40
+    assert manifest["training_source_revision"] == "2" * 40
+    assert manifest["serving_approved"] is False
+    assert set(serving_artifact) == {
+        "schema_version",
+        "method",
+        "clip",
+        "parameters",
+    }
