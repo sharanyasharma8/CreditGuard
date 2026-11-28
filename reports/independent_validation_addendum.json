@@ -350,9 +350,9 @@
       "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
     },
     "clean_environment_portability": {
-      "specialist_workflow_run_id": 46151375018,
-      "combined_artifact_id": 15265792911,
-      "verification_json_sha256": "9c1be87ce95edeb5b59e1c06b85b897b8d306553dfd8fc9c9aa5e36580fca6ba",
+      "specialist_workflow_run_id": 46151899953,
+      "combined_artifact_id": 15265713290,
+      "verification_json_sha256": "1db9f7221e844cc151b3752d28f0be93a5115d683c3f47cd3a2b95b4c35a2fdf",
       "result": "passed",
       "model_candidates": [
         "logistic_regression",
@@ -476,8 +476,8 @@
       "interpretation": "Descriptive fixed-validation partition comparison only; not causal, not fairness certification, not model selection. Repeated stratum has only 23 groups and wide intervals."
     },
     "full_validation_group_bootstrap": {
-      "workflow_run_id": 46151291596,
-      "artifact_id": 15266002482,
+      "workflow_run_id": 46151899929,
+      "artifact_id": 15265079249,
       "resamples": 1000,
       "seed": 42,
       "validation_rows": 6000,
@@ -537,6 +537,31 @@
       "prior_data_run": 46137103698,
       "prior_data_artifact": 15260436543,
       "note": "These are historical artifacts and are not presented as the current clean-portability verification for training run 46135031900."
+    },
+    "final_verified_implementation_sha": "852531ac3becce8faf6a13297ff7ed87ed9424a0",
+    "final_workflows": {
+      "creditguard_ci": {
+        "run_id": 46151903996,
+        "status": "success",
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "independent_validation_checks": {
+        "run_id": 46151903982,
+        "status": "success",
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "group_aware_validation_uncertainty": {
+        "run_id": 46151899929,
+        "status": "success",
+        "artifact_id": 15265079249,
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "independent_train_validation_sidecar_assessment": {
+        "run_id": 46151899953,
+        "status": "success",
+        "artifact_id": 15265713290,
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      }
     }
   }
 }
