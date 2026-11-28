@@ -31,7 +31,7 @@ DATA_ARTIFACT_SHA256 = (
 )
 TRAINING_ARTIFACT_SHA256 = "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
 EXPECTED_DATASET_SHA256 = "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2"
-EXPECTED_TRAINING_SPLIT_SHA256 = "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb669110fb61d5b8"
+EXPECTED_TRAINING_SPLIT_SHA256 = "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8"
 EXPECTED_VALIDATION_SPLIT_SHA256 = "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
 EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
 EXPECTED_LABELS_SHA256 = "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
@@ -153,15 +153,24 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
 
     split_manifest = read_json(split_manifest_path, "split manifest")
     sidecar_manifest = read_json(sidecar_manifest_path, "sidecar manifest")
-    dataset_manifest = read_json(data_root / "data/raw/dataset_manifest.json", "dataset manifest")
+    dataset_manifest = read_json(
+        data_root / "data/raw/dataset_manifest.json", "dataset manifest"
+    )
 
     if sidecar_manifest.get("source_revision") != DATA_SOURCE_REVISION:
-        raise ValueError("Data sidecar source revision differs from the selected Data Engineering run")
+        raise ValueError(
+            "Data sidecar source revision differs from the selected Data Engineering run"
+        )
     if sidecar_manifest.get("source_dataset_sha256") != EXPECTED_DATASET_SHA256:
         raise ValueError("Sidecar source dataset SHA256 mismatch")
     if dataset_manifest.get("dataset_sha256") != training["dataset"]["raw_file_sha256"]:
-        raise ValueError("Training and data artifacts disagree on the raw UCI workbook SHA256")
-    if dataset_manifest.get("dataset_sha256") != "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933":
+        raise ValueError(
+            "Training and data artifacts disagree on the raw UCI workbook SHA256"
+        )
+    if (
+        dataset_manifest.get("dataset_sha256")
+        != "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933"
+    ):
         raise ValueError("Unexpected raw UCI workbook SHA256")
     if split_manifest.get("source_dataframe_sha256") != EXPECTED_DATASET_SHA256:
         raise ValueError("Split manifest source-data SHA256 mismatch")
@@ -197,9 +206,13 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
     training_groups = pd.read_csv(sidecar_dir / "train_duplicate_groups.csv")
 
     if validation_features.columns.tolist() != ["row_key", *FEATURES]:
-        raise ValueError("Validation feature sidecar does not match the canonical 21-feature schema")
+        raise ValueError(
+            "Validation feature sidecar does not match the canonical 21-feature schema"
+        )
     if training_features.columns.tolist() != ["row_key", *FEATURES]:
-        raise ValueError("Training feature sidecar does not match the canonical 21-feature schema")
+        raise ValueError(
+            "Training feature sidecar does not match the canonical 21-feature schema"
+        )
     if any(
         column in validation_features.columns
         for column in ("SEX", "MARRIAGE", "target", "ID")
@@ -254,13 +267,17 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
     validation_keys = validation_labels["row_key"].astype(str).tolist()
     manifest_keys = split_manifest["splits"]["validation"]["row_keys"]
     if validation_keys != [str(value) for value in manifest_keys]:
-        raise ValueError("Validation sidecar labels do not follow canonical split-manifest order")
+        raise ValueError(
+            "Validation sidecar labels do not follow canonical split-manifest order"
+        )
     index_validation = indices.loc[indices["split"].astype(str) == "validation"].copy()
     index_validation["row_key"] = index_validation["row_key"].astype(str)
     indexed_group = index_validation.set_index("row_key")["duplicate_group_id"].astype(str)
     exported_group = validation_groups.set_index("row_key")["duplicate_group_id"].astype(str)
     if not indexed_group.sort_index().equals(exported_group.sort_index()):
-        raise ValueError("Validation duplicate-group sidecar differs from split indices")
+        raise ValueError(
+            "Validation duplicate-group sidecar differs from split indices"
+        )
     if set(training_features.row_key.astype(str)) & set(validation_features.row_key.astype(str)):
         raise ValueError("Training/validation feature row keys overlap")
     if (
@@ -486,7 +503,9 @@ def verify_handoff(
             "max_absolute_probability_difference": float(
                 np.max(np.abs(reproduced - saved_probabilities))
             ),
-            "development_import_blocked": clean["process_result"]["development_import_blocked"],
+            "development_import_blocked": clean["process_result"][
+                "development_import_blocked"
+            ],
             "feature_names_and_order_verified": clean["process_result"][
                 "feature_names_and_order_verified"
             ],
