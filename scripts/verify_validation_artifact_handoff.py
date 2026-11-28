@@ -216,6 +216,13 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         raise ValueError("Training sensitive attributes are not persisted separately")
     if validation_labels.columns.tolist() != ["row_key", "target"] or training_labels.columns.tolist() != ["row_key", "target"]:
         raise ValueError("Train/validation label sidecar schemas are invalid")
+    for partition_name, frames in (
+        ("train", (training_features, training_labels, training_sensitive, training_groups)),
+        ("validation", (validation_features, validation_labels, validation_sensitive, validation_groups)),
+    ):
+        key_sequences = [frame["row_key"].astype(str).tolist() for frame in frames]
+        if any(keys != key_sequences[0] for keys in key_sequences[1:]):
+            raise ValueError(f"{partition_name} sidecar row-key ordering is not aligned")
 
     validation_keys = validation_labels["row_key"].astype(str).tolist()
     manifest_keys = split_manifest["splits"]["validation"]["row_keys"]
@@ -313,8 +320,6 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
     predictions_hash = require_hash(predictions_path, EXPECTED_PREDICTIONS_SHA256, "validation prediction Parquet")
     require_hash(split_manifest_path, EXPECTED_SPLIT_MANIFEST_SHA256, "training split manifest")
     require_hash(dataset_manifest_path, provenance["output_sha256"]["data/raw/dataset_manifest.json"], "training dataset manifest")
-    if require_hash(provenance_path, sha256(provenance_path), "training provenance") != sha256(provenance_path):
-        raise RuntimeError("Training provenance self-hash check failed")
 
     dataset_manifest = read_json(dataset_manifest_path, "training dataset manifest")
     if dataset_manifest.get("dataset_sha256") != provenance["dataset"]["raw_file_sha256"]:
