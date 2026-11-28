@@ -8,8 +8,8 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-import development.calibration_security as security
 import development.calibration_contract as calibration_contract
+import development.calibration_security as security
 from development.calibrate import PlattCalibrator, calibration_metrics, threshold_cost_table
 
 
