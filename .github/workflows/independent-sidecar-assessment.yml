@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/independent-sidecar-assessment.yml"
       - "scripts/run_validation_sidecar_assessment.py"
+      - "scripts/verify_validation_artifact_handoff.py"
+      - "scripts/run_validation_group_type_challenge.py"
       - "src/validation/**"
       - "tests/validation/**"
   workflow_dispatch:
@@ -16,49 +18,107 @@ permissions:
 
 jobs:
   sidecar-assessment:
-    name: Train-only challenger, subgroup and feature challenge
+    name: Clean portability, subgroup and feature challenge
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Check out independent validation branch
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install the exact frozen training environment and independent diagnostics
+          python-version: "3.11.18"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+
+      - name: Install the frozen artifact runtime and independent diagnostics
         run: |
           python -m pip install --upgrade pip
           python -m pip install \
             numpy==2.4.6 \
             pandas==3.1.1 \
             scikit-learn==1.9.1 \
+            scipy==1.17.1 \
             joblib==1.6.0 \
             xgboost==3.2.0 \
             pyarrow==26.0.1 \
             statsmodels==0.15.0 \
             fairlearn==0.15.0
-      - name: Download frozen model artifacts and validation predictions
+          python -m pip check
+
+      - name: Verify exact selected upstream workflow runs and artifacts
+        env:
+          GH_TOKEN: \${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          training_run="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46135031900")"
+          jq -e '
+            .id == 46135031900 and
+            .name == "Real-data model training" and
+            .workflow_id == 433133803 and
+            .head_branch == "phase1/model-development" and
+            .head_sha == "9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78" and
+            .status == "completed" and .conclusion == "success"
+          ' <<<"\${training_run}" >/dev/null
+          training_artifacts="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46135031900/artifacts")"
+          jq -e '
+            [.artifacts[] | select(
+              .id == 15260665457 and
+              .name == "creditguard-real-data-model-training" and
+              .expired == false
+            )] | length == 1
+          ' <<<"\${training_artifacts}" >/dev/null
+
+          data_run="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46147611839")"
+          jq -e '
+            .id == 46147611839 and
+            .name == "CreditGuard CI" and
+            .workflow_id == 432909339 and
+            .head_branch == "phase1/data-engineering" and
+            .head_sha == "43f4895873ca1b6ca95ab47284f4bdd6e82267a7" and
+            .status == "completed" and .conclusion == "success"
+          ' <<<"\${data_run}" >/dev/null
+          data_artifacts="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46147611839/artifacts")"
+          jq -e '
+            [.artifacts[] | select(
+              .id == 15264840781 and
+              .name == "creditguard-data-eda" and
+              .expired == false
+            )] | length == 1
+          ' <<<"\${data_artifacts}" >/dev/null
+          echo "Selected training and data runs are successful, exact-branch and unexpired."
+
+      - name: Download newest frozen real-data model artifact
         uses: actions/download-artifact@v4
         with:
           name: creditguard-real-data-model-training
-          run-id: 46134589735
-          github-token: ${{ github.token }}
+          run-id: 46135031900
+          github-token: \${{ github.token }}
           path: /tmp/creditguard-training-artifact
-      - name: Download approved train-validation sidecars
+
+      - name: Download newest Data Engineering sidecars and split evidence
         uses: actions/download-artifact@v4
         with:
           name: creditguard-data-eda
           run-id: 46147611839
-          github-token: ${{ github.token }}
+          github-token: \${{ github.token }}
           path: /tmp/creditguard-data-artifact
-      - name: Download clean-environment training verification
-        uses: actions/download-artifact@v4
-        with:
-          name: creditguard-clean-load-verification
-          run-id: 46135028121
-          github-token: ${{ github.token }}
-          path: /tmp/creditguard-clean-verification
-      - name: Verify sidecars and run independent diagnostics
+
+      - name: Verify provenance and portability in fresh isolated processes
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          python scripts/verify_validation_artifact_handoff.py \
+            --training-artifact-dir /tmp/creditguard-training-artifact \
+            --data-artifact-dir /tmp/creditguard-data-artifact \
+            --output-json /tmp/creditguard-clean-verification/clean_environment_artifact_verification.json
+
+      - name: Verify sidecars and run independent train-validation diagnostics
         env:
           PYTHONPATH: src
           OMP_NUM_THREADS: "1"
@@ -71,10 +131,22 @@ jobs:
             --output-dir /tmp/creditguard-independent-validation-extension \
             --permutation-repeats 5 \
             --random-seed 42
-      - name: Upload independent validation extension
+
+      - name: Compare singleton and repeated-pair validation behaviour
+        run: |
+          python scripts/run_validation_group_type_challenge.py \
+            --training-artifact-dir /tmp/creditguard-training-artifact \
+            --data-artifact-dir /tmp/creditguard-data-artifact \
+            --output-dir /tmp/creditguard-independent-validation-extension/group_type_challenge \
+            --n-resamples 1000 \
+            --seed 42
+
+      - name: Upload provenance, clean-load and independent validation outputs
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-independent-validation-extension-46134589735
-          path: /tmp/creditguard-independent-validation-extension/
+          name: creditguard-independent-validation-extension-46135031900
+          path: |
+            /tmp/creditguard-clean-verification/
+            /tmp/creditguard-independent-validation-extension/
           if-no-files-found: error
           retention-days: 30
