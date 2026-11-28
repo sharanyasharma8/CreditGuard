@@ -1,54 +1,55 @@
-# CreditGuard Project Architecture
+# CreditGuard Architecture
 
-Status: planned architecture. The repository is currently a scaffold; components below are not yet implemented.
+## Release scope
 
-## System objective
-Demonstrate reproducible credit-default model development and a separately implemented independent assessment workflow using a public historical dataset.
+The current integrated release branch contains the data-acquisition, data-preparation and simulated-monitoring foundations. Model training and portable inference, independent validation, secure real calibration and model-backed serving are still being integrated and reviewed; source-package presence alone is not treated as evidence that those components are release-ready.
 
-## High-level flow
+## Data and model flow
 
 ```mermaid
 flowchart TD
-    A[Official UCI dataset] --> B[Acquisition and checksum]
-    B --> C[Data audit and preprocessing]
-    C --> D[Persisted train / validation / test splits]
-    D --> E[Model development]
-    E --> F[Logistic Regression]
-    E --> G[Random Forest]
-    E --> H[XGBoost]
-    F --> I[Calibration and threshold selection]
-    G --> I
-    H --> I
-    I --> J[Versioned model artefacts and manifest]
-    J --> K[Independent validation]
-    C --> K
-    K --> L[Findings and validation report]
-    J --> M[FastAPI serving]
-    M --> N[Prediction log]
-    N --> O[Monitoring on observed or simulated batches]
+    A[UCI 2005 source workbook] --> B[Acquisition and checksums]
+    B --> C[Data audit and EDA]
+    C --> D[21-feature preparation]
+    D --> E[Duplicate-aware grouped splits]
+    E --> F[Training and validation sidecars]
+    F --> G[Candidate training - under review]
+    G --> H[Portable model artefacts - under review]
+    H --> I[Independent validation - under review]
+    I --> J[Calibration authorization - not approved]
+    J --> K[Model-backed API and Docker - under review]
+    K --> L[Prediction metadata]
+    L --> M[Governed monitoring batches]
+    M --> N[Deterministic simulated scenarios]
 ```
 
-## Package responsibilities
-- src/common/: shared config, logging, constants and I/O helpers.
-- src/development/: data preparation, feature pipelines, model training and calibration.
-- src/validation/: independent data/model assessment, performance, calibration, explainability, fairness, sensitivity, effective challenge, drift and findings. It must not import src/development.
-- src/serving/: FastAPI app, schemas, model loading/integrity checks, request logging and metrics. Reuse the saved fitted training pipeline.
-- src/monitoring/: compare reference data with current or explicitly simulated batches; generate reports and alerts.
-- scripts/: CLI entry points; reusable logic belongs in src/.
-- notebooks/: exploration only; notebooks call reusable package functions.
-- reports/ and docs/: generated evidence and governance documentation.
-- tests/: unit, validation-gate and API tests.
+The monitoring prototype can also be exercised with generated synthetic batches. That route does not imply a live API-to-monitoring deployment.
 
-## Data and modelling
-Use the UCI Default of Credit Card Clients dataset, historical Taiwan 2005. Drop ID from features. Exclude SEX and MARRIAGE from model features but retain separately for subgroup assessment. Retain AGE and EDUCATION and perform the specified ablation. Use stratified 60/20/20 train/validation/test splits with seed 42 and persisted indices/hashes. Fit transforms on training data only. Tune on training CV; use validation for calibration, threshold choice and champion selection. Evaluate the selected champion on test once after criteria are registered.
+## Package boundaries
 
-## Artefacts and interfaces
-Development will produce serialized fitted pipelines and manifests with model identity/version, training metadata, source commit, data and split hashes, library versions and measured metrics. Agree the manifest schema before implementation and test it. Validation reads persisted data and artefacts through documented interfaces; it does not call developer training functions.
+| Area | Location | Responsibility and current boundary |
+|---|---|---|
+| Shared utilities | `src/common/` | Source-data audit, schemas, configuration and shared helpers |
+| Data preparation | `src/development/data.py`, `features.py` | Source mapping, 21 model inputs, separate sensitive attributes, duplicate-feature group IDs and persisted split evidence |
+| Model development | `src/development/train.py`, `calibrate.py` | Candidate training/calibration work is not yet release-verified |
+| Independent assessment | `src/validation/` | Separate assessment code; the current validation implementation remains under review and must not import development code |
+| API serving | `src/serving/` | Request schemas, model-loading and prediction-log interfaces; model-backed release integration remains under review |
+| Monitoring | `src/monitoring/` | Governed reference/current batch checks and deterministic simulations; no live production feed |
+| Entry points | `scripts/` | Dataset acquisition, EDA, validation-sidecar export and simulation setup |
+| Evidence | `data/processed/`, `reports/`, `docs/` | Generated lineage, review outputs, technical contracts and limitations |
 
-## Planned API
-GET /health; GET /ready; GET /v1/model/info; POST /v1/predict; POST /v1/predict/batch; GET /metrics.
+## Data contract and leakage controls
 
-There is no genuine production traffic. Monitoring demonstrations must be labelled simulated.
+The model matrix has 21 ordered features. `ID` is excluded from the matrix and used only to form stable row keys. `SEX` and `MARRIAGE` are retained in separately aligned sidecars for subgroup analysis. Source `PAY_0` is explicitly mapped to model feature `PAY_1`; undocumented status values are preserved rather than interpreted as literal month counts.
+
+Duplicate-group identity is calculated from the 21 processed model features and excludes ID, target and sensitive attributes. Identical feature groups remain within one split, including groups whose target labels conflict. The configured split is stratified 60/20/20 with seed 42; exact realised counts and hashes are persisted.
+
+The dataset has no appropriate observation timestamp for an out-of-time split. The split process uses target labels for stratification and structural split evidence, but test outcomes are not made available to training or used for fitting, tuning, calibration or candidate selection.
+
+## Monitoring boundary
+
+Monitoring consumes governed feature-and-score reference/current batches. Raw API prediction logs are not accepted as monitoring input. Optional outcome measures require labels and explicit label-availability timestamps. The six checked scenarios are synthetic and deterministic. All thresholds remain provisional conventions; they are not statistically validated or approved production limits.
 
 ## Reproducibility
-Use Python 3.11, central YAML config and environment variables, configured seeds, relative/configured paths, tested dependencies and CI. Docker and deployment are later phases.
+
+Python 3.11 is the target runtime. The documented environment is installed from `requirements-dev.txt`. The integrated CI workflow runs Ruff, the applicable pytest suite, official dataset acquisition, EDA generation, validation-sidecar/DQ-01 export and EDA notebook execution. The complete command sequence is in the [README](../README.md).

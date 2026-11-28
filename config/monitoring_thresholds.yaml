@@ -1,17 +1,22 @@
-# Provisional starting conventions. Justify with validation evidence before use.
+# Provisional starting conventions only; not validated production limits.
+# Change only after documented validation evidence and model-risk review.
 status: provisional
 psi:
+  # Inclusive boundaries: green < 0.10; amber [0.10, 0.25); red >= 0.25.
   amber: 0.10
   red: 0.25
 input_quality:
+  # Strict boundaries in the runner: amber > 1%; red > 5%.
   missing_or_out_of_range_share:
     amber: 0.01
     red: 0.05
 predicted_default_rate:
+  # Strict relative-change boundaries: amber > 15%; red > 30%.
   relative_change:
     amber: 0.15
     red: 0.30
 performance:
+  # Strict ROC-AUC drop boundaries, evaluated only when labels are available.
   roc_auc_drop:
     amber: 0.02
     red: 0.04
@@ -19,11 +24,18 @@ calibration:
   slope:
     amber_outside: [0.85, 1.15]
     red_outside: [0.70, 1.30]
+  # Absolute observed-default-rate minus mean-score gap, only on available labels.
+  # 3pp amber / 8pp red are illustrative simulation screens, not validation limits.
+  labelled_prevalence_gap:
+    amber: 0.03
+    red: 0.08
 subgroup:
+  # Strict increase in max-minus-min true-positive-rate gap.
   tpr_gap_increase:
     amber: 0.03
     red: 0.06
 api:
+  # Strict boundaries; operational data must be supplied separately.
   error_rate:
     amber: 0.01
     red: 0.05

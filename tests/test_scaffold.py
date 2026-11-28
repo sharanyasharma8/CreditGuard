@@ -9,8 +9,10 @@ def test_required_project_documents_exist() -> None:
     """Shared project instructions and architecture documents are present."""
     required = [
         ROOT / "README.md",
-        ROOT / "docs" / "AI_CONTEXT.md",
+        ROOT / "docs" / "PROJECT_CONTEXT.md",
         ROOT / "docs" / "PROJECT_ARCHITECTURE.md",
+        ROOT / "docs" / "DATA_HANDOFF.md",
+        ROOT / "docs" / "DATA_PIPELINE_HANDOFF.md",
         ROOT / "docs" / "DEVELOPMENT_LOG.md",
         ROOT / "docs" / "DECISIONS.md",
     ]
