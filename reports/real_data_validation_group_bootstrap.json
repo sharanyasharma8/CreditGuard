@@ -1,10 +1,10 @@
 {
   "status": "completed",
   "method": "ordinary cluster bootstrap with duplicate_group_id as the sampling unit",
-  "source_training_run_id": 46069817208,
-  "source_training_artifact_id": 15234114129,
-  "source_data_run_id": 46134112503,
-  "source_data_artifact_id": 15258679325,
+  "source_training_run_id": 46134589735,
+  "source_training_artifact_id": 15260620104,
+  "source_data_run_id": 46147611839,
+  "source_data_artifact_id": 15264840781,
   "validation_rows": 6000,
   "validation_group_count": 5977,
   "n_resamples": 1000,
@@ -41,5 +41,14 @@
     "There are 23 repeated validation groups among 6,000 validation rows; the remaining validation rows are singleton groups.",
     "The cluster bootstrap is a sensitivity comparison to the already-completed row bootstrap, not a correction for every possible source of dependence.",
     "No fairness, feature-based challenger or explainability analysis is performed by this runner."
-  ]
+  ],
+  "source_training_artifact_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+  "source_training_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+  "source_data_artifact_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
+  "source_data_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7",
+  "workflow_run_id": 46157816114,
+  "workflow_artifact_id": 15268790752,
+  "workflow_archive_sha256": "9d125ee080dbea7d25744db164879388674e76464ac03d5d8f46f055086e2c45",
+  "implementation_head": "6614c55ecd982255e151eaafdb6d366f6b7919a1",
+  "workflow_result": "success"
 }
