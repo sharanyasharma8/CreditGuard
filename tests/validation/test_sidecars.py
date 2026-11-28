@@ -141,8 +141,14 @@ def test_sidecar_artifact_hash_and_path_escape_are_rejected(tmp_path):
     with pytest.raises(SidecarValidationError, match="SHA256 mismatch"):
         verify_sidecar_artifact_hashes(tmp_path, records)
 
+    records = {}
+    for name in ("features", "labels", "sensitive", "duplicate_groups"):
+        path = tmp_path / f"{name}.csv"
+        records[name] = {
+            "path": path.name,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
     records["features"]["path"] = "../outside.csv"
-    records["features"]["sha256"] = "0" * 64
     with pytest.raises(SidecarValidationError, match="escapes"):
         verify_sidecar_artifact_hashes(tmp_path, records)
 
