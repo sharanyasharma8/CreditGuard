@@ -224,7 +224,11 @@ def synthetic_authorization(monkeypatch):
         security, "_validate_github_oidc_token", lambda _token: {"test_only": True}
     )
     return security._issue_calibration_authorization(
-        "synthetic-unit-test-token", "a" * 64, "b" * 64
+        "synthetic-unit-test-token",
+        "a" * 64,
+        "b" * 64,
+        {"dataset_sha256": "c" * 64},
+        {"logistic_regression": {"artifact_sha256": "d" * 64, "model_manifest_sha256": "e" * 64}}
 )
 
 
