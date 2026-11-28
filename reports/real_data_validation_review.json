@@ -10,16 +10,40 @@
       "status": "deferred_to_calibration_owner"
     },
     "challenge": {
-      "reason": "Independent logistic challenge and candidate replication require train/validation features and training labels, which are absent.",
-      "status": "not_run"
+      "status": "not_run",
+      "reason": "The independent Logistic Regression challenger requires training features and labels plus validation features; none are persisted in the latest Data Engineering artifact. No candidate artifact was deserialized and no development-side code was imported."
     },
     "explainability": {
-      "reason": "Independent logistic coefficients, permutation, partial dependence, repayment probes, ablation and SHAP require feature rows not present in the artifact.",
-      "status": "not_run"
+      "status": "not_run",
+      "reason": "Grouped permutation, partial dependence, repayment-direction probes and feature ablation require row-aligned feature matrices. Those sidecars have not been provided; no model objects were deserialized."
     },
     "fairness": {
-      "reason": "No separately retained row_key-aligned validation SEX/AGE attribute export is included in the frozen artifact.",
-      "status": "not_run"
+      "status": "not_run",
+      "reason": "Data Engineering run 46134112503 artifact 15258679325 includes validation_labels.csv and duplicate_group_id in split_indices.csv, but no persisted train/validation features or separately aligned SEX/MARRIAGE sidecars. AGE is in the absent feature sidecar. Threshold-free subgroup diagnostic code is prepared; no actual subgroup values were calculated."
+    },
+    "group_bootstrap": {
+      "status": "completed",
+      "method": "ordinary cluster bootstrap with duplicate_group_id as the sampling unit",
+      "workflow_run_id": 46137342503,
+      "workflow_artifact_id": 15260132832,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "repeated_groups": 23,
+      "repeated_group_rows": 46,
+      "singleton_groups": 5954,
+      "resamples": 1000,
+      "random_seed": 42,
+      "confidence": 0.95,
+      "interval_width_ratio_range": {
+        "minimum": 0.9130121578318625,
+        "maximum": 1.0517038412287472
+      },
+      "uniformly_wider_than_row_bootstrap": false,
+      "outputs": [
+        "tables/real_data_validation_group_bootstrap.csv",
+        "tables/real_data_validation_group_vs_row_bootstrap.csv",
+        "real_data_validation_group_bootstrap.json"
+      ]
     }
   },
   "integrity_checks": {
@@ -42,7 +66,7 @@
         "embedded_labels_match_canonical": true,
         "exact_row_key_coverage": true,
         "maximum_probability": 0.9935703603311239,
-        "minimum_probability": 3.961211336376097e-06,
+        "minimum_probability": 0.000003961211336376097,
         "probabilities_finite_and_bounded": true,
         "row_keys_unique": true,
         "rows": 6000
@@ -99,17 +123,21 @@
     }
   },
   "limitations": [
-    "The 95% intervals are ordinary row-bootstrap percentile intervals; they do not model clustering within repeated feature groups.",
     "The validation partition has 23 repeated feature groups (46 rows), with 6 groups containing conflicting labels; group dependence may make row-bootstrap intervals optimistic.",
     "No aligned sensitive-attribute export or feature matrices were supplied, so fairness, challenge and feature-dependent diagnostics are unsupported.",
-    "The training provenance records the data/model integration as local-only and the contributing PRs as unmerged."
+    "The training provenance records the data/model integration as local-only and the contributing PRs as unmerged.",
+    "Row-bootstrap intervals remain ordinary record-level intervals. A separate duplicate-group bootstrap is now available; its interval widths are similar and not uniformly wider because 23 repeated validation groups comprise 46 of 6,000 validation rows.",
+    "The latest Data Engineering artifact provides validation labels and duplicate-group membership, but no persisted train/validation features, training labels or row-key-aligned SEX/MARRIAGE sidecars. AGE is carried by the missing feature sidecar."
   ],
   "outputs": {
     "confidence_intervals": "tables/real_data_validation_confidence_intervals.csv",
     "gains_lift": "tables/real_data_validation_gains_lift.csv",
     "performance": "tables/real_data_validation_performance.csv",
     "prior_shift": "tables/real_data_validation_prior_shift_sensitivity.csv",
-    "rf_gap": "tables/real_data_validation_rf_cv_gap.csv"
+    "rf_gap": "tables/real_data_validation_rf_cv_gap.csv",
+    "group_bootstrap": "tables/real_data_validation_group_bootstrap.csv",
+    "group_vs_row_bootstrap": "tables/real_data_validation_group_vs_row_bootstrap.csv",
+    "extended_status": "real_data_validation_extended_status.csv"
   },
   "random_forest_cv_gap": {
     "assessment": "Generalization-risk signal; not an automatic model-failure finding.",
@@ -173,7 +201,32 @@
       "resamples": 1000,
       "upper": 0.7982826843358868
     },
-    "validation_minus_heldout_cv_auc": -0.000947243427089961
+    "validation_minus_heldout_cv_auc": -0.000947243427089961,
+    "stability_review": {
+      "training_auc_range": [
+        0.925928808577652,
+        0.9277559292477087
+      ],
+      "heldout_cv_auc_range": [
+        0.7659616802395354,
+        0.8032830880508104
+      ],
+      "auc_gap_range": [
+        0.12297146148713489,
+        0.16116497439364763
+      ],
+      "all_five_auc_gaps_positive": true,
+      "independent_validation_matches_heldout_cv_mean": true,
+      "interpretation": "The train/held-out difference is consistent across folds, while independent validation ROC-AUC is 0.0009 below the held-out CV mean. This supports a persistent generalisation-risk signal, not an automatic rejection or a diagnosis of cause.",
+      "hypotheses_not_proven": [
+        "Random Forest capacity or learned interactions may fit training observations better than held-out observations.",
+        "All 17 size-3/size-4 duplicate feature groups (55 rows) were allocated to training in the Data Engineering split review, while validation/test contain only size-2 repeated groups; this representativeness difference could contribute but has not been tested."
+      ],
+      "evidence_not_available": [
+        "Train/validation feature sidecars needed to inspect covariate patterns or subgroup composition.",
+        "A controlled feature ablation or refit is intentionally not performed by this independent review."
+      ]
+    }
   },
   "raw_validation_performance": [
     {
@@ -185,7 +238,7 @@
       "ks": 0.38625698689790844,
       "maximum_raw_probability": 0.9935703603311239,
       "mean_raw_probability": 0.22140610978663564,
-      "minimum_raw_probability": 3.961211336376097e-06,
+      "minimum_raw_probability": 0.000003961211336376097,
       "n": 6000,
       "non_defaults": 4673,
       "pr_auc": 0.49756715926702255,
@@ -484,5 +537,90 @@
     "source_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
     "test_data_accessed": false
   },
-  "validation_branch_commit": "79e4cc4dd3aa4a4ef670d22e5f2b533dec8669e0"
+  "validation_branch_commit": "79e4cc4dd3aa4a4ef670d22e5f2b533dec8669e0",
+  "follow_on_independent_validation": {
+    "group_bootstrap": {
+      "status": "completed",
+      "method": "cluster percentile bootstrap: sample 5,977 duplicate groups with replacement, retaining all member rows",
+      "source_training_run_id": 46069817208,
+      "source_training_artifact_id": 15234114129,
+      "source_data_run_id": 46134112503,
+      "source_data_artifact_id": 15258679325,
+      "workflow_run_id": 46137342503,
+      "workflow_artifact_id": 15260132832,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "repeated_groups": 23,
+      "repeated_group_rows": 46,
+      "groups_with_conflicting_labels": 6,
+      "singleton_groups": 5954,
+      "resamples": 1000,
+      "confidence": 0.95,
+      "random_seed": 42,
+      "mean_resample_rows": 5999.914,
+      "resample_row_count_range": [
+        5984,
+        6016
+      ],
+      "group_to_row_interval_width_ratio_range": [
+        0.9130121578318625,
+        1.0517038412287472
+      ],
+      "interpretation": "Group intervals are close to the prior row-bootstrap intervals and are not uniformly wider. Repeated pairs account for 46 of 6,000 validation rows; this analysis addresses the persisted duplicate-feature grouping only and does not eliminate every possible dependence concern.",
+      "outputs": [
+        "tables/real_data_validation_group_bootstrap.csv",
+        "tables/real_data_validation_group_vs_row_bootstrap.csv",
+        "real_data_validation_group_bootstrap.json"
+      ],
+      "test_data_read": false,
+      "raw_validation_review_repeated": false,
+      "calibration_or_threshold_analysis_performed": false
+    },
+    "sidecar_availability": {
+      "status": "partial_upstream_delivery",
+      "data_engineering_run_id": 46134112503,
+      "data_engineering_artifact_id": 15258679325,
+      "data_engineering_artifact_sha256": "60fa35a2e770b723b5ce6e59ed09fd5c667be9cb27a076c99594afc73802145a",
+      "available": [
+        "data/processed/split_manifest.json",
+        "data/processed/split_indices.csv (contains validation row_key and duplicate_group_id)",
+        "data/processed/validation_labels.csv"
+      ],
+      "unavailable": [
+        "train feature sidecar with row_key and the 21 canonical feature columns",
+        "train label sidecar with row_key,target",
+        "validation feature sidecar with row_key and the 21 canonical feature columns",
+        "separately persisted train/validation sensitive sidecars with row_key,SEX,MARRIAGE"
+      ],
+      "age_source": "AGE is one of the 21 predictive features and is unavailable because no feature sidecar was exported.",
+      "validation_contract": "src/validation/sidecars.py",
+      "contract_tests": "tests/validation/test_sidecars.py"
+    },
+    "subgroup_diagnostics": {
+      "status": "implementation_prepared_data_blocked",
+      "threshold_free_function": "validation.fairness.subgroup_probability_metrics",
+      "groupings": [
+        "SEX",
+        "MARRIAGE",
+        "AGE_BAND"
+      ],
+      "minimum_count_warning": true,
+      "actual_metrics_generated": false,
+      "thresholded_fairness_metrics_generated": false
+    },
+    "independent_logistic_challenger": {
+      "status": "not_run",
+      "reason": "training features, training labels and validation features are absent from the persisted Data Engineering artifact."
+    },
+    "feature_explainability": {
+      "status": "not_run",
+      "reason": "validation feature rows are absent; fitted candidate objects were not deserialized."
+    },
+    "independence": {
+      "imports_development_package": false,
+      "imports_development_training_or_calibration_functions": false,
+      "test_rows_read": false,
+      "champion_selected": false
+    }
+  }
 }
