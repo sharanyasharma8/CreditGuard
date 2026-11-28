@@ -16,19 +16,21 @@ def apply_portable_calibrator(
     raw_probability: Sequence[float],
     artifact: Mapping[str, Any],
 ) -> np.ndarray:
-    """Apply the strict four-field portable identity/Platt/isotonic JSON contract."""
-    expected_artifact_fields = {"schema_version", "method", "clip", "parameters"}
-    missing_artifact_fields = expected_artifact_fields - set(artifact)
-    unexpected_artifact_fields = set(artifact) - expected_artifact_fields
-    if missing_artifact_fields or unexpected_artifact_fields:
-        raise PortableCalibrationError(
-            "Calibration artifact fields are invalid; "
-            f"missing={sorted(missing_artifact_fields)}, "
-            f"unexpected={sorted(unexpected_artifact_fields)}."
-        )
+    """Apply the portable identity/Platt/isotonic JSON contract."""
     if artifact.get("schema_version") != CALIBRATION_SCHEMA:
         raise PortableCalibrationError(
             f"Unsupported calibration schema_version; expected {CALIBRATION_SCHEMA!r}."
+        )
+
+    allowed_fields = {"schema_version", "method", "clip", "parameters"}
+    required_fields = {"schema_version", "method", "parameters"}
+    missing_fields = required_fields - set(artifact)
+    unexpected_fields = set(artifact) - allowed_fields
+    if missing_fields or unexpected_fields:
+        raise PortableCalibrationError(
+            "Calibration artifact fields are invalid; "
+            f"missing={sorted(missing_fields)}, "
+            f"unexpected={sorted(unexpected_fields)}."
         )
 
     values = np.asarray(raw_probability, dtype=float)
@@ -39,7 +41,7 @@ def apply_portable_calibrator(
     ):
         raise PortableCalibrationError("Raw probabilities must be finite values in [0, 1].")
 
-    clip_value = artifact["clip"]
+    clip_value = artifact.get("clip", 1e-6)
     if isinstance(clip_value, bool) or not isinstance(clip_value, (int, float)):
         raise PortableCalibrationError("Calibration clip must be numeric.")
     clip = float(clip_value)
