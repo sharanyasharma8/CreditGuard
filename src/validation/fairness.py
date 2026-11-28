@@ -197,6 +197,8 @@ def subgroup_risk_profiles(
                 boot_auc: list[float] = []
                 boot_predicted: list[float] = []
                 boot_observed: list[float] = []
+                boot_brier: list[float] = []
+                brier_point = float(np.mean((group_p - group_y) ** 2))
                 selected_weights = row_weights[:, mask]
                 for resample in range(n_resamples):
                     weights = selected_weights[resample]
@@ -207,6 +209,9 @@ def subgroup_risk_profiles(
                     negative_weight = total - positive_weight
                     boot_predicted.append(float(np.dot(weights, group_p) / total))
                     boot_observed.append(float(positive_weight / total))
+                    boot_brier.append(
+                        float(np.dot(weights, (group_p - group_y) ** 2) / total)
+                    )
                     if positive_weight > 0 and negative_weight > 0:
                         boot_auc.append(
                             float(
@@ -238,6 +243,14 @@ def subgroup_risk_profiles(
                         minimum_valid_fraction=minimum_valid_fraction,
                     )
                 )
+                brier_low, brier_high, brier_valid, brier_stable = (
+                    _percentile_interval(
+                        boot_brier,
+                        n_resamples=n_resamples,
+                        confidence=confidence,
+                        minimum_valid_fraction=minimum_valid_fraction,
+                    )
+                )
                 small_reasons = []
                 if count < small_group_n:
                     small_reasons.append(f"n<{small_group_n}")
@@ -247,7 +260,12 @@ def subgroup_risk_profiles(
                     small_reasons.append(f"negative_count<{small_class_n}")
                 if positives == 0 or negatives == 0:
                     small_reasons.append("auc_undefined_single_class")
-                if not auc_stable or not pred_stable or not observed_stable:
+                if (
+                    not auc_stable
+                    or not pred_stable
+                    or not observed_stable
+                    or not brier_stable
+                ):
                     small_reasons.append("insufficient_valid_cluster_bootstrap_resamples")
                 rows.append(
                     {
