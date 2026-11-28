@@ -256,14 +256,14 @@ def shap_summary(
     if isinstance(values, list):
         values = values[-1]
     shap.summary_plot(values, X, show=False)
-    summary_path = destination / f"shap_summary_{model_name}.png"
+    summary_path = destination / f"shap_summary_{model_name}.svg"
     plt.savefig(summary_path, bbox_inches="tight", dpi=160)
     plt.close()
     created = [str(summary_path)]
     for feature in ("PAY_1", "LIMIT_BAL", "AGE"):
         if feature in X:
             shap.dependence_plot(feature, values, X, show=False)
-            path = destination / f"shap_dependence_{model_name}_{feature}.png"
+            path = destination / f"shap_dependence_{model_name}_{feature}.svg"
             plt.savefig(path, bbox_inches="tight", dpi=160)
             plt.close()
             created.append(str(path))
@@ -525,7 +525,7 @@ def shap_attribution_tables(
     axis.set_xlabel("Mean absolute SHAP value (model output units)")
     axis.set_title(f"{model_name}: SHAP summary")
     fig.tight_layout()
-    fig.savefig(summary_path, dpi=160)
+    fig.savefig(summary_path, format="svg", metadata={"Date": None})
     plt.close(fig)
 
     dependence_paths = []
@@ -540,7 +540,7 @@ def shap_attribution_tables(
         axis.set_ylabel("SHAP value (model output units)")
         axis.set_title(f"{model_name}: SHAP dependence for {feature}")
         fig.tight_layout()
-        fig.savefig(path, dpi=160)
+        fig.savefig(path, format="svg", metadata={"Date": None})
         plt.close(fig)
         dependence_paths.append(str(path))
 
