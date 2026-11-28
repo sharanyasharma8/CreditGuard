@@ -183,7 +183,7 @@ def bootstrap_group_confidence_intervals(
     group_values = raw_groups.astype(str).to_numpy()
     if np.any(np.char.strip(group_values.astype(str)) == ""):
         raise PerformanceInputError("Duplicate-group IDs must not be blank.")
-    group_codes, unique_groups = pd.factorize(group_values, sort=False)
+    group_codes, unique_groups = pd.factorize(group_values, sort=True)
     group_rows = [
         np.flatnonzero(group_codes == code)
         for code in range(len(unique_groups))
