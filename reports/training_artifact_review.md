@@ -1,4 +1,4 @@
-# CreditGuard — Real-Data Training Artifact and Release-Readiness Review
+# CreditGuard — Real-Data Training and Integration Supervisory Review
 
 **Review date:** 28 November 2026  
 **Repository:** `sharanyasharma8/CreditGuard`  
@@ -11,15 +11,28 @@
 **Monitoring PR:** [#12](https://github.com/sharanyasharma8/CreditGuard/pull/12)  
 **Release engineering PR:** [#16](https://github.com/sharanyasharma8/CreditGuard/pull/16)
 
-## Executive disposition
+## Supervisory disposition
 
-**Model artifacts: verified for standalone clean-process scoring and validation-prediction reproduction.  
-Calibration, champion selection, final-test evaluation and real serving: HOLD.  
-Integrated release: not verified.**
+**HOLD** for real calibration, champion selection, final-test evaluation, real serving and release approval.
+
+The corrected standalone model artifacts are verified for clean-process scoring and validation-prediction reproduction. The release branch is only partially integrated: data preparation and monitoring are present, while training, independent validation, calibration and serving remain placeholders or separate workstream implementations. The evidence below must not be interpreted as an integrated release.
 
 The corrected controlled training run and its paired clean-environment verification are complete. The current model-development branch's core training implementation matches the exact source used by that training run. The frozen model bundle is suitable as evidence input for the documented independent train/validation assessment; this does not authorize calibration, model selection, final-test evaluation or serving.
 
 All implementation workstreams remain separate open pull requests. Their successful specialist workflows do not establish that the full application is integrated or passes one release-level test suite.
+
+
+## Integrated release branch status
+
+The repository now has a partial branch, `release/creditguard-integrated`, at `718f91ac3dbbe47ed037655b33c904cd3e8485da`. PR #7 (data preparation), PR #12 (monitoring) and PR #13 (data-quality assessment) are merged into this branch. This is not a complete end-to-end product branch:
+
+- `src/development/train.py` is still a placeholder; the current model training implementation and the controlled model-artifact evidence remain on open PR #5.
+- `src/validation/performance.py` is still a placeholder; the independent-validation implementation remains on open PR #11.
+- `src/development/calibrate.py` is still a placeholder; security-gated calibration code remains on open PR #4, with real calibration blocked.
+- `src/serving/app.py` is still a placeholder; the API, Docker implementation and serving-to-monitoring integration tests remain on open PR #10. The latest serving validation run [46151334251](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151334251) failed at Ruff before API/integration tests or Docker smoke could run. It reports duplicate definitions/imports in `src/serving/calibration.py` and an import-order issue in a test module.
+- PR #16 now targets this release branch and contains the merged release CI plus environment/dependency reproducibility changes; its current run is addressed separately in the release scorecard.
+
+The default `main` branch remains a scaffold/acquisition baseline. The existence of a partial integration branch does not mean the full application is integrated or release-verified.
 
 ## 1. Corrected controlled training artifact
 
