@@ -158,6 +158,7 @@ def verify_supervisor_signature(
         "approved_at_utc",
         "training_commit_sha",
         "training_source_revision",
+        "integration_provenance",
         "signature",
     }
     missing = required - set(handoff)
@@ -181,6 +182,66 @@ def verify_supervisor_signature(
     source_revision = handoff.get("training_source_revision")
     if not isinstance(source_revision, str) or not COMMIT_PATTERN.fullmatch(source_revision):
         raise UnverifiedTrainingHandoffError("Training source revision is missing or invalid.")
+    integration_provenance = handoff.get("integration_provenance")
+    if not isinstance(integration_provenance, dict):
+        raise UnverifiedTrainingHandoffError(
+            "Signed integration_provenance must be a JSON object."
+        )
+    required_provenance = {
+        "model_branch",
+        "model_branch_sha",
+        "data_branch",
+        "data_branch_sha",
+        "local_integration_commit",
+        "training_workflow_run_id",
+        "training_artifact_id",
+        "training_archive_sha256",
+        "verification_workflow_run_id",
+        "verification_artifact_id",
+        "verification_archive_sha256",
+    }
+    missing_provenance = required_provenance - set(integration_provenance)
+    if missing_provenance:
+        raise UnverifiedTrainingHandoffError(
+            f"Signed integration_provenance is missing fields: {sorted(missing_provenance)}"
+        )
+    if integration_provenance["model_branch"] != "phase1/model-development":
+        raise UnverifiedTrainingHandoffError("Integration provenance model branch is invalid.")
+    if integration_provenance["data_branch"] != "phase1/data-engineering":
+        raise UnverifiedTrainingHandoffError("Integration provenance data branch is invalid.")
+    provenance_commits = {
+        "model_branch_sha": source_revision,
+        "data_branch_sha": None,
+        "local_integration_commit": commit_sha,
+    }
+    for field, expected in provenance_commits.items():
+        value = integration_provenance.get(field)
+        if not isinstance(value, str) or not COMMIT_PATTERN.fullmatch(value):
+            raise UnverifiedTrainingHandoffError(
+                f"Integration provenance {field} is missing or invalid."
+            )
+        if expected is not None and value != expected:
+            raise UnverifiedTrainingHandoffError(
+                f"Integration provenance {field} does not match the signed commit field."
+            )
+    for field in (
+        "training_workflow_run_id",
+        "training_artifact_id",
+        "verification_workflow_run_id",
+        "verification_artifact_id",
+    ):
+        value = integration_provenance.get(field)
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise UnverifiedTrainingHandoffError(
+                f"Integration provenance {field} must be a positive integer."
+            )
+    for field in ("training_archive_sha256", "verification_archive_sha256"):
+        value = integration_provenance.get(field)
+        if not isinstance(value, str) or not HASH_PATTERN.fullmatch(value):
+            raise UnverifiedTrainingHandoffError(
+                f"Integration provenance {field} must be a lowercase SHA256 digest."
+            )
+
     try:
         approved_at = datetime.fromisoformat(
             str(handoff["approved_at_utc"]).replace("Z", "+00:00")
@@ -358,6 +419,7 @@ def load_verified_training_handoff(
             "training_model_identifier": record["training_model_identifier"],
             "source_git_commit": handoff["training_commit_sha"],
             "training_source_revision": handoff["training_source_revision"],
+            "integration_provenance": dict(handoff["integration_provenance"]),
         }
 
     return {
