@@ -101,10 +101,56 @@ def read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _json_safe(
+    value: Any,
+    *,
+    location: str = "$",
+    nonfinite_fields: list[str] | None = None,
+) -> Any:
+    """Convert NumPy values to JSON types and represent non-finite results as null."""
+    fields = nonfinite_fields if nonfinite_fields is not None else []
+    if isinstance(value, dict):
+        return {
+            str(key): _json_safe(
+                item, location=f"{location}.{key}", nonfinite_fields=fields
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            _json_safe(item, location=f"{location}[{index}]", nonfinite_fields=fields)
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if not np.isfinite(number):
+            fields.append(location)
+            return None
+        return number
+    return value
+
+
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
-                    encoding="utf-8")
+    nonfinite_fields: list[str] = []
+    safe_payload = _json_safe(payload, nonfinite_fields=nonfinite_fields)
+    if nonfinite_fields and path.name == "summary.json":
+        safe_payload["serialization_diagnostics"] = {
+            "non_finite_values_serialized_as_null": nonfinite_fields,
+            "interpretation": (
+                "These diagnostics were not finite/identifiable in this validation "
+                "sample; corresponding CSV cells remain NaN and must not be interpreted "
+                "as passing values."
+            ),
+        }
+    path.write_text(
+        json.dumps(safe_payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
 
 
 def verify_artifacts(training_zip: Path, sidecar_zip: Path, work: Path) -> dict[str, Any]:
