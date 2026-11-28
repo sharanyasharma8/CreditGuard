@@ -27,7 +27,12 @@ from sklearn.metrics import log_loss, roc_curve
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from common.data_schemas import MODEL_FEATURE_COLUMNS  # noqa: E402
+from common.data_schemas import (  # noqa: E402
+    MODEL_FEATURE_COLUMNS,
+    validate_model_input,
+    validate_sensitive_attributes,
+    validate_target,
+)
 from validation.calibration import (  # noqa: E402
     calibration_metrics,
     reliability_table,
@@ -253,6 +258,14 @@ def load_and_verify_sidecars(verified: dict[str, Any]) -> dict[str, Any]:
             suffix: pd.read_csv(sidecar_root / f"{split}_{suffix}.csv")
             for suffix in ("features", "labels", "sensitive_attributes", "duplicate_groups")
         }
+        X_partition = frames[split]["features"].set_index("row_key")[EXPECTED_FEATURES]
+        y_partition = frames[split]["labels"].set_index("row_key")["target"]
+        sensitive_partition = frames[split]["sensitive_attributes"].set_index("row_key")[
+            ["SEX", "MARRIAGE"]
+        ]
+        validate_model_input(X_partition)
+        validate_target(y_partition)
+        validate_sensitive_attributes(sensitive_partition)
     validation = frames["validation"]
     X = validation["features"].set_index("row_key")[EXPECTED_FEATURES]
     y = validation["labels"].set_index("row_key")["target"].astype(int)
@@ -385,6 +398,28 @@ def feature_quality_tables(frames: dict[str, dict[str, pd.DataFrame]]) -> tuple[
                         "semantic_status": "undocumented source code" if code in (-2, 0) else "registered ordinal code",
                     })
     return pd.DataFrame(quality_rows), pd.DataFrame(code_rows)
+
+
+def sensitive_quality_table(
+    frames: dict[str, dict[str, pd.DataFrame]]
+) -> pd.DataFrame:
+    rows = []
+    registered = {"SEX": {1, 2}, "MARRIAGE": {1, 2, 3}}
+    for split in ("train", "validation"):
+        sensitive = frames[split]["sensitive_attributes"]
+        for column, allowed in registered.items():
+            values = sensitive[column]
+            invalid = int((~values.isin(allowed)).sum())
+            rows.append({
+                "split": split,
+                "attribute": column,
+                "rows": len(values),
+                "missing": int(values.isna().sum()),
+                "distinct_values": int(values.nunique(dropna=True)),
+                "invalid_domain_values": invalid,
+                "allowed_values": "|".join(str(item) for item in sorted(allowed)),
+            })
+    return pd.DataFrame(rows)
 
 
 def make_plots(output: Path, y: np.ndarray, probabilities: dict[str, np.ndarray],
@@ -606,11 +641,27 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
         ]
         baselines = pd.DataFrame(baseline_rows)
         quality, repayment_counts = feature_quality_tables(frames)
+        sensitive_quality = sensitive_quality_table(frames)
+        confusion_rows = []
+        for record in performance_rows:
+            confusion_rows.extend([
+                {
+                    "model": record["model"], "actual_class": 0,
+                    "predicted_0": record["tn"], "predicted_1": record["fp"],
+                },
+                {
+                    "model": record["model"], "actual_class": 1,
+                    "predicted_0": record["fn"], "predicted_1": record["tp"],
+                },
+            ])
+        confusion_matrices = pd.DataFrame(confusion_rows)
 
         # Training/validation quality and missingness summary is based only on
         # the two permitted sidecar partitions. Negative bill amounts are preserved.
         quality.to_csv(output / "data_quality.csv", index=False)
         repayment_counts.to_csv(output / "repayment_code_frequencies.csv", index=False)
+        sensitive_quality.to_csv(output / "sensitive_attribute_quality.csv", index=False)
+        confusion_matrices.to_csv(output / "confusion_matrices.csv", index=False)
         performance.to_csv(output / "performance_metrics.csv", index=False)
         row_cis.to_csv(output / "bootstrap_confidence_intervals_row.csv", index=False)
         group_cis.to_csv(output / "bootstrap_confidence_intervals_group.csv", index=False)
@@ -670,6 +721,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 "one_class_resamples": "discarded and replaced until 1,000 valid draws",
             },
             "performance": performance.to_dict(orient="records"),
+            "confusion_matrices": confusion_matrices.to_dict(orient="records"),
+            "bootstrap_confidence_intervals_row": row_cis.to_dict(orient="records"),
+            "bootstrap_confidence_intervals_group": group_cis.to_dict(orient="records"),
             "calibration_raw_only": calibration.to_dict(orient="records"),
             "baselines": baselines.to_dict(orient="records"),
             "cv_comparison": cv_comparison.to_dict(orient="records"),
@@ -681,6 +735,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 "nonnumeric_cells": int(quality["non_numeric"].sum()),
                 "nonfinite_cells": int(quality["non_finite"].sum()),
                 "domain_violations": int(quality["domain_violations"].sum()),
+                "sensitive_attribute_domain_violations": int(
+                    sensitive_quality["invalid_domain_values"].sum()
+                ),
                 "all_registered_features_available": True,
                 "negative_bill_amounts_preserved": True,
                 "repayment_code_semantics": "PAY -2 and 0 meanings not defined in source documentation",
@@ -772,6 +829,11 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
             },
         }
         write_json(output / "summary.json", summary)
+        provenance["generated_output_sha256"] = {
+            str(path.relative_to(output)): sha256_file(path)
+            for path in sorted(output.rglob("*"))
+            if path.is_file() and path.name != "provenance.json"
+        }
         write_json(output / "provenance.json", provenance)
         return summary
 
