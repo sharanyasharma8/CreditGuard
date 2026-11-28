@@ -2,7 +2,7 @@
 
 Independent Credit-Risk Model Assessment and Monitoring Framework.
 
-Status: data acquisition, exploratory analysis and the development-side data/feature foundation are in place. Candidate model training, independent validation, serving and monitoring remain in progress.
+Status: data acquisition, exploratory analysis and the prepared-data interface are in place. The three candidate models have been trained on the frozen development split and their artifacts passed clean-environment load/prediction-parity verification on the model-development branch (open PR #5). The artifacts are approved for independent validation only; calibration, serving approval, independent validation, serving integration and monitoring remain in progress.
 
 CreditGuard is an educational project using the UCI Default of Credit Card Clients dataset to develop Logistic Regression, Random Forest and XGBoost candidates, then independently assess model performance, calibration, explainability, subgroup disparities, sensitivity and monitoring requirements.
 
@@ -16,7 +16,7 @@ This project does not use American Express customer data, represent an American 
 5. Document findings, limitations and a reasoned model-use verdict.
 6. Provide a versioned prediction API and simulated monitoring.
 
-Python 3.11 is the target runtime. Read docs/PROJECT_CONTEXT.md and docs/PROJECT_ARCHITECTURE.md before implementing a component. See docs/DATA_HANDOFF.md for measured source-data findings and docs/DATA_PIPELINE_HANDOFF.md for the prepared-data interface.
+Python 3.11 is the target runtime. Read docs/PROJECT_CONTEXT.md and docs/PROJECT_ARCHITECTURE.md before implementing a component. See docs/DATA_HANDOFF.md for measured source-data findings and docs/DATA_PIPELINE_HANDOFF.md for the prepared-data interface. See [docs/MODEL_ARTIFACT_PORTABILITY.md](docs/MODEL_ARTIFACT_PORTABILITY.md) for the portable model artifact format, checksums, clean-verifier evidence and the remaining serving-runtime version-alignment gate.
 
 Dataset source: UCI Machine Learning Repository, Default of Credit Card Clients. See data/README.md. Do not commit raw or processed data.
 
