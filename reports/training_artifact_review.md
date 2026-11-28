@@ -442,3 +442,33 @@ The release branch remains partial. There is no champion, real calibration, fina
 ### Final release documentation verification — 28 November 2026
 
 The Account 6 follow-up documentation was merged into `main` by PR #23 at `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Its post-merge main CI [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 scaffold/documentation tests and uploaded the required CI artifact. The final scorecard remains **47/100**; this successful documentation CI does not change the model, validation, calibration, serving or monitoring evidence and does not meet the 90% gate.
+
+
+---
+
+## Final corrected-artifact serving verification — 28 November 2026
+
+This update supersedes the earlier PR #10 status in this report. The controlled training evidence remains unchanged:
+
+- Training workflow: [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact **15260620104**, archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`.
+- Paired clean-process verifier: [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact **15260038480**.
+
+The current PR #10 head `ebcacb998f437b54d093a2f120958e077f91be2a` has passed:
+
+- General CI [46155570850](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850).
+- Serving validation [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691), all three jobs:
+  - API lint/unit: **71 passed, 3 skipped**.
+  - Corrected real-artifact load/API parity: **3 passed**. Workflow logs show artifact ID 15260620104 and the exact designated archive SHA above. The test loads each of the three fitted model pipelines, generates six new synthetic feature records per candidate, calls the batch API, and compares API output probabilities with offline pipeline output (maximum absolute difference (le 10^{-9})). It does not open validation/test feature rows, labels or predictions.
+  - Docker build/Compose runtime smoke: passed using a separate disposable synthetic model fixture. It verified health/readiness, authenticated synthetic prediction, 40 measured requests, non-root UID 10001, metadata-only SQLite logging and readiness HTTP 503 after synthetic approval withdrawal.
+
+**Important boundaries:** the corrected-artifact compatibility test creates an ephemeral identity calibration artifact/manifest with `serving_approved=true` only as a disposable test fixture. It is not the supervisor-signed calibration artifact, is not a real calibration result and does not approve production serving. The Docker runtime smoke uses another disposable synthetic model; it does not run the corrected UCI candidate inside Docker. The partial release branch still has a placeholder serving application, because PR #10 remains open and has not been merged into that branch.
+
+The serving workflow therefore now verifies corrected standalone model-file compatibility through the API loader and API/offline parity. It does not establish real calibration, serving approval, deployment approval or integrated release readiness.
+
+### Updated weighted completion score
+
+The main-branch [release scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md) now records **50/100**. The serving API/Docker category is increased from 4/15 to 7/15 to reflect corrected model-file/API parity plus a successful synthetic Docker smoke, while withholding credit for the still-open serving PR, placeholder release app, test-only identity calibration, and absence of one-checkout serving-to-monitoring integration. Other categories are unchanged.
+
+The sidecar-validation workflow on PR #11 still pins excluded duplicate training run 46135031900/artifact 15260665457. This corrected serving evidence does not resolve that independent-validation blocker. PR #4 real calibration remains unsigned/blocked and no champion/final-test result exists.
+
+**Release recommendation remains HOLD. The 90% completion gate is not met.**
