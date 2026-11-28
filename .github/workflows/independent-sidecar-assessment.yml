@@ -1,8 +1,8 @@
 name: Independent train-validation sidecar assessment
 
 on:
-  push:
-    branches: [phase2/validation-foundation]
+  pull_request:
+    branches: [release/creditguard-integrated]
     paths:
       - ".github/workflows/independent-sidecar-assessment.yml"
       - "scripts/run_validation_sidecar_assessment.py"
