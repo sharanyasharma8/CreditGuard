@@ -1,7 +1,7 @@
 # CreditGuard — Final Release Checklist
 
 **Assessment date:** 28 November 2026  
-**Current score:** [47/100](RELEASE_READINESS_SCORECARD.md)  
+**Current score:** [50/100](RELEASE_READINESS_SCORECARD.md)  
 **Decision:** **HOLD — 90% completion gate not met**
 
 This checklist distinguishes completed release-engineering deliverables from work still blocked by independent implementation or owner-controlled approval. A checked item is supported by the cited commit/run; an open item must not be treated as complete by documentation alone.
@@ -22,7 +22,7 @@ This checklist distinguishes completed release-engineering deliverables from wor
 
 - [x] Partial release branch exists and contains data preparation/sidecars, monitoring and PR #16 CI. Current branch head `290a6406194f43eac1d1a21b7d47bc7ed9a0a628` passed general post-merge CI [46154681904](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154681904).
 - [x] Standalone model artifacts are hash-verified and load in clean isolated scoring processes; paired verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) reproduces 6,000 validation predictions per candidate.
-- [x] Serving PR #10 current head `7d459638b28521ddaf9f6d7cd888a82be6ca5802` passed general CI [46154900844](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900844) and serving/Docker validation [46154900748](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900748). It verifies API unit behavior and a disposable synthetic Docker Compose demo, including health/readiness, authenticated prediction, non-root runtime, metadata-only logs and fail-closed readiness after synthetic approval withdrawal.
+- [x] Serving PR #10 current head `ebcacb998f437b54d093a2f120958e077f91be2a` passed general CI [46155570850](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850) and serving validation [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691). It verifies API behavior (71 passed, 3 skipped), corrected real model pipeline load/API parity (3 passed, artifact 15260620104/hash verified), and a disposable synthetic Docker Compose demo with health/readiness, authenticated prediction, non-root runtime, metadata-only logs and fail-closed readiness. The parity fixture's identity calibration is not real approval.
 - [ ] Integrate PR #5 training, PR #11 validation, PR #4 calibration and PR #10 serving into one release checkout.
 - [ ] Resolve PR #5 merge conflicts and run all model tests on the resulting integrated SHA.
 - [ ] Correct PR #11's sidecar workflow to use training run 46134589735/artifact 15260620104, verify exact data-sidecar/split hashes, and reconcile the test-data boundary in its addendum.
@@ -55,4 +55,4 @@ These controls cannot be bypassed to raise the completion score.
 
 ## Final release gate
 
-The scorecard is pinned to final main merge `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Main CI run [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 tests. The score remains **47/100**, below the required 90%. The partial release is not a production-ready or approved credit-decision system. No real calibration, champion, final-test result, corrected-artifact serving approval or live monitoring is claimed.
+The scorecard is pinned to final main merge `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Main CI run [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 tests. The score remains **50/100**, below the required 90%. The partial release is not a production-ready or approved credit-decision system. No real calibration, champion, final-test result, corrected-artifact serving approval or live monitoring is claimed.
