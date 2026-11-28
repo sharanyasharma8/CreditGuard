@@ -8,7 +8,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from scripts.bootstrap_render_model import BundleBootstrapError, bootstrap_model_bundle
 
 
 MODEL_FILES = {
@@ -17,6 +16,13 @@ MODEL_FILES = {
     "models/calibrated/random_forest_calibrator.json": b'{"method":"none"}',
     "models/calibrated/random_forest_calibration_manifest.json": b'{"serving_approved":false}',
 }
+
+
+def _bootstrap_module():
+    """Import the script under test without mixing local and third-party isort groups."""
+    from scripts.bootstrap_render_model import BundleBootstrapError, bootstrap_model_bundle
+
+    return BundleBootstrapError, bootstrap_model_bundle
 
 
 def _bundle(files: dict[str, bytes] = MODEL_FILES) -> bytes:
@@ -36,6 +42,7 @@ def _opener(payload: bytes):
 
 
 def test_no_model_url_leaves_project_without_model_artifacts(tmp_path: Path):
+    _, bootstrap_model_bundle = _bootstrap_module()
     assert bootstrap_model_bundle(
         url="",
         expected_sha256="",
@@ -47,6 +54,7 @@ def test_no_model_url_leaves_project_without_model_artifacts(tmp_path: Path):
 
 
 def test_verified_archive_installs_only_selected_candidate_files(tmp_path: Path):
+    _, bootstrap_model_bundle = _bootstrap_module()
     payload = _bundle()
     digest = hashlib.sha256(payload).hexdigest()
 
@@ -69,6 +77,7 @@ def test_verified_archive_installs_only_selected_candidate_files(tmp_path: Path)
 
 
 def test_archive_digest_mismatch_fails_before_installation(tmp_path: Path):
+    BundleBootstrapError, bootstrap_model_bundle = _bootstrap_module()
     payload = _bundle()
     with pytest.raises(BundleBootstrapError, match="SHA256"):
         bootstrap_model_bundle(
@@ -82,6 +91,7 @@ def test_archive_digest_mismatch_fails_before_installation(tmp_path: Path):
 
 
 def test_unexpected_archive_file_is_rejected(tmp_path: Path):
+    BundleBootstrapError, bootstrap_model_bundle = _bootstrap_module()
     payload = _bundle({**MODEL_FILES, "models/unrelated.csv": b"not a model"})
     digest = hashlib.sha256(payload).hexdigest()
     with pytest.raises(BundleBootstrapError, match="unexpected"):
@@ -96,6 +106,7 @@ def test_unexpected_archive_file_is_rejected(tmp_path: Path):
 
 
 def test_invalid_digest_and_candidate_are_rejected(tmp_path: Path):
+    BundleBootstrapError, bootstrap_model_bundle = _bootstrap_module()
     with pytest.raises(BundleBootstrapError, match="64-character"):
         bootstrap_model_bundle(
             url="https://artifacts.example.test/creditguard-model.zip",
@@ -115,6 +126,7 @@ def test_invalid_digest_and_candidate_are_rejected(tmp_path: Path):
 
 
 def test_non_https_bundle_url_is_rejected(tmp_path: Path):
+    BundleBootstrapError, bootstrap_model_bundle = _bootstrap_module()
     payload = _bundle()
     with pytest.raises(BundleBootstrapError, match="HTTPS"):
         bootstrap_model_bundle(
