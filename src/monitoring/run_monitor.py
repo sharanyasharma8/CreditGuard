@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -28,47 +27,60 @@ FEATURE_COLUMNS = (
     "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
 )
 PAY_STATUS_COLUMNS = {f"PAY_{month}" for month in range(1, 7)}
+OPTIONAL_BATCH_COLUMNS = {
+    "probability",
+    "y_true",
+    "label_available_at",
+    "SEX",
+    "MARRIAGE",
+    "age_band",
+    "subgroup",
+    "simulation_source",
+    "simulation_scenario",
+}
+
+
+def _validate_batch_schema(frame: pd.DataFrame, label: str) -> None:
+    """Reject undeclared columns, including identifiers and API-log payloads."""
+    if {"probability", "predicted_probability"}.issubset(frame.columns):
+        raise ValueError(
+            f"{label} batch must contain only one score column: "
+            "predicted_probability or its legacy alias probability."
+        )
+    allowed = set(FEATURE_COLUMNS) | {
+        "predicted_probability",
+        "model_version",
+        "scored_at_utc",
+    } | OPTIONAL_BATCH_COLUMNS
+    unexpected = set(frame.columns) - allowed
+    if unexpected:
+        raise ValueError(
+            f"{label} batch contains unsupported columns {sorted(unexpected)}. "
+            "Use only the governed batch schema; customer identifiers, request "
+            "metadata and raw API-log fields are not permitted."
+        )
+
+
+def _validate_optional_labels(frame: pd.DataFrame, label: str) -> None:
+    """Reject malformed non-null labels instead of silently excluding them."""
+    if "y_true" not in frame:
+        return
+    raw_labels = frame["y_true"]
+    labels = pd.to_numeric(raw_labels, errors="coerce")
+    invalid = raw_labels.notna() & (labels.isna() | ~labels.isin([0, 1]))
+    if invalid.any():
+        raise ValueError(
+            f"{label} batch y_true values must be binary 0/1 or null."
+        )
 
 
 def read_prediction_log(path: Path | str) -> pd.DataFrame:
-    """Read the append-only SQLite log and expand its JSON feature column."""
-    database = Path(path)
-    if not database.is_file():
-        raise FileNotFoundError(f"Prediction log does not exist: {database}")
-    with sqlite3.connect(database) as connection:
-        columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(predictions)")
-        }
-        if not columns:
-            raise ValueError("Prediction log has no 'predictions' table.")
-        if "input_features_json" not in columns:
-            raise ValueError(
-                "Prediction log does not contain input_features_json. "
-                "The current serving API log stores scores and decisions, not feature values; "
-                "provide a governed feature-and-score batch for monitoring."
-            )
-        frame = pd.read_sql_query(
-            """
-            SELECT timestamp_utc, request_id, model_version,
-                   input_features_json, probability, decision
-            FROM predictions
-            ORDER BY id
-            """,
-            connection,
-        )
-    if frame.empty:
-        raise ValueError("Prediction log contains no prediction records.")
-    feature_rows = frame["input_features_json"].map(json.loads).tolist()
-    features = pd.DataFrame(feature_rows)
-    expanded = pd.concat(
-        [
-            frame.drop(columns=["input_features_json"]).reset_index(drop=True),
-            features.reset_index(drop=True),
-        ],
-        axis=1,
+    """Reject raw API SQLite logs; monitoring accepts governed batch files only."""
+    raise ValueError(
+        "Raw API prediction logs are not an accepted monitoring input, even when "
+        "they contain input_features_json. Supply separate governed reference and "
+        "current CSV/Parquet batches matching docs/monitoring_input_contract.md."
     )
-    return expanded.rename(columns={"timestamp_utc": "scored_at_utc"})
-
 
 def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
     config_path = Path(path) if path else PROJECT_ROOT / "config/monitoring_thresholds.yaml"
@@ -78,8 +90,11 @@ def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
         raise RuntimeError("PyYAML is required to read monitoring thresholds.") from error
     with config_path.open("r", encoding="utf-8") as stream:
         config = yaml.safe_load(stream) or {}
-    if config.get("status") != "provisional":
-        LOGGER.warning("Monitoring threshold status is not marked provisional.")
+    if not isinstance(config, dict) or config.get("status") != "provisional":
+        raise ValueError(
+            "Monitoring thresholds must be explicitly marked status: provisional; "
+            "approved operational thresholds are not accepted by this prototype."
+        )
     return config
 
 
@@ -276,6 +291,8 @@ def run_monitor(
     operational_metrics_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Compare a reference and current batch, write Evidently HTML and alerts JSON."""
+    _validate_batch_schema(reference, "Reference")
+    _validate_batch_schema(current, "Current")
     missing_reference = set(FEATURE_COLUMNS) - set(reference.columns)
     missing_current = set(FEATURE_COLUMNS) - set(current.columns)
     if missing_reference or missing_current:
@@ -315,9 +332,21 @@ def run_monitor(
                 f"{label} batch scores must be finite probabilities within [0, 1]."
             )
 
+    _validate_optional_labels(reference, "Reference")
+    _validate_optional_labels(current, "Current")
+    reference_invalid = _quality_mask(reference, reference)
+    if reference_invalid.any():
+        raise ValueError(
+            "Reference baseline contains missing, non-finite or out-of-range "
+            f"model features in {int(reference_invalid.sum())} rows; "
+            "repair the reference batch before calculating drift."
+        )
+
     config = _load_thresholds(thresholds_path)
     timestamp = datetime.now(timezone.utc).isoformat()
     evaluation_time = as_of or datetime.now(timezone.utc)
+    if evaluation_time.tzinfo is None or evaluation_time.utcoffset() is None:
+        raise ValueError("Monitoring evaluation time must be timezone-aware.")
     alerts: list[dict[str, Any]] = []
     psi_config = config["psi"]
 
@@ -600,8 +629,12 @@ def main() -> int:
     """CLI entry point; exit non-zero when any red condition is detected."""
     parser = argparse.ArgumentParser(description="Run CreditGuard operational monitoring.")
     parser.add_argument("--reference", type=Path, required=True)
-    parser.add_argument("--current", type=Path)
-    parser.add_argument("--prediction-log", type=Path)
+    parser.add_argument(
+        "--current",
+        type=Path,
+        required=True,
+        help="Governed current CSV/Parquet batch; raw API prediction logs are not accepted.",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--thresholds", type=Path)
     parser.add_argument("--scenario", default="unspecified")
@@ -609,22 +642,15 @@ def main() -> int:
     parser.add_argument("--operational-metrics", type=Path)
     args = parser.parse_args()
 
-    reference = (
-        pd.read_parquet(args.reference)
-        if args.reference.suffix == ".parquet"
-        else pd.read_csv(args.reference)
-    )
-    if args.current:
-        current = (
-            pd.read_parquet(args.current)
-            if args.current.suffix == ".parquet"
-            else pd.read_csv(args.current)
-        )
-    elif args.prediction_log:
-        current = read_prediction_log(args.prediction_log)
-        current = current.rename(columns={"probability": "predicted_probability"})
-    else:
-        parser.error("Provide either --current or --prediction-log.")
+    def read_batch(path: Path) -> pd.DataFrame:
+        if path.suffix.lower() == ".parquet":
+            return pd.read_parquet(path)
+        if path.suffix.lower() == ".csv":
+            return pd.read_csv(path)
+        raise ValueError("Monitoring batch files must be CSV or Parquet.")
+
+    reference = read_batch(args.reference)
+    current = read_batch(args.current)
     result = run_monitor(
         reference,
         current,
