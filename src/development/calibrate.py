@@ -1,7 +1,9 @@
 """Validation-only probability calibration and decision-threshold selection."""
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
+import io
 import json
 import logging
 import platform
@@ -43,6 +45,21 @@ LOGGER = logging.getLogger(__name__)
 MODELS = ("logistic_regression", "random_forest", "xgboost")
 SIMPLICITY = {name: index for index, name in enumerate(MODELS, start=1)}
 THRESHOLDS = tuple(np.round(np.arange(0.10, 0.91, 0.10), 2))
+
+
+def _read_verified_artifact_bytes(
+    path: Path,
+    expected_sha256: str,
+    artifact_name: str,
+) -> bytes:
+    """Return the exact bytes whose digest matches the signed handoff."""
+    content = path.read_bytes()
+    actual_sha256 = hashlib.sha256(content).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise CalibrationInputError(
+            f"Signed handoff artifact changed before parsing: {artifact_name}."
+        )
+    return content
 
 
 class CalibrationTradeoffError(RuntimeError):
@@ -919,12 +936,16 @@ def _run_calibration_workflow_authorized(
     artifact_hashes = verified["artifact_hashes"]
     model_metadata = verified["model_metadata"]
 
-    # Recheck every producer file and candidate file immediately before parsing.
-    for artifact_name, artifact_path in artifacts.items():
-        if sha256_file(artifact_path) != artifact_hashes[artifact_name]:
-            raise CalibrationInputError(
-                f"Signed handoff artifact changed after authorization: {artifact_name}."
-            )
+    # Verify each producer file as one byte snapshot and parse that same snapshot
+    # below. A hash-then-reopen sequence would permit a concurrent path swap.
+    artifact_payloads = {
+        artifact_name: _read_verified_artifact_bytes(
+            artifact_path,
+            artifact_hashes[artifact_name],
+            artifact_name,
+        )
+        for artifact_name, artifact_path in artifacts.items()
+    }
     for model_name, metadata in model_metadata.items():
         if sha256_file(Path(metadata["artifact_path"])) != metadata["artifact_sha256"]:
             raise CalibrationInputError(
@@ -937,25 +958,23 @@ def _run_calibration_workflow_authorized(
 
     with (root / "params.yaml").open("r", encoding="utf-8") as handle:
         params = yaml.safe_load(handle) or {}
-    split_manifest = json.loads(
-        artifacts["split_manifest"].read_text(encoding="utf-8")
-    )
-    split_indices = pd.read_csv(artifacts["split_indices"])
+    split_manifest = json.loads(artifact_payloads["split_manifest"].decode("utf-8"))
+    split_indices = pd.read_csv(io.BytesIO(artifact_payloads["split_indices"]))
     row_keys, duplicate_group_ids = validate_split_evidence(
         split_manifest,
         split_indices,
         expected_hashes,
     )
-    validation_labels = pd.read_csv(artifacts["validation_labels"])
+    validation_labels = pd.read_csv(io.BytesIO(artifact_payloads["validation_labels"]))
     validate_validation_label_evidence(validation_labels, row_keys)
     if len(duplicate_group_ids) != len(validation_labels):
         raise CalibrationInputError(
             "Duplicate-group evidence does not align with canonical labels."
         )
 
-    predictions = pd.read_parquet(artifacts["predictions"])
+    predictions = pd.read_parquet(io.BytesIO(artifact_payloads["predictions"]))
     cv_metrics = validate_cv_metrics_artifact(
-        pd.read_csv(artifacts["cv_metrics"]),
+        pd.read_csv(io.BytesIO(artifact_payloads["cv_metrics"])),
         tuple(model_metadata),
     )
     criteria_path = root / "config/validation_criteria.yaml"
