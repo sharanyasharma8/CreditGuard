@@ -4,7 +4,7 @@
 
 This handoff defines the validation-only calibration contract, synthetic test coverage, portable serving format, threshold methodology and approval gates. It does not change data preparation or model-training code.
 
-No model results are approved by this work. Do not process model files or prediction rows until the project supervisor has independently reviewed the training outputs and supplied a signed handoff accepted by the trusted-key store.
+Model or calibration approval is not implied by a successful training run. A metadata/checksum preflight may be performed before supervisor approval, but model objects and prediction values must not be used for calibration until the project supervisor has independently reviewed the training outputs and supplied a signed handoff accepted by the trusted-key store.
 
 The repository trust store, `config/trusted_supervisor_keys.json`, intentionally contains an empty `trusted_supervisor_keys` list. Consequently, the real-data runner is blocked until the supervisor adds their public key through an independently reviewed repository change and signs the handoff. A handoff's self-declared status is not sufficient.
 
@@ -42,7 +42,7 @@ The trust-store entry shape is:
 
 The trust store is the root of trust. Adding a key is an approval-controlled supervisor action, not a contributor convenience. The approval reference is retained as provenance and checked for GitHub pull-request URL shape. Signature verification is performed locally using the trusted key; the URL is not independently fetched or treated as proof of an approval by itself.
 
-All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, training commit and `test_split_accessed: false`. Model version and feature order must be present.
+All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, training commit and `test_data_accessed: false`. Model version and feature order must be present.
 
 ### Training prediction Parquet schema
 
@@ -146,6 +146,24 @@ Expected report files under `reports/tables/`:
 
 Figures under `reports/figures/` include reliability plots, calibration mapping plots and threshold-cost comparisons.
 
+## Real-data preflight: training run 46069817208
+
+The local-integration/UCI training workflow completed successfully on 2026-11-27. Its uploaded artifact bundle is recorded in `reports/training_handoff_preflight_run_46069817208.json`. The bundle digest was verified against GitHub's artifact digest before inspection. The recorded training and data branch heads were `913de830bd61a97b65bc306c532fe51441e0ec80` and `c84f779246088d40124eba9603e298635a4e6e1e`; the local-only integration commit was `b0d55431132db1c44df850b09fd6191943c5d370`.
+
+Preflight findings:
+
+- All three candidate joblib artifact checksums match their model manifests and training provenance. Each model manifest records `test_data_accessed: false`, which is the canonical field enforced by the calibration verifier.
+- The comparison CSV contains all three trained candidates and the calibration reader's expected `model_name`, `status`, `cv_log_loss_mean` and `cv_roc_auc_mean` fields.
+- The validation prediction Parquet has the expected eight columns: `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability`, `dataset_sha256`, `training_split_sha256` and `validation_split_sha256`. Its 18,000 rows represent 6,000 validation rows for each of three candidates.
+- The successful training workflow's export-verification step compared each candidate's canonical `row_key` sequence and `target_label` sequence row by row with `validation_labels.csv`, and checked consecutive zero-based validation positions and probabilities in [0, 1].
+- The canonical validation-label CSV has exactly `row_key,target`, 6,000 rows, and a SHA256 matching the value persisted in the split manifest.
+- All 30,000 split-index rows, the three split memberships, their source-index and row-key membership hashes, and duplicate-group isolation were independently checked against the split manifest. Test split membership was treated only as membership evidence; test labels/outcomes and test metrics were not read.
+- Dataset/source-data, training-split and validation-split digests agree across the training provenance, split manifest and all three candidate model manifests.
+
+The preflight file records the **exact five artifact categories** required by the signed handoff (`predictions`, `validation_labels`, `split_manifest`, `split_indices`, and `cv_metrics`) with project-relative paths and checked SHA256 values, plus each candidate model and manifest path/hash. It is explicitly unsigned and has `status: preflight_unsigned`; it is not accepted by the calibration runner and does not replace `artifacts/handoff/training_handoff.json`. The supervisor must review the run, populate the trusted-key store through the approved process, create the signed `supervisor_verified` handoff, and provision the protected trust-store checksum before calibration can run.
+
+The actual training-only CV metrics are retained in the bundle and preflight record as provenance. They do not, by themselves, establish the registered development shortlist: that rule also requires validation ROC-AUC proximity and a validation calibration slope in [0.9, 1.1]. The latter must be measured by the signed, validation-only calibration workflow. No calibration result, selected method, operating threshold or champion is declared by this preflight.
+
 ## Champion selection and approval gates
 
 The registered development rule is preserved verbatim in `config/validation_criteria.yaml`: among candidates within 0.005 validation ROC-AUC of the best, choose the simplest model in the registered order (logistic regression, random forest, XGBoost) whose validation calibration slope is between 0.9 and 1.1. Candidate tuning uses training-only cross-validation with negative log loss as the primary metric.
@@ -155,7 +173,7 @@ The workflow can produce a preferred development candidate only from real, verif
 ## Current limitations and handoff state
 
 - `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the supervisor establishes the trust root and signs the exact artifact handoff.
-- The current training prediction writer labels source indices as `row_key`; calibration reconciles that documented field through the verified split-index mapping and validates every row against canonical `validation_labels.csv`. Training and data-preparation code remain unchanged in this PR.
+- The training writer places the canonical `row_keys_validation` values directly in `row_key`. The verified split-index mapping is independent membership evidence; it is not used to translate prediction keys. Candidate model manifests use the canonical safety field `test_data_accessed: false`, matching the training implementation.
 - Synthetic tests verify behavior only. They are not model results and are never used to populate project reports.
 - No real calibration metrics, selected methods, real thresholds, calibrator files or champion result are available until the verified handoff is supplied and processed.
 - Test-set outcomes remain outside the calibration and threshold-selection workflow.
