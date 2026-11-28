@@ -50,12 +50,14 @@ def fairness_fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame
     probabilities = []
     decisions = []
     sex = []
+    marriage = []
     ages = []
     for age in (25, 35, 45, 55):
         for gender in (1, 2):
             for label in (0, 1):
                 labels.append(label)
                 sex.append(gender)
+                marriage.append(1 if gender == 1 else 2)
                 ages.append(age)
                 if label == 1:
                     probability = 0.8
@@ -63,7 +65,7 @@ def fairness_fixture() -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame
                     probability = 0.2 if gender == 1 else 0.7
                 probabilities.append(probability)
                 decisions.append(int(probability >= 0.5))
-    sensitive = pd.DataFrame({"SEX": sex, "AGE": ages})
+    sensitive = pd.DataFrame({"SEX": sex, "MARRIAGE": marriage, "AGE": ages})
     return (
         np.asarray(labels, dtype=int),
         np.asarray(probabilities, dtype=float),
