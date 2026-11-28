@@ -90,7 +90,10 @@ class IdentityCalibrator:
     def __init__(self, clip: float = 1e-6):
         self.clip = clip
 
-    def fit(self, probs: Sequence[float], labels: Sequence[int]) -> IdentityCalibrator:
+    def fit(
+        self, probs: Sequence[float], labels: Sequence[int], *, authorization: Any = None
+    ) -> IdentityCalibrator:
+        require_calibration_authorization(authorization)
         _vectors(labels, probs, self.clip)
         return self
 
@@ -108,7 +111,10 @@ class IdentityCalibrator:
 class PlattCalibrator(IdentityCalibrator):
     """Fit sigmoid scaling to logits of clipped raw probabilities."""
 
-    def fit(self, probs: Sequence[float], labels: Sequence[int]) -> PlattCalibrator:
+    def fit(
+        self, probs: Sequence[float], labels: Sequence[int], *, authorization: Any = None
+    ) -> PlattCalibrator:
+        require_calibration_authorization(authorization)
         y, p = _vectors(labels, probs, self.clip)
         x = logit(p)
         prevalence = np.clip(y.mean(), self.clip, 1 - self.clip)
@@ -148,7 +154,10 @@ class PlattCalibrator(IdentityCalibrator):
 class IsotonicCalibrator(IdentityCalibrator):
     """Fit monotonic isotonic regression to clipped raw probabilities."""
 
-    def fit(self, probs: Sequence[float], labels: Sequence[int]) -> IsotonicCalibrator:
+    def fit(
+        self, probs: Sequence[float], labels: Sequence[int], *, authorization: Any = None
+    ) -> IsotonicCalibrator:
+        require_calibration_authorization(authorization)
         y, p = _vectors(labels, probs, self.clip)
         self.model_ = IsotonicRegression(
             y_min=0,
@@ -174,7 +183,10 @@ def fit_calibrator(
     probs: Sequence[float],
     labels: Sequence[int],
     clip: float = 1e-6,
+    *,
+    authorization: Any = None,
 ) -> IdentityCalibrator:
+    require_calibration_authorization(authorization)
     classes = {
         "none": IdentityCalibrator,
         "platt": PlattCalibrator,
@@ -182,7 +194,7 @@ def fit_calibrator(
     }
     if method not in classes:
         raise ValueError(f"Unsupported calibration method: {method}")
-    return classes[method](clip).fit(probs, labels)
+    return classes[method](clip).fit(probs, labels, authorization=authorization)
 
 
 def reliability_bins(
@@ -190,7 +202,10 @@ def reliability_bins(
     probs: Sequence[float],
     n_bins: int = 10,
     clip: float = 1e-6,
+    *,
+    authorization: Any = None,
 ) -> pd.DataFrame:
+    require_calibration_authorization(authorization)
     y, p = _vectors(labels, probs, clip)
     if n_bins < 2:
         raise ValueError("n_bins must be at least two.")
@@ -248,9 +263,12 @@ def calibration_metrics(
     probs: Sequence[float],
     n_bins: int = 10,
     clip: float = 1e-6,
+    *,
+    authorization: Any = None,
 ) -> dict[str, float | int]:
+    require_calibration_authorization(authorization)
     y, p = _vectors(labels, probs, clip)
-    bins = reliability_bins(y, p, n_bins, clip)
+    bins = reliability_bins(y, p, n_bins, clip, authorization=authorization)
     ece = np.average(
         np.abs(bins.observed_default_rate - bins.mean_predicted_probability),
         weights=bins["count"],
@@ -275,8 +293,11 @@ def cross_fit_calibration(
     n_splits: int = 5,
     random_state: int = 42,
     n_bins: int = 10,
+    *,
+    authorization: Any = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, IdentityCalibrator], dict[str, int]]:
     """Return group-held-out calibration predictions and full-validation calibrators."""
+    require_calibration_authorization(authorization)
     y, probs = _vectors(labels, raw_probability)
     groups = np.asarray(duplicate_group_ids, dtype=object)
     if groups.ndim != 1 or len(groups) != len(y) or pd.isna(groups).any():
@@ -331,7 +352,7 @@ def cross_fit_calibration(
             ("platt", "platt_probability"),
             ("isotonic", "isotonic_probability"),
         ):
-            model = fit_calibrator(method, probs[fit_rows], y[fit_rows])
+            model = fit_calibrator(method, probs[fit_rows], y[fit_rows], authorization=authorization)
             oof[column][hold_rows] = model.predict(probs[hold_rows])
 
     if not np.all(counts == 1) or np.isnan(oof["platt_probability"]).any():
@@ -363,14 +384,14 @@ def cross_fit_calibration(
                 "held_out_validation" if method == "raw"
                 else "group_out_of_fold_validation"
             ),
-            **calibration_metrics(y, predictions[column], n_bins),
+            **calibration_metrics(y, predictions[column], n_bins, authorization=authorization),
         }
         for method, column in columns.items()
     ]
     metrics = pd.DataFrame(rows)
 
     final_models = {
-        method: fit_calibrator(method, probs, y)
+        method: fit_calibrator(method, probs, y, authorization=authorization)
         for method in ("platt", "isotonic")
     }
     diagnostics = {
@@ -386,8 +407,11 @@ def cross_fit_calibration(
 def choose_calibration_method(
     metrics: pd.DataFrame,
     tolerance: float = 1e-12,
+    *,
+    authorization: Any = None,
 ) -> str:
     """Choose one calibrated method only when log loss and Brier share a unique winner."""
+    require_calibration_authorization(authorization)
     candidates = metrics.loc[metrics["method"].isin(["platt", "isotonic"])]
     winners = []
     for metric in ("log_loss", "brier_score"):
@@ -416,7 +440,10 @@ def threshold_cost_table(
     thresholds: Sequence[float] = THRESHOLDS,
     false_negative_cost: float = 5.0,
     false_positive_cost: float = 1.0,
+    *,
+    authorization: Any = None,
 ) -> pd.DataFrame:
+    require_calibration_authorization(authorization)
     y, p = _vectors(labels, probs)
     values = np.asarray(thresholds, dtype=float)
     if (
@@ -455,7 +482,10 @@ def threshold_cost_table(
     return pd.DataFrame(rows).sort_values("threshold", ignore_index=True)
 
 
-def select_cost_minimizing_threshold(table: pd.DataFrame) -> float:
+def select_cost_minimizing_threshold(
+    table: pd.DataFrame, *, authorization: Any = None
+) -> float:
+    require_calibration_authorization(authorization)
     required = {"threshold", "average_expected_cost"}
     if table.empty or not required.issubset(table.columns):
         raise ValueError("A non-empty threshold cost table is required.")
@@ -477,8 +507,14 @@ def _membership_hash(row_keys: Sequence[Any]) -> str:
     return membership_hash(row_keys)
 
 
-def select_champion(candidates: pd.DataFrame, criteria: Mapping[str, Any]):
+def select_champion(
+    candidates: pd.DataFrame,
+    criteria: Mapping[str, Any],
+    *,
+    authorization: Any = None,
+):
     """Rank a development candidate under registered criteria; this is not approval."""
+    require_calibration_authorization(authorization)
     if str(criteria.get("status", "")).lower() != "registered":
         raise UnregisteredCriteriaError(
             "Candidate ranking is blocked until criteria are registered."
@@ -742,6 +778,8 @@ def _write_reliability_plot(
     frame: pd.DataFrame,
     model_name: str,
     output_path: Path,
+    *,
+    authorization: Any = None,
 ) -> None:
     import matplotlib.pyplot as plt
 
@@ -752,7 +790,9 @@ def _write_reliability_plot(
     }
     fig, ax = plt.subplots(figsize=(7, 6))
     for label, column in columns.items():
-        bins = reliability_bins(frame["target_label"], frame[column])
+        bins = reliability_bins(
+            frame["target_label"], frame[column], authorization=authorization
+        )
         ax.plot(
             bins["mean_predicted_probability"],
             bins["observed_default_rate"],
@@ -878,6 +918,7 @@ def _run_calibration_workflow_authorized(
             row_keys=part["row_key"].tolist(),
             n_splits=n_splits,
             random_state=random_state,
+            authorization=authorization,
         )
         metrics.insert(0, "model_name", model_name)
         metric_tables.append(metrics)
@@ -889,7 +930,9 @@ def _run_calibration_workflow_authorized(
             ("platt", "platt_probability"),
             ("isotonic", "isotonic_probability"),
         ):
-            bins = reliability_bins(oof["target_label"], oof[column])
+            bins = reliability_bins(
+                oof["target_label"], oof[column], authorization=authorization
+            )
             bins.insert(0, "method", method)
             bins.insert(0, "model_name", model_name)
             reliability_tables.append(bins)
@@ -898,6 +941,7 @@ def _run_calibration_workflow_authorized(
             oof,
             model_name,
             figures_dir / f"reliability_{model_name}.png",
+            authorization=authorization,
         )
         _write_mapping_plot(
             oof,
@@ -908,7 +952,9 @@ def _run_calibration_workflow_authorized(
         selected_method = None
         selection_status = "selected"
         try:
-            selected_method = choose_calibration_method(metrics)
+            selected_method = choose_calibration_method(
+                metrics, authorization=authorization
+            )
         except CalibrationTradeoffError as error:
             selection_status = f"review_required: {error}"
 
@@ -933,8 +979,11 @@ def _run_calibration_workflow_authorized(
                 oof[column].to_numpy(),
                 false_negative_cost=false_negative_cost,
                 false_positive_cost=false_positive_cost,
+                authorization=authorization,
             )
-            threshold = select_cost_minimizing_threshold(costs)
+            threshold = select_cost_minimizing_threshold(
+                costs, authorization=authorization
+            )
             selected_thresholds[method] = threshold
             costs.insert(0, "calibration_method", method)
             costs.insert(0, "model_name", model_name)
@@ -1121,7 +1170,9 @@ def _run_calibration_workflow_authorized(
         blocked.to_csv(criteria_path, index=False)
     elif len(candidate_rows) == len(candidate_names):
         candidate = pd.DataFrame(candidate_rows)
-        preferred, ranking = select_champion(candidate, criteria)
+        preferred, ranking = select_champion(
+            candidate, criteria, authorization=authorization
+        )
         ranking.insert(0, "preferred_development_candidate", preferred)
         ranking["final_approval"] = "Not assessed; independent validation is required."
         ranking.to_csv(criteria_path, index=False)
