@@ -56,7 +56,7 @@ The current `config/trusted_supervisor_keys.json` intentionally has an empty `tr
 
 5. Update `TRUST_STORE_SHA256_PIN` in `src/development/calibration_security.py` to the SHA256 of the exact reviewed trust-store bytes, in the same independently reviewed change that provisions or rotates the key. The pin is source-controlled and cannot be overridden by local process environment or CLI arguments. Keep the GitHub `calibration-production` Environment attached to the production workflow, require independent reviewers, and restrict deployments to protected `main`. The environment approval is the execution gate; the source pin is the trust-store integrity gate.
 
-Do not run the production runner locally. `scripts/run_calibration.py` requires a GitHub-issued OIDC token with claims for the exact repository, protected `main`, manual-dispatch workflow and `calibration-production` Environment. Local invocation and any workflow lacking those claims fail closed. Never weaken or skip the source-pinned trust-store comparison.
+Do not run the production runner locally. `scripts/run_calibration.py` requires a GitHub-issued OIDC token with claims for the immutable repository subject (owner ID `148067297`, repository ID `1474575693`), the exact repository, protected `main`, manual-dispatch workflow and `calibration-production` Environment. Local invocation and any workflow lacking those claims fail closed. Never weaken or skip the source-pinned trust-store comparison.
 
 ## 4. Supervisor-signed handoff
 
