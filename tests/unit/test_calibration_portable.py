@@ -29,7 +29,11 @@ def fixture_values():
     return labels, probs
 
 
-def synthetic_authorization(monkeypatch):
+def synthetic_authorization(
+    monkeypatch,
+    model_artifact_sha256: str,
+    model_manifest_sha256: str,
+):
     monkeypatch.setattr(
         calibration_security,
         "_validate_github_oidc_token",
@@ -40,19 +44,19 @@ def synthetic_authorization(monkeypatch):
         "a" * 64,
         "b" * 64,
         {"dataset_sha256": "c" * 64},
-        {"logistic_regression": {"artifact_sha256": "d" * 64, "model_manifest_sha256": "e" * 64}}
-)
+        {
+            "logistic_regression": {
+                "artifact_sha256": model_artifact_sha256,
+                "model_manifest_sha256": model_manifest_sha256,
+            }
+        },
+    )
+
 
 
 @pytest.mark.parametrize("method", ["platt", "isotonic"])
 def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method, monkeypatch):
-    authorization = synthetic_authorization(monkeypatch)
     labels, raw_probability = fixture_values()
-    calibrator = (
-        PlattCalibrator().fit(raw_probability, labels, authorization=authorization)
-        if method == "platt"
-        else IsotonicCalibrator().fit(raw_probability, labels, authorization=authorization)
-    )
     model_path = tmp_path / "candidate.joblib"
     model_path.write_bytes(b"synthetic-model-fixture")
     hashes = {
@@ -64,6 +68,16 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
         "split_manifest_sha256": "f" * 64,
         "validation_predictions_sha256": "1" * 64,
     }
+    authorization = synthetic_authorization(
+        monkeypatch,
+        sha256_file(model_path),
+        hashes["model_manifest_sha256"],
+    )
+    calibrator = (
+        PlattCalibrator().fit(raw_probability, labels, authorization=authorization)
+        if method == "platt"
+        else IsotonicCalibrator().fit(raw_probability, labels, authorization=authorization)
+    )
     artifact_path, manifest_path = _persist_calibrator_authorized(
         calibrator,
         authorization=authorization,
