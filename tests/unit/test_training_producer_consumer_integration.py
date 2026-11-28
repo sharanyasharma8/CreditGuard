@@ -310,4 +310,4 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
         assert manifest["serving_approved"] is False
 
     assert all(path.is_file() for path in model_paths.values())
-    assert all(Path.is_relative_to(model_paths[name], tmp_path) for name in MODEL_CANDIDATES)
+    assert all(path.is_relative_to(tmp_path) for path in model_paths.values())
