@@ -4,10 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from validation.sidecars import (
-    SidecarValidationError,
-    validate_split_sidecars,
-)
+from validation.sidecars import SidecarValidationError, validate_split_sidecars
 
 
 FEATURES = ("AGE", "LIMIT_BAL")
