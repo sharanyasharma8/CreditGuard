@@ -1,0 +1,299 @@
+{
+  "status": "completed_with_explicit_blockers",
+  "branch": "phase2/validation-foundation",
+  "scope": "train_validation_only",
+  "current_code_commit": "20baf20fbffd384d087f148886dd9cc3b93d50e6",
+  "provenance": {
+    "training": {
+      "workflow_run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+      "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+    },
+    "clean_environment_verification": {
+      "workflow_run_id": 46135028121,
+      "artifact_id": 15260038480,
+      "status": "verified",
+      "archive_sha256": "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e",
+      "json_sha256": "114932edc72c17dfad21bf6269e4eeb90e9bc2b487b7ee889752d7dd68824255",
+      "all_artifacts_loaded_in_clean_processes": true,
+      "all_validation_predictions_reproduced": true,
+      "development_package_imported": false,
+      "test_labels_or_metrics_accessed": false
+    },
+    "data_engineering": {
+      "workflow_run_id": 46137103698,
+      "artifact_id": 15260436543,
+      "source_revision": "59030e946ec74b5ddda1934f07c44ea5c15f1b41",
+      "archive_sha256": "88418c12ac615f6e4b5a24ec8bb4c6f6d94beb63696322c1b9894641eeebf2f3"
+    },
+    "prepared_dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "training_membership_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+    "validation_membership_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+  },
+  "raw_review_continuity": {
+    "raw_review_repeated": false,
+    "frozen_predictions_sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
+    "validation_labels_sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552",
+    "split_manifest_sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e",
+    "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103",
+    "conclusion": "Prediction, label and membership hashes match the prior raw review; its raw calculations were not repeated."
+  },
+  "sidecar_ingestion": {
+    "status": "completed",
+    "manifest_version": 1,
+    "permitted_files": 8,
+    "training_rows": 18000,
+    "validation_rows": 6000,
+    "test_sidecar_files_present": false,
+    "canonical_feature_count": 21,
+    "sensitive_fields_excluded_from_predictors": [
+      "SEX",
+      "MARRIAGE"
+    ],
+    "alignment_by_row_key": true,
+    "duplicate_group_identity_checked_both_directions": true,
+    "split_membership_hashes_recomputed": true,
+    "train_validation_key_group_disjoint": true
+  },
+  "group_bootstrap": {
+    "status": "completed",
+    "workflow_run_id": 46143640573,
+    "artifact_id": 15262728477,
+    "artifact_sha256": "272b7ec9602a02b328b9a22d7270321565872fbd02a288a86a24a86ffc7a12b2",
+    "resamples": 1000,
+    "seed": 42,
+    "confidence": 0.95,
+    "validation_rows": 6000,
+    "unique_groups": 5977,
+    "singleton_groups": 5954,
+    "repeated_groups": 23,
+    "rows_in_repeated_groups": 46,
+    "repeated_groups_with_conflicting_labels": 6,
+    "resample_rows": {
+      "minimum": 5984,
+      "maximum": 6016,
+      "mean": 5999.914
+    },
+    "group_to_row_interval_width_ratio": {
+      "minimum": 0.9130121578318625,
+      "maximum": 1.0517038412287472
+    },
+    "intervals_not_uniformly_wider": true,
+    "raw_review_repeated": false,
+    "test_data_read": false
+  },
+  "fairness": {
+    "status": "completed_descriptive_threshold_free",
+    "confidence": 0.95,
+    "default_rate_interval": "Wilson score",
+    "roc_auc_and_brier_intervals": "1,000 within-subgroup record-bootstrap resamples, seed 42",
+    "small_group_warning_n": 100,
+    "decision_threshold_metrics": "not_run",
+    "subgroups": [
+      {
+        "grouping": "SEX",
+        "group": "1",
+        "n": 2402,
+        "defaults": 590,
+        "default_rate": 0.245629,
+        "ci": [
+          0.228829,
+          0.26324
+        ]
+      },
+      {
+        "grouping": "SEX",
+        "group": "2",
+        "n": 3598,
+        "defaults": 737,
+        "default_rate": 0.204836,
+        "ci": [
+          0.191967,
+          0.218335
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "1",
+        "n": 2776,
+        "defaults": 654,
+        "default_rate": 0.235591,
+        "ci": [
+          0.220177,
+          0.251736
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "2",
+        "n": 3133,
+        "defaults": 653,
+        "default_rate": 0.208426,
+        "ci": [
+          0.194565,
+          0.223002
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "3",
+        "n": 91,
+        "defaults": 20,
+        "default_rate": 0.21978,
+        "ci": [
+          0.147021,
+          0.315239
+        ],
+        "small_sample_warning": true
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "under_30",
+        "n": 1917,
+        "defaults": 445,
+        "default_rate": 0.232134,
+        "ci": [
+          0.213781,
+          0.251557
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "30_39",
+        "n": 2249,
+        "defaults": 437,
+        "default_rate": 0.194309,
+        "ci": [
+          0.178483,
+          0.211177
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "40_49",
+        "n": 1261,
+        "defaults": 290,
+        "default_rate": 0.229976,
+        "ci": [
+          0.207591,
+          0.254002
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "50_plus",
+        "n": 573,
+        "defaults": 155,
+        "default_rate": 0.270506,
+        "ci": [
+          0.235751,
+          0.308318
+        ]
+      }
+    ],
+    "limitations": [
+      "Record-bootstrap subgroup confidence intervals do not preserve duplicate groups.",
+      "MARRIAGE category 3 has n=91 and wide uncertainty.",
+      "No threshold-dependent selection-rate, TPR/FPR, demographic-parity or equalized-odds claims are made."
+    ]
+  },
+  "independent_challenger": {
+    "status": "completed",
+    "model": "sklearn LogisticRegression(C=1.0)",
+    "training_rows": 18000,
+    "training_groups": 17922,
+    "validation_rows": 6000,
+    "cv": "five-fold StratifiedGroupKFold by duplicate_group_id",
+    "group_overlap_between_folds": false,
+    "preprocessing_fit_inside_each_fold": true,
+    "hyperparameter_search": false,
+    "cv_roc_auc_mean": 0.7251395014158675,
+    "cv_roc_auc_std": 0.01161166298551684,
+    "cv_log_loss_mean": 0.46523909295109805,
+    "cv_log_loss_std": 0.00538252724745253,
+    "cv_brier_score_mean": 0.1443924140747832,
+    "validation_roc_auc": 0.7161296814695397,
+    "validation_log_loss": 0.468271442582812,
+    "validation_brier_score": 0.1456861377081784,
+    "validation_used_for_fit": false,
+    "champion_selected": false
+  },
+  "sensitivity": {
+    "status": "completed_for_permitted_numeric_noise_only",
+    "method": "Independent bounded multiplicative noise to LIMIT_BAL, BILL_AMT1..6 and PAY_AMT1..6; 5 repeats per bound",
+    "noise_bounds": [
+      0.05,
+      0.1
+    ],
+    "mean_validation_auc_change": {
+      "logistic_regression": {
+        "at_5_percent": -0.000009,
+        "at_10_percent": 0.000024
+      },
+      "random_forest": {
+        "at_5_percent": -0.00007,
+        "at_10_percent": 0.000108
+      },
+      "xgboost": {
+        "at_5_percent": -0.000726,
+        "at_10_percent": -0.000508
+      }
+    },
+    "missingness_stress": {
+      "status": "blocked",
+      "reason": "Serving missing-value policy is not established."
+    },
+    "prior_shift": "Existing hypothetical scenarios retained from raw review; not recalculated."
+  },
+  "explainability": {
+    "status": "completed",
+    "permutation_repeats": 5,
+    "permutation_auc_drop_by_feature_group": {
+      "logistic_regression": {
+        "repayment_status": 0.167411,
+        "payment_amounts": 0.017693,
+        "credit_profile": 0.009664,
+        "bill_amounts": 0.00285
+      },
+      "random_forest": {
+        "repayment_status": 0.166584,
+        "payment_amounts": 0.047153,
+        "credit_profile": 0.021163,
+        "bill_amounts": 0.019831
+      },
+      "xgboost": {
+        "repayment_status": 0.169198,
+        "payment_amounts": 0.049166,
+        "credit_profile": 0.022206,
+        "bill_amounts": 0.019527
+      }
+    },
+    "partial_dependence_features": [
+      "LIMIT_BAL",
+      "AGE",
+      "PAY_1"
+    ],
+    "repayment_direction_flags": {
+      "logistic_regression": 7,
+      "random_forest": 17,
+      "xgboost": 11
+    },
+    "repayment_direction_comparisons_per_candidate": 52,
+    "limitations": [
+      "Permutation is discrimination sensitivity, not causal importance.",
+      "Partial dependence can form implausible combinations under feature correlation.",
+      "Ordinal repayment probes are challenge signals, not definitive domain rules."
+    ]
+  },
+  "prohibited_or_blocked": {
+    "test_data_and_performance": "not_run",
+    "calibration_fitting": "not_run",
+    "calibration_assessment": "not_run",
+    "threshold_sweeps": "not_run",
+    "threshold_selection": "not_run",
+    "champion_selection": "not_run",
+    "serving_approval": "not_run",
+    "missingness_stress": "blocked"
+  }
+}
