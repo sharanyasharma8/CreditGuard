@@ -221,6 +221,7 @@ def _build_authorization_api():
         model_name: str | None = None,
         model_artifact_sha256: str | None = None,
         model_manifest_sha256: str | None = None,
+        model_metadata_record: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         try:
             record = issued[authorization]  # type: ignore[index]
@@ -255,6 +256,19 @@ def _build_authorization_api():
                 raise CalibrationAuthorizationError(
                     "Persistence model does not match the signed handoff candidate."
                 )
+            signed_record = record["verified_handoff"]["model_metadata"].get(model_name)
+            if (
+                model_metadata_record is None
+                or not isinstance(model_metadata_record, Mapping)
+                or dict(model_metadata_record) != signed_record
+            ):
+                raise CalibrationAuthorizationError(
+                    "Persistence metadata does not match the signed candidate manifest."
+                )
+        elif model_metadata_record is not None:
+            raise CalibrationAuthorizationError(
+                "A persistence metadata record requires a signed candidate name."
+            )
         return record
 
     return authorize, require
