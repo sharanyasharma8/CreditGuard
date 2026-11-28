@@ -321,7 +321,10 @@
       "clean_environment_reproduced_all_validation_predictions": true,
       "clean_environment_loaded_all_model_artifacts": true,
       "test_outcomes_not_accessed": true,
-      "calibration_and_champion_not_performed": true
+      "calibration_and_champion_not_performed": true,
+      "supervisor_confirmed_three_revision_mapping": true,
+      "supervisor_confirmed_five_artifact_schema_unchanged": true,
+      "signed_integration_provenance_contract_cross_links_revisions": true
     },
     "training_archive_member_count": 18,
     "all_training_archive_members_have_sha256": true
@@ -336,9 +339,8 @@
     "required_value_procedure": "After a separately reviewed approved public key is added to the trust store, compute sha256sum of the exact committed trust-store bytes and set that digest in the protected GitHub Environment with required reviewers and branch restrictions. Do not pin the empty trust-store digest as final approval.",
     "calibration_blockers": [
       "trusted_supervisor_keys is empty",
-      "signed supervisor handoff is not present",
-      "protected CREDITGUARD_TRUST_STORE_SHA256 provisioning is not independently observable and must be owner-confirmed",
-      "supervisor confirmation of the two source-revision fields is pending"
+      "no supervisor-signed handoff is present; the signed five-artifact map and integration_provenance object remain to be supplied by the supervisor",
+      "protected CREDITGUARD_TRUST_STORE_SHA256 provisioning is not independently observable and must be owner-confirmed"
     ]
   },
   "governance": {
@@ -448,5 +450,18 @@
     "verification_workflow_run_id": 46135028121,
     "verification_artifact_id": 15260038480,
     "verification_archive_sha256": "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e"
+  },
+  "supervisor_handoff_confirmation": {
+    "comment_id": 7238756487,
+    "status": "confirmed",
+    "scope": "frozen training evidence approved for independent validation only",
+    "explicitly_not_approved": [
+      "real calibration",
+      "calibration method selection",
+      "threshold selection",
+      "champion selection",
+      "serving approval"
+    ],
+    "signed_handoff_created": false
   }
 }
