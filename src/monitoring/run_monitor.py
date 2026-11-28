@@ -60,13 +60,14 @@ def read_prediction_log(path: Path | str) -> pd.DataFrame:
         raise ValueError("Prediction log contains no prediction records.")
     feature_rows = frame["input_features_json"].map(json.loads).tolist()
     features = pd.DataFrame(feature_rows)
-    return pd.concat(
+    expanded = pd.concat(
         [
             frame.drop(columns=["input_features_json"]).reset_index(drop=True),
             features.reset_index(drop=True),
         ],
         axis=1,
     )
+    return expanded.rename(columns={"timestamp_utc": "scored_at_utc"})
 
 
 def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
@@ -192,13 +193,37 @@ def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
     return max(recalls) - min(recalls) if len(recalls) >= 2 else None
 
 
+def _validate_batch_metadata(frame: pd.DataFrame, label: str) -> str:
+    """Require one model version and a valid scoring timestamp for every row."""
+    required = {"model_version", "scored_at_utc"}
+    missing = required - set(frame.columns)
+    if missing:
+        raise ValueError(
+            f"{label} batch must include model_version and scored_at_utc; "
+            f"missing={sorted(missing)}."
+        )
+
+    versions = frame["model_version"].astype("string").str.strip()
+    if versions.isna().any() or versions.eq("").any() or versions.nunique() != 1:
+        raise ValueError(
+            f"{label} batch must contain one non-empty model_version for all rows."
+        )
+
+    timestamps = pd.to_datetime(frame["scored_at_utc"], utc=True, errors="coerce")
+    if timestamps.isna().any():
+        raise ValueError(
+            f"{label} batch scored_at_utc values must be valid UTC timestamps."
+        )
+    return str(versions.iloc[0])
+
+
 def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
-    if "y_true" not in frame:
-        return frame.iloc[0:0]
+    """Use only labels with an explicit availability time at or before as_of."""
+    if "y_true" not in frame or "label_available_at" not in frame:
+        return frame.iloc[0:0].copy()
     mask = frame["y_true"].notna()
-    if "label_available_at" in frame:
-        available = pd.to_datetime(frame["label_available_at"], utc=True, errors="coerce")
-        mask &= available.notna() & (available <= pd.Timestamp(as_of))
+    available = pd.to_datetime(frame["label_available_at"], utc=True, errors="coerce")
+    mask &= available.notna() & (available <= pd.Timestamp(as_of))
     return frame.loc[mask].copy()
 
 
@@ -255,6 +280,26 @@ def run_monitor(
         raise ValueError(
             "Reference and current batches must include actual model score probabilities."
         )
+
+    reference_version = _validate_batch_metadata(reference, "Reference")
+    current_version = _validate_batch_metadata(current, "Current")
+    if reference_version != current_version:
+        raise ValueError(
+            "Reference and current batches must use the same model_version; "
+            "compare each model version with its own reference batch."
+        )
+
+    for label, frame in (("Reference", reference), ("Current", current)):
+        scores = pd.to_numeric(frame[score_column], errors="coerce")
+        if (
+            scores.isna().any()
+            or not np.isfinite(scores.to_numpy(dtype=float)).all()
+            or not scores.between(0.0, 1.0).all()
+        ):
+            raise ValueError(
+                f"{label} batch scores must be finite probabilities within [0, 1]."
+            )
+
     config = _load_thresholds(thresholds_path)
     timestamp = datetime.now(timezone.utc).isoformat()
     evaluation_time = as_of or datetime.now(timezone.utc)
