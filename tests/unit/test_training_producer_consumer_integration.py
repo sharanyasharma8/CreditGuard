@@ -11,6 +11,11 @@ import hashlib
 import json
 
 import numpy as np
+import pytest
+
+import development.calibration_contract as calibration_contract
+import development.calibrate as calibration_module
+import development.calibration_security as calibration_security
 import pandas as pd
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -24,9 +29,10 @@ from development.calibration_contract import (
     MODEL_CANDIDATES,
     MODEL_FEATURE_ORDER,
     _canonical_handoff_payload,
-    load_verified_training_handoff,
+    _load_verified_training_handoff,
     membership_hash,
     sha256_file,
+    UnverifiedTrainingHandoffError,
 )
 
 
@@ -265,139 +271,65 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     tmp_path,
     monkeypatch,
 ):
-    """Exercise producer-shaped files through the reader using synthetic data."""
+    """Run synthetic producer-shaped artifacts through the protected consumer."""
     handoff_path, trust_store_path, model_paths = _producer_shaped_handoff(tmp_path)
-    monkeypatch.setenv(
-        "CREDITGUARD_TRUST_STORE_SHA256",
-        sha256_file(trust_store_path),
-    )
-
-    _write_bytes(
-        tmp_path,
-        "params.yaml",
-        b"reproducibility:\n  random_seed: 17\n"
-        b"threshold_selection:\n  false_negative_cost: 5.0\n"
-        b"  false_positive_cost: 1.0\n",
-    )
-    _write_bytes(
-        tmp_path,
-        "config/validation_criteria.yaml",
-        b"status: draft\n",
-    )
-
-    verified = load_verified_training_handoff(
-        tmp_path,
-        handoff_path,
-        trust_store_path,
-        sha256_file(trust_store_path),
+    verified = _load_verified_training_handoff(
+        tmp_path, handoff_path, trust_store_path, sha256_file(trust_store_path)
     )
     assert verified["handoff"]["training_commit_sha"] == "c" * 40
     assert verified["handoff"]["training_source_revision"] == "d" * 40
     for model_name in MODEL_CANDIDATES:
-        metadata = verified["model_metadata"][model_name]
-        assert metadata["source_git_commit"] == "c" * 40
-        assert metadata["training_source_revision"] == "d" * 40
-        assert metadata["integration_provenance"]["data_branch_sha"] == "e" * 40
+        meta = verified["model_metadata"][model_name]
+        assert meta["source_git_commit"] == "c" * 40
+        assert meta["training_source_revision"] == "d" * 40
+        assert meta["integration_provenance"]["data_branch_sha"] == "e" * 40
 
-    outputs = run_calibration_from_artifacts(
-        project_root=tmp_path,
-        handoff_path=handoff_path,
-        trusted_keys_path=trust_store_path,
-        params_path=tmp_path / "params.yaml",
-        output_dir=tmp_path / "reports",
-        calibrated_artifact_dir=tmp_path / "models/calibrated",
-        n_splits=5,
+    _write_bytes(
+        tmp_path, "params.yaml",
+        b"reproducibility:\n  random_seed: 17\n"
+        b"threshold_selection:\n  false_negative_cost: 5.0\n"
+        b"  false_positive_cost: 1.0\n",
     )
+    _write_bytes(tmp_path, "config/validation_criteria.yaml", b"status: draft\n")
 
+    # Synthetic-only seam; production can register a context only after
+    # validating GitHub's signed token for the protected workflow.
+    runtime_context = object.__new__(calibration_security._VerifiedRuntimeContext)
+    calibration_security._VERIFIED_RUNTIME_CONTEXTS.add(runtime_context)
+    monkeypatch.setattr(calibration_contract, "verify_github_actions_runtime", lambda: runtime_context)
+    monkeypatch.setattr(calibration_contract, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(
+        calibration_contract, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
+    )
+    monkeypatch.setattr(calibration_module, "PROJECT_ROOT", tmp_path)
+
+    outputs = run_calibration_from_artifacts(n_splits=5)
     oof = pd.read_csv(outputs["calibration_oof_predictions"])
     comparison = pd.read_csv(outputs["calibration_comparison"])
-    selected_methods = pd.read_csv(outputs["selected_calibration_methods"])
-    assert len(oof) == 3 * 100
+    selected = pd.read_csv(outputs["selected_calibration_methods"])
+    assert len(oof) == 300
     assert set(oof["model_name"]) == set(MODEL_CANDIDATES)
     assert oof.groupby("model_name")["row_key"].nunique().to_dict() == {
         name: 100 for name in MODEL_CANDIDATES
     }
     assert set(comparison["model_name"]) == set(MODEL_CANDIDATES)
     assert len(comparison) == 3 * len(MODEL_CANDIDATES)
-    assert set(selected_methods["model_name"]) == set(MODEL_CANDIDATES)
-
-    candidate_selection = pd.read_csv(outputs["development_candidate_selection"])
-    assert candidate_selection["selection_status"].eq("blocked").all()
-
+    assert set(selected["model_name"]) == set(MODEL_CANDIDATES)
+    assert pd.read_csv(outputs["development_candidate_selection"])[
+        "selection_status"
+    ].eq("blocked").all()
     for manifest_path in (tmp_path / "models/calibrated").glob("*_manifest.json"):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert manifest["serving_approved"] is False
         assert manifest["source_git_commit"] == "c" * 40
         assert manifest["training_source_revision"] == "d" * 40
         assert manifest["integration_provenance"]["data_branch_sha"] == "e" * 40
-
-    assert all(path.is_file() for path in model_paths.values())
-    assert all(path.is_relative_to(tmp_path) for path in model_paths.values())
+    assert all(p.is_file() and p.is_relative_to(tmp_path) for p in model_paths.values())
 
 
-def test_synthetic_sidecar_preserves_both_training_revisions(tmp_path):
-    """Keep manifest provenance distinct without changing serving JSON."""
-    original_model = _write_bytes(
-        tmp_path,
-        "models/synthetic-logistic-regression.joblib",
-        b"synthetic-only-model-bytes",
-    )
-    probabilities = np.linspace(0.1, 0.9, 100)
-    labels = np.tile(np.array([0, 1], dtype=np.int64), 50)
-    calibrator = PlattCalibrator().fit(probabilities, labels)
-
-    artifact_path, manifest_path = persist_calibrator(
-        calibrator,
-        output_dir=tmp_path / "models/calibrated",
-        model_name="logistic_regression",
-        model_version="synthetic-0.0.1",
-        original_model_path=original_model,
-        original_model_sha256=sha256_file(original_model),
-        model_manifest_sha256="a" * 64,
-        training_model_identifier="synthetic-mlflow-run",
-        dataset_sha256="b" * 64,
-        training_split_sha256="c" * 64,
-        validation_split_sha256="d" * 64,
-        validation_labels_sha256="e" * 64,
-        split_manifest_sha256="f" * 64,
-        validation_predictions_sha256="0" * 64,
-        feature_names_and_order=MODEL_FEATURE_ORDER,
-        oof_metrics={
-            "validation_rows": 100,
-            "duplicate_groups": 100,
-            "folds": 5,
-        },
-        threshold=0.5,
-        threshold_objective={"name": "synthetic-test-only"},
-        false_negative_cost=5.0,
-        false_positive_cost=1.0,
-        random_seed=17,
-        source_commit="1" * 40,
-        training_source_revision="2" * 40,
-        integration_provenance={
-            "model_branch": "phase1/model-development",
-            "model_branch_sha": "2" * 40,
-            "data_branch": "phase1/data-engineering",
-            "data_branch_sha": "3" * 40,
-            "local_integration_commit": "1" * 40,
-            "training_workflow_run_id": 12,
-            "training_artifact_id": 23,
-            "training_archive_sha256": "4" * 64,
-            "verification_workflow_run_id": 34,
-            "verification_artifact_id": 45,
-            "verification_archive_sha256": "5" * 64,
-        },
-    )
-
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    serving_artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
-    assert manifest["source_git_commit"] == "1" * 40
-    assert manifest["training_source_revision"] == "2" * 40
-    assert manifest["integration_provenance"]["data_branch_sha"] == "3" * 40
-    assert manifest["serving_approved"] is False
-    assert set(serving_artifact) == {
-        "schema_version",
-        "method",
-        "clip",
-        "parameters",
-    }
+def test_direct_persistence_invocation_is_blocked():
+    with pytest.raises(
+        UnverifiedTrainingHandoffError,
+        match="Direct calibrator persistence is disabled",
+    ):
+        persist_calibrator(object())
