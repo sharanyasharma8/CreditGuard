@@ -1,0 +1,13 @@
+candidate,feature_group,baseline_auc,importance_mean,importance_std,repeats
+logistic_regression,repayment_status,0.716171,0.167411,0.006257,5
+logistic_regression,payment_amounts,0.716171,0.017693,0.002413,5
+logistic_regression,credit_profile,0.716171,0.009664,0.001095,5
+logistic_regression,bill_amounts,0.716171,0.00285,0.001385,5
+random_forest,repayment_status,0.783576,0.166584,0.0026,5
+random_forest,payment_amounts,0.783576,0.047153,0.003316,5
+random_forest,credit_profile,0.783576,0.021163,0.001985,5
+random_forest,bill_amounts,0.783576,0.019831,0.004395,5
+xgboost,repayment_status,0.788417,0.169198,0.002587,5
+xgboost,payment_amounts,0.788417,0.049166,0.002702,5
+xgboost,credit_profile,0.788417,0.022206,0.002313,5
+xgboost,bill_amounts,0.788417,0.019527,0.002799,5

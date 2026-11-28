@@ -37,3 +37,17 @@ Implemented a validation-only calibration workflow protected by a verifier-issue
 Repository CI run [46157911305](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46157911305), on calibration branch head `157037692fc0bb6ce31bc941e0902cb12d351271`, passed Ruff and the full applicable suite (**226 passed**), plus official UCI acquisition, EDA, sidecar export and notebook execution. The producer/consumer path canonicalizes verified model and manifest paths before strict metadata comparison; portable round-trip tests cover both Platt and isotonic methods.
 
 The trusted supervisor key store remains empty and the corrected training handoff remains unsigned. The production runner has not executed, no real calibrator or threshold has been created, no champion is selected, and `serving_approved` remains false. Owner-controlled trust-root provisioning, protected environment configuration and signature are not replaced by synthetic tests.
+
+
+## Independent validation — corrected artifact assessment, 28 November 2026
+
+The independent validation branch now consumes the integrated data-preparation contract and corrected controlled model artifact. On validation branch head `fb4028519975c08b58d9aca0e511192e944859d4`:
+
+- Repository CI [46158767260](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767260) completed successfully, including dependency installation, `pip check`, Ruff, the full applicable suite, UCI acquisition, EDA, sidecar/DQ-01 export and notebook execution.
+- Synthetic independent-validation checks [46158767234](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767234) completed successfully.
+- Corrected real-data sidecar assessment [46158767253](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767253) completed successfully and uploaded artifact **15268542637**, SHA256 `e7bd0651aa87f7e563dcac98d7f3da6beed127d6491e2d8771c9a7f55014715c`.
+- Group-aware validation uncertainty [46158767352](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46158767352) completed successfully and uploaded artifact **15268867040**, SHA256 `7d5d909a49d8f50cd2038d1ae725ee704ad6b082f3f96673ed67561067f02f0e`.
+
+The corrected sidecar assessment verified the controlled training run **46134589735 / artifact 15260620104** (archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) and current data sidecars **run 46147611839 / artifact 15264840781** (archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`). It loaded all three candidates in clean processes, reproduced 6,000 validation predictions per candidate, verified the eight train/validation sidecar hashes and emitted subgroup-probability and grouped-permutation diagnostics.
+
+The run records `calibration_performed=false`, `champion_selected=false`, `test_rows_written=false`, and `test_labels_features_predictions_or_metrics_read=false`. The 6,000 test rows appear only as split-membership evidence; no test outcomes or feature values were used. No model was refit, no tuning or challenger fitting was performed, and no calibration/threshold/final-test/serving approval is claimed. Missingness stress remains blocked on the serving missing-value policy. See [the current artifact validation refresh](../reports/current_artifact_validation_refresh.md) for hashes, data contracts and limitations.
