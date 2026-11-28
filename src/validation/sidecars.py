@@ -253,6 +253,28 @@ def validate_split_sidecars(
     if group_ids.isna().any() or group_ids.astype(str).str.strip().eq("").any():
         raise SidecarValidationError("Duplicate-group sidecar contains missing group IDs.")
 
+    feature_to_group: dict[tuple[Any, ...], str] = {}
+    group_to_feature: dict[str, tuple[Any, ...]] = {}
+    for feature_row, group_id in zip(
+        aligned_features.itertuples(index=False, name=None),
+        group_ids.astype(str).tolist(),
+        strict=True,
+    ):
+        feature_key = tuple(feature_row)
+        group_key = str(group_id)
+        previous_group = feature_to_group.get(feature_key)
+        if previous_group is not None and previous_group != group_key:
+            raise SidecarValidationError(
+                "Identical feature rows have inconsistent duplicate-group IDs."
+            )
+        previous_feature = group_to_feature.get(group_key)
+        if previous_feature is not None and previous_feature != feature_key:
+            raise SidecarValidationError(
+                "A duplicate-group ID is assigned to different feature rows."
+            )
+        feature_to_group[feature_key] = group_key
+        group_to_feature[group_key] = feature_key
+
     verified_provenance = _validate_provenance(provenance, expected_provenance)
     return {
         "X": aligned_features,
