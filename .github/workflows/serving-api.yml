@@ -7,6 +7,7 @@ on:
       - "src/serving/**"
       - "tests/api/**"
       - "requirements-serve.txt"
+      - "requirements-dev.txt"
       - "Dockerfile"
       - ".dockerignore"
       - "docker-compose.yml"
@@ -19,12 +20,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: creditguard-serving-api
+  group: creditguard-serving-api-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  serving-tests-and-image:
-    name: Serving API tests and image measurement
+  serving-tests:
+    name: Serving API lint and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -46,12 +47,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-serve.txt
           python -m pip install pytest httpx==0.27.2 ruff==0.9.2
+          python -m pip check
 
       - name: Lint serving implementation and tests
         run: ruff check src/serving tests/api
 
       - name: Run API and artifact-integrity tests
         run: pytest -q tests/api
+
+  docker-validation:
+    name: Docker build, image size and runtime smoke
+    runs-on: ubuntu-latest
+    needs: serving-tests
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Build serving image
         run: docker build --pull -t creditguard-serving:ci .
