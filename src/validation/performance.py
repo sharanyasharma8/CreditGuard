@@ -149,6 +149,101 @@ def bootstrap_confidence_intervals(
     return pd.DataFrame(records)
 
 
+
+
+def bootstrap_group_confidence_intervals(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    duplicate_group_ids: Sequence[Any],
+    *,
+    n_resamples: int = 1000,
+    random_seed: int = 42,
+    confidence: float = 0.95,
+) -> pd.DataFrame:
+    """Return percentile CIs by resampling complete duplicate-feature groups.
+
+    Each draw samples the same number of groups as the validation set, with
+    replacement, and retains every row from each selected group. A repeated
+    group can therefore contribute multiple copies of its complete row block.
+    One-class draws are replaced because ROC-AUC and KS are undefined for them.
+
+    The number of rows in a draw may vary when group sizes differ. This is the
+    ordinary cluster-bootstrap estimand for row-level metrics with duplicate
+    groups as the sampling units; it is not the same as resampling individual
+    rows. The caller should compare these intervals with the row bootstrap.
+    """
+    y, p = _vectors(y_true, probability)
+    raw_groups = pd.Series(duplicate_group_ids, dtype="object")
+    if raw_groups.ndim != 1 or len(raw_groups) != len(y):
+        raise PerformanceInputError(
+            "Duplicate-group IDs must be a one-dimensional vector aligned with labels."
+        )
+    if raw_groups.isna().any():
+        raise PerformanceInputError("Duplicate-group IDs must not contain missing values.")
+    group_values = raw_groups.astype(str).to_numpy()
+    if np.any(np.char.strip(group_values.astype(str)) == ""):
+        raise PerformanceInputError("Duplicate-group IDs must not be blank.")
+    group_codes, unique_groups = pd.factorize(group_values, sort=False)
+    group_rows = [
+        np.flatnonzero(group_codes == code)
+        for code in range(len(unique_groups))
+    ]
+    group_count = len(group_rows)
+    if group_count < 2:
+        raise PerformanceInputError(
+            "Group bootstrap requires at least two distinct duplicate groups."
+        )
+    if n_resamples < 1 or not 0 < confidence < 1:
+        raise ValueError("n_resamples must be positive and confidence must be in (0, 1).")
+
+    rng = np.random.default_rng(random_seed)
+    values: dict[str, list[float]] = {
+        "roc_auc": [], "pr_auc": [], "ks": [], "brier_score": []
+    }
+    sampled_row_counts: list[int] = []
+    attempts = 0
+    maximum_attempts = max(n_resamples * 50, n_resamples + 100)
+    while len(values["roc_auc"]) < n_resamples and attempts < maximum_attempts:
+        attempts += 1
+        sampled_groups = rng.integers(0, group_count, size=group_count)
+        sampled_rows = np.concatenate([group_rows[index] for index in sampled_groups])
+        sampled_y = y[sampled_rows]
+        if len(np.unique(sampled_y)) < 2:
+            continue
+        metrics = calculate_performance(sampled_y, p[sampled_rows])
+        for name in values:
+            values[name].append(float(metrics[name]))
+        sampled_row_counts.append(int(len(sampled_rows)))
+
+    if len(values["roc_auc"]) != n_resamples:
+        raise RuntimeError(
+            "Could not obtain the requested valid group-bootstrap draws; "
+            "the number or class composition of independent groups may be too small."
+        )
+
+    alpha = (1 - confidence) / 2
+    point = calculate_performance(y, p)
+    records = []
+    for name, samples in values.items():
+        lower, upper = np.quantile(samples, [alpha, 1 - alpha])
+        records.append({
+            "metric": name,
+            "estimate": float(point[name]),
+            "lower": float(lower),
+            "upper": float(upper),
+            "confidence": float(confidence),
+            "resamples": int(n_resamples),
+            "attempts": int(attempts),
+            "sampling_unit": "duplicate_group_id",
+            "group_count": int(group_count),
+            "validation_rows": int(len(y)),
+            "mean_resample_rows": float(np.mean(sampled_row_counts)),
+            "minimum_resample_rows": int(min(sampled_row_counts)),
+            "maximum_resample_rows": int(max(sampled_row_counts)),
+        })
+    return pd.DataFrame(records)
+
+
 def gains_lift_table(
     y_true: Sequence[int], probability: Sequence[float], n_bins: int = 10
 ) -> pd.DataFrame:
