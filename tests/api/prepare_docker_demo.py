@@ -23,8 +23,8 @@ from sklearn.preprocessing import StandardScaler
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from serving.model_loader import sha256_file
-from serving.schemas import FEATURE_COLUMNS
+from serving.model_loader import sha256_file  # noqa: E402
+from serving.schemas import FEATURE_COLUMNS  # noqa: E402
 
 
 def valid_record(seed: int) -> dict[str, int | float]:
