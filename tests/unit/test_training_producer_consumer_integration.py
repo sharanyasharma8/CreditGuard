@@ -292,11 +292,17 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     )
     _write_bytes(tmp_path, "config/validation_criteria.yaml", b"status: draft\n")
 
-    # Synthetic-only seam; production can register a context only after
-    # validating GitHub's signed token for the protected workflow.
-    runtime_context = object.__new__(calibration_security._VerifiedRuntimeContext)
-    calibration_security._VERIFIED_RUNTIME_CONTEXTS.add(runtime_context)
-    monkeypatch.setattr(calibration_contract, "verify_github_actions_runtime", lambda: runtime_context)
+    # Synthetic-only OIDC seam. The unit security tests independently verify
+    # signature and claim enforcement using temporary RSA keys.
+    synthetic_token = "synthetic-oidc-token"
+    monkeypatch.setattr(
+        calibration_contract, "verify_github_actions_runtime", lambda: synthetic_token
+    )
+    monkeypatch.setattr(
+        calibration_security,
+        "_validate_github_oidc_token",
+        lambda _token: {"repository": "synthetic-test-only"},
+    )
     monkeypatch.setattr(calibration_contract, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(
         calibration_contract, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
