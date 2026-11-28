@@ -302,6 +302,10 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
         lambda _token: {"repository": "synthetic-test-only"},
     )
     monkeypatch.setattr(calibration_contract, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(calibration_security, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(
+        calibration_security, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
+    )
     monkeypatch.setattr(
         calibration_contract, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
     )
