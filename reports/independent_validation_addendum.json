@@ -1,5 +1,5 @@
 {
-  "status": "completed_with_explicit_blockers",
+  "status": "pass_with_limitations",
   "branch": "phase2/validation-foundation",
   "scope": "train_validation_only",
   "provenance": {
@@ -324,21 +324,21 @@
   },
   "current_follow_up": {
     "status": "pass_with_limitations",
-    "scope": "latest frozen training and data artifacts; validation partition only",
+    "scope": "latest controlled frozen training artifact and current train/validation sidecars; no-refit validation-only assessment",
     "training": {
-      "workflow_run_id": 46135031900,
-      "artifact_id": 15260665457,
-      "source_revision": "9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78",
-      "local_integration_commit": "2cd303d0be340ae64650af4bb81b42653547b0cc",
+      "workflow_run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+      "local_integration_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
       "recorded_data_branch_revision": "28c066294de346c32a53f8ac425fa7f2159f3d7d",
-      "artifact_sha256": "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
+      "artifact_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
     },
     "data_engineering": {
       "workflow_run_id": 46147611839,
       "artifact_id": 15264840781,
       "source_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7",
       "artifact_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
-      "note": "Data source SHA differs from the training provenance SHA. Compatibility is asserted through matching prepared-data, membership, label, prediction, manifest and split-index hashes plus direct sidecar row/group checks."
+      "note": "Training and data source revisions differ; compatibility is established by prepared-data, membership, prediction, label, split-manifest and split-index hashes plus direct eight-sidecar row/group checks."
     },
     "hashes": {
       "prepared_data_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
@@ -350,9 +350,9 @@
       "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
     },
     "clean_environment_portability": {
-      "specialist_workflow_run_id": 46151899953,
-      "combined_artifact_id": 15265713290,
-      "verification_json_sha256": "1db9f7221e844cc151b3752d28f0be93a5115d683c3f47cd3a2b95b4c35a2fdf",
+      "specialist_workflow_run_id": 46159379571,
+      "combined_artifact_id": 15268697904,
+      "combined_artifact_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
       "result": "passed",
       "model_candidates": [
         "logistic_regression",
@@ -365,7 +365,7 @@
       "development_import_blocked": true
     },
     "singleton_vs_repeated_pair": {
-      "specialist_workflow_run_id": 46151053327,
+      "specialist_workflow_run_id": 46159379571,
       "validation_rows": 6000,
       "unique_groups": 5977,
       "singleton_groups_and_rows": 5954,
@@ -473,11 +473,13 @@
           }
         }
       },
-      "interpretation": "Descriptive fixed-validation partition comparison only; not causal, not fairness certification, not model selection. Repeated stratum has only 23 groups and wide intervals."
+      "interpretation": "Descriptive fixed-validation partition comparison only; not causal, not fairness certification, not model selection. Repeated stratum has only 23 groups and wide intervals.",
+      "output_artifact_id": 15268697904
     },
     "full_validation_group_bootstrap": {
-      "workflow_run_id": 46151899929,
-      "artifact_id": 15265079249,
+      "workflow_run_id": 46159379686,
+      "artifact_id": 15268583012,
+      "artifact_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
       "resamples": 1000,
       "seed": 42,
       "validation_rows": 6000,
@@ -522,12 +524,14 @@
     },
     "explicit_blockers_and_not_run": {
       "missingness_stress": "blocked_pending_serving_missing_value_policy",
-      "threshold_dependent_fairness_metrics": "not_run; no owner-approved decision threshold",
-      "calibration": "not_run; calibration owner approval required",
-      "threshold_selection": "not_run; owner controlled",
-      "champion_selection": "not_run; owner controlled",
-      "serving_approval": "not_run; serving owner controlled",
-      "test_data": "not_read"
+      "threshold_dependent_fairness_metrics": "not_run_no_approved_threshold",
+      "calibration": "not_run_owner_controlled",
+      "threshold_selection": "not_run_owner_controlled",
+      "champion_selection": "not_run_owner_controlled",
+      "serving_approval": "not_run_owner_controlled",
+      "final_test_evaluation": "not_run_fail_closed_gate",
+      "test_data": "not_read_or_exported_to_validation_sidecars",
+      "independent_challenger_fit_current_refresh": "not_run"
     },
     "historical_artifact_lineage": {
       "prior_training_run": 46134589735,
@@ -562,6 +566,45 @@
         "artifact_id": 15265713290,
         "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
       }
+    },
+    "excluded_duplicate_training_run": {
+      "workflow_run_id": 46135031900,
+      "artifact_id": 15260665457,
+      "used": false,
+      "reason": "Excluded duplicate run; not an input to the current assessment."
+    }
+  },
+  "final_verified_implementation_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+  "final_workflows": {
+    "creditguard_ci": {
+      "run_id": 46159379563,
+      "status": "success",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "pytest_passed": 334,
+      "pytest_warnings": 3,
+      "ruff": "passed"
+    },
+    "independent_validation_checks": {
+      "run_id": 46159379555,
+      "status": "success",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "pytest_passed": 96,
+      "pytest_warnings": 3,
+      "ruff": "passed"
+    },
+    "group_aware_validation_uncertainty": {
+      "run_id": 46159379686,
+      "status": "success",
+      "artifact_id": 15268583012,
+      "artifact_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4"
+    },
+    "independent_train_validation_sidecar_assessment": {
+      "run_id": 46159379571,
+      "status": "success",
+      "artifact_id": 15268697904,
+      "artifact_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4"
     }
   }
 }
