@@ -51,7 +51,6 @@ def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
     model_path = models_dir / f"{model_name}.joblib"
     model_manifest_path = models_dir / f"{model_name}.manifest.json"
     calibration_dir = models_dir / "calibrated"
-    calibration_dir.mkdir(parents=True, exist_ok=True)
     calibration_path = calibration_dir / f"{model_name}_calibrator.json"
     calibration_manifest_path = (
         calibration_dir / f"{model_name}_calibration_manifest.json"
@@ -75,6 +74,7 @@ def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
         )
 
     models_dir.mkdir(parents=True, exist_ok=True)
+    calibration_dir.mkdir(parents=True, exist_ok=True)
     env_file.parent.mkdir(parents=True, exist_ok=True)
 
     rows = [valid_record(index + 20_000) for index in range(300)]
