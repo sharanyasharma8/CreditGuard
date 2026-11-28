@@ -73,7 +73,7 @@ The stored joblib format is pickle-based. scikit-learn documents that loading mo
 
 At the time of this handoff, PR #10's `requirements-serve.txt` pins scikit-learn 1.5.2, XGBoost 2.1.3, NumPy 1.26.4, pandas 2.2.3 and joblib 1.4.2, whereas the frozen training manifests record scikit-learn 1.9.1, XGBoost 3.2.0, NumPy 2.4.6, pandas 3.1.1 and joblib 1.6.0. This is a real version skew. The clean verifier proves loading and parity in the training runtime; it does **not** prove supported joblib compatibility in PR #10's currently pinned serving runtime.
 
-Before declaring the frozen real artifacts ready for serving, Account 4 must align the serving runtime with the recorded model dependency versions (or the project must adopt a new, version-independent export and re-verify it). Do not suppress version warnings or claim compatibility based solely on a load that happens to work. The serving loader must continue to fail closed when the calibration manifest is missing or not separately approved.
+Before declaring the frozen real artifacts ready for serving, the serving runtime must align with the recorded model dependency versions (or the project must adopt a new, version-independent export and re-verify it). Do not suppress version warnings or claim compatibility based solely on a load that happens to work. The serving loader must continue to fail closed when the calibration manifest is missing or not separately approved.
 
 ## Reproduction commands
 
