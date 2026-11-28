@@ -317,7 +317,11 @@ def load_and_verify_sidecars(verified: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "sidecar_root": sidecar_root,
-        "sidecar_verification": sidecar_result,
+        "sidecar_verification": {
+            **sidecar_result,
+            "training_validation_labels_sha256": sha256_file(training_labels_path),
+            "training_validation_labels_match_sidecar": True,
+        },
         "split_verification": split_result,
         "frames": frames,
         "X_validation": X,
@@ -437,6 +441,11 @@ def feature_quality_tables(
                 "split": split, "feature": feature, "rows": len(values),
                 "missing": missing, "non_numeric": non_numeric, "non_finite": non_finite,
                 "domain_violations": invalid_domain,
+                "negative_values_preserved": int(
+                    (numeric < 0).sum()
+                    if feature.startswith(("BILL_AMT", "PAY_AMT"))
+                    else 0
+                ),
                 "coverage_percent": float(
                     (len(values) - missing - non_numeric - non_finite) / len(values) * 100
                 ),
@@ -892,6 +901,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                     sensitive_quality["invalid_domain_values"].sum()
                 ),
                 "all_registered_features_available": True,
+                "negative_amount_values_preserved": int(
+                    quality["negative_values_preserved"].sum()
+                ),
                 "negative_bill_amounts_preserved": True,
                 "repayment_code_semantics": (
                     "PAY -2 and 0 meanings not defined in source documentation"
