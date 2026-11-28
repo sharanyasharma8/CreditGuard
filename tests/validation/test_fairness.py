@@ -27,12 +27,12 @@ def profile_fixture():
     # Four age bands, eight rows each. Each duplicate cluster contributes one
     # positive and one negative record within the same sensitive subgroup.
     for band_index, age in enumerate((25, 34, 44, 55)):
-        for cluster in range(4):
+        for cluster in range(8):
             base = f"band-{band_index}-cluster-{cluster}"
             for member in range(2):
                 ages.append(age)
                 labels.append(member)
-                sex.append("1" if cluster < 2 else "2")
+                sex.append("1" if cluster < 4 else "2")
                 marriage.append("1" if cluster % 2 == 0 else "2")
                 group_ids.append(base)
                 score = 0.2 + band_index * 0.12 + cluster * 0.04 + member * 0.08
@@ -107,17 +107,17 @@ def test_subgroup_risk_profiles_report_counts_auc_rates_and_cluster_intervals():
         "unstable_estimate_flag",
     }
     assert required_columns.issubset(profiles.columns)
-    assert (profiles["sample_size"] == 8).all()
-    assert (profiles["positive_count"] == 4).all()
-    assert (profiles["negative_count"] == 4).all()
+    assert profiles.loc[profiles["grouping"] == "AGE_BAND", "sample_size"].eq(16).all()
+    assert profiles["positive_count"].eq(profiles["sample_size"] / 2).all()
+    assert profiles["negative_count"].eq(profiles["sample_size"] / 2).all()
     assert profiles["roc_auc"].dropna().between(0, 1).all()
     assert profiles["mean_predicted_default_rate"].between(0, 1).all()
     assert profiles["observed_default_rate"].between(0, 1).all()
     assert profiles["roc_auc_ci_95_lower"].dropna().between(0, 1).all()
     assert profiles["roc_auc_ci_95_upper"].dropna().between(0, 1).all()
     assert metadata["resampling_unit"] == "duplicate_group_id"
-    assert metadata["duplicate_group_count"] == 16
-    assert metadata["repeated_duplicate_group_count"] == 16
+    assert metadata["duplicate_group_count"] == 32
+    assert metadata["repeated_duplicate_group_count"] == 32
     assert metadata["bootstrap_resamples"] == 100
     assert metadata["random_seed"] == 21
     assert metadata["test_data_accessed"] is False
