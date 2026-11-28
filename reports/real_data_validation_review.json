@@ -1,0 +1,488 @@
+{
+  "diagnostic_availability": {
+    "calibration_and_decision_thresholds": {
+      "not_run": [
+        "Platt/isotonic fitting",
+        "calibration slope/intercept",
+        "reliability assessment",
+        "threshold analysis or selection"
+      ],
+      "status": "deferred_to_calibration_owner"
+    },
+    "challenge": {
+      "reason": "Independent logistic challenge and candidate replication require train/validation features and training labels, which are absent.",
+      "status": "not_run"
+    },
+    "explainability": {
+      "reason": "Independent logistic coefficients, permutation, partial dependence, repayment probes, ablation and SHAP require feature rows not present in the artifact.",
+      "status": "not_run"
+    },
+    "fairness": {
+      "reason": "No separately retained row_key-aligned validation SEX/AGE attribute export is included in the frozen artifact.",
+      "status": "not_run"
+    }
+  },
+  "integrity_checks": {
+    "candidate_models": {
+      "logistic_regression": {
+        "artifact_sha256": "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd",
+        "manifest_sha256": "8a29f7536f61da6dd9844342b709fbb364ffc68e02b842d23db071f18647f3bc"
+      },
+      "random_forest": {
+        "artifact_sha256": "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82",
+        "manifest_sha256": "7c65aa70b43c9852a9116b68576519bcebfdb9b6621a457af141bbb5e0fce73f"
+      },
+      "xgboost": {
+        "artifact_sha256": "f2ce49fa8e3902fe1f18a23a6629ea88c9bae80f25da153cde7ad2d2e0ec4691",
+        "manifest_sha256": "12ef405682d370b05b30e9682f55b8d99b0ba714723df04a594e7a43636f283b"
+      }
+    },
+    "candidate_predictions": {
+      "logistic_regression": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.9935703603311239,
+        "minimum_probability": 3.961211336376097e-06,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      },
+      "random_forest": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.9650357995556114,
+        "minimum_probability": 0.004800644129758118,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      },
+      "xgboost": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.8957514762878418,
+        "minimum_probability": 0.021151866763830185,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      }
+    },
+    "exact_candidate_coverage": [
+      "logistic_regression",
+      "random_forest",
+      "xgboost"
+    ],
+    "no_test_labels_or_predictions_opened": true,
+    "prediction_parquet_sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
+    "split_membership_and_group_isolation": {
+      "duplicate_group_overlap": false,
+      "indices_file_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103",
+      "membership_sha256": {
+        "test": "11bf2093f46ef15afd549bee3cca7c1010912b0d7146705da91d3d17d7a610ae",
+        "train": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+        "validation": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+      },
+      "row_overlap": false,
+      "source_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "split_rows": {
+        "test": 6000,
+        "train": 18000,
+        "validation": 6000
+      }
+    },
+    "validation_labels": {
+      "keys_match_split_indices_and_manifest": true,
+      "negative_count": 4673,
+      "positive_count": 1327,
+      "row_keys_unique": true,
+      "rows": 6000,
+      "sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+    }
+  },
+  "limitations": [
+    "The 95% intervals are ordinary row-bootstrap percentile intervals; they do not model clustering within repeated feature groups.",
+    "The validation partition has 23 repeated feature groups (46 rows), with 6 groups containing conflicting labels; group dependence may make row-bootstrap intervals optimistic.",
+    "No aligned sensitive-attribute export or feature matrices were supplied, so fairness, challenge and feature-dependent diagnostics are unsupported.",
+    "The training provenance records the data/model integration as local-only and the contributing PRs as unmerged."
+  ],
+  "outputs": {
+    "confidence_intervals": "tables/real_data_validation_confidence_intervals.csv",
+    "gains_lift": "tables/real_data_validation_gains_lift.csv",
+    "performance": "tables/real_data_validation_performance.csv",
+    "prior_shift": "tables/real_data_validation_prior_shift_sensitivity.csv",
+    "rf_gap": "tables/real_data_validation_rf_cv_gap.csv"
+  },
+  "random_forest_cv_gap": {
+    "assessment": "Generalization-risk signal; not an automatic model-failure finding.",
+    "cv_heldout_log_loss_mean": 0.4265547051969397,
+    "cv_heldout_roc_auc_mean": 0.7845228548013187,
+    "cv_train_log_loss_mean": 0.3269721899557566,
+    "cv_train_roc_auc_mean": 0.9267406622706835,
+    "folds": [
+      {
+        "cv_heldout_log_loss": 0.41150901561166875,
+        "cv_heldout_roc_auc": 0.8032830880508104,
+        "cv_train_log_loss": 0.3292471927433239,
+        "cv_train_roc_auc": 0.9262545495379453,
+        "fold": 1,
+        "log_loss_generalization_gap": 0.08226182286834482,
+        "roc_auc_generalization_gap": 0.12297146148713489
+      },
+      {
+        "cv_heldout_log_loss": 0.42660219812725825,
+        "cv_heldout_roc_auc": 0.7866746196954701,
+        "cv_train_log_loss": 0.32657876484507287,
+        "cv_train_roc_auc": 0.926637369356929,
+        "fold": 2,
+        "log_loss_generalization_gap": 0.10002343328218538,
+        "roc_auc_generalization_gap": 0.13996274966145883
+      },
+      {
+        "cv_heldout_log_loss": 0.43148723674346995,
+        "cv_heldout_roc_auc": 0.7835058405436598,
+        "cv_train_log_loss": 0.3264679701467033,
+        "cv_train_roc_auc": 0.9277559292477087,
+        "fold": 3,
+        "log_loss_generalization_gap": 0.10501926659676664,
+        "roc_auc_generalization_gap": 0.14425008870404887
+      },
+      {
+        "cv_heldout_log_loss": 0.422598978736957,
+        "cv_heldout_roc_auc": 0.783189045477118,
+        "cv_train_log_loss": 0.32806782703169723,
+        "cv_train_roc_auc": 0.925928808577652,
+        "fold": 4,
+        "log_loss_generalization_gap": 0.09453115170525977,
+        "roc_auc_generalization_gap": 0.14273976310053405
+      },
+      {
+        "cv_heldout_log_loss": 0.44057609676534476,
+        "cv_heldout_roc_auc": 0.7659616802395354,
+        "cv_train_log_loss": 0.32449919501198554,
+        "cv_train_roc_auc": 0.927126654633183,
+        "fold": 5,
+        "log_loss_generalization_gap": 0.11607690175335922,
+        "roc_auc_generalization_gap": 0.16116497439364763
+      }
+    ],
+    "independent_validation_roc_auc": 0.7835756113742287,
+    "mean_log_loss_generalization_gap": 0.09958251524118311,
+    "mean_roc_auc_generalization_gap": 0.14221780746936485,
+    "validation_auc_95pct_row_bootstrap_ci": {
+      "confidence": 0.95,
+      "lower": 0.7688951775618755,
+      "resamples": 1000,
+      "upper": 0.7982826843358868
+    },
+    "validation_minus_heldout_cv_auc": -0.000947243427089961
+  },
+  "raw_validation_performance": [
+    {
+      "brier_score": 0.14568549332995728,
+      "candidate": "logistic_regression",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.43234289689635874,
+      "ks": 0.38625698689790844,
+      "maximum_raw_probability": 0.9935703603311239,
+      "mean_raw_probability": 0.22140610978663564,
+      "minimum_raw_probability": 3.961211336376097e-06,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.49756715926702255,
+      "roc_auc": 0.7161714484481794
+    },
+    {
+      "brier_score": 0.13446023121612685,
+      "candidate": "random_forest",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.5671512227484574,
+      "ks": 0.439384422465087,
+      "maximum_raw_probability": 0.9650357995556114,
+      "mean_raw_probability": 0.22285015859689328,
+      "minimum_raw_probability": 0.004800644129758118,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.5503868305068911,
+      "roc_auc": 0.7835756113742287
+    },
+    {
+      "brier_score": 0.13324311561274116,
+      "candidate": "xgboost",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.5768330986695684,
+      "ks": 0.4444743496728226,
+      "maximum_raw_probability": 0.8957514762878418,
+      "mean_raw_probability": 0.2220518620784084,
+      "minimum_raw_probability": 0.021151866763830185,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.5566830189100427,
+      "roc_auc": 0.7884165493347842
+    }
+  ],
+  "review_scope": "frozen_validation_partition_only",
+  "review_status": "completed_with_explicit_input_limitations",
+  "row_bootstrap_confidence_intervals": [
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.7161714484481794,
+      "lower": 0.6983165941637125,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.733179263578498
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.49756715926702255,
+      "lower": 0.4701968519525874,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5282194212839304
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.38625698689790844,
+      "lower": 0.36009560395797574,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4176402896085331
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.14568549332995728,
+      "lower": 0.14004038558179716,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.15172731682920274
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.7835756113742287,
+      "lower": 0.7688951775618755,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.7982826843358868
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.5503868305068911,
+      "lower": 0.521342155510959,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5797496676658647
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.439384422465087,
+      "lower": 0.41672696499892836,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4727018309152996
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.13446023121612685,
+      "lower": 0.1286490179496542,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.14019064034565382
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.7884165493347842,
+      "lower": 0.7730998477254497,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.8032219497316637
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.5566830189100427,
+      "lower": 0.5284591930876454,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5850745802151509
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.4444743496728226,
+      "lower": 0.421069378942636,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4788042172643857
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.13324311561274116,
+      "lower": 0.12723882954734764,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.13932722785218377
+    }
+  ],
+  "sample_context": {
+    "conflicting_target_duplicate_groups": 6,
+    "default_rate": 0.22116666666666668,
+    "defaults": 1327,
+    "non_defaults": 4673,
+    "repeated_feature_groups": 23,
+    "rows_in_repeated_feature_groups": 46,
+    "unique_duplicate_groups": 5977,
+    "validation_rows": 6000
+  },
+  "sensitivity": {
+    "interpretation": "Hypothetical prior-odds adjustments only; not observed population shift or calibration.",
+    "not_run": {
+      "covariate_slices": "row-aligned LIMIT_BAL and AGE observations are absent",
+      "hyperparameter_sensitivity": "training and validation feature matrices are absent",
+      "missingness_stress": "validation features and serving-owned missing-value rule are absent",
+      "numeric_input_noise": "validation feature matrix and fitted estimator are absent",
+      "seed_stability": "training and validation feature matrices are absent",
+      "threshold_sweep": "deferred to calibration owner"
+    },
+    "prior_shift_scenarios": [
+      {
+        "brier_score": 0.15082032848328378,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.14568543568326112,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.15120362265410556,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.3
+      },
+      {
+        "brier_score": 0.1390394463829334,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.13446227626636084,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.13883393303926475,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.3
+      },
+      {
+        "brier_score": 0.1378452899180433,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.13324971487579806,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.13709945477220675,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.3
+      }
+    ]
+  },
+  "source_artifact_id": "15234114129",
+  "source_artifact_sha256": "395380f430ec865c05d88d0f3a9c164dbfe6f255ba71f308883378dce72be8b0",
+  "source_workflow_run_id": "46069817208",
+  "training_provenance": {
+    "calibration_performed": false,
+    "data_branch": "phase1/data-engineering",
+    "data_branch_sha": "c84f779246088d40124eba9603e298635a4e6e1e",
+    "integration_was_local_only": true,
+    "model_branch": "phase1/model-development",
+    "model_branch_sha": "913de830bd61a97b65bc306c532fe51441e0ec80",
+    "pull_request_merged": false,
+    "raw_probabilities": true,
+    "selection_or_champion_declared": false,
+    "source_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "test_data_accessed": false
+  },
+  "validation_branch_commit": "79e4cc4dd3aa4a4ef670d22e5f2b533dec8669e0"
+}
