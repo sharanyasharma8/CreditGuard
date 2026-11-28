@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from scripts.run_training_with_provenance import capture_training_provenance
-from validation.run_validation import run_preflight  # type: ignore[import-not-found]
+from scripts.run_validation import run_preflight
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_NAMES = ("logistic_regression", "random_forest", "xgboost")
@@ -52,9 +52,21 @@ def _training_fixture(root: Path) -> None:
             "strategy": "synthetic_fixture",
             "row_count": 12,
             "splits": {
-                "train": {"membership_sha256": "b" * 64, "row_key_sha256": "c" * 64, "row_count": 7},
-                "validation": {"membership_sha256": "d" * 64, "row_key_sha256": "e" * 64, "row_count": 3},
-                "test": {"membership_sha256": "f" * 64, "row_key_sha256": "0" * 64, "row_count": 2},
+                "train": {
+                    "membership_sha256": "b" * 64,
+                    "row_key_sha256": "c" * 64,
+                    "row_count": 7,
+                },
+                "validation": {
+                    "membership_sha256": "d" * 64,
+                    "row_key_sha256": "e" * 64,
+                    "row_count": 3,
+                },
+                "test": {
+                    "membership_sha256": "f" * 64,
+                    "row_key_sha256": "0" * 64,
+                    "row_count": 2,
+                },
             },
         },
     )
@@ -89,7 +101,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "scripts/run_training_with_provenance.py" in graph["train"]["cmd"]
     assert "data/raw/default of credit card clients.xls" in graph["prepare"]["deps"]
     assert "data/processed/split_manifest.json" in graph["train"]["deps"]
-    assert "models" in graph["train"]["outs"]
+    assert "models/logistic_regression.joblib" in graph["train"]["outs"]
 
 
 def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> None:

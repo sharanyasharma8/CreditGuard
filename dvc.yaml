@@ -65,7 +65,12 @@ stages:
       - reproducibility.random_seed
       - models
     outs:
-      - models
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
       - data/processed/validation_predictions.parquet
       - reports/tables/model_cv_comparison.csv
       - reports/training_run_provenance.json

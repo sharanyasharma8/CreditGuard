@@ -5,6 +5,13 @@ on:
     branches: [main, release/creditguard-integrated]
   pull_request:
     branches: [main, release/creditguard-integrated]
+  workflow_dispatch:
+    inputs:
+      run_full_pipeline:
+        description: Run the networked clean-checkout training integration (can be lengthy)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +20,7 @@ jobs:
   project-checks:
     name: Reproducibility, tests and data evidence
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -28,10 +35,7 @@ jobs:
             requirements-serve.txt
 
       - name: Install the documented development environment
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
-          python -m pip check
+        run: make install-dev
 
       - name: Record resolved dependency and runtime versions
         id: record-env
@@ -62,24 +66,16 @@ jobs:
           )
           PY
 
-      - name: Lint
-        run: ruff check .
+      - name: Ruff, mypy and full test suite with coverage gate
+        run: make check
 
-      - name: Run complete applicable test suite
-        run: pytest -q
+      - name: Build the Account 1 serving container
+        run: docker build --pull --tag creditguard-serving:ci .
 
-      - name: Acquire official UCI dataset
-        run: python scripts/download_data.py
+      - name: Reproduce acquisition, EDA and preparation using DVC
+        run: make data
 
-      - name: Generate EDA tables and figures
-        run: python scripts/run_eda.py
-
-      - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
-        env:
-          CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: PYTHONPATH=src python scripts/export_validation_sidecars.py
-
-      - name: Execute EDA notebook
+      - name: Execute the EDA notebook
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
           --output /tmp/01_eda.executed.ipynb
@@ -90,8 +86,10 @@ jobs:
         with:
           name: creditguard-integrated-ci-evidence-${{ github.run_id }}
           path: |
-            reports/tables/*.csv
-            reports/figures/*.png
+            reports/eda/tables/*.csv
+            reports/eda/figures/*.png
+            reports/ci/requirements-resolved.txt
+            reports/ci/environment.json
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
             data/processed/split_indices.csv
@@ -104,13 +102,42 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload resolved dependency report
-        if: steps.record-env.outcome == 'success'
+  clean-checkout-integration:
+    name: Optional clean-checkout data-to-training integration
+    if: github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline
+    needs: project-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out a fresh repository snapshot
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+
+      - name: Install the documented environment
+        run: make install-dev
+
+      - name: Run clean-checkout acquisition, training and preflight integration
+        run: make integration
+
+      - name: Upload clean-checkout provenance and generated evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-ci-dependencies-${{ github.run_id }}
+          name: creditguard-clean-checkout-integration-${{ github.run_id }}
           path: |
-            reports/ci/requirements-resolved.txt
-            reports/ci/environment.json
-          if-no-files-found: error
+            reports/training_run_provenance.json
+            data/raw/dataset_manifest.json
+            data/processed/split_manifest.json
+            data/processed/validation_predictions.parquet
+            models/*.manifest.json
+            reports/eda/
+          if-no-files-found: warn
           retention-days: 30

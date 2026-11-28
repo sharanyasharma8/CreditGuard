@@ -77,7 +77,7 @@ report:
 
 serve:
 	@test -f "$(SERVING_ENV_FILE)" || { echo "Create $(SERVING_ENV_FILE) from .env.example and configure the Account 1 model/API settings."; exit 2; }
-	$(DOCKER_COMPOSE) --env-file "$(SERVING_ENV_FILE)" up --build
+	SERVING_ENV_FILE="$(SERVING_ENV_FILE)" $(DOCKER_COMPOSE) --env-file "$(SERVING_ENV_FILE)" up --build
 
 monitor:
 	@test -n "$(MONITOR_REFERENCE)" || { echo "Set MONITOR_REFERENCE to a governed reference CSV/Parquet file."; exit 2; }
