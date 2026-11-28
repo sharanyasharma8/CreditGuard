@@ -4,21 +4,25 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - ".github/workflows/real-data-model-training.yml"
-      - ".github/workflows/ci.yml"
-      - "requirements-dev.txt"
-      - "README.md"
       - "params.yaml"
+      - "requirements-dev.txt"
+      - "requirements-serve.txt"
       - "src/common/**"
       - "src/development/**"
       - "scripts/download_data.py"
-      - "scripts/run_eda.py"
       - "scripts/train_models.py"
-      - "tests/**"
+      - "tests/unit/test_training.py"
+      - "tests/unit/test_experiment_tracking.py"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Serialize the expensive real-data training integration across all PRs/manual runs.
+# The latest pending run is retained while the active run is allowed to finish.
+concurrency:
+  group: creditguard-real-data-model-training
+  cancel-in-progress: false
 
 jobs:
   real-data-training:
@@ -265,7 +269,6 @@ jobs:
           PY
 
       - name: Upload reproducible training outputs
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: creditguard-real-data-model-training
@@ -285,5 +288,5 @@ jobs:
             data/processed/validation_predictions.parquet
             mlflow.db
             mlartifacts/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
