@@ -2,9 +2,9 @@ name: CreditGuard CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/creditguard-integrated]
   pull_request:
-    branches: [main]
+    branches: [main, release/creditguard-integrated]
 
 permissions:
   contents: read
