@@ -14,13 +14,13 @@ CreditGuard is a reproducible project for exploring credit-default modelling, in
 |---|---|---|
 | Dataset acquisition and EDA | [main](https://github.com/sharanyasharma8/CreditGuard/tree/main) | Present on main; UCI workbook acquisition and EDA are documented and CI-tested |
 | Preparation, grouped splits and validation sidecars | [release branch / PR #7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | PR #7 merged into `release/creditguard-integrated`; branch-level data CI passed |
-| Candidate model training | [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Implementation and corrected real-data artifacts exist on `phase1/model-development`; PR remains open and has not been integrated into release |
-| Calibration security and selection controls | [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Implementation remains on a separate branch; latest CI fails Ruff; real calibration remains blocked |
+| Candidate model training | [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Training code and corrected artifacts remain on `phase1/model-development`; PR is open, non-mergeable against release and not integrated |
+| Calibration security and selection controls | [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Implementation remains separate; latest head `798ee49` has CI in progress after earlier lint failures; real calibration remains blocked |
 | Independent validation | [PR #11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | Implementation and addendum exist on a separate branch; the current sidecar workflow references the disallowed duplicate training run and must be corrected |
-| FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | API lint/unit tests and synthetic Docker Compose smoke pass on the latest checked head; artifact test still uses the excluded duplicate bundle |
+| FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | Prior checked head `c1e49e6` passed API/unit and synthetic Docker smoke; newest head `0fd08ae` has CI/serving checks in progress. Artifact compatibility is still pinned to the excluded duplicate bundle |
 | Calibration-to-serving compatibility | [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | Synthetic compatibility changes are included in the PR #10 branch; no real approved bundle exists |
 | Monitoring | [release branch / PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | Monitoring runner and six deterministic simulated scenarios are integrated in release; no live monitoring feed |
-| CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Merged into `release/creditguard-integrated` in merge commit `63e7809`; PR CI `46151521047` passed. Post-merge release CI `46154017681` is running against the merge commit |
+| CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Merged into `release/creditguard-integrated` at `63e7809`; PR CI `46151521047` and post-merge release CI `46154017681` both passed |
 | Documentation and release readiness | [PR #17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | Documentation and solo-project cleanup are on PR #17 targeting main; current docs head CI passed `46153927569`, merge pending |
 
 The partial release branch is useful for reproducing the integrated data and monitoring pieces, but it is not a full application. The model, validation, calibration and serving branches cannot be treated as integrated just because their artifacts or individual workflows exist. There is no current-head end-to-end release run that verifies data → training → independent validation → calibration → serving → monitoring in one checkout.
@@ -29,7 +29,7 @@ See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md), the [lo
 
 ## Project standards and release evidence
 
-The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [environment and CI matrix](docs/ENVIRONMENT_AND_CI_MATRIX.md) documents dependency manifests, workflow triggers, test paths and artifact retention. The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 45/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
+The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [environment and CI matrix](docs/ENVIRONMENT_AND_CI_MATRIX.md) documents dependency manifests, workflow triggers, test paths and artifact retention. The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 46/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
 
 PR #18 was closed without merging. Its neutral standards approach has been incorporated into PR #17; its stale README was not adopted.
 
@@ -84,7 +84,7 @@ The report explicitly marks missingness stress as blocked because the serving mi
 
 The calibration code defines a validation-only workflow using group-aware out-of-fold Platt/isotonic comparisons, reliability diagnostics and weighted threshold analysis. Real execution is gated by a signed supervisor handoff, an independently trusted Ed25519 key, and a protected CREDITGUARD_TRUST_STORE_SHA256 value.
 
-**Current gate state:** the trusted-key file is intentionally empty; the real-data preflight is `preflight_blocked` and unsigned; `real_calibration_authorized=false` and `serving_approved=false`. The current PR #4 CI also fails Ruff checks on its latest head. No real calibrator, selected threshold or champion has been produced. The policy question of whether raw/no-calibration may be selected also remains for owner review. Read the [calibration handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md) and [calibration policy note](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_METHOD_POLICY_DECISION.md).
+**Current gate state:** the trusted-key file is intentionally empty; the real-data preflight is `preflight_blocked` and unsigned; `real_calibration_authorized=false` and `serving_approved=false`. The prior PR #4 head failed Ruff; the latest head `798ee49` is under CI as run `46154301652`. No real calibrator, selected threshold or champion has been produced. The policy question of whether raw/no-calibration may be selected also remains for owner review. Read the [calibration handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md) and [calibration policy note](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_METHOD_POLICY_DECISION.md).
 
 ### 5. Serving
 
