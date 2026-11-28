@@ -242,3 +242,58 @@ def test_bundle_rejects_missing_unexpected_and_non_numeric_features(artifact_set
     invalid_integer["PAY_1"] = 1.5
     with pytest.raises(ValueError, match="must be an integer"):
         bundle.predict(invalid_integer)
+
+
+
+@pytest.mark.parametrize(
+    ("artifact", "manifest", "expected"),
+    [
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "none",
+                "clip": 1e-6,
+                "parameters": {},
+            },
+            {"calibration_method": "none"},
+            np.asarray([1e-6, 0.25, 0.5, 0.75, 1.0 - 1e-6]),
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "platt",
+                "clip": 1e-6,
+                "parameters": {"intercept": -0.2, "slope": 1.1},
+            },
+            {"calibration_method": "platt"},
+            None,
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "isotonic",
+                "clip": 1e-6,
+                "parameters": {
+                    "x_thresholds": [0.0, 0.4, 1.0],
+                    "y_thresholds": [0.0, 0.35, 0.95],
+                },
+            },
+            {"calibration_method": "isotonic"},
+            np.interp([1e-6, 0.25, 0.5, 0.75, 1.0 - 1e-6], [0.0, 0.4, 1.0], [0.0, 0.35, 0.95]),
+        ),
+    ],
+)
+def test_shared_portable_calibration_mapping_matches_loader(
+    artifact,
+    manifest,
+    expected,
+):
+    from serving.calibration import apply_portable_calibrator
+
+    mapping = parse_calibration_mapping(artifact, manifest)
+    values = np.asarray([0.0, 0.25, 0.5, 0.75, 1.0])
+    observed = mapping.transform(values)
+    shared = apply_portable_calibrator(values, artifact)
+    np.testing.assert_allclose(observed, shared, rtol=0.0, atol=1e-12)
+    if expected is not None:
+        np.testing.assert_allclose(observed, expected, rtol=0.0, atol=1e-12)
