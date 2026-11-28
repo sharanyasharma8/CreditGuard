@@ -6,8 +6,11 @@ on:
     paths:
       - ".github/workflows/group-bootstrap-review.yml"
       - "scripts/run_group_bootstrap_review.py"
+      - "scripts/verify_validation_artifact_handoff.py"
+      - "scripts/run_validation_group_type_challenge.py"
       - "src/validation/performance.py"
       - "reports/tables/real_data_validation_confidence_intervals.csv"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
   workflow_dispatch:
     inputs:
       n_resamples:
