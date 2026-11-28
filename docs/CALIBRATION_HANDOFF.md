@@ -28,12 +28,15 @@ OIDC token, pinned trust store, Ed25519 handoff signature, five artifact
 checksums, model/manifest checksums and candidate provenance/safety fields.
 
 Public `run_calibration_workflow()` rejects caller-supplied DataFrames, and
-public `persist_calibrator()` rejects direct persistence. The protected
-artifact orchestrator receives a process-local capability only after runtime
-and signed handoff verification. Both internal calculation and persistence
-workers require this capability. Synthetic tests use temporary artifacts,
-temporary keys and an explicitly registered test runtime; that test seam is
-not accepted by the production OIDC verifier.
+public `persist_calibrator()` rejects direct persistence. Raw-data calibrator
+fitting, cross-fit evaluation, reliability metrics, method comparison,
+threshold-cost calculations and candidate ranking also require the same
+verifier-issued capability. The protected artifact orchestrator receives that
+process-local capability only after GitHub OIDC and signed handoff verification;
+internal calculation and persistence workers require it as well. Synthetic
+tests use temporary artifacts and keys, with an isolated OIDC-verifier stub in
+the producer/consumer test and separate RSA-signed OIDC tests. No test uses
+production training data or production credentials.
 
 The checked-in trust store remains empty and the real handoff remains unsigned.
 No real calibration or serving approval is authorized.
@@ -210,9 +213,22 @@ The source revisions have different meanings and are retained separately. All th
 
 ### External trust dependency
 
-The committed trust store remains intentionally empty (zero trusted supervisor keys). Its current empty-store SHA256 is `48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29`; this is an audit finding, **not** the final protected pin to configure. The available GitHub API cannot reveal whether the protected `CREDITGUARD_TRUST_STORE_SHA256` Environment variable is already configured, so its presence/value remains owner-confirmed. After a separately reviewed approved supervisor public key is added, the owner must compute the SHA256 of those exact committed trust-store bytes and set it in the protected calibration Environment with required reviewers and branch restrictions. The private signing key remains exclusively with the supervisor.
+The committed trust store remains intentionally empty (zero trusted supervisor keys). Its current empty-store SHA256 is `48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29`, matching the current source pin. This is an audit finding, not an approved production key. When the owner approves a supervisor public key, a separately reviewed repository change must update the trust-store bytes and source pin together. The GitHub `calibration-production` Environment must then be configured with required reviewers and branch restrictions; the private signing key remains exclusively with the supervisor. Production code does not read a `CREDITGUARD_TRUST_STORE_SHA256` environment variable.
 
 The corrected preflight remains `preflight_blocked` and unsigned. No signed handoff, calibration result, selected method, real-data threshold, candidate ranking, champion, or serving approval is created. The historical run 46069817208 report remains historical only; duplicate run 46135031900 is not a source.
+
+### Provenance verification boundary
+
+The Ed25519 signature binds the supervisor's declared integration provenance,
+workflow run IDs, artifact IDs, archive SHA256 digests and approval-reference
+URL to the handoff. The verifier checks required fields, formats and configured
+commit relationships before reading prediction/label payloads. It does **not**
+query GitHub's Actions API to resolve each workflow/artifact ID or independently
+recompute each uploaded archive digest at calibration time; those values remain
+signed supervisor assertions, not independently re-fetched GitHub facts. The
+approval-reference URL is shape-checked, not queried for review state. Release
+claims must retain this limitation unless a separate GitHub provenance verifier
+is implemented and exercised.
 
 ## Champion selection and approval gates
 
@@ -222,7 +238,7 @@ The workflow can produce a preferred development candidate only from real, verif
 
 ## Current limitations and handoff state
 
-- `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the supervisor establishes the trust root, the owner provisions the protected `CREDITGUARD_TRUST_STORE_SHA256` pin for the resulting exact trust-store bytes, and the supervisor signs the exact artifact handoff.
+- `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the owner independently reviews an approved public key and matching source-pin update, configures required reviewers and branch restrictions on the `calibration-production` GitHub Environment, and the supervisor signs the exact artifact handoff.
 - The training writer places the canonical `row_keys_validation` values directly in `row_key`. The verified split-index mapping is independent membership evidence; it is not used to translate prediction keys. Candidate model manifests use the canonical safety field `test_data_accessed: false`, matching the training implementation.
 - Synthetic tests verify behavior only. They are not model results and are never used to populate project reports.
 - No real calibration metrics, selected methods, real thresholds, calibrator files or champion result are available until the verified handoff is supplied and processed.
