@@ -22,7 +22,8 @@ The file must contain:
 
 - `schema_version: 1` and `status: supervisor_verified`.
 - `supervisor_login`, `supervisor_key_id`, `approved_at_utc`, and an approval reference to the reviewed GitHub pull request.
-- `training_commit_sha`.
+- `training_commit_sha` (the local integration commit referenced by candidate model manifests as `source_git_commit`).
+- `training_source_revision` (the original model-development branch revision, retained separately as source provenance).
 - `hashes.dataset_sha256`, `hashes.training_split_sha256`, and `hashes.validation_split_sha256`.
 - An `artifacts` object with exactly `predictions`, `validation_labels`, `split_manifest`, `split_indices`, and `cv_metrics`. Each record has a project-relative `path` and SHA256 digest.
 - A `candidates` mapping for every trained candidate. Each entry has `training_model_identifier`, `model_artifact` path/hash, and `model_manifest` path/hash.
@@ -42,7 +43,7 @@ The trust-store entry shape is:
 
 The trust store is the root of trust. Adding a key is an approval-controlled supervisor action, not a contributor convenience. The approval reference is retained as provenance and checked for GitHub pull-request URL shape. Signature verification is performed locally using the trusted key; the URL is not independently fetched or treated as proof of an approval by itself.
 
-All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, training commit and `test_data_accessed: false`. Model version and feature order must be present.
+All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, `training_commit_sha` via the manifest's `source_git_commit`, and `test_data_accessed: false` plus `validation_used_for_search: false`. Model version and exact canonical feature order must be present. `training_source_revision` is a distinct top-level signed provenance field; it must not be substituted for the local integration commit in the manifests.
 
 ### Training prediction Parquet schema
 
@@ -166,13 +167,23 @@ The preflight file records the **exact five artifact categories** required by th
 
 The actual training-only CV metrics are retained in the bundle and preflight record as provenance. They do not, by themselves, establish the registered development shortlist: that rule also requires validation ROC-AUC proximity and a validation calibration slope in [0.9, 1.1]. The latter must be measured by the signed, validation-only calibration workflow. No calibration result, selected method, operating threshold or champion is declared by this preflight.
 
-## Current corrected-training gate — confirmation pending
+## Corrected real-artifact preflight — trust gate still blocked
 
-The supervisor's coordination note designates training run https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735 and clean-environment verifier https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121 as the controlled pair for model-development source revision db0e12a2dc0d18d7a3befe2028992bbcc001ecd5. It also identifies run 46135031900 as an accidental duplicate that must not be used.
+The controlled training run [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) completed successfully and uploaded artifact [15260620104](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735/artifacts/15260620104), SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. The paired clean-environment verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) completed successfully and uploaded artifact [15260038480](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121/artifacts/15260038480), SHA256 `0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e`. Duplicate full-training run 46135031900 remains excluded.
 
-At the last status check on 2026-11-28, the controlled training run was still in the training step and the verifier was still waiting for its selected training run. No final supervisor confirmation, completed verifier report, corrected workflow artifact ID or corrected artifact digest was available. Therefore no corrected unsigned preflight has been regenerated yet. The historical run 46069817208 preflight above is not a fallback.
+The read-only, unsigned inventory is recorded in [reports/training_handoff_preflight_run_46134589735.json](../reports/training_handoff_preflight_run_46134589735.json). Both archive digests were recomputed locally and matched GitHub's artifact metadata. The five producer files, three model files, three candidate manifest files, provenance, data manifest and MLflow database have recorded SHA256 values. Independent checks passed for the 30,000-row train/validation/test membership ledger, source-index and row-key hashes and mapping, duplicate-group isolation, the 6,000 canonical validation-label rows, three trained CV records and all candidate manifest bindings. The clean verifier reports that all three models loaded in clean processes and that all 6,000 validation predictions per model were reproduced. The producer export verifier reports canonical row-key/label validation. The preflight runtime did not independently decode the Parquet file because PyArrow was unavailable there; the paired verifier used PyArrow 26.0.1 and reports successful prediction parity. This distinction is retained in the JSON report.
 
-Regenerate the unsigned preflight only after the supervisor confirms that both designated workflows completed successfully and the exact artifact ID/digest are recorded. Recompute all artifact and manifest hashes from the corrected bundle; do not copy historical values. Follow docs/TRAINING_HANDOFF_OWNER_CHECKLIST.md. The empty trust store remains unchanged and the signature gate remains blocking.
+### Producer/consumer schema and revision reconciliation
+
+The existing five artifact categories and producer schema remain unchanged: predictions use the canonical eight fields; labels are exactly `row_key,target` and the reader derives `target_label` and `validation_position`; CV comparison includes `model_name,status,cv_folds,cv_log_loss_mean,cv_roc_auc_mean`. No alias or schema rewrite is required.
+
+The source revisions have different meanings and are retained separately. All three model manifests record `source_git_commit=c79791388979f8f40d2722ea1ceb697cca012278`, the local integration commit. The producer provenance and clean verifier record `db0e12a2dc0d18d7a3befe2028992bbcc001ecd5` as the original `phase1/model-development` source revision. The signed envelope therefore requires `training_commit_sha` for the local integration commit and the separate `training_source_revision` for the model-branch revision. This mapping has been raised with the model-development owner/supervisor in PR #5 comment 7238619910; explicit confirmation is still pending. Neither source value is rewritten.
+
+### External trust dependency
+
+The committed trust store remains intentionally empty (zero trusted supervisor keys). Its current empty-store SHA256 is `48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29`; this is an audit finding, **not** the final protected pin to configure. The available GitHub API cannot reveal whether the protected `CREDITGUARD_TRUST_STORE_SHA256` Environment variable is already configured, so its presence/value remains owner-confirmed. After a separately reviewed approved supervisor public key is added, the owner must compute the SHA256 of those exact committed trust-store bytes and set it in the protected calibration Environment with required reviewers and branch restrictions. The private signing key remains exclusively with the supervisor.
+
+The corrected preflight remains `preflight_blocked` and unsigned. No signed handoff, calibration result, selected method, real-data threshold, candidate ranking, champion, or serving approval is created. The historical run 46069817208 report remains historical only; duplicate run 46135031900 is not a source.
 
 ## Champion selection and approval gates
 
@@ -182,7 +193,7 @@ The workflow can produce a preferred development candidate only from real, verif
 
 ## Current limitations and handoff state
 
-- `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the supervisor establishes the trust root and signs the exact artifact handoff.
+- `config/trusted_supervisor_keys.json` is empty by design. Real calibration is blocked until the supervisor establishes the trust root, the owner provisions the protected `CREDITGUARD_TRUST_STORE_SHA256` pin for the resulting exact trust-store bytes, and the supervisor signs the exact artifact handoff.
 - The training writer places the canonical `row_keys_validation` values directly in `row_key`. The verified split-index mapping is independent membership evidence; it is not used to translate prediction keys. Candidate model manifests use the canonical safety field `test_data_accessed: false`, matching the training implementation.
 - Synthetic tests verify behavior only. They are not model results and are never used to populate project reports.
 - No real calibration metrics, selected methods, real thresholds, calibrator files or champion result are available until the verified handoff is supplied and processed.
