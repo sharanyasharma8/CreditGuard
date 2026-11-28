@@ -51,6 +51,13 @@ jobs:
           run-id: 46137103698
           github-token: ${{ github.token }}
           path: /tmp/creditguard-data-artifact
+      - name: Download clean-environment training verification
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-clean-load-verification
+          run-id: 46135028121
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-clean-verification
       - name: Verify sidecars and run independent diagnostics
         env:
           PYTHONPATH: src
@@ -60,6 +67,7 @@ jobs:
           python scripts/run_validation_sidecar_assessment.py \
             --training-artifact-dir /tmp/creditguard-training-artifact \
             --data-artifact-dir /tmp/creditguard-data-artifact \
+            --verification-artifact-dir /tmp/creditguard-clean-verification \
             --output-dir /tmp/creditguard-independent-validation-extension \
             --permutation-repeats 5 \
             --random-seed 42

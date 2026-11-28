@@ -53,6 +53,10 @@ EXPECTED_VALIDATION_LABELS_SHA256 = (
     "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
 )
 EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+VERIFICATION_RUN_ID = 46135028121
+VERIFICATION_ARTIFACT_ID = 15260038480
+VERIFICATION_ARCHIVE_SHA256 = "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e"
+VERIFICATION_JSON_SHA256 = "114932edc72c17dfad21bf6269e4eeb90e9bc2b487b7ee889752d7dd68824255"
 EXPECTED_MODELS = ("logistic_regression", "random_forest", "xgboost")
 PREDICTION_COLUMNS = [
     "model_name",
@@ -137,6 +141,88 @@ def _validate_training_provenance(
                 f"{recorded_versions.get(package)}, found {installed}."
             )
     return provenance, expected
+
+
+def _validate_clean_environment_verification(
+    verification_artifact_dir: Path,
+    training_provenance: dict[str, Any],
+    expected_provenance: dict[str, str],
+) -> dict[str, Any]:
+    """Bind the corrected model run to its separately executed clean-load audit."""
+    verification_path = (
+        verification_artifact_dir / "clean_environment_artifact_verification.json"
+    )
+    if not verification_path.is_file():
+        raise FileNotFoundError("Clean-environment verification JSON is missing.")
+    if sha256_file(verification_path) != VERIFICATION_JSON_SHA256:
+        raise ValueError("Clean-environment verification JSON SHA256 mismatch.")
+    evidence = _read_json(verification_path, "clean-environment verification")
+    expected_fields = {
+        "status": "verified",
+        "training_workflow_run_id": TRAINING_RUN_ID,
+        "training_artifact_id": TRAINING_ARTIFACT_ID,
+        "training_source_revision": TRAINING_SOURCE_REVISION,
+        "training_model_branch_sha": TRAINING_SOURCE_REVISION,
+        "prepared_dataframe_sha256": expected_provenance["dataset_sha256"],
+        "training_split_sha256": expected_provenance["training_split_sha256"],
+        "validation_split_sha256": expected_provenance["validation_split_sha256"],
+        "validation_rows": 6000,
+        "all_artifacts_loaded_in_clean_processes": True,
+        "all_validation_predictions_reproduced": True,
+        "development_package_imported_during_scoring": False,
+        "test_labels_or_metrics_accessed": False,
+        "calibration_performed": False,
+        "champion_selected": False,
+        "canonical_feature_names_and_order": list(MODEL_FEATURE_COLUMNS),
+    }
+    for field, expected in expected_fields.items():
+        if evidence.get(field) != expected:
+            raise ValueError(
+                f"Clean-environment verification mismatch for {field}."
+            )
+
+    models = evidence.get("models")
+    provenance_models = {
+        record["model_name"]: record for record in training_provenance.get("models", [])
+    }
+    if not isinstance(models, list) or len(models) != len(EXPECTED_MODELS):
+        raise ValueError("Clean-environment verification candidate list is incomplete.")
+    if set(item.get("model_name") for item in models) != set(EXPECTED_MODELS):
+        raise ValueError("Clean-environment verification candidate set is incorrect.")
+    for item in models:
+        model_name = item["model_name"]
+        record = provenance_models.get(model_name)
+        if record is None:
+            raise ValueError(
+                f"Training provenance omits {model_name} for clean-load comparison."
+            )
+        if (
+            item.get("artifact_sha256") != record.get("artifact_sha256")
+            or item.get("manifest_sha256") != record.get("manifest_sha256")
+            or item.get("prediction_parity_rows") != 6000
+            or item.get("development_import_blocked") is not True
+        ):
+            raise ValueError(
+                f"Clean-environment verification differs for candidate {model_name}."
+            )
+
+    return {
+        "status": "verified",
+        "workflow_run_id": VERIFICATION_RUN_ID,
+        "artifact_id": VERIFICATION_ARTIFACT_ID,
+        "archive_sha256": VERIFICATION_ARCHIVE_SHA256,
+        "verification_json_sha256": VERIFICATION_JSON_SHA256,
+        "training_run_id": TRAINING_RUN_ID,
+        "training_artifact_id": TRAINING_ARTIFACT_ID,
+        "training_source_revision": TRAINING_SOURCE_REVISION,
+        "all_artifacts_loaded_in_clean_processes": True,
+        "all_validation_predictions_reproduced": True,
+        "no_development_import_during_scoring": True,
+        "test_labels_or_metrics_accessed": False,
+        "calibration_performed": False,
+        "champion_selected": False,
+        "candidate_artifact_hashes_match_training_provenance": True,
+    }
 
 
 def _validate_sidecars(
@@ -297,6 +383,7 @@ def _load_fitted_models(
 def run_assessment(
     training_artifact_dir: Path,
     data_artifact_dir: Path,
+    verification_artifact_dir: Path,
     output_dir: Path,
     *,
     permutation_repeats: int = 5,
@@ -305,6 +392,11 @@ def run_assessment(
     """Run supported subgroup, independent-challenger and feature-challenge analyses."""
     training_provenance, expected_provenance = _validate_training_provenance(
         training_artifact_dir
+    )
+    clean_verification = _validate_clean_environment_verification(
+        verification_artifact_dir,
+        training_provenance,
+        expected_provenance,
     )
     sidecar_manifest, partitions = _validate_sidecars(
         training_provenance,
@@ -490,6 +582,7 @@ def run_assessment(
         "random_seed": int(random_seed),
         "training_source_revision": TRAINING_SOURCE_REVISION,
         "training_integration_revision": EXPECTED_TRAINING_INTEGRATION_REVISION,
+        "clean_environment_verification": clean_verification,
         "prediction_parity_verified_for_all_candidates": True,
         "diagnostics": {
             "sidecar_ingestion": "completed",
@@ -574,6 +667,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--training-artifact-dir", type=Path, required=True)
     parser.add_argument("--data-artifact-dir", type=Path, required=True)
+    parser.add_argument("--verification-artifact-dir", type=Path, required=True)
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -585,6 +679,7 @@ def main() -> int:
     outputs = run_assessment(
         args.training_artifact_dir,
         args.data_artifact_dir,
+        args.verification_artifact_dir,
         args.output_dir,
         permutation_repeats=args.permutation_repeats,
         random_seed=args.random_seed,
