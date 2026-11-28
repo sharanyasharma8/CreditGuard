@@ -665,7 +665,7 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
         verified = verify_artifacts(training_zip, sidecar_zip, Path(temp_dir))
         sidecars = load_and_verify_sidecars(verified)
         frames = sidecars["frames"]
-        X_train = frames["train"]["features"].loc[:, EXPECTED_FEATURES]
+        X_train = frames["train"]["features"].set_index("row_key")[EXPECTED_FEATURES]
         y_train = frames["train"]["labels"].set_index("row_key")["target"].astype(int)
         X = sidecars["X_validation"]
         y = sidecars["y_validation"].to_numpy(dtype=int)
