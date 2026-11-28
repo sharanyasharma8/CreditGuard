@@ -99,7 +99,7 @@ The training implementation is still on PR #5, not in the partial release branch
 
 These verify standalone model files and validation prediction reproduction; they do not verify full MLflow tracking-store replay, calibration, champion selection or serving approval. See the [training artifact review](https://github.com/sharanyasharma8/CreditGuard/blob/review/training-artifact-assessment/reports/training_artifact_review.md).
 
-Independent validation remains on PR #11. Its current head passed general CI [46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313) and independent validation tests [46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302). However, the workflow source still pins duplicate run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104, so real-artifact validation against the designated bundle is not verified. Do not treat the sidecar workflow as corrected-artifact evidence until the pin and matching split hashes are fixed and a current-head assessment passes. Final-test evaluation is not authorized.
+Independent validation remains on PR #11 at head `980e42b14894cf2c2fa2092451f86cb4bbeea84d`; no current-head CI result is recorded. The workflow source still pins duplicate run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104, so real-artifact validation against the designated bundle is not verified. Do not treat the sidecar workflow as corrected-artifact evidence until the pin and matching split hashes are fixed and a current-head assessment passes. Final-test evaluation is not authorized.
 
 ## 6. Calibration gate — do not bypass
 
@@ -206,7 +206,7 @@ rm -rf .artifacts/docker-demo
 | UCI acquisition and EDA | Yes | PR #16 CI 46151521047 |
 | Grouped preparation and train/validation sidecars | Yes | PR #16 CI 46151521047 |
 | Model training | No; placeholder | Controlled specialist run only |
-| Independent validation | No; placeholder | PR #11 has incorrect training run pin/current CI failure |
+| Independent validation | No; placeholder | PR #11 head 980e42 has no current-head CI result and still has incorrect training run pin |
 | Calibration | No; placeholder | Unsigned blocked preflight |
 | FastAPI serving | No; placeholder in release branch | Separate PR #10 head ebcacb passed API tests, corrected real-pipeline API parity (3 passed) and synthetic Docker smoke in 46155570691; no integrated release app or real approved calibration |
 | Serving-to-monitoring integration | No real release integration | Synthetic contract test passes within PR #10 API suite; no real governed monitoring feed is connected |
