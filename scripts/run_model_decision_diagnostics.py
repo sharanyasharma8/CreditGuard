@@ -377,7 +377,7 @@ def validate_local_prediction_export(
         and predictions.columns.tolist() == expected_columns,
         "Local validation predictions do not match the documented column schema.",
     )
-    labels = validation["y"].to_numpy(dtype=np.int8)
+    labels = np.asarray(validation["y"], dtype=np.int8)
     row_keys = [str(value) for value in validation["row_keys"]]
     require(
         len(row_keys) == len(labels) and len(set(row_keys)) == len(row_keys),
