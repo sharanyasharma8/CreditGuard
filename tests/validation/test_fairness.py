@@ -1,0 +1,135 @@
+"""Tests for full validation subgroup risk profiles and cluster uncertainty."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from validation.fairness import (
+    AGE_BAND_LABELS,
+    age_band,
+    registered_groupings,
+    subgroup_risk_profiles,
+)
+
+
+def profile_fixture():
+    ages = []
+    labels = []
+    sex = []
+    marriage = []
+    group_ids = []
+    probabilities = {
+        "logistic_regression": [],
+        "random_forest": [],
+        "xgboost": [],
+    }
+    # Four age bands, eight rows each. Each duplicate cluster contributes one
+    # positive and one negative record within the same sensitive subgroup.
+    for band_index, age in enumerate((25, 34, 44, 55)):
+        for cluster in range(4):
+            base = f"band-{band_index}-cluster-{cluster}"
+            for member in range(2):
+                ages.append(age)
+                labels.append(member)
+                sex.append("1" if cluster < 2 else "2")
+                marriage.append("1" if cluster % 2 == 0 else "2")
+                group_ids.append(base)
+                score = 0.2 + band_index * 0.12 + cluster * 0.04 + member * 0.08
+                probabilities["logistic_regression"].append(score)
+                probabilities["random_forest"].append(min(0.99, score + 0.02))
+                probabilities["xgboost"].append(max(0.01, score - 0.02))
+    sensitive = pd.DataFrame({"SEX": sex, "MARRIAGE": marriage})
+    groupings = registered_groupings(sensitive, ages)
+    return (
+        np.asarray(labels, dtype=np.int8),
+        {key: np.asarray(value, dtype=float) for key, value in probabilities.items()},
+        groupings,
+        np.asarray(group_ids),
+    )
+
+
+def test_age_band_uses_all_four_registered_non_overlapping_labels():
+    values = [29, 30, 39, 40, 49, 50]
+    assert age_band(values).tolist() == [
+        "under_30",
+        "30_39",
+        "30_39",
+        "40_49",
+        "40_49",
+        "50_plus",
+    ]
+    assert set(AGE_BAND_LABELS) == {
+        "under_30",
+        "30_39",
+        "40_49",
+        "50_plus",
+    }
+
+
+def test_registered_groupings_keep_sex_age_and_marriage():
+    labels, probabilities, groupings, groups = profile_fixture()
+    assert set(groupings) == {"SEX", "AGE_BAND", "MARRIAGE"}
+    assert set(groupings["AGE_BAND"]) == set(AGE_BAND_LABELS)
+    assert len(groupings["SEX"]) == len(labels)
+    assert len(groups) == len(labels)
+
+
+def test_subgroup_risk_profiles_report_counts_auc_rates_and_cluster_intervals():
+    labels, probabilities, groupings, groups = profile_fixture()
+    profiles, metadata = subgroup_risk_profiles(
+        labels,
+        probabilities,
+        groupings,
+        groups,
+        n_resamples=100,
+        random_seed=21,
+    )
+    assert len(profiles) == 3 * (2 + 4 + 2)
+    assert set(profiles["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
+    assert set(profiles.loc[profiles["grouping"] == "AGE_BAND", "subgroup"]) == set(
+        AGE_BAND_LABELS
+    )
+    required_columns = {
+        "sample_size",
+        "positive_count",
+        "negative_count",
+        "roc_auc",
+        "roc_auc_ci_95_lower",
+        "roc_auc_ci_95_upper",
+        "mean_predicted_default_rate",
+        "mean_predicted_default_rate_ci_95_lower",
+        "mean_predicted_default_rate_ci_95_upper",
+        "observed_default_rate",
+        "observed_default_rate_ci_95_lower",
+        "observed_default_rate_ci_95_upper",
+        "small_sample_flag",
+        "unstable_estimate_flag",
+    }
+    assert required_columns.issubset(profiles.columns)
+    assert (profiles["sample_size"] == 8).all()
+    assert (profiles["positive_count"] == 4).all()
+    assert (profiles["negative_count"] == 4).all()
+    assert profiles["roc_auc"].dropna().between(0, 1).all()
+    assert profiles["mean_predicted_default_rate"].between(0, 1).all()
+    assert profiles["observed_default_rate"].between(0, 1).all()
+    assert profiles["roc_auc_ci_95_lower"].dropna().between(0, 1).all()
+    assert profiles["roc_auc_ci_95_upper"].dropna().between(0, 1).all()
+    assert metadata["resampling_unit"] == "duplicate_group_id"
+    assert metadata["duplicate_group_count"] == 16
+    assert metadata["repeated_duplicate_group_count"] == 16
+    assert metadata["bootstrap_resamples"] == 100
+    assert metadata["random_seed"] == 21
+    assert metadata["test_data_accessed"] is False
+
+
+def test_risk_profile_bootstrap_is_reproducible_for_a_fixed_seed():
+    labels, probabilities, groupings, groups = profile_fixture()
+    first = subgroup_risk_profiles(
+        labels, probabilities, groupings, groups, n_resamples=100, random_seed=11
+    )
+    second = subgroup_risk_profiles(
+        labels, probabilities, groupings, groups, n_resamples=100, random_seed=11
+    )
+    pd.testing.assert_frame_equal(first[0], second[0])
+    assert first[1] == second[1]
