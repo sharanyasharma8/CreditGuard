@@ -1,4 +1,4 @@
-"""Protected GitHub Actions identity and handoff-bound calibration capabilities."""
+"""Protected GitHub Actions identity and signed-handoff authorization."""
 from __future__ import annotations
 
 import json
@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 import weakref
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import jwt
@@ -24,11 +25,13 @@ EXPECTED_WORKFLOW_REF = (
 )
 EXPECTED_SUBJECT = "repo:sharanyasharma8/CreditGuard:environment:calibration-production"
 
-# SHA256 of the committed empty trust store. An approved key addition must
-# update the store and this source pin together through independent review.
+# The source pin is reviewed together with owner-approved trust-store updates.
 TRUST_STORE_SHA256_PIN = (
     "48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29"
 )
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+HANDOFF_RELATIVE_PATH = Path("artifacts/handoff/training_handoff.json")
+TRUSTED_KEYS_RELATIVE_PATH = Path("config/trusted_supervisor_keys.json")
 
 
 class CalibrationAuthorizationError(RuntimeError):
@@ -136,6 +139,25 @@ def verify_github_actions_runtime() -> str:
     return token
 
 
+def _verify_fixed_handoff() -> tuple[dict[str, Any], str, str]:
+    """Reopen and cryptographically verify the fixed production handoff and trust root."""
+    from development.calibration_contract import (
+        _load_verified_training_handoff,
+        sha256_file,
+    )
+
+    root = PROJECT_ROOT.resolve()
+    handoff_path = (root / HANDOFF_RELATIVE_PATH).resolve()
+    trust_path = (root / TRUSTED_KEYS_RELATIVE_PATH).resolve()
+    verified = _load_verified_training_handoff(
+        root,
+        handoff_path,
+        trust_path,
+        TRUST_STORE_SHA256_PIN,
+    )
+    return verified, sha256_file(handoff_path), sha256_file(trust_path)
+
+
 def _validated_digest_map(values: Mapping[str, Any], label: str) -> dict[str, str]:
     if not isinstance(values, Mapping) or not values:
         raise CalibrationAuthorizationError(f"Verified {label} digest map is missing.")
@@ -159,41 +181,33 @@ def _build_authorization_api():
         weakref.WeakKeyDictionary()
     )
 
-    def issue(
-        oidc_token: str,
-        handoff_sha256: str,
-        trust_store_sha256: str,
-        artifact_hashes: Mapping[str, Any],
-        model_hashes: Mapping[str, Mapping[str, Any]],
-    ) -> CalibrationAuthorization:
-        # Never trust a caller-supplied approval status or claim dictionary.
+    def authorize(oidc_token: str) -> dict[str, Any]:
+        # The caller cannot supply a status, trust-root path, pin, handoff
+        # digest, artifact hash or model metadata. All are independently loaded.
         claims = _validate_github_oidc_token(oidc_token)
-        for label, digest in (("handoff", handoff_sha256), ("trust store", trust_store_sha256)):
-            if (
-                not isinstance(digest, str)
-                or len(digest) != 64
-                or any(character not in "0123456789abcdef" for character in digest)
-            ):
-                raise CalibrationAuthorizationError(f"Verified {label} digest is invalid.")
-
-        verified_artifacts = _validated_digest_map(artifact_hashes, "artifact")
-        if not isinstance(model_hashes, Mapping) or not model_hashes:
-            raise CalibrationAuthorizationError("Verified model digest map is missing.")
-        verified_models: dict[str, dict[str, str]] = {}
-        for model_name, digests in model_hashes.items():
-            if not isinstance(model_name, str) or not isinstance(digests, Mapping):
-                raise CalibrationAuthorizationError("Verified model digest map is malformed.")
-            verified_models[model_name] = _validated_digest_map(digests, model_name)
-
+        verified, handoff_sha256, trust_store_sha256 = _verify_fixed_handoff()
+        artifact_hashes = _validated_digest_map(verified["hashes"], "artifact")
+        model_hashes = {
+            name: _validated_digest_map(
+                {
+                    "artifact_sha256": metadata["artifact_sha256"],
+                    "model_manifest_sha256": metadata["model_manifest_sha256"],
+                },
+                name,
+            )
+            for name, metadata in verified["model_metadata"].items()
+        }
         capability = object.__new__(CalibrationAuthorization)
         issued[capability] = {
             "claims": claims,
             "handoff_sha256": handoff_sha256,
             "trust_store_sha256": trust_store_sha256,
-            "artifact_hashes": verified_artifacts,
-            "model_hashes": verified_models,
+            "artifact_hashes": artifact_hashes,
+            "model_hashes": model_hashes,
         }
-        return capability
+        verified["authorization"] = capability
+        verified["project_root"] = PROJECT_ROOT.resolve()
+        return verified
 
     def require(
         authorization: CalibrationAuthorization | None,
@@ -239,9 +253,9 @@ def _build_authorization_api():
                 )
         return record
 
-    return issue, require
+    return authorize, require
 
 
-_issue_calibration_authorization, require_calibration_authorization = (
+_authorize_calibration_runtime, require_calibration_authorization = (
     _build_authorization_api()
 )
