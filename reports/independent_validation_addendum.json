@@ -2,7 +2,6 @@
   "status": "completed_with_explicit_blockers",
   "branch": "phase2/validation-foundation",
   "scope": "train_validation_only",
-  "current_code_commit": "20baf20fbffd384d087f148886dd9cc3b93d50e6",
   "provenance": {
     "training": {
       "workflow_run_id": 46134589735,
@@ -295,5 +294,32 @@
     "champion_selection": "not_run",
     "serving_approval": "not_run",
     "missingness_stress": "blocked"
+  },
+  "analysis_code_commit": "20baf20fbffd384d087f148886dd9cc3b93d50e6",
+  "workflow_verification": {
+    "sidecar_assessment": {
+      "workflow_run_id": 46143786373,
+      "artifact_id": 15263077380,
+      "artifact_sha256": "8613ed352d02543096df7d093b36168a8811f4c1edf6541766a7f7c3c1da5a26",
+      "status": "success",
+      "head_sha": "20baf20fbffd384d087f148886dd9cc3b93d50e6"
+    },
+    "group_bootstrap": {
+      "workflow_run_id": 46143640573,
+      "artifact_id": 15262728477,
+      "artifact_sha256": "272b7ec9602a02b328b9a22d7270321565872fbd02a288a86a24a86ffc7a12b2",
+      "status": "success",
+      "head_sha": "627bf0a79ceb27f882ad290ed90de003cc7e73fb"
+    },
+    "creditguard_ci": {
+      "workflow_run_id": 46144030462,
+      "status": "success",
+      "head_sha": "30aeddac973deca984050ac12f3b6bb22c7ced93"
+    },
+    "independent_validation_checks": {
+      "workflow_run_id": 46144030550,
+      "status": "success",
+      "head_sha": "30aeddac973deca984050ac12f3b6bb22c7ced93"
+    }
   }
 }

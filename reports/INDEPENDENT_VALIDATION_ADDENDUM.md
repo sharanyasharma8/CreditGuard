@@ -82,3 +82,12 @@ One-way partial-dependence tables were generated for LIMIT_BAL, AGE and PAY_1. C
 | Serving approval | **Not run** |
 
 This package is an independent train/validation assessment with stated limitations, not comprehensive model validation, a fairness certification, a champion recommendation or serving approval.
+
+
+## Workflow and artifact verification
+
+- Independent sidecar assessment: workflow **46143786373**, artifact **15263077380**, archive SHA256 \`8613ed352d02543096df7d093b36168a8811f4c1edf6541766a7f7c3c1da5a26\`; completed successfully with the clean-environment artifact mandatory.
+- Group-bootstrap uncertainty: workflow **46143640573**, artifact **15262728477**, archive SHA256 \`272b7ec9602a02b328b9a22d7270321565872fbd02a288a86a24a86ffc7a12b2\`; completed successfully.
+- CreditGuard CI: workflow **46144030462**; lint, tests, UCI acquisition, EDA table/figure generation, notebook execution and artifact upload all succeeded on report commit \`30aeddac973deca984050ac12f3b6bb22c7ced93\`.
+- Independent validation checks: workflow **46144030550**; Ruff, synthetic tests and synthetic demonstration all succeeded on the same report commit.
+- The branch PR remains open and unmerged. No merge was performed.
