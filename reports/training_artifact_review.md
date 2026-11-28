@@ -353,3 +353,22 @@ This update supersedes interim status rows above.
 The documentation refresh revised the [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) to **44/100**. PR #17's later documentation edits need a new current-head check before claiming CI-green for that tip.
 
 **Gate result:** 44/100, below 90%. The partial release branch remains incomplete. Owner-controlled key provisioning, trust-store pin, signed supervisor handoff, calibration and final-test authorization are not approved and do not count as engineering-completion credit.
+
+
+---
+
+## Final status — 28 November 2026
+
+This is the final release-engineering status for the reviewed PR heads:
+
+- PR #14 report head `65459513b58f769d41ba03d9446629fd1ac54fd5` passed report-integrity workflow [46152914938](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152914938).
+- PR #16 CI head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41` passed [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047), including shared dependencies, `pip check`, resolved environment, Ruff, applicable pytest, data acquisition, EDA, sidecar/DQ export, notebook execution and required uploads.
+- PR #17 documentation head `fa6b356be0bb4644d6c7083068aa45c66920f9d7` passed [46153776632](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153776632).
+- PR #10 serving head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8` passed all three jobs in [46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387): API/unit (66 passed, 3 skipped); artifact compatibility (3 passed, but using excluded duplicate run 46135031900/artifact 15260665457); and Docker Compose smoke on a disposable synthetic model. The Docker smoke verifies health/readiness, authenticated prediction, repeated requests, non-root operation, metadata-only logging and HTTP 503 after synthetic approval withdrawal.
+- PR #11 general CI and independent test suite [46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313) / [46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302) passed, but its real-data sidecar consumer workflow still pins excluded duplicate artifact 15260665457 instead of corrected artifact 15260620104.
+- PR #4's latest reviewed calibration CI [46151863621](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151863621) failed Ruff; real-data preflight remains unsigned and blocked.
+- The [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) is **45/100**. This includes verified synthetic Docker behavior but does not count it as real-artifact serving.
+
+The partial release branch still contains placeholders for model training, calibration, independent validation and serving. PRs #14/#16/#17 remain open; PR #18 is closed without merge, with neutral standards incorporated into PR #17. Owner-controlled signing, trust-store setup, real calibration and final-test authorization remain outstanding.
+
+**The 90% gate is not met. Release recommendation: HOLD.**
