@@ -41,7 +41,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: creditguard-real-data-model-training
-          run-id: 46069817208
+          run-id: 46134589735
           github-token: ${{ github.token }}
           path: /tmp/creditguard-training-artifact
       - name: Download approved train-validation sidecars
@@ -66,7 +66,7 @@ jobs:
       - name: Upload independent validation extension
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-independent-validation-extension-46069817208
+          name: creditguard-independent-validation-extension-46134589735
           path: /tmp/creditguard-independent-validation-extension/
           if-no-files-found: error
           retention-days: 30

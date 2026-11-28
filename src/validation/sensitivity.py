@@ -232,3 +232,71 @@ def hyperparameter_sensitivity(
             "validation_auc": float(roc_auc_score(validation_target, probability)),
         })
     return pd.DataFrame(rows)
+
+
+
+def bounded_monetary_noise_sensitivity(
+    estimator: Any,
+    X: pd.DataFrame,
+    y: Sequence[int],
+    *,
+    monetary_columns: Sequence[str],
+    noise_levels: Sequence[float] = (0.05, 0.10),
+    n_repeats: int = 5,
+    random_seed: int = 42,
+) -> pd.DataFrame:
+    """Stress validation monetary inputs with bounded multiplicative noise only.
+
+    Applies independent factors in [1-level, 1+level] to the supplied monetary
+    columns. Categorical codes, age and sensitive attributes are untouched.
+    This is a measurement-perturbation sensitivity test, not a missingness or
+    population-shift simulation.
+    """
+    target = _validated_frame(X, y, "validation")
+    columns = list(monetary_columns)
+    if not columns or len(columns) != len(set(columns)):
+        raise ValueError("Monetary feature columns must be non-empty and unique.")
+    missing = set(columns) - set(X.columns)
+    if missing:
+        raise ValueError(f"Monetary feature columns are not present: {sorted(missing)}")
+    if any(not pd.api.types.is_numeric_dtype(X[column]) for column in columns):
+        raise ValueError("All monetary feature columns must be numeric.")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be positive.")
+    levels = tuple(float(value) for value in noise_levels)
+    if not levels or any(not 0 < value < 1 for value in levels):
+        raise ValueError("Noise levels must be non-empty and in (0, 1).")
+
+    baseline_probability = _probability(estimator, X, target)
+    baseline_auc = float(roc_auc_score(target, baseline_probability))
+    rng = np.random.default_rng(random_seed)
+    rows = []
+    for level in levels:
+        auc_values = []
+        for repeat in range(n_repeats):
+            stressed = X.copy(deep=True)
+            factors = rng.uniform(
+                1 - level, 1 + level, size=(len(X), len(columns))
+            )
+            stressed.loc[:, columns] = (
+                stressed.loc[:, columns].to_numpy(dtype=float) * factors
+            )
+            stressed_probability = _probability(estimator, stressed, target)
+            auc_values.append(float(roc_auc_score(target, stressed_probability)))
+        rows.append(
+            {
+                "noise_bound": level,
+                "repeats": int(n_repeats),
+                "baseline_validation_auc": baseline_auc,
+                "stressed_auc_mean": float(np.mean(auc_values)),
+                "stressed_auc_std": float(np.std(auc_values, ddof=1))
+                if n_repeats > 1
+                else 0.0,
+                "stressed_auc_min": float(np.min(auc_values)),
+                "stressed_auc_max": float(np.max(auc_values)),
+                "mean_auc_change": float(np.mean(auc_values) - baseline_auc),
+                "monetary_columns_perturbed": ";".join(columns),
+                "categorical_age_and_sensitive_columns_perturbed": False,
+            }
+        )
+    return pd.DataFrame(rows)

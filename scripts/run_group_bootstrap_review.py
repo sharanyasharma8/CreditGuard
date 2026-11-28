@@ -18,10 +18,10 @@ import pandas as pd
 
 from validation.performance import bootstrap_group_confidence_intervals
 
-SOURCE_RUN_ID = 46069817208
-SOURCE_ARTIFACT_ID = 15234114129
-DATA_RUN_ID = 46134112503
-DATA_ARTIFACT_ID = 15258679325
+SOURCE_RUN_ID = 46134589735
+SOURCE_ARTIFACT_ID = 15260620104
+DATA_RUN_ID = 46137103698
+DATA_ARTIFACT_ID = 15260436543
 EXPECTED_HASHES = {
     "predictions": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
     "validation_labels": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552",
@@ -296,6 +296,8 @@ def run_group_bootstrap(
         "source_training_artifact_id": SOURCE_ARTIFACT_ID,
         "source_data_run_id": DATA_RUN_ID,
         "source_data_artifact_id": DATA_ARTIFACT_ID,
+        "source_training_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+        "source_data_revision": "59030e946ec74b5ddda1934f07c44ea5c15f1b41",
         "validation_rows": inputs["validation_rows"],
         "validation_group_count": inputs["validation_group_count"],
         "n_resamples": int(n_resamples),

@@ -25,18 +25,40 @@ def _safe_auc(y_true: Sequence[int], probability: Sequence[float]) -> float:
     return float(roc_auc_score(y, probability)) if len(np.unique(y)) == 2 else float("nan")
 
 
+def _wilson_interval(successes: int, observations: int, confidence: float) -> tuple[float, float]:
+    """Wilson score interval for a subgroup's observed default proportion."""
+    from scipy.stats import norm
+
+    z = float(norm.ppf(0.5 + confidence / 2))
+    rate = successes / observations
+    denominator = 1 + z * z / observations
+    center = (rate + z * z / (2 * observations)) / denominator
+    margin = (
+        z
+        * np.sqrt(
+            rate * (1 - rate) / observations
+            + z * z / (4 * observations * observations)
+        )
+        / denominator
+    )
+    return max(0.0, center - margin), min(1.0, center + margin)
+
+
 def subgroup_probability_metrics(
     y_true: Sequence[int],
     probability: Sequence[float],
     sensitive: pd.DataFrame,
     *,
     minimum_group_size: int = 100,
+    n_resamples: int = 1000,
+    random_seed: int = 42,
+    confidence: float = 0.95,
 ) -> pd.DataFrame:
-    """Report threshold-free probability diagnostics for SEX, MARRIAGE and age bands.
+    """Report threshold-free subgroup performance and percentile confidence intervals.
 
-    This helper deliberately does not require a decision threshold and does not
-    calculate selection-rate, TPR or FPR disparities. Those decision metrics need
-    a separately frozen operating threshold from the calibration owner.
+    Observed default-rate intervals use Wilson's binomial interval. ROC-AUC and
+    Brier intervals use within-subgroup record bootstrap resampling. This reports
+    descriptive uncertainty, not a formal fairness certification or causal effect.
     """
     y = np.asarray(y_true)
     p = np.asarray(probability, dtype=float)
@@ -47,7 +69,7 @@ def subgroup_probability_metrics(
         raise ValueError("Sensitive attributes must be an aligned DataFrame.")
     if not required.issubset(sensitive.columns):
         raise ValueError("Sensitive attributes must include SEX, MARRIAGE and AGE.")
-    if sensitive[list(required)].isna().any().any():
+    if sensitive[["SEX", "MARRIAGE", "AGE"]].isna().any().any():
         raise ValueError("Sensitive attributes must not contain missing values.")
     if pd.isna(y).any() or not set(np.unique(y)).issubset({0, 1}):
         raise ValueError("Targets must contain binary labels only.")
@@ -57,6 +79,8 @@ def subgroup_probability_metrics(
         raise ValueError("Probabilities must be finite and in [0, 1].")
     if not isinstance(minimum_group_size, int) or minimum_group_size < 1:
         raise ValueError("minimum_group_size must be a positive integer.")
+    if n_resamples < 1 or not 0 < confidence < 1:
+        raise ValueError("Invalid subgroup bootstrap configuration.")
 
     groupings = {
         "SEX": sensitive["SEX"].astype(str).to_numpy(),
@@ -64,25 +88,71 @@ def subgroup_probability_metrics(
         "AGE_BAND": age_band(sensitive["AGE"]).to_numpy(),
     }
     rows = []
+    group_counter = 0
     for name, groups in groupings.items():
         for group_value in pd.unique(groups):
             mask = groups == group_value
             group_y, group_p = y[mask].astype(int), p[mask]
-            rows.append({
-                "grouping": name,
-                "group": str(group_value),
-                "sample_size": int(mask.sum()),
-                "positive_count": int(group_y.sum()),
-                "negative_count": int((group_y == 0).sum()),
-                "observed_default_rate": float(group_y.mean()),
-                "mean_predicted_default_rate": float(group_p.mean()),
-                "roc_auc": _safe_auc(group_y, group_p),
-                "brier_score": float(np.mean((group_p - group_y) ** 2)),
-                "small_sample_warning": bool(mask.sum() < minimum_group_size),
-                "minimum_group_size": int(minimum_group_size),
-            })
-    return pd.DataFrame(rows)
+            count = int(mask.sum())
+            defaults = int(group_y.sum())
+            default_lower, default_upper = _wilson_interval(
+                defaults, count, confidence
+            )
+            rng = np.random.default_rng(random_seed + group_counter)
+            group_counter += 1
+            auc_values = []
+            brier_values = []
+            attempts = 0
+            max_attempts = n_resamples * 3
+            while len(brier_values) < n_resamples and attempts < max_attempts:
+                attempts += 1
+                sampled = rng.integers(0, count, size=count)
+                sampled_y = group_y[sampled]
+                sampled_p = group_p[sampled]
+                brier_values.append(
+                    float(np.mean((sampled_p - sampled_y) ** 2))
+                )
+                if len(np.unique(sampled_y)) == 2:
+                    auc_values.append(float(roc_auc_score(sampled_y, sampled_p)))
+            if len(brier_values) == n_resamples:
+                brier_lower, brier_upper = np.quantile(
+                    brier_values, [(1 - confidence) / 2, 1 - (1 - confidence) / 2]
+                )
+            else:
+                brier_lower = brier_upper = float("nan")
+            if auc_values:
+                auc_lower, auc_upper = np.quantile(
+                    auc_values, [(1 - confidence) / 2, 1 - (1 - confidence) / 2]
+                )
+            else:
+                auc_lower = auc_upper = float("nan")
 
+            rows.append(
+                {
+                    "grouping": name,
+                    "group": str(group_value),
+                    "sample_size": count,
+                    "default_count": defaults,
+                    "non_default_count": int(count - defaults),
+                    "observed_default_rate": float(group_y.mean()),
+                    "observed_default_rate_ci_lower": float(default_lower),
+                    "observed_default_rate_ci_upper": float(default_upper),
+                    "mean_predicted_default_rate": float(group_p.mean()),
+                    "roc_auc": _safe_auc(group_y, group_p),
+                    "roc_auc_ci_lower": float(auc_lower),
+                    "roc_auc_ci_upper": float(auc_upper),
+                    "roc_auc_valid_bootstrap_resamples": int(len(auc_values)),
+                    "brier_score": float(np.mean((group_p - group_y) ** 2)),
+                    "brier_ci_lower": float(brier_lower),
+                    "brier_ci_upper": float(brier_upper),
+                    "brier_bootstrap_resamples": int(len(brier_values)),
+                    "small_sample_warning": bool(count < minimum_group_size),
+                    "minimum_group_size": int(minimum_group_size),
+                    "confidence": float(confidence),
+                    "bootstrap_attempts": int(attempts),
+                }
+            )
+    return pd.DataFrame(rows)
 
 def subgroup_metrics(
     y_true: Sequence[int],

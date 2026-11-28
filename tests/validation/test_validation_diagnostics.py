@@ -45,6 +45,7 @@ from validation.sensitivity import (
     covariate_shift_slices,
     hyperparameter_sensitivity,
     missingness_stress,
+    bounded_monetary_noise_sensitivity,
     numeric_input_noise,
     prior_shift_stress,
     seed_stability,
@@ -245,6 +246,23 @@ def test_subgroup_probability_metrics_include_all_attributes_and_minimum_counts(
     assert metrics.loc[metrics["grouping"] == "SEX", "sample_size"].eq(8).all()
     assert not metrics.loc[metrics["grouping"] == "SEX", "small_sample_warning"].any()
     assert metrics.loc[metrics["grouping"] == "MARRIAGE", "sample_size"].eq(8).all()
+    required_interval_columns = {
+        "default_count",
+        "observed_default_rate_ci_lower",
+        "observed_default_rate_ci_upper",
+        "roc_auc_ci_lower",
+        "roc_auc_ci_upper",
+        "brier_ci_lower",
+        "brier_ci_upper",
+        "roc_auc_valid_bootstrap_resamples",
+    }
+    assert required_interval_columns.issubset(metrics.columns)
+    assert (
+        metrics["observed_default_rate_ci_lower"]
+        <= metrics["observed_default_rate_ci_upper"]
+    ).all()
+    assert (metrics["brier_ci_lower"] <= metrics["brier_ci_upper"]).all()
+    assert metrics["roc_auc_valid_bootstrap_resamples"].ge(0).all()
 
     at_boundary = subgroup_probability_metrics(
         y, probability, sensitive, minimum_group_size=4
@@ -479,4 +497,47 @@ def test_feature_group_ablation_rejects_unknown_group_columns() -> None:
             y_validation,
             {"bad_group": ["not_a_feature"]},
             lambda columns: LogisticRegression(),
+        )
+
+
+
+def test_bounded_monetary_noise_sensitivity_only_perturbs_declared_money_fields():
+    rng = np.random.default_rng(2077)
+    rows = 500
+    X = pd.DataFrame({
+        "LIMIT_BAL": rng.uniform(10_000, 500_000, rows),
+        "BILL_AMT1": rng.normal(20_000, 10_000, rows),
+        "PAY_AMT1": rng.normal(5_000, 2_000, rows),
+        "AGE": rng.integers(21, 70, rows),
+        "EDUCATION": rng.choice([1, 2, 3, 4], rows),
+    })
+    latent = (
+        X["LIMIT_BAL"] / 200_000
+        - X["BILL_AMT1"] / 40_000
+        + X["PAY_AMT1"] / 10_000
+        - X["AGE"] / 100
+    )
+    probability = 1 / (1 + np.exp(-latent))
+    y = rng.binomial(1, probability)
+    estimator = LogisticRegression(max_iter=500, random_state=42).fit(X, y)
+
+    result = bounded_monetary_noise_sensitivity(
+        estimator,
+        X,
+        y,
+        monetary_columns=["LIMIT_BAL", "BILL_AMT1", "PAY_AMT1"],
+        noise_levels=(0.05, 0.10),
+        n_repeats=4,
+        random_seed=29,
+    )
+    assert result["noise_bound"].tolist() == [0.05, 0.10]
+    assert result["repeats"].eq(4).all()
+    assert result["categorical_age_and_sensitive_columns_perturbed"].eq(False).all()
+    assert result["stressed_auc_min"].between(0, 1).all()
+    with pytest.raises(ValueError, match="not present"):
+        bounded_monetary_noise_sensitivity(
+            estimator,
+            X,
+            y,
+            monetary_columns=["SEX"],
         )

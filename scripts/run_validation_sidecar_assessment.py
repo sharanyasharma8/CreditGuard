@@ -36,17 +36,22 @@ from validation.explainability import (  # noqa: E402
 from validation.fairness import subgroup_probability_metrics  # noqa: E402
 from validation.sidecars import (  # noqa: E402
     MODEL_FEATURE_COLUMNS,
-    validate_split_sidecars,
-    verify_sidecar_artifact_hashes,
+    read_validation_sidecar_manifest,
 )
+from validation.sensitivity import bounded_monetary_noise_sensitivity  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
-TRAINING_RUN_ID = 46069817208
-TRAINING_ARTIFACT_ID = 15234114129
+TRAINING_RUN_ID = 46134589735
+TRAINING_ARTIFACT_ID = 15260620104
+TRAINING_SOURCE_REVISION = "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
 DATA_RUN_ID = 46137103698
 DATA_ARTIFACT_ID = 15260436543
 EXPECTED_DATA_REVISION = "59030e946ec74b5ddda1934f07c44ea5c15f1b41"
-EXPECTED_TRAINING_INTEGRATION_REVISION = "b0d55431132db1c44df850b09fd6191943c5d370"
+EXPECTED_TRAINING_INTEGRATION_REVISION = "c79791388979f8f40d2722ea1ceb697cca012278"
+EXPECTED_SPLIT_MANIFEST_SHA256 = "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
+EXPECTED_SPLIT_INDICES_SHA256 = "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
+EXPECTED_VALIDATION_LABELS_SHA256 = "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
 EXPECTED_MODELS = ("logistic_regression", "random_forest", "xgboost")
 PREDICTION_COLUMNS = [
     "model_name",
@@ -102,10 +107,11 @@ def _validate_training_provenance(
         raise ValueError("Training provenance does not record a completed run.")
     if provenance.get("test_data_accessed") is not False:
         raise ValueError("Training provenance does not attest to the test-data boundary.")
-    if provenance.get("integration", {}).get("local_integration_commit") != (
-        EXPECTED_TRAINING_INTEGRATION_REVISION
-    ):
-        raise ValueError("Training integration revision does not match the frozen run.")
+    integration = provenance.get("integration", {})
+    if integration.get("model_branch_sha") != TRAINING_SOURCE_REVISION:
+        raise ValueError("Training source revision does not match the corrected training run.")
+    if integration.get("local_integration_commit") != EXPECTED_TRAINING_INTEGRATION_REVISION:
+        raise ValueError("Training local integration revision does not match the corrected run.")
     source_hash = provenance["dataset"]["source_dataframe_sha256"]
     split_hashes = provenance["split_hashes"]
     expected = {
@@ -137,112 +143,58 @@ def _validate_sidecars(
     expected_provenance: dict[str, str],
     data_artifact_dir: Path,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Verify the top-level sidecar manifest before reading any sidecar CSV."""
     sidecar_dir = data_artifact_dir / "data/processed/validation_sidecars"
-    sidecar_manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
-    sidecar_manifest = _read_json(sidecar_manifest_path, "sidecar manifest")
-    if sidecar_manifest.get("source_revision") != EXPECTED_DATA_REVISION:
-        raise ValueError("Sidecar source revision does not match the approved data branch head.")
-    if sidecar_manifest.get("source_dataset_sha256") != expected_provenance["dataset_sha256"]:
-        raise ValueError("Sidecar dataset SHA256 differs from frozen training provenance.")
-    if sidecar_manifest.get("security_boundary", {}).get("exported_splits") != [
-        "train", "validation"
-    ]:
-        raise ValueError("Sidecar manifest does not declare train/validation-only export.")
-    if sidecar_manifest.get("security_boundary", {}).get("test_data_exported") is not False:
-        raise ValueError("Sidecar manifest does not attest that test data were excluded.")
-    if any(name.startswith("test_") for name in sidecar_manifest.get("files", {})):
-        raise ValueError("Sidecar manifest unexpectedly contains a test artifact.")
-
-    split_manifest = _read_json(
-        data_artifact_dir / "data/processed/split_manifest.json",
-        "split manifest",
+    split_manifest_path = data_artifact_dir / "data/processed/split_manifest.json"
+    split_indices_path = data_artifact_dir / "data/processed/split_indices.csv"
+    sidecar_manifest, partitions = read_validation_sidecar_manifest(
+        sidecar_dir,
+        split_manifest_path,
+        split_indices_path,
+        expected_source_revision=EXPECTED_DATA_REVISION,
+        expected_dataset_sha256=expected_provenance["dataset_sha256"],
+        expected_training_split_sha256=expected_provenance["training_split_sha256"],
+        expected_validation_split_sha256=expected_provenance["validation_split_sha256"],
+        expected_split_manifest_sha256=EXPECTED_SPLIT_MANIFEST_SHA256,
+        expected_split_indices_sha256=EXPECTED_SPLIT_INDICES_SHA256,
     )
-    if split_manifest.get("source_dataframe_sha256") != expected_provenance["dataset_sha256"]:
-        raise ValueError("Split manifest source hash differs from training provenance.")
-    if (
-        split_manifest.get("all_rows_assigned_once") is not True
-        or split_manifest.get("split_overlap") is not False
-    ):
-        raise ValueError("Split manifest does not confirm complete non-overlapping partitions.")
-
-    aligned: dict[str, dict[str, Any]] = {}
-    for partition in ("train", "validation"):
-        records = sidecar_manifest["files"]
-        artifact_records = {
-            "features": records[f"{partition}_features.csv"],
-            "labels": records[f"{partition}_labels.csv"],
-            "sensitive": records[f"{partition}_sensitive_attributes.csv"],
-            "duplicate_groups": records[f"{partition}_duplicate_groups.csv"],
-        }
-        verified_paths = verify_sidecar_artifact_hashes(sidecar_dir, artifact_records)
-        frames = {
-            "features": pd.read_csv(verified_paths["features"]),
-            "labels": pd.read_csv(verified_paths["labels"]),
-            "sensitive": pd.read_csv(verified_paths["sensitive"]),
-            "duplicate_groups": pd.read_csv(verified_paths["duplicate_groups"]),
-        }
-        split_record = split_manifest["splits"][partition]
-        partition_record = sidecar_manifest["partitions"][partition]
-        if partition_record["row_count"] != split_record["row_count"]:
-            raise ValueError(f"{partition} sidecar count does not match split manifest.")
-        if (
-            partition_record["source_index_membership_sha256"]
-            != split_record["membership_sha256"]
-        ):
-            raise ValueError(f"{partition} source-index membership hash mismatch.")
-        expected_keys = [str(value) for value in split_record["row_keys"]]
-        if _row_key_hash(expected_keys) != partition_record["row_key_membership_sha256"]:
-            raise ValueError(f"{partition} row-key membership hash mismatch.")
-        supplied_provenance = {
-            "dataset_sha256": sidecar_manifest["source_dataset_sha256"],
-            "training_split_sha256": (
-                sidecar_manifest["partitions"]["train"]["source_index_membership_sha256"]
-            ),
-            "validation_split_sha256": (
-                sidecar_manifest["partitions"]["validation"]["source_index_membership_sha256"]
-            ),
-        }
-        validated = validate_split_sidecars(
-            frames["features"],
-            frames["labels"],
-            frames["sensitive"],
-            frames["duplicate_groups"],
-            expected_row_keys=expected_keys,
-            provenance=supplied_provenance,
-            expected_provenance=expected_provenance,
-        )
-        if validated["row_count"] != split_record["row_count"]:
-            raise ValueError(f"{partition} aligned sidecar row count mismatch.")
-        if validated["feature_columns"] != list(MODEL_FEATURE_COLUMNS):
-            raise ValueError(f"{partition} feature order differs from the registered schema.")
-        aligned[partition] = validated
-
-    training_keys = set(aligned["train"]["row_keys"])
-    validation_keys = set(aligned["validation"]["row_keys"])
-    if training_keys.intersection(validation_keys):
-        raise ValueError("Training and validation sidecar row keys overlap.")
 
     canonical_labels_path = data_artifact_dir / "data/processed/validation_labels.csv"
+    if sha256_file(canonical_labels_path) != EXPECTED_VALIDATION_LABELS_SHA256:
+        raise ValueError("Canonical validation-label SHA256 mismatch.")
     canonical_labels = pd.read_csv(canonical_labels_path)
     if canonical_labels.columns.tolist() != ["row_key", "target"]:
         raise ValueError("Canonical validation labels must contain exactly row_key,target.")
+    if (
+        canonical_labels["row_key"].isna().any()
+        or canonical_labels["row_key"].duplicated().any()
+    ):
+        raise ValueError("Canonical validation labels contain missing or duplicate row keys.")
     canonical_labels["row_key"] = canonical_labels["row_key"].astype(str)
-    sidecar_labels = aligned["validation"]["y"]
-    sidecar_truth = pd.DataFrame({
-        "row_key": sidecar_labels.index.astype(str),
-        "target_sidecar": sidecar_labels.to_numpy(),
-    })
+    sidecar_labels = partitions["validation"]["y"]
+    sidecar_truth = pd.DataFrame(
+        {
+            "row_key": sidecar_labels.index.astype(str),
+            "target_sidecar": sidecar_labels.to_numpy(),
+        }
+    )
     joined = canonical_labels.merge(
-        sidecar_truth, on="row_key", how="outer", validate="one_to_one", indicator=True
+        sidecar_truth,
+        on="row_key",
+        how="outer",
+        validate="one_to_one",
+        indicator=True,
     )
     if (
         len(joined) != len(sidecar_truth)
         or not joined["_merge"].eq("both").all()
-        or not np.array_equal(joined["target"].to_numpy(), joined["target_sidecar"].to_numpy())
+        or not np.array_equal(
+            joined["target"].to_numpy(),
+            joined["target_sidecar"].to_numpy(),
+        )
     ):
         raise ValueError("Validation sidecar labels differ from canonical validation truth.")
-    return sidecar_manifest, aligned
-
+    return sidecar_manifest, partitions
 
 def _validate_predictions(
     training_artifact_dir: Path,
@@ -252,8 +204,8 @@ def _validate_predictions(
 ) -> dict[str, pd.DataFrame]:
     path = training_artifact_dir / "data/processed/validation_predictions.parquet"
     expected_hash = training_provenance["output_sha256"]["data/processed/validation_predictions.parquet"]
-    if sha256_file(path) != expected_hash:
-        raise ValueError("Validation prediction Parquet hash differs from training provenance.")
+    if sha256_file(path) != expected_hash or expected_hash != EXPECTED_PREDICTIONS_SHA256:
+        raise ValueError("Validation prediction Parquet SHA256 differs from the corrected frozen artifact.")
     predictions = pd.read_parquet(path)
     if predictions.columns.tolist() != PREDICTION_COLUMNS:
         raise ValueError("Validation prediction Parquet schema does not match the frozen contract.")
@@ -370,6 +322,9 @@ def run_assessment(
         training["y"].to_numpy(),
         validation["X"],
         validation["y"].to_numpy(),
+        training["duplicate_group_ids"],
+        n_splits=5,
+        random_seed=random_seed,
     )
     challenger_metrics = dict(challenger["metrics"])
     challenger_metrics.update({
@@ -391,6 +346,9 @@ def run_assessment(
             probability,
             sensitive,
             minimum_group_size=100,
+            n_resamples=1000,
+            random_seed=random_seed,
+            confidence=0.95,
         )
         metrics.insert(0, "candidate", model_name)
         subgroup_frames.append(metrics)
@@ -401,6 +359,15 @@ def run_assessment(
         training_provenance,
         expected_provenance,
     )
+    # Independently re-score the frozen inputs and require prediction parity.
+    for model_name, estimator in fitted_models.items():
+        frozen = predictions[model_name]["raw_probability"].to_numpy(dtype=float)
+        reproduced = estimator.predict_proba(validation["X"])[:, 1]
+        if not np.allclose(reproduced, frozen, rtol=0, atol=1e-12):
+            raise ValueError(
+                f"{model_name} predictions do not reproduce the corrected frozen artifact."
+            )
+
     feature_groups = {
         "repayment_status": [f"PAY_{number}" for number in range(1, 7)],
         "bill_amounts": [f"BILL_AMT{number}" for number in range(1, 7)],
@@ -443,23 +410,45 @@ def run_assessment(
     partial_dependence = pd.concat(partial_frames, ignore_index=True)
     repayment_checks = pd.concat(repayment_frames, ignore_index=True)
 
+    monetary_columns = [
+        "LIMIT_BAL",
+        *[f"BILL_AMT{number}" for number in range(1, 7)],
+        *[f"PAY_AMT{number}" for number in range(1, 7)],
+    ]
+    sensitivity_frames = []
+    for model_name, estimator in fitted_models.items():
+        stress = bounded_monetary_noise_sensitivity(
+            estimator,
+            validation["X"],
+            validation["y"].to_numpy(dtype=int),
+            monetary_columns=monetary_columns,
+            noise_levels=(0.05, 0.10),
+            n_repeats=5,
+            random_seed=random_seed,
+        )
+        stress.insert(0, "candidate", model_name)
+        sensitivity_frames.append(stress)
+    monetary_sensitivity = pd.concat(sensitivity_frames, ignore_index=True)
+
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {
         "subgroup_probability_metrics": output_dir / "real_data_validation_subgroup_probability_metrics.csv",
         "independent_challenger_coefficients": output_dir / "real_data_validation_independent_logistic_coefficients.csv",
-        "independent_challenger_vif": output_dir / "real_data_validation_independent_logistic_vif.csv",
+        "independent_challenger_cv_folds": output_dir / "real_data_validation_independent_logistic_grouped_cv_folds.csv",
         "grouped_permutation_importance": output_dir / "real_data_validation_grouped_permutation_importance.csv",
         "partial_dependence": output_dir / "real_data_validation_partial_dependence.csv",
         "repayment_direction_challenges": output_dir / "real_data_validation_repayment_direction_challenges.csv",
+        "monetary_input_sensitivity": output_dir / "real_data_validation_monetary_input_sensitivity.csv",
         "independent_challenger_metrics": output_dir / "real_data_validation_independent_logistic_challenger.json",
         "feature_challenge_metadata": output_dir / "real_data_validation_feature_challenge.json",
     }
     subgroup_metrics.to_csv(outputs["subgroup_probability_metrics"], index=False)
     challenger["coefficients"].to_csv(outputs["independent_challenger_coefficients"], index=False)
-    challenger["vif"].to_csv(outputs["independent_challenger_vif"], index=False)
+    challenger["cv_folds"].to_csv(outputs["independent_challenger_cv_folds"], index=False)
     permutation.to_csv(outputs["grouped_permutation_importance"], index=False)
     partial_dependence.to_csv(outputs["partial_dependence"], index=False)
     repayment_checks.to_csv(outputs["repayment_direction_challenges"], index=False)
+    monetary_sensitivity.to_csv(outputs["monetary_input_sensitivity"], index=False)
     outputs["independent_challenger_metrics"].write_text(
         json.dumps(challenger_metrics, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -480,6 +469,51 @@ def run_assessment(
         "feature_groups": feature_groups,
         "permutation_repeats": int(permutation_repeats),
         "random_seed": int(random_seed),
+        "training_source_revision": TRAINING_SOURCE_REVISION,
+        "training_integration_revision": EXPECTED_TRAINING_INTEGRATION_REVISION,
+        "prediction_parity_verified_for_all_candidates": True,
+        "diagnostics": {
+            "sidecar_ingestion": "completed",
+            "raw_review_repeated": False,
+            "group_aware_logistic_challenger": {
+                "status": "completed",
+                "method": "five-fold StratifiedGroupKFold on training duplicate_group_id",
+                "validation_labels_used_for_fit": False,
+            },
+            "fairness": {
+                "status": "completed",
+                "methods": [
+                    "SEX subgroup performance",
+                    "MARRIAGE subgroup performance",
+                    "AGE bands: under_30, 30_39, 40_49, 50_plus",
+                ],
+                "confidence": 0.95,
+                "bootstrap_resamples": 1000,
+                "small_group_warning_n": 100,
+                "decision_threshold_metrics": "not_run",
+            },
+            "sensitivity": {
+                "status": "completed_for_monetary_noise_only",
+                "missingness": {
+                    "status": "blocked",
+                    "reason": "Serving missing-value policy is not established.",
+                },
+            },
+            "explainability": {
+                "status": "completed",
+                "methods": [
+                    "grouped permutation importance",
+                    "one-way partial dependence",
+                    "ordinal repayment-code direction probes",
+                ],
+            },
+            "calibration": "not_run",
+            "threshold_sweeps_or_selection": "not_run",
+            "champion_selection": "not_run",
+            "test_data_or_performance": "not_run",
+            "serving_approval": "not_run",
+        },
+        "missingness_stress_test_run": False,
         "partial_dependence_features": ["LIMIT_BAL", "AGE", "PAY_1"],
         "repayment_direction_features": [f"PAY_{number}" for number in range(1, 7)],
         "interpretation_limitations": [
@@ -493,8 +527,10 @@ def run_assessment(
         "validation_labels_used_only_for_diagnostics": True,
         "test_features_labels_predictions_or_metrics_read": False,
         "development_package_imported": False,
-        "calibration_or_threshold_analysis_performed": False,
+        "calibration_fitting_performed": False,
+        "threshold_sweeps_or_selection_performed": False,
         "champion_selected": False,
+        "serving_approved": False,
     }
     outputs["feature_challenge_metadata"].write_text(
         json.dumps(feature_metadata, indent=2, sort_keys=True) + "\n",

@@ -191,3 +191,343 @@ def test_sidecar_rejects_noncanonical_row_keys():
     frames[0].loc[0, "row_key"] = "source-index-7"
     with pytest.raises(sidecars.SidecarValidationError, match="non-canonical"):
         validate(frames)
+
+
+
+def _sidecar_manifest_fixture(root):
+    import json
+
+    from validation.sidecars import MODEL_FEATURE_COLUMNS
+
+    sidecar_dir = root / "validation_sidecars"
+    sidecar_dir.mkdir(parents=True)
+    dataset_hash = "d" * 64
+    revision = "fixture-revision"
+    split_keys = {
+        "train": ["uci-00001", "uci-00002"],
+        "validation": ["uci-00003", "uci-00004"],
+    }
+    source_indices = {"train": [1, 2], "validation": [3, 4]}
+    groups = {
+        "train": ["train-group-1", "train-group-2"],
+        "validation": ["validation-group-1", "validation-group-2"],
+    }
+
+    def membership_hash(values):
+        import json
+
+        normalized = sorted(values, key=lambda value: json.dumps(value, sort_keys=True))
+        return hashlib.sha256(
+            json.dumps(normalized, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    def row_key_hash(values):
+        return hashlib.sha256("\n".join(sorted(values)).encode()).hexdigest()
+
+    file_records = {}
+    partition_records = {}
+    for partition in ("train", "validation"):
+        keys = split_keys[partition]
+        feature_values = []
+        partition_offset = 0 if partition == "train" else 1000
+        for offset in range(2):
+            row = {}
+            for column_index, column in enumerate(MODEL_FEATURE_COLUMNS):
+                row[column] = float(partition_offset + 10 * (offset + 1) + column_index)
+            row["AGE"] = 25 + offset
+            row["EDUCATION"] = 1 + offset
+            feature_values.append(row)
+        frames = {
+            f"{partition}_features.csv": pd.DataFrame(
+                [{"row_key": key, **values} for key, values in zip(keys, feature_values)]
+            ),
+            f"{partition}_labels.csv": pd.DataFrame(
+                {"row_key": keys, "target": [0, 1]}
+            ),
+            f"{partition}_sensitive_attributes.csv": pd.DataFrame(
+                {"row_key": keys, "SEX": [1, 2], "MARRIAGE": [1, 2]}
+            ),
+            f"{partition}_duplicate_groups.csv": pd.DataFrame(
+                {"row_key": keys, "duplicate_group_id": groups[partition]}
+            ),
+        }
+        for filename, frame in frames.items():
+            path = sidecar_dir / filename
+            frame.to_csv(path, index=False, lineterminator="\n")
+            file_records[filename] = {
+                "path": filename,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "row_count": len(frame),
+                "columns": frame.columns.tolist(),
+                "key_column": "row_key",
+                "unique_row_keys": True,
+            }
+        partition_records[partition] = {
+            "row_count": 2,
+            "unique_row_key_count": 2,
+            "row_key_membership_sha256": row_key_hash(keys),
+            "source_index_membership_sha256": membership_hash(source_indices[partition]),
+            "feature_columns": list(MODEL_FEATURE_COLUMNS),
+            "sensitive_columns": ["SEX", "MARRIAGE"],
+            "duplicate_group_ids_aligned_by_row_key": True,
+        }
+
+    security = {
+        "exported_splits": ["train", "validation"],
+        "test_data_exported": False,
+        "test_rows_written": False,
+        "test_features_written": False,
+        "test_labels_written": False,
+        "test_sensitive_attributes_written": False,
+        "test_duplicate_group_ids_written": False,
+    }
+    manifest = {
+        "manifest_version": 1,
+        "source_revision": revision,
+        "source_dataset_sha256": dataset_hash,
+        "feature_schema": {
+            "column_count": 21,
+            "columns_in_order": list(MODEL_FEATURE_COLUMNS),
+            "sensitive_columns_excluded": ["SEX", "MARRIAGE"],
+        },
+        "partitions": partition_records,
+        "files": file_records,
+        "alignment_checks": {
+            "features_labels_sensitive_attributes_groups_aligned_by_row_key": True,
+            "row_keys_unique_within_each_partition": True,
+            "duplicate_group_ids_aligned_by_row_key": True,
+        },
+        "security_boundary": security,
+    }
+    (sidecar_dir / "validation_sidecar_manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+
+    indices = pd.DataFrame([
+        {
+            "source_row_index": 1,
+            "row_key": "uci-00001",
+            "split": "train",
+            "duplicate_group_id": groups["train"][0],
+        },
+        {
+            "source_row_index": 2,
+            "row_key": "uci-00002",
+            "split": "train",
+            "duplicate_group_id": groups["train"][1],
+        },
+        {
+            "source_row_index": 3,
+            "row_key": "uci-00003",
+            "split": "validation",
+            "duplicate_group_id": groups["validation"][0],
+        },
+        {
+            "source_row_index": 4,
+            "row_key": "uci-00004",
+            "split": "validation",
+            "duplicate_group_id": groups["validation"][1],
+        },
+        {
+            "source_row_index": 5,
+            "row_key": "uci-00005",
+            "split": "test",
+            "duplicate_group_id": "test-only-membership",
+        },
+    ])
+    indices_path = root / "split_indices.csv"
+    indices.to_csv(indices_path, index=False, lineterminator="\n")
+
+    split_manifest = {
+        "source_dataframe_sha256": dataset_hash,
+        "all_rows_assigned_once": True,
+        "split_overlap": False,
+        "splits": {
+            partition: {
+                "row_count": 2,
+                "membership_sha256": partition_records[partition]["source_index_membership_sha256"],
+                "row_keys": split_keys[partition],
+            }
+            for partition in ("train", "validation")
+        },
+    }
+    split_manifest_path = root / "split_manifest.json"
+    split_manifest_path.write_text(
+        json.dumps(split_manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    expected = {
+        "expected_source_revision": revision,
+        "expected_dataset_sha256": dataset_hash,
+        "expected_training_split_sha256": (
+            partition_records["train"]["source_index_membership_sha256"]
+        ),
+        "expected_validation_split_sha256": (
+            partition_records["validation"]["source_index_membership_sha256"]
+        ),
+        "expected_split_manifest_sha256": hashlib.sha256(
+            split_manifest_path.read_bytes()
+        ).hexdigest(),
+        "expected_split_indices_sha256": hashlib.sha256(indices_path.read_bytes()).hexdigest(),
+    }
+    return sidecar_dir, split_manifest_path, indices_path, expected
+
+
+def test_top_level_sidecar_manifest_reader_verifies_and_aligns_every_file(tmp_path):
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest, partitions = sidecars.read_validation_sidecar_manifest(
+        sidecar_dir, split_manifest, split_indices, **expected
+    )
+    assert manifest["manifest_version"] == 1
+    assert set(manifest["files"]) == {
+        f"{partition}_{kind}.csv"
+        for partition in ("train", "validation")
+        for kind in ("features", "labels", "sensitive_attributes", "duplicate_groups")
+    }
+    assert partitions["train"]["row_count"] == 2
+    assert partitions["validation"]["row_count"] == 2
+    assert partitions["train"]["X"].columns.tolist() == list(sidecars.MODEL_FEATURE_COLUMNS)
+    assert set(partitions["train"]["duplicate_group_ids"]).isdisjoint(
+        set(partitions["validation"]["duplicate_group_ids"])
+    )
+
+
+def test_manifest_reader_rejects_wrong_manifest_version_and_source_revision(tmp_path):
+    import json
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["manifest_version"] = 2
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="version"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+    manifest["manifest_version"] = 1
+    manifest["source_revision"] = "wrong-revision"
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="source revision"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+
+def test_manifest_reader_rejects_feature_order_and_extra_file_records(tmp_path):
+    import json
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["feature_schema"]["columns_in_order"].reverse()
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="feature order"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+    manifest["feature_schema"]["columns_in_order"] = list(sidecars.MODEL_FEATURE_COLUMNS)
+    manifest["files"]["test_features.csv"] = {}
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="exactly the eight"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+
+def test_manifest_reader_checks_file_sha_row_count_columns_and_key_assertion(tmp_path):
+    import json
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["files"]["train_labels.csv"]["sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="SHA256 mismatch"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+    manifest["files"]["train_labels.csv"]["sha256"] = hashlib.sha256(
+        (sidecar_dir / "train_labels.csv").read_bytes()
+    ).hexdigest()
+    manifest["files"]["train_labels.csv"]["row_count"] = 99
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="row-count assertion"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+
+def test_manifest_reader_checks_membership_hashes_and_group_disjointness(tmp_path):
+    import json
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["partitions"]["validation"]["source_index_membership_sha256"] = "f" * 64
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="source-index hash"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(
+        tmp_path / "disjoint"
+    )
+    groups_path = sidecar_dir / "validation_duplicate_groups.csv"
+    groups = pd.read_csv(groups_path)
+    groups.loc[0, "duplicate_group_id"] = "train-group-1"
+    groups.to_csv(groups_path, index=False)
+    validation_features_path = sidecar_dir / "validation_features.csv"
+    validation_features = pd.read_csv(validation_features_path)
+    train_features = pd.read_csv(sidecar_dir / "train_features.csv")
+    validation_features.loc[0, list(sidecars.MODEL_FEATURE_COLUMNS)] = (
+        train_features.loc[0, list(sidecars.MODEL_FEATURE_COLUMNS)].to_numpy()
+    )
+    validation_features.to_csv(validation_features_path, index=False)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["files"]["validation_duplicate_groups.csv"]["sha256"] = hashlib.sha256(
+        groups_path.read_bytes()
+    ).hexdigest()
+    manifest["files"]["validation_features.csv"]["sha256"] = hashlib.sha256(
+        validation_features_path.read_bytes()
+    ).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    indices = pd.read_csv(split_indices)
+    indices.loc[
+        (indices["split"] == "validation")
+        & (indices["row_key"] == "uci-00003"),
+        "duplicate_group_id",
+    ] = "train-group-1"
+    indices.to_csv(split_indices, index=False)
+    expected["expected_split_indices_sha256"] = hashlib.sha256(
+        split_indices.read_bytes()
+    ).hexdigest()
+    with pytest.raises(sidecars.SidecarValidationError, match="overlap"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+
+def test_manifest_reader_rejects_test_boundary_and_test_files(tmp_path):
+    import json
+
+    sidecar_dir, split_manifest, split_indices, expected = _sidecar_manifest_fixture(tmp_path)
+    manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["security_boundary"]["test_labels_written"] = True
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(sidecars.SidecarValidationError, match="train/validation-only"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
+
+    manifest["security_boundary"]["test_labels_written"] = False
+    manifest_path.write_text(json.dumps(manifest))
+    (sidecar_dir / "test_labels.csv").write_text("row_key,target\nuci-00005,1\n")
+    with pytest.raises(sidecars.SidecarValidationError, match="test sidecar"):
+        sidecars.read_validation_sidecar_manifest(
+            sidecar_dir, split_manifest, split_indices, **expected
+        )
