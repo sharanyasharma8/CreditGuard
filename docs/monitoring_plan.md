@@ -8,9 +8,9 @@ The monitor is independent of `src/development/` and `src/validation/`. It does 
 
 ## Inputs and serving compatibility
 
-The runner compares two file-based Parquet or CSV batches. Each batch must contain the canonical 21 model features and an actual `predicted_probability` (or `probability`) column. Optional labelled measures also need `y_true` and, for delayed outcomes, `label_available_at`.
+The runner compares two governed Parquet or CSV batches. Each batch must contain the canonical 21 model features, an actual `predicted_probability` (or `probability`) column, exactly one non-empty `model_version`, and a valid UTC `scored_at_utc` for every row. Reference and current batches must use the same model version. Optional outcome labels require both `y_true` and `label_available_at`; rows without an explicit, elapsed label-availability timestamp are excluded from outcome metrics. The exact schema, privacy boundary and delayed-label handoff are specified in [the monitoring input contract](monitoring_input_contract.md).
 
-The serving API branch is the compatibility reference for feature names and the probability field. Its current SQLite prediction-log schema stores the score and decision but does not store `input_features_json` or the 21 input values. Therefore this monitor deliberately does **not** claim direct ingestion of that SQLite log. `--prediction-log` fails with an actionable message for that schema; provide a separately governed feature-and-score batch instead. No serving API files are changed here.
+The serving API branch is the compatibility reference for the 21 feature names and score field. Its SQLite prediction log stores only `id`, `timestamp_utc`, `request_id`, `model_version`, `customer_reference_hmac`, `probability` and `decision`; it does not store `input_features_json` or any model feature values. Therefore this monitor deliberately does **not** claim direct ingestion of that SQLite log. `--prediction-log` fails with an actionable message for that schema; provide a separately governed feature-and-score batch instead. The API log remains metadata-only, and no serving API files are changed here.
 
 ## PSI and alert thresholds
 
