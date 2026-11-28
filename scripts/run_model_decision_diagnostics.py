@@ -8,6 +8,7 @@ import json
 import math
 import os
 import platform
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import pyarrow
 import sklearn
 import statsmodels
 import xgboost
@@ -97,7 +99,7 @@ def write_json(path: Path, value: Any) -> None:
     )
 
 
-def verify_runtime() -> dict[str, str]:
+def verify_runtime(*, strict_pinned: bool = True) -> dict[str, str]:
     actual = {
         "python": platform.python_version(),
         "numpy": np.__version__,
@@ -105,6 +107,7 @@ def verify_runtime() -> dict[str, str]:
         "scikit_learn": sklearn.__version__,
         "xgboost": xgboost.__version__,
         "joblib": joblib.__version__,
+        "pyarrow": pyarrow.__version__,
         "statsmodels": statsmodels.__version__,
     }
     expected = {
@@ -114,12 +117,14 @@ def verify_runtime() -> dict[str, str]:
         "scikit_learn": "1.9.1",
         "xgboost": "3.2.0",
         "joblib": "1.6.0",
+        "pyarrow": "26.0.1",
         "statsmodels": "0.14.6",
     }
-    require(
-        actual == expected,
-        f"Artifact-compatible runtime mismatch: actual={actual}, expected={expected}",
-    )
+    if strict_pinned:
+        require(
+            actual == expected,
+            f"Artifact-compatible runtime mismatch: actual={actual}, expected={expected}",
+        )
     return actual
 
 
@@ -344,6 +349,482 @@ def compare_models(
             **raw_calibration_diagnostics(y, probability),
         }
     return cv_metrics, validation_metrics, probabilities_by_model
+
+
+def validate_local_prediction_export(
+    predictions: pd.DataFrame,
+    validation: dict[str, Any],
+    *,
+    dataset_sha256: str,
+    training_split_sha256: str,
+    validation_split_sha256: str,
+) -> dict[str, np.ndarray]:
+    """Validate model predictions against canonical validation row-key order."""
+    expected_columns = [
+        "model_name",
+        "row_key",
+        "target_label",
+        "validation_position",
+        "raw_probability",
+        "dataset_sha256",
+        "training_split_sha256",
+        "validation_split_sha256",
+    ]
+    require(
+        isinstance(predictions, pd.DataFrame)
+        and predictions.columns.tolist() == expected_columns,
+        "Local validation predictions do not match the documented column schema.",
+    )
+    labels = validation["y"].to_numpy(dtype=np.int8)
+    row_keys = [str(value) for value in validation["row_keys"]]
+    require(
+        len(row_keys) == len(labels) and len(set(row_keys)) == len(row_keys),
+        "Canonical validation row keys must be unique and aligned with labels.",
+    )
+    observed_models = set(predictions["model_name"].astype(str).unique())
+    require(
+        observed_models == set(CANDIDATES),
+        "Local validation predictions must contain all three candidates exactly.",
+    )
+    result: dict[str, np.ndarray] = {}
+    for candidate in CANDIDATES:
+        subset = predictions.loc[
+            predictions["model_name"].astype(str) == candidate
+        ].copy()
+        subset["validation_position"] = pd.to_numeric(
+            subset["validation_position"],
+            errors="coerce",
+        )
+        subset = subset.sort_values("validation_position", kind="stable")
+        require(
+            len(subset) == len(labels),
+            f"{candidate} validation predictions have the wrong row count.",
+        )
+        require(
+            np.array_equal(
+                subset["validation_position"].to_numpy(dtype=np.int64),
+                np.arange(len(labels), dtype=np.int64),
+            ),
+            f"{candidate} validation prediction positions are incomplete or duplicated.",
+        )
+        observed_keys = subset["row_key"].astype(str).tolist()
+        require(
+            observed_keys == row_keys,
+            f"{candidate} validation prediction row keys/order do not match sidecars.",
+        )
+        observed_labels = pd.to_numeric(
+            subset["target_label"],
+            errors="coerce",
+        ).to_numpy(dtype=float)
+        require(
+            np.isfinite(observed_labels).all()
+            and np.array_equal(observed_labels.astype(np.int8), labels),
+            f"{candidate} validation prediction labels do not match the canonical sidecar.",
+        )
+        for field, expected in (
+            ("dataset_sha256", dataset_sha256),
+            ("training_split_sha256", training_split_sha256),
+            ("validation_split_sha256", validation_split_sha256),
+        ):
+            require(
+                set(subset[field].astype(str)) == {expected},
+                f"{candidate} prediction provenance mismatch for {field}.",
+            )
+        probability = pd.to_numeric(
+            subset["raw_probability"],
+            errors="coerce",
+        ).to_numpy(dtype=float)
+        require(
+            probability.shape == labels.shape
+            and np.isfinite(probability).all()
+            and ((probability >= 0) & (probability <= 1)).all(),
+            f"{candidate} validation probabilities must be finite and in [0, 1].",
+        )
+        result[candidate] = probability
+    return result
+
+
+def _git_commit(project_root: Path) -> str | None:
+    """Return the local checkout commit, or None when Git metadata is unavailable."""
+    configured = os.environ.get("CREDITGUARD_SOURCE_HEAD_SHA")
+    if configured:
+        return configured
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(project_root), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return completed.stdout.strip() or None
+
+
+def load_local_inputs(
+    project_root: Path,
+    runtime: dict[str, str],
+) -> tuple[
+    dict[str, Any],
+    dict[str, Any],
+    dict[str, Any],
+    dict[str, dict[str, Any]],
+    dict[str, dict[str, Any]],
+    dict[str, np.ndarray],
+    dict[str, Any],
+]:
+    """Load and verify local model, prediction, split and sidecar evidence.
+
+    No frozen GitHub run IDs or archive checksums are used in this mode. SHA256
+    digests are computed locally and cross-checked against model and sidecar
+    manifests. The model probabilities are independently re-scored from the
+    local fitted pipelines and must reproduce the persisted validation export.
+    """
+    root = project_root.resolve()
+    dataset_manifest_path = root / "data/raw/dataset_manifest.json"
+    raw_dataset_path: Path | None = None
+    split_manifest_path = root / "data/processed/split_manifest.json"
+    split_indices_path = root / "data/processed/split_indices.csv"
+    sidecar_dir = root / "data/processed/validation_sidecars"
+    sidecar_manifest_path = sidecar_dir / "validation_sidecar_manifest.json"
+    cv_path = root / "reports/tables/model_cv_comparison.csv"
+    predictions_path = root / "data/processed/validation_predictions.parquet"
+    models_dir = root / "models"
+    criteria_path = root / "config/validation_criteria.yaml"
+
+    required_paths = (
+        dataset_manifest_path,
+        split_manifest_path,
+        split_indices_path,
+        sidecar_manifest_path,
+        cv_path,
+        predictions_path,
+        criteria_path,
+    )
+    for required_path in required_paths:
+        require(
+            required_path.is_file(),
+            f"Required local validation input is missing: {required_path.relative_to(root)}",
+        )
+
+    dataset_manifest = json.loads(
+        dataset_manifest_path.read_text(encoding="utf-8")
+    )
+    raw_filename = dataset_manifest.get("file_name") or dataset_manifest.get(
+        "raw_file_name"
+    )
+    require(
+        isinstance(raw_filename, str) and raw_filename,
+        "Local dataset manifest does not identify the downloaded source file.",
+    )
+    raw_dataset_path = root / "data/raw" / raw_filename
+    require(
+        raw_dataset_path.is_file(),
+        f"Local raw dataset file is missing: {raw_dataset_path.relative_to(root)}",
+    )
+    raw_dataset_sha256 = sha256(raw_dataset_path)
+    expected_raw_sha256 = dataset_manifest.get("dataset_sha256")
+    require(
+        isinstance(expected_raw_sha256, str)
+        and raw_dataset_sha256 == expected_raw_sha256,
+        "Local raw dataset bytes do not match data/raw/dataset_manifest.json.",
+    )
+
+    split_manifest = json.loads(
+        split_manifest_path.read_text(encoding="utf-8")
+    )
+    sidecar_manifest = json.loads(
+        sidecar_manifest_path.read_text(encoding="utf-8")
+    )
+    splits = split_manifest.get("splits", {})
+    dataset_sha256 = split_manifest.get("source_dataframe_sha256")
+    training_split_sha256 = splits.get("train", {}).get("membership_sha256")
+    validation_split_sha256 = splits.get("validation", {}).get("membership_sha256")
+    require(
+        all(
+            isinstance(value, str) and len(value) == 64
+            for value in (
+                dataset_sha256,
+                training_split_sha256,
+                validation_split_sha256,
+            )
+        ),
+        "Local split manifest lacks canonical dataset/train/validation SHA256 hashes.",
+    )
+    require(
+        sidecar_manifest.get("source_dataset_sha256") == dataset_sha256,
+        "Local sidecar manifest dataset SHA256 differs from the split manifest.",
+    )
+    require(
+        sidecar_manifest.get("manifest_version") == 1,
+        "Unsupported local validation sidecar manifest version.",
+    )
+    sidecar_source_revision = sidecar_manifest.get("source_revision")
+    require(
+        isinstance(sidecar_source_revision, str) and sidecar_source_revision,
+        "Local sidecar manifest source revision is missing.",
+    )
+
+    verified_manifest, partitions = read_validation_sidecar_manifest(
+        sidecar_dir,
+        split_manifest_path,
+        split_indices_path,
+        expected_source_revision=sidecar_source_revision,
+        expected_dataset_sha256=dataset_sha256,
+        expected_training_split_sha256=training_split_sha256,
+        expected_validation_split_sha256=validation_split_sha256,
+        expected_split_manifest_sha256=sha256(split_manifest_path),
+        expected_split_indices_sha256=sha256(split_indices_path),
+    )
+    train = partitions["train"]
+    val = partitions["validation"]
+    require(
+        train["row_count"] == int(split_manifest["splits"]["train"]["row_count"]),
+        "Local training sidecar row count differs from the split manifest.",
+    )
+    require(
+        val["row_count"] == int(split_manifest["splits"]["validation"]["row_count"]),
+        "Local validation sidecar row count differs from the split manifest.",
+    )
+    require(
+        train["feature_columns"] == list(train["X"].columns)
+        and val["feature_columns"] == list(val["X"].columns),
+        "Local train/validation feature schema order is inconsistent.",
+    )
+    require(
+        train["feature_columns"] == sidecar_manifest["feature_schema"]["columns_in_order"],
+        "Local sidecar feature schema differs from the manifest.",
+    )
+    require(
+        train["sensitive"].columns.tolist() == ["SEX", "MARRIAGE"]
+        and val["sensitive"].columns.tolist() == ["SEX", "MARRIAGE"],
+        "Local sensitive-attribute sidecar columns are invalid.",
+    )
+    require(
+        not set(train["row_keys"]).intersection(set(val["row_keys"])),
+        "Local train and validation row keys overlap.",
+    )
+    require(
+        not set(train["duplicate_group_ids"].astype(str)).intersection(
+            set(val["duplicate_group_ids"].astype(str))
+        ),
+        "Local train and validation duplicate groups overlap.",
+    )
+    require(
+        sidecar_manifest.get("security_boundary", {}).get("test_data_exported") is False,
+        "Local sidecar manifest does not attest that test data were excluded.",
+    )
+
+    cv = pd.read_csv(cv_path)
+    require(
+        cv["model_name"].is_unique
+        and set(cv["model_name"].astype(str)) == set(CANDIDATES),
+        "Local CV comparison must contain each candidate exactly once.",
+    )
+    cv = cv.set_index("model_name")
+    predictions = pd.read_parquet(predictions_path)
+    baseline_probabilities = validate_local_prediction_export(
+        predictions,
+        val,
+        dataset_sha256=dataset_sha256,
+        training_split_sha256=training_split_sha256,
+        validation_split_sha256=validation_split_sha256,
+    )
+
+    model_file_hashes: dict[str, str] = {}
+    model_manifest_hashes: dict[str, str] = {}
+    cv_metrics: dict[str, dict[str, Any]] = {}
+    validation_metrics: dict[str, dict[str, Any]] = {}
+    y_validation = val["y"].to_numpy(dtype=np.int8)
+    model_source_commits: set[str] = set()
+    dependency_names = {
+        "numpy": "numpy",
+        "pandas": "pandas",
+        "scikit-learn": "scikit_learn",
+        "xgboost": "xgboost",
+        "joblib": "joblib",
+        "pyarrow": "pyarrow",
+    }
+
+    for candidate in CANDIDATES:
+        model_path = models_dir / f"{candidate}.joblib"
+        manifest_path = models_dir / f"{candidate}.manifest.json"
+        require(
+            model_path.is_file() and manifest_path.is_file(),
+            f"Local fitted model or manifest is missing for {candidate}.",
+        )
+        model_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        artifact_sha256 = sha256(model_path)
+        manifest_sha256 = sha256(manifest_path)
+        require(
+            model_manifest.get("model_name") == candidate,
+            f"Local model manifest identity mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("artifact_filename") == model_path.name
+            and model_manifest.get("artifact_sha256") == artifact_sha256,
+            f"Local model artifact checksum/filename mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("dataset_sha256") == dataset_sha256,
+            f"Local model dataset provenance mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("training_split_sha256") == training_split_sha256
+            and model_manifest.get("validation_split_sha256") == validation_split_sha256,
+            f"Local model split provenance mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("feature_names_and_order") == list(val["X"].columns),
+            f"Local model feature schema mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("sensitive_attributes_excluded") == ["SEX", "MARRIAGE"]
+            and set(model_manifest.get("excluded_columns", []))
+            == {"ID", "SEX", "MARRIAGE"},
+            f"Local model manifest does not exclude identifier/sensitive fields for {candidate}.",
+        )
+        require(
+            model_manifest.get("test_data_accessed") is False
+            and model_manifest.get("validation_used_for_search") is False,
+            f"Local model manifest violates validation/test isolation for {candidate}.",
+        )
+        source_commit = model_manifest.get("source_git_commit")
+        if source_commit:
+            model_source_commits.add(str(source_commit))
+        dependencies = model_manifest.get("dependency_versions", {})
+        for dependency, runtime_key in dependency_names.items():
+            expected_version = dependencies.get(dependency)
+            require(
+                expected_version == runtime.get(runtime_key),
+                f"Local {candidate} artifact requires {dependency}={expected_version}; "
+                f"runtime has {runtime.get(runtime_key)}.",
+            )
+
+        cv_row = cv.loc[candidate]
+        cv_manifest = model_manifest.get("cross_validation_metrics", {})
+        for field in (
+            "cv_log_loss_mean",
+            "cv_log_loss_std",
+            "cv_roc_auc_mean",
+            "cv_roc_auc_std",
+        ):
+            require(
+                field in cv.columns
+                and np.isclose(
+                    float(cv_row[field]),
+                    float(cv_manifest[field]),
+                    rtol=0,
+                    atol=1e-12,
+                ),
+                f"Local CV table/model manifest mismatch for {candidate}/{field}.",
+            )
+        require(
+            int(cv_row["cv_folds"]) == int(model_manifest["cross_validation_folds"]),
+            f"Local CV fold count mismatch for {candidate}.",
+        )
+        require(
+            str(cv_row.get("status", "")) == "trained",
+            f"Local candidate {candidate} is not recorded as trained.",
+        )
+
+        model = joblib.load(model_path)
+        model_probability = np.asarray(
+            model.predict_proba(val["X"])[:, 1],
+            dtype=float,
+        )
+        require(
+            np.allclose(
+                model_probability,
+                baseline_probabilities[candidate],
+                rtol=0,
+                atol=1e-12,
+            ),
+            f"Persisted local validation probabilities do not reproduce for {candidate}.",
+        )
+        probability = baseline_probabilities[candidate]
+        cv_metrics[candidate] = {
+            "cv_folds": int(cv_row["cv_folds"]),
+            "cv_log_loss_mean": float(cv_row["cv_log_loss_mean"]),
+            "cv_log_loss_std": float(cv_row["cv_log_loss_std"]),
+            "cv_roc_auc_mean": float(cv_row["cv_roc_auc_mean"]),
+            "cv_roc_auc_std": float(cv_row["cv_roc_auc_std"]),
+        }
+        validation_metrics[candidate] = {
+            "validation_roc_auc": float(roc_auc_score(y_validation, probability)),
+            "validation_log_loss": float(
+                log_loss(y_validation, probability, labels=[0, 1])
+            ),
+            "validation_brier_score": float(
+                brier_score_loss(y_validation, probability)
+            ),
+            **raw_calibration_diagnostics(y_validation, probability),
+        }
+        model_file_hashes[candidate] = artifact_sha256
+        model_manifest_hashes[candidate] = manifest_sha256
+
+    require(
+        len(model_source_commits) <= 1,
+        "Local candidate manifests identify inconsistent training source commits.",
+    )
+    local_input_hashes = {
+        "data/raw/dataset_manifest.json": sha256(dataset_manifest_path),
+        f"data/raw/{raw_filename}": raw_dataset_sha256,
+        "data/processed/split_manifest.json": sha256(split_manifest_path),
+        "data/processed/split_indices.csv": sha256(split_indices_path),
+        "data/processed/validation_sidecars/validation_sidecar_manifest.json": sha256(
+            sidecar_manifest_path
+        ),
+        "reports/tables/model_cv_comparison.csv": sha256(cv_path),
+        "data/processed/validation_predictions.parquet": sha256(predictions_path),
+        "config/validation_criteria.yaml": sha256(criteria_path),
+    }
+    for split_name, records in verified_manifest["files"].items():
+        local_input_hashes[
+            f"data/processed/validation_sidecars/{records['path']}"
+        ] = records["sha256"]
+    for candidate in CANDIDATES:
+        local_input_hashes[f"models/{candidate}.joblib"] = model_file_hashes[candidate]
+        local_input_hashes[f"models/{candidate}.manifest.json"] = (
+            model_manifest_hashes[candidate]
+        )
+
+    local_provenance = {
+        "execution_mode": "local",
+        "source_commit": _git_commit(root),
+        "model_source_commit": (
+            next(iter(model_source_commits)) if model_source_commits else None
+        ),
+        "dataset_sha256": dataset_sha256,
+        "raw_dataset_sha256": raw_dataset_sha256,
+        "training_split_sha256": training_split_sha256,
+        "validation_split_sha256": validation_split_sha256,
+        "split_manifest_sha256": sha256(split_manifest_path),
+        "split_indices_sha256": sha256(split_indices_path),
+        "sidecar_manifest_sha256": sha256(sidecar_manifest_path),
+        "sidecar_source_revision": sidecar_source_revision,
+        "sidecar_manifest_version": verified_manifest.get("manifest_version"),
+        "cv_comparison_sha256": sha256(cv_path),
+        "validation_predictions_sha256": sha256(predictions_path),
+        "model_file_sha256": model_file_hashes,
+        "model_manifest_sha256": model_manifest_hashes,
+        "input_sha256": local_input_hashes,
+        "training_rows": int(train["row_count"]),
+        "validation_rows": int(val["row_count"]),
+        "validation_positive_count": int(y_validation.sum()),
+        "validation_negative_count": int(len(y_validation) - y_validation.sum()),
+        "test_data_accessed": False,
+    }
+    return (
+        verified_manifest,
+        train,
+        val,
+        cv_metrics,
+        validation_metrics,
+        baseline_probabilities,
+        local_provenance,
+    )
 
 
 def _make_age_excluded_preprocessor(model_name: str, columns: list[str]) -> Any:
