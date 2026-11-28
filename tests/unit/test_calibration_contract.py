@@ -392,7 +392,14 @@ def test_handoff_must_include_exactly_the_three_registered_candidates(
     "artifact_names",
     [
         ("validation_labels", "split_manifest", "split_indices", "cv_metrics"),
-        ("predictions", "validation_labels", "split_manifest", "split_indices", "cv_metrics", "unexpected"),
+        (
+            "predictions",
+            "validation_labels",
+            "split_manifest",
+            "split_indices",
+            "cv_metrics",
+            "unexpected",
+        ),
     ],
 )
 def test_handoff_must_contain_exactly_the_five_registered_artifacts(
