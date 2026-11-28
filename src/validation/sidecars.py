@@ -5,8 +5,10 @@ read model-training objects or import the development package.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -30,6 +32,53 @@ PROVENANCE_FIELDS = (
 )
 _ROW_KEY_PATTERN = re.compile(r"^uci-[0-9]{5,}$")
 _SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+
+
+def verify_sidecar_artifact_hashes(
+    project_root: str | Path,
+    artifacts: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Path]:
+    """Verify the four project-relative sidecar files before parsing their bytes.
+
+    A per-split sidecar manifest must contain exactly features, labels, sensitive
+    and duplicate_groups entries, each with a relative path and SHA256 digest.
+    Paths outside the project root and checksum mismatches are rejected.
+    """
+    required = {"features", "labels", "sensitive", "duplicate_groups"}
+    if not isinstance(artifacts, Mapping) or set(artifacts) != required:
+        raise SidecarValidationError(
+            "Sidecar artifact records must be exactly features, labels, sensitive "
+            "and duplicate_groups."
+        )
+    root = Path(project_root).resolve()
+    verified: dict[str, Path] = {}
+    for name in sorted(required):
+        record = artifacts[name]
+        if not isinstance(record, Mapping):
+            raise SidecarValidationError(f"{name} artifact record must be a mapping.")
+        relative_path = record.get("path")
+        expected_hash = record.get("sha256")
+        if not isinstance(relative_path, str) or not relative_path:
+            raise SidecarValidationError(f"{name} artifact path is missing.")
+        if not isinstance(expected_hash, str) or not _SHA256_PATTERN.fullmatch(expected_hash):
+            raise SidecarValidationError(f"{name} artifact SHA256 is malformed.")
+        candidate = (root / relative_path).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError as error:
+            raise SidecarValidationError(
+                f"{name} artifact path escapes the project root."
+            ) from error
+        if not candidate.is_file():
+            raise SidecarValidationError(f"{name} artifact file is missing.")
+        digest = hashlib.sha256()
+        with candidate.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected_hash:
+            raise SidecarValidationError(f"{name} artifact SHA256 mismatch.")
+        verified[name] = candidate
+    return verified
 
 
 def _row_keys(values: Sequence[Any], name: str) -> list[str]:
