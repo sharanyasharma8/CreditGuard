@@ -169,7 +169,7 @@ After a supervisor-signed handoff and trusted supervisor key are present:
 python scripts/run_calibration.py
 ```
 
-Optional paths can be supplied with `--project-root`, `--handoff` and `--trusted-keys`. If the signed handoff, trusted key, any artifact, checksum, row label or schema field is missing or inconsistent, the runner stops. It does not synthesize missing rows or modify incoming artifacts.
+The production runner uses fixed project-relative handoff and trust-store paths; it does not accept path overrides for those trust-boundary inputs. If the signed handoff, trusted key, any artifact, checksum, row label or schema field is missing or inconsistent, the runner stops. It does not synthesize missing rows or modify incoming artifacts.
 
 Expected report files under `reports/tables/`:
 
