@@ -1,12 +1,9 @@
-name: Frozen real-data independent validation review
+name: Historical frozen real-data validation review
 
+# Historical one-off review workflow. The pinned 46069817208 artifact is
+# retained for reproducibility only; the current handoff uses the sidecar workflow.
 on:
-  push:
-    branches:
-      - phase2/validation-foundation
-    paths:
-      - .github/workflows/real-data-validation-review.yml
-      - scripts/run_real_data_validation_review.py
+  workflow_dispatch:
 
 permissions:
   actions: read
@@ -14,7 +11,7 @@ permissions:
 
 jobs:
   review:
-    name: Validate frozen validation predictions (run 46069817208)
+    name: Reproduce historical validation snapshot (run 46069817208)
     runs-on: ubuntu-latest
     steps:
       - name: Check out validation branch
