@@ -1,92 +1,45 @@
-# CreditGuard Project Context and Engineering Standards
+# CreditGuard Project Scope and Engineering Constraints
 
-This document records the project's objective, authoritative requirements, architecture, data rules and engineering standards.
+## Purpose
 
-## Objective
+CreditGuard is an educational credit-default modelling and model-assessment project built around the UCI Default of Credit Card Clients dataset. The source describes credit-card customers in Taiwan and repayment outcomes from 2005.
 
-CreditGuard is an educational, reproducible credit-risk model development and independent assessment framework using the UCI Default of Credit Card Clients dataset (Taiwan, historical 2005). It develops Logistic Regression, Random Forest and XGBoost candidates; independently assesses performance, calibration, explainability, subgroup disparities, sensitivity and stability; documents findings and limitations; and provides a versioned FastAPI service with simulated monitoring.
+The technical focus is on reproducible data preparation, prevention of train/validation leakage, independent assessment, model-artifact integrity and cautious monitoring. The repository does not represent a production lending system or a regulatory validation.
 
-This is not American Express data, an American Express model, a commercial credit decision system or a regulatory validation.
+## Data and feature policy
 
-## Authoritative references
+- Preserve the original UCI workbook; generated raw and processed datasets are not committed.
+- Use the source row identifier only for lineage. It is not a predictive feature.
+- The model matrix has 21 ordered features: credit limit, education, age, six repayment-status fields, six bill-amount fields and six payment-amount fields.
+- Keep SEX and MARRIAGE outside the predictive matrix. Preserve them as aligned, separately governed attributes for subgroup analysis.
+- Map source PAY_0 to the model's PAY_1 name explicitly. Preserve undocumented repayment codes rather than interpreting them as literal month counts.
+- Retain all source rows. Keep records with identical processed model-feature vectors in the same split, including groups whose target labels differ.
+- Record source, split and artifact hashes so downstream analyses can verify row membership and lineage.
 
-1. The 25-page CreditGuard Production Build Specification supplied by the project owner.
-2. Repository configuration and documentation.
-3. Recorded decisions in `docs/DECISIONS.md`.
+## Evaluation boundaries
 
-If sources conflict, identify and resolve the conflict before implementation. Do not silently replace a requirement with generic advice.
+Use a stratified 60/20/20 train/validation/test split with the configured random seed. Fit preprocessing only on training data. Use training-only cross-validation for model fitting and tuning. Reserve validation data for calibration and operating-point analysis under the registered criteria.
 
-## Technology
+The test partition is reserved for one separately governed final evaluation after the assessment criteria are fixed. Test outcomes must not be used for fitting, tuning, calibration, threshold selection or candidate selection. Because the source does not provide a suitable observation timestamp, it cannot support an out-of-time test; this limitation must be stated in any interpretation.
 
-Python 3.11; pandas, NumPy, SciPy, PyArrow; scikit-learn and XGBoost; statsmodels; SHAP; Fairlearn; Evidently and an independently tested PSI implementation; Pandera; MLflow; DVC; FastAPI and Pydantic v2; pytest, pytest-cov and Hypothesis; Ruff, mypy and pre-commit; Docker and GitHub Actions.
+## Architecture
 
-Do not invent exact dependency pins. Pin and lock dependencies after a clean Python 3.11 installation and successful checks.
+- `src/common/` contains shared schemas, configuration, logging and source-data utilities.
+- `src/development/` contains preparation, feature processing, model training and calibration code.
+- `src/validation/` contains independently implemented assessment routines and must not import `src/development/`.
+- `src/serving/` contains request schemas, model loading, API and prediction-log code.
+- `src/monitoring/` evaluates governed reference/current batches. Simulated scenarios must be labelled as simulations.
+- `scripts/` contains runnable entry points; reusable functionality belongs in the packages.
+- `notebooks/` are for exploration and should call reusable package code.
 
-## Architecture and independence
+Serving must load the fitted preprocessing and estimator artifacts rather than reproduce transformations independently. Model, validation, calibration and serving interfaces should be defined by documented schemas and verified with tests.
 
-- `src/development` owns data preparation, feature pipelines, training and calibration.
-- `src/validation` owns independent checks and must not import from `src/development`.
-- Validation may read documented data and load serialized model artefacts through stable interfaces.
-- `src/common` contains genuinely shared configuration, logging, constants and I/O. Do not move developer-specific transformations into common to bypass independence.
-- `src/serving` loads a saved, versioned pipeline and validates requests.
-- `src/monitoring` evaluates prediction logs and reference data, including explicitly simulated batches.
-- Notebooks are thin exploration layers; reusable logic belongs in `src/`.
-- Serving must use the same fitted pipeline used during training, not reimplement preprocessing.
+## Reproducibility and quality
 
-## Data and modelling rules
+Python 3.11 is the target runtime. Keep parameters and seeds in configuration, use project-relative paths, and keep credentials outside the repository. Public functions should have clear interfaces, useful error handling and tests for normal and failure cases.
 
-- Use UCI Default of Credit Card Clients; cite Yeh and Lien (2009).
-- Drop ID before predictive modelling.
-- Preserve raw data unchanged; raw and processed generated data are not committed.
-- Investigate missingness, duplicates, code values, invalid values, distributions and leakage.
-- Source repayment naming includes PAY_0 and PAY_2 through PAY_6; any standardised mapping must be explicit.
-- Do not silently reinterpret undocumented PAY codes.
-- Investigate EDUCATION 0, 5, 6 and MARRIAGE 0.
-- Preserve negative bill amounts unless a documented, tested decision says otherwise.
-- Exclude SEX and MARRIAGE from model features but retain them separately for subgroup analysis.
-- Retain AGE and EDUCATION as features, with the specified ablation.
-- No suitable observation timestamp exists for an out-of-time test; state this limitation.
-- Default seed is 42, read from `params.yaml`.
-- Use stratified 60/20/20 train/validation/test splits; persist indices and hashes.
-- Fit preprocessing only on train. Never use test for tuning, calibration, threshold selection or champion selection.
-- Tune on training-only cross-validation; use negative log loss as primary search score and report ROC-AUC.
-- Fit calibration and select thresholds using validation only.
-- Register champion-selection criteria before inspecting final test results.
+Generated metrics, summaries and evidence tables must be produced by code. A successful build, test, workflow or demo should be reported only for the exact commit on which it ran. Synthetic fixtures and monitoring simulations must never be presented as real-data or production evidence.
 
-## Engineering standards
+## Intended-use limits
 
-- Inspect existing code before changing a file.
-- Do not create duplicate modules, alternate versions or another repository.
-- Do not rewrite unrelated files.
-- Respect file ownership and coordinate changes to shared files.
-- No absolute local paths. Read parameters from YAML/configuration and secrets from environment variables.
-- Every stochastic operation uses a configured seed.
-- Add type hints, concise docstrings and appropriate error handling to public functions.
-- Use logging in package code; avoid print in `src/`.
-- Tests verify behaviour and edge cases.
-- Never claim code ran, tests passed, CI passed, a deployment works or a pull request was merged without evidence.
-- Do not fabricate metrics, findings, screenshots, coverage or performance results.
-- Keep secrets and `.env` files out of Git; never log raw personal identifiers.
-- Generated metrics and report tables must come from code, not manually typed values.
-
-## Development workflow
-
-Before each implementation task:
-
-1. Read this document, `PROJECT_ARCHITECTURE.md`, `DEVELOPMENT_LOG.md` and relevant code/configuration.
-2. Identify exact files to change and files that must remain untouched.
-3. Record dependencies and expected interfaces before coding.
-4. Work only within the agreed scope.
-5. Run targeted tests and report exact commands and outputs.
-6. Update `DEVELOPMENT_LOG.md` and, when relevant, `DECISIONS.md`.
-7. Provide a handoff listing changed files, tests, limitations and next steps.
-
-Do not assume work is present until it is committed and visible in the repository.
-
-## Git workflow
-
-Use small commits with conventional prefixes (feat, fix, test, docs, build). Use task branches when instructed. Review diffs. Never force-push or overwrite another contributor's work. Do not merge or push without the owner's approval when approval is requested.
-
-## Regulatory discipline
-
-Verify primary regulatory sources before citing them. Do not imply compliance or regulatory approval. Distinguish evidence, assumptions, limitations and recommendations.
+The dataset is historical and geographically specific. Its patterns do not establish performance for present-day populations, other markets or any particular lender. CreditGuard must not be used to make real credit decisions or presented as an approved model.
