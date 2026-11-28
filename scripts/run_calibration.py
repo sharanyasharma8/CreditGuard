@@ -1,5 +1,6 @@
 """Run validation-only calibration from the protected GitHub Actions workflow."""
 from __future__ import annotations
+
 import argparse
 import logging
 import sys
