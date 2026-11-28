@@ -48,7 +48,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/real_data_validation_review.md reports/real_data_validation_review.json reports/tables/real_data_validation_*.csv
+          git add reports/real_data_validation_review.md reports/real_data_validation_review.json
+          git add -f reports/tables/real_data_validation_*.csv
           git commit -m "reports(validation): add frozen real-data review for run 46069817208"
           git push origin HEAD:refs/heads/phase2/validation-foundation
       - name: Upload validation review outputs
