@@ -1,4 +1,6 @@
-# Independent validation review — frozen real-data run 46069817208
+# Historical independent validation review — frozen real-data run 46069817208
+
+**Historical status:** This report is preserved for audit traceability. It describes the superseded training artifact 15234114129 and data artifact 15258679325; its metrics have not been re-labelled as results from the current controlled handoff. The current artifact integrity and validation-only diagnostics are documented in [current_artifact_validation_refresh.md](current_artifact_validation_refresh.md).
 
 **Status:** completed with explicit input limitations  
 **Validation branch:** phase2/validation-foundation  
