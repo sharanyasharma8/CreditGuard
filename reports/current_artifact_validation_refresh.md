@@ -60,3 +60,13 @@ The current Data Engineering manifest reports `test_data_exported: false`; the a
 - Calibration, threshold-dependent fairness, threshold selection, champion selection, final-test evaluation and serving approval: **not run**.
 
 A passing input-integrity review is not a model approval, fairness certification or release-readiness conclusion.
+
+## Exact-head duplicate-group bootstrap — completed
+
+On validation implementation head `6614c55ecd982255e151eaafdb6d366f6b7919a1`, Group-aware validation uncertainty workflow **46157816114** completed successfully and uploaded artifact **15268790752**, archive SHA256 `9d125ee080dbea7d25744db164879388674e76464ac03d5d8f46f055086e2c45`.
+
+The run bound its inputs to the corrected training artifact 15260620104 and current data artifact 15264840781. It performed 1,000 cluster-bootstrap resamples (seed 42) over 5,977 validation duplicate groups and 6,000 validation rows. The groups comprise 5,954 singletons, 23 repeated pairs (46 rows) and 6 groups with conflicting target labels. Resample sizes ranged from 5,984 to 6,016 rows (mean 5,999.914).
+
+Across the 12 candidate/metric intervals (ROC-AUC, PR-AUC, KS and Brier for each of three candidates), group-to-row interval-width ratios ranged from **0.913 to 1.052**. Group-bootstrap intervals were therefore not uniformly wider than row-bootstrap intervals. This is a sensitivity comparison for the persisted duplicate-group structure, not a proof that all dependence has been addressed.
+
+The bootstrap runner did not deserialize model artifacts, read training features/labels or sensitive attributes, repeat the raw validation review, or access test labels/features/predictions/metrics. Calibration and threshold analysis were not performed.
