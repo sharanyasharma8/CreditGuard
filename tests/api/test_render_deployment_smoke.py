@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -61,7 +60,7 @@ def api_server():
 
 def test_not_ready_deployment_passes_liveness_and_docs_but_reports_blocked_model(api_server):
     result = smoke_render_deployment(
-        api_server.replace("http://", "https://", 1),
+        api_server,
         require_ready=False,
     )
     assert result == {
@@ -79,6 +78,7 @@ def test_require_ready_rejects_a_503_model(api_server):
         smoke_render_deployment(
             api_server.replace("http://", "https://", 1),
             require_ready=True,
+            allow_insecure_local=True,
         )
 
 
@@ -94,6 +94,7 @@ def test_ready_deployment_requires_authenticated_model_info(api_server):
             api_server.replace("http://", "https://", 1),
             api_key=_Handler.api_key,
             require_ready=True,
+            allow_insecure_local=True,
         )
         assert result["deployment_mode"] == "ready"
         assert result["model_info_checked"] is True
