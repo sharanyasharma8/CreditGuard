@@ -1,0 +1,354 @@
+{
+  "schema_version": 1,
+  "report_type": "read_only_training_handoff_preflight",
+  "report_date_utc": "2026-11-28",
+  "status": "preflight_blocked",
+  "preflight_unsigned": true,
+  "signature": null,
+  "real_calibration_authorized": false,
+  "serving_approved": false,
+  "repository": "sharanyasharma8/CreditGuard",
+  "calibration_branch": "phase1/calibration-selection",
+  "calibration_branch_reviewed_commit": "9ebc091cf224e144bdb5d581eaf53e8ef11a5ba0",
+  "training_workflow": {
+    "run_id": 46134589735,
+    "artifact_id": 15260620104,
+    "artifact_name": "creditguard-real-data-model-training",
+    "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+    "archive_size_bytes": 13131777,
+    "status": "success"
+  },
+  "clean_environment_verifier": {
+    "run_id": 46135028121,
+    "artifact_id": 15260038480,
+    "artifact_name": "creditguard-clean-load-verification",
+    "archive_sha256": "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e",
+    "archive_size_bytes": 1808,
+    "status": "success",
+    "verification_status": "verified",
+    "all_artifacts_loaded_in_clean_processes": true,
+    "all_validation_predictions_reproduced": true,
+    "calibration_performed": false,
+    "champion_selected": false,
+    "test_labels_or_metrics_accessed": false
+  },
+  "ignored_duplicate_training_run_id": 46135031900,
+  "handoff_artifacts": {
+    "predictions": {
+      "path": "data/processed/validation_predictions.parquet",
+      "size_bytes": 289164,
+      "sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+    },
+    "validation_labels": {
+      "path": "data/processed/validation_labels.csv",
+      "size_bytes": 72015,
+      "sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+    },
+    "split_manifest": {
+      "path": "data/processed/split_manifest.json",
+      "size_bytes": 1077643,
+      "sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
+    },
+    "split_indices": {
+      "path": "data/processed/split_indices.csv",
+      "size_bytes": 2622940,
+      "sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
+    },
+    "cv_metrics": {
+      "path": "reports/tables/model_cv_comparison.csv",
+      "size_bytes": 1756,
+      "sha256": "b0954b575e480cf1b0b2f4102698f151a330fb859837c7019cbba139525cb28d"
+    }
+  },
+  "candidates": {
+    "logistic_regression": {
+      "model_artifact": {
+        "path": "models/logistic_regression.joblib",
+        "size_bytes": 4273,
+        "sha256": "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd"
+      },
+      "model_manifest": {
+        "path": "models/logistic_regression.manifest.json",
+        "size_bytes": 3614,
+        "sha256": "f08e8af804b1b5b7750f69dabe8a81eaa645c99f71e49a9332d4526affbf2538"
+      },
+      "model_version": "0.1.0",
+      "mlflow_run_id": "4398d5b4f1464473bf6cb583f3c95ef2",
+      "source_git_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+      "dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+      "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+      "test_data_accessed": false,
+      "validation_used_for_search": false,
+      "feature_names_and_order": [
+        "LIMIT_BAL",
+        "EDUCATION",
+        "AGE",
+        "PAY_1",
+        "PAY_2",
+        "PAY_3",
+        "PAY_4",
+        "PAY_5",
+        "PAY_6",
+        "BILL_AMT1",
+        "BILL_AMT2",
+        "BILL_AMT3",
+        "BILL_AMT4",
+        "BILL_AMT5",
+        "BILL_AMT6",
+        "PAY_AMT1",
+        "PAY_AMT2",
+        "PAY_AMT3",
+        "PAY_AMT4",
+        "PAY_AMT5",
+        "PAY_AMT6"
+      ]
+    },
+    "random_forest": {
+      "model_artifact": {
+        "path": "models/random_forest.joblib",
+        "size_bytes": 40921439,
+        "sha256": "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82"
+      },
+      "model_manifest": {
+        "path": "models/random_forest.manifest.json",
+        "size_bytes": 4148,
+        "sha256": "38f465197395fd74ea65bc96fc11062eda90175a9ca1c1efff92c35f961912f8"
+      },
+      "model_version": "0.1.0",
+      "mlflow_run_id": "96bbe3c7c5dd484594e9026407a166be",
+      "source_git_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+      "dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+      "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+      "test_data_accessed": false,
+      "validation_used_for_search": false,
+      "feature_names_and_order": [
+        "LIMIT_BAL",
+        "EDUCATION",
+        "AGE",
+        "PAY_1",
+        "PAY_2",
+        "PAY_3",
+        "PAY_4",
+        "PAY_5",
+        "PAY_6",
+        "BILL_AMT1",
+        "BILL_AMT2",
+        "BILL_AMT3",
+        "BILL_AMT4",
+        "BILL_AMT5",
+        "BILL_AMT6",
+        "PAY_AMT1",
+        "PAY_AMT2",
+        "PAY_AMT3",
+        "PAY_AMT4",
+        "PAY_AMT5",
+        "PAY_AMT6"
+      ]
+    },
+    "xgboost": {
+      "model_artifact": {
+        "path": "models/xgboost.joblib",
+        "size_bytes": 274049,
+        "sha256": "448033486bc968cd60498acad9002e3db6be9ba30c6efa771734fed65f3e0b7e"
+      },
+      "model_manifest": {
+        "path": "models/xgboost.manifest.json",
+        "size_bytes": 4193,
+        "sha256": "79437d2c3be214879b28454f599b2a142c109aec02dd539cde38fa24d533d0dc"
+      },
+      "model_version": "0.1.0",
+      "mlflow_run_id": "3cff8ed0076d4d68927e10b20b7631aa",
+      "source_git_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+      "dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+      "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+      "test_data_accessed": false,
+      "validation_used_for_search": false,
+      "feature_names_and_order": [
+        "LIMIT_BAL",
+        "EDUCATION",
+        "AGE",
+        "PAY_1",
+        "PAY_2",
+        "PAY_3",
+        "PAY_4",
+        "PAY_5",
+        "PAY_6",
+        "BILL_AMT1",
+        "BILL_AMT2",
+        "BILL_AMT3",
+        "BILL_AMT4",
+        "BILL_AMT5",
+        "BILL_AMT6",
+        "PAY_AMT1",
+        "PAY_AMT2",
+        "PAY_AMT3",
+        "PAY_AMT4",
+        "PAY_AMT5",
+        "PAY_AMT6"
+      ]
+    }
+  },
+  "provenance": {
+    "source_dataset_sha256": "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933",
+    "prepared_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+    "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+    "split_counts": {
+      "train": 18000,
+      "validation": 6000,
+      "test": 6000
+    },
+    "local_integration_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+    "training_source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+    "data_preparation_source_revision": "28c066294de346c32a53f8ac425fa7f2159f3d7d",
+    "candidate_mlflow_run_ids": {
+      "logistic_regression": "4398d5b4f1464473bf6cb583f3c95ef2",
+      "random_forest": "96bbe3c7c5dd484594e9026407a166be",
+      "xgboost": "3cff8ed0076d4d68927e10b20b7631aa"
+    }
+  },
+  "producer_consumer_contract": {
+    "predictions_required_columns": [
+      "model_name",
+      "row_key",
+      "target_label",
+      "validation_position",
+      "raw_probability",
+      "dataset_sha256",
+      "training_split_sha256",
+      "validation_split_sha256"
+    ],
+    "validation_labels_required_columns": [
+      "row_key",
+      "target"
+    ],
+    "consumer_derives": [
+      "target_label",
+      "validation_position"
+    ],
+    "cv_metrics_required_columns": [
+      "model_name",
+      "status",
+      "cv_folds",
+      "cv_log_loss_mean",
+      "cv_roc_auc_mean"
+    ],
+    "candidate_names": [
+      "logistic_regression",
+      "random_forest",
+      "xgboost"
+    ],
+    "canonical_feature_order": [
+      "LIMIT_BAL",
+      "EDUCATION",
+      "AGE",
+      "PAY_1",
+      "PAY_2",
+      "PAY_3",
+      "PAY_4",
+      "PAY_5",
+      "PAY_6",
+      "BILL_AMT1",
+      "BILL_AMT2",
+      "BILL_AMT3",
+      "BILL_AMT4",
+      "BILL_AMT5",
+      "BILL_AMT6",
+      "PAY_AMT1",
+      "PAY_AMT2",
+      "PAY_AMT3",
+      "PAY_AMT4",
+      "PAY_AMT5",
+      "PAY_AMT6"
+    ],
+    "validation_rows_per_candidate": 6000,
+    "total_predictions_expected": 18000,
+    "parquet_local_inspection": "not performed in preflight runtime because PyArrow was unavailable there; producer export check and paired clean-environment verifier report canonical key/label validation and parity passed"
+  },
+  "training_revision_reconciliation": {
+    "training_commit_sha": "c79791388979f8f40d2722ea1ceb697cca012278",
+    "training_commit_sha_meaning": "local integration commit recorded in each candidate model manifest as source_git_commit",
+    "training_source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+    "training_source_revision_meaning": "original phase1/model-development source revision recorded in training provenance and clean verifier report",
+    "signed_handoff_requires": [
+      "training_commit_sha",
+      "training_source_revision"
+    ],
+    "owner_supervisor_confirmation": "requested in PR #5 comment 7238619910; response had not arrived at preflight preparation time",
+    "status": "separate provenance values retained; explicit confirmation and supervisor signature remain pending"
+  },
+  "checksum_findings": {
+    "training_archive_sha256_recomputed": true,
+    "verification_archive_sha256_recomputed": true,
+    "five_required_artifact_file_checksums_recomputed": true,
+    "three_model_artifact_checksums_recomputed": true,
+    "three_model_manifest_checksums_recomputed": true,
+    "training_provenance_sha256": "b53c446175b5d61b550e55f2e97c51384fac512223251d045e2f4d106577d7d2",
+    "raw_dataset_manifest_sha256": "e49914720c4de9e3aa62bbcea61abeb3ab0fc9b25a5693b640c6ed3a2118b08c",
+    "mlflow_database_sha256": "1cd6df2d58fa6f7dd95c6ffcc1f6c3a3a5c3f7b4b0dbd0ca27d4dfc1f7fbe892",
+    "all_structural_and_manifest_checks_pass": true,
+    "checks": {
+      "training_archive_digest_matches_github": true,
+      "verification_archive_digest_matches_github": true,
+      "exactly_five_handoff_categories": true,
+      "all_candidate_models_and_manifest_checksums_match_provenance": true,
+      "all_candidate_source_git_commits_match_local_integration_commit": true,
+      "all_candidate_dataset_and_split_hashes_match": true,
+      "all_candidate_safety_flags_false": true,
+      "all_candidate_feature_orders_match_canonical_21": true,
+      "labels_exact_row_key_target_schema": true,
+      "labels_6000_unique_binary_rows": true,
+      "labels_validation_key_set_matches": true,
+      "labels_sha_matches_split_manifest": true,
+      "split_index_30000_rows_unique_and_complete": true,
+      "split_counts_match_manifest": true,
+      "no_duplicate_group_crosses_splits": true,
+      "split_manifest_declares_non_overlap_and_complete_assignment": true,
+      "cv_contract_three_trained_candidates_five_folds": true,
+      "producer_reported_prediction_row_key_and_label_validation": true,
+      "clean_environment_reproduced_all_validation_predictions": true,
+      "clean_environment_loaded_all_model_artifacts": true,
+      "test_outcomes_not_accessed": true,
+      "calibration_and_champion_not_performed": true
+    }
+  },
+  "trust_gate": {
+    "trust_store_path": "config/trusted_supervisor_keys.json",
+    "trust_store_sha256": "48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29",
+    "trusted_supervisor_key_count": 0,
+    "trusted_supervisor_keys": "empty; no supervisor signer is trusted",
+    "protected_variable": "CREDITGUARD_TRUST_STORE_SHA256",
+    "protected_variable_configuration_status": "not observable through available GitHub API; owner must independently confirm it is configured in the protected calibration Environment",
+    "required_value_procedure": "After a separately reviewed approved public key is added to the trust store, compute sha256sum of the exact committed trust-store bytes and set that digest in the protected GitHub Environment with required reviewers and branch restrictions. Do not pin the empty trust-store digest as final approval.",
+    "calibration_blockers": [
+      "trusted_supervisor_keys is empty",
+      "signed supervisor handoff is not present",
+      "protected CREDITGUARD_TRUST_STORE_SHA256 provisioning is not independently observable and must be owner-confirmed",
+      "supervisor confirmation of the two source-revision fields is pending"
+    ]
+  },
+  "governance": {
+    "false_negative_cost": 5,
+    "false_positive_cost": 1,
+    "empirical_test_acceptance_fields": {
+      "minimum_test_roc_auc": null,
+      "maximum_train_test_auc_gap": null,
+      "maximum_subgroup_tpr_gap": null
+    },
+    "test_data_accessed": false,
+    "test_membership_used_only_for_structural_split_verification": true,
+    "candidate_ranking_or_champion_selected": false,
+    "calibration_or_threshold_outputs_from_real_data_created": false,
+    "serving_approval_granted": false
+  },
+  "next_required_actions": [
+    "Project supervisor confirms training_commit_sha=c79791388979f8f40d2722ea1ceb697cca012278 and training_source_revision=db0e12a2dc0d18d7a3befe2028992bbcc001ecd5.",
+    "Supervisor adds the approved Ed25519 public key through an independently reviewed trust-store change; the private key remains with the supervisor.",
+    "Owner provisions CREDITGUARD_TRUST_STORE_SHA256 in the protected calibration GitHub Environment using the exact post-review trust-store hash and confirms Environment protection.",
+    "Supervisor reviews this unsigned preflight and signs the exact five-artifact handoff plus three candidate model and manifest records.",
+    "Only after explicit authorization and approval of the calibration method policy may real calibration be run."
+  ]
+}
