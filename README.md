@@ -20,8 +20,8 @@ CreditGuard is a reproducible project for exploring credit-default modelling, in
 | FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | API lint/unit tests and synthetic Docker Compose smoke pass on the latest checked head; artifact test still uses the excluded duplicate bundle |
 | Calibration-to-serving compatibility | [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | Synthetic compatibility changes are included in the PR #10 branch; no real approved bundle exists |
 | Monitoring | [release branch / PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | Monitoring runner and six deterministic simulated scenarios are integrated in release; no live monitoring feed |
-| CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Targets the partial release branch; includes resolved-environment capture and required data-sidecar artifacts. Latest completed check failed under pandas 3.1.1; a 2.2.3 compatibility pin is being re-tested |
-| Documentation and release readiness | [PR #17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | Documentation and solo-project cleanup are under review; this PR targets main, not the partial release branch |
+| CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Merged into `release/creditguard-integrated` in merge commit `63e7809`; PR CI `46151521047` passed. Post-merge release CI `46154017681` is running against the merge commit |
+| Documentation and release readiness | [PR #17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | Documentation and solo-project cleanup are on PR #17 targeting main; current docs head CI passed `46153927569`, merge pending |
 
 The partial release branch is useful for reproducing the integrated data and monitoring pieces, but it is not a full application. The model, validation, calibration and serving branches cannot be treated as integrated just because their artifacts or individual workflows exist. There is no current-head end-to-end release run that verifies data → training → independent validation → calibration → serving → monitoring in one checkout.
 
@@ -127,7 +127,7 @@ The same sequence in one shell command is:
 python -m pip check && ruff check . && pytest -q && python scripts/download_data.py && python scripts/run_eda.py && jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
 ```
 
-The development manifest is a dependency declaration, not a hash-locked environment. PR #16 adds `pip check` and uploads the resolved `pip freeze --all`, Python and platform metadata from CI. PR #16 adds a shared dependency manifest, pandas 2.2.3 compatibility pin, `pip check`, resolved dependency capture and sidecar artifact retention. Its previous run failed under pandas 3.1.1 before the pin was added; the new head needs a green run before this can be claimed as verified. For exact setup and reproduction of each open component branch, including the disposable synthetic Docker demo, follow [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md).
+The development manifest is a dependency declaration, not a hash-locked environment. PR #16 is merged into `release/creditguard-integrated`; it adds a shared dependency manifest, pandas 2.2.3 compatibility pin, `pip check`, resolved `pip freeze --all` plus Python/platform metadata, and required sidecar artifacts with 30-day retention. PR CI `46151521047` passed; post-merge run `46154017681` is checking the actual release merge commit. For exact setup and reproduction of each open component branch, including the disposable synthetic Docker demo, follow [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md).
 
 The command sequence above checks the current checkout only. It does **not** by itself perform controlled model training, real calibration, a final-test evaluation, a scoring-ready API demo or a serving-to-monitoring integration test.
 
@@ -145,7 +145,7 @@ For architecture and integration boundaries, see [docs/PROJECT_ARCHITECTURE.md](
 - [Calibration/serving compatibility evidence](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/calibration-serving-compat/docs/SERVING_CALIBRATION_COMPATIBILITY.md)
 - [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_plan.md) and [input contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_input_contract.md)
 - [Weighted release scorecard](docs/RELEASE_READINESS_SCORECARD.md)
-- [Serving and Docker smoke](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469), [six monitoring simulations](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807), and [independent-validation suite](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078)
+- [Synthetic serving/Docker smoke](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387), [six monitoring simulations](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807), and [independent-validation suite](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302) (synthetic tests only; its sidecar workflow still pins the excluded artifact)
 
 ## License and use
 
