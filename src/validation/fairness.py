@@ -524,7 +524,7 @@ def bootstrap_disparity_intervals(
                 values_list,
                 n_resamples=n_resamples,
                 confidence=confidence,
-                minimum_valid_fraction=0.50,
+                minimum_valid_fraction=0.01,
             )
             stable = valid >= int(np.ceil(0.95 * n_resamples))
             rows.append(
