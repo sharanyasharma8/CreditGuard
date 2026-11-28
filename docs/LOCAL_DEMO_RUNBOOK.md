@@ -7,7 +7,7 @@
 
 The partial branch `release/creditguard-integrated` contains data preparation/sidecars and the monitoring prototype. `main` remains the acquisition/EDA foundation and original scaffold. The release branch still has placeholders for model training, calibration, independent validation and the serving app. There is no one-checkout full-stack demo.
 
-PR #16 CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed dependency installation, `pip check`, resolved environment capture, Ruff, full applicable pytest, UCI acquisition, EDA, sidecar/DQ export, notebook execution and required artifact uploads. This tests the partial release code, not the missing application modules.
+PR #16 CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed dependency installation, `pip check`, resolved environment capture, Ruff, applicable pytest, UCI acquisition, EDA, sidecar/DQ export, notebook execution and required artifact uploads. PR #16 is now merged; the post-merge release check [46154017681](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154017681) is still running on the merge commit. This verifies the partial release components, not the missing model/calibration/validation/serving implementations.
 
 ## 2. Environment setup
 
@@ -26,11 +26,11 @@ python -m pip install --upgrade pip
 
 On Windows PowerShell use `.venv\Scripts\Activate.ps1`.
 
-Install the development environment from PR #16 until it is merged into the release branch:
+PR #16 has been merged into the partial release branch; install its shared development environment directly from the release checkout:
 
 ```bash
 git fetch origin
-git switch --track origin/ci/release-readiness-audit
+git switch --track origin/release/creditguard-integrated
 python -m pip install -r requirements-dev.txt
 python -m pip check
 ```
@@ -232,7 +232,7 @@ rm -rf models/calibrated .artifacts
 | FastAPI serving | No; placeholder in release branch | Separate PR #10 has passing API/unit and synthetic Docker smoke (46153102387); corrected UCI artifact serving is not verified |
 | Serving-to-monitoring integration | No real release integration | Synthetic contract test passes within PR #10 API suite; no real governed monitoring feed is connected |
 | Monitoring simulations | Yes | Specialist simulation run 46147289807; synthetic only |
-| Docker liveness/readiness | No serving app in release | Older PR #10 smoke only; rerun required |
+| Docker liveness/readiness | No serving app in release | Synthetic PR #10 Docker smoke passed in 46153102387; the release branch remains a serving placeholder and no real-model API is approved |
 
 ## 9. Limitations and release status
 
