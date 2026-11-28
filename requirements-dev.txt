@@ -1,5 +1,7 @@
-# Development dependencies extend serving dependencies.
+# Development dependencies extend the serving/runtime dependencies.
 -r requirements-serve.txt
+
+# Scientific computing and model assessment
 scipy
 statsmodels
 shap
@@ -7,16 +9,25 @@ fairlearn
 evidently
 pandera
 PyYAML>=6.0
+
+# Experiment tracking and data versioning
 mlflow
 dvc
+
+# Notebook and source-data tooling
 jupyter
-pytest
-pytest-cov
-hypothesis
-ruff
-mypy
-pre-commit
 xlrd>=2.0.1
 matplotlib>=3.8
 nbconvert>=7.16
 ipykernel>=6.29
+
+# Direct test dependencies used across CI and local development
+pytest
+pytest-cov
+hypothesis
+httpx==0.27.2
+
+# Static analysis and developer tooling
+ruff
+mypy
+pre-commit
