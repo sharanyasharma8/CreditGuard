@@ -16,7 +16,7 @@ import stat
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import BinaryIO, Callable
+from typing import Any, Callable
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
@@ -49,7 +49,7 @@ def _validate_digest(value: str) -> str:
 def _download(
     url: str,
     destination: Path,
-    opener: Callable[..., BinaryIO] = urlopen,
+    opener: Callable[..., Any] = urlopen,
 ) -> str:
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -60,6 +60,9 @@ def _download(
     request = Request(url, headers={"User-Agent": "CreditGuard-Render-Bootstrap/1.0"})
     try:
         with opener(request, timeout=90) as response, destination.open("wb") as output:
+            final_url = response.geturl() if hasattr(response, "geturl") else url
+            if urlparse(final_url).scheme != "https":
+                raise BundleBootstrapError("Model bundle download redirected away from HTTPS.")
             while block := response.read(CHUNK_SIZE):
                 total += len(block)
                 if total > MAX_ARCHIVE_BYTES:
@@ -86,6 +89,7 @@ def _extract_verified_bundle(
     try:
         with zipfile.ZipFile(archive_path) as archive:
             seen: set[str] = set()
+            total_uncompressed = 0
             for info in archive.infolist():
                 name = info.filename
                 if info.is_dir():
@@ -96,6 +100,9 @@ def _extract_verified_bundle(
                     raise BundleBootstrapError("Model bundle contains unexpected or duplicate files.")
                 if info.file_size > MAX_MEMBER_BYTES:
                     raise BundleBootstrapError("A model bundle file exceeds the 512 MiB limit.")
+                total_uncompressed += info.file_size
+                if total_uncompressed > MAX_ARCHIVE_BYTES:
+                    raise BundleBootstrapError("Uncompressed model bundle exceeds the 1 GiB limit.")
                 unix_mode = info.external_attr >> 16
                 if stat.S_ISLNK(unix_mode):
                     raise BundleBootstrapError("Symbolic links are not allowed in model bundles.")
@@ -128,7 +135,7 @@ def bootstrap_model_bundle(
     expected_sha256: str,
     model_name: str,
     project_root: Path | str,
-    opener: Callable[..., BinaryIO] = urlopen,
+    opener: Callable[..., Any] = urlopen,
 ) -> bool:
     """Install the four files for one selected candidate after archive verification.
 
