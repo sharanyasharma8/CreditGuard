@@ -86,6 +86,9 @@ def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
         capability, artifact_hashes=artifacts, model_hashes=models
     )
     assert record["handoff_sha256"] == "a" * 64
+    record["verified_handoff"]["hashes"]["dataset_sha256"] = "0" * 64
+    fresh_record = security.require_calibration_authorization(capability)
+    assert fresh_record["verified_handoff"]["hashes"]["dataset_sha256"] == "c" * 64
     with pytest.raises(security.CalibrationAuthorizationError, match="do not match"):
         security.require_calibration_authorization(
             capability, artifact_hashes={"dataset_sha256": "0" * 64}
