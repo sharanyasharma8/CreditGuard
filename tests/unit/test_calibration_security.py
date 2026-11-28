@@ -80,6 +80,15 @@ def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
         security.require_calibration_authorization(
             capability, artifact_hashes={"dataset_sha256": "0" * 64}
         )
+    with pytest.raises(security.CalibrationAuthorizationError, match="does not match"):
+        security.require_calibration_authorization(
+            capability,
+            model_name="candidate",
+            model_artifact_sha256="0" * 64,
+            model_manifest_sha256="f" * 64,
+        )
+    assert not hasattr(security, "_CALIBRATION_AUTHORIZATIONS")
+    assert not hasattr(security, "_VERIFIED_RUNTIME_CONTEXTS")
 
 
 @pytest.mark.parametrize(
