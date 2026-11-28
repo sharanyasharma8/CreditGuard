@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 46/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 45/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -218,7 +218,9 @@ rm -f models/logistic_regression.joblib models/logistic_regression.manifest.json
 rm -rf models/calibrated .artifacts
 ```
 
-**Latest verified evidence:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed all three jobs. The API lint/unit job passed 66 tests with 3 skipped; the artifact-compatibility job passed 3 tests but still used excluded duplicate artifact 15260665457. The Docker build/Compose smoke passed using the disposable synthetic fixture: health/readiness, authenticated prediction, repeated requests, non-root execution, metadata-only logging and post-restart fail-closed HTTP 503 were verified. This validates the synthetic container demo only; it does not establish compatibility with corrected artifact 15260620104 or real serving approval.
+**Last fully passing synthetic demo:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed API/unit tests (66 passed, 3 skipped), artifact compatibility (3 passed on excluded duplicate artifact 15260665457) and Docker Compose smoke. This validated health/readiness, authenticated synthetic prediction, repeated requests, non-root execution, metadata-only logging and fail-closed HTTP 503. It does not verify corrected artifact 15260620104 or real serving approval.
+
+**Current PR #10 head is not green:** head `1ded23b5f05063dcfb94a0fee802df9a5258dce5` general CI [46154366190](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366190) fails because `requirements-dev.txt` resolves pandas 2.2.3 while the serving runtime manifest pins pandas 3.1.1. Serving tests [46154366206](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366206) report 67 passed, 3 failed, 3 skipped: two helper tests fail because the models directory is created before existing env/request conflicts are rejected; the compose-mount test uses a pre-existing staging directory which the helper now rejects. Do not call the current branch demo verified until these are fixed and rerun.
 
 ## 8. Feature/test matrix
 
@@ -238,4 +240,4 @@ rm -rf models/calibrated .artifacts
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 46/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 45/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
