@@ -736,10 +736,9 @@ def _portable_inference_estimator(
             ("model", estimator.model_),
         ]
     )
-    # Pipeline is created from already-fitted components; preserve the raw
-    # input schema explicitly because Pipeline.fit is intentionally not called.
-    portable.n_features_in_ = len(ordered_names)
-    portable.feature_names_in_ = np.asarray(ordered_names, dtype=object)
+    # Pipeline exposes feature metadata from its already-fitted first step.
+    # Do not assign n_features_in_ or feature_names_in_: sklearn exposes both
+    # as read-only properties on Pipeline.
     return portable
 
 
