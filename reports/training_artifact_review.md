@@ -403,7 +403,7 @@ The [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/doc
 
 ---
 
-## Account 6 final release reconciliation — 28 November 2026
+## Release engineering reconciliation — 28 November 2026
 
 This addendum records the final state after the release-engineering PRs were merged. Earlier dated assessments above remain historical snapshots and should not be re-labelled as if they used later runs.
 
@@ -441,7 +441,7 @@ The release branch remains partial. There is no champion, real calibration, fina
 
 ### Final release documentation verification — 28 November 2026
 
-The Account 6 follow-up documentation was merged into `main` by PR #23 at `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Its post-merge main CI [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 scaffold/documentation tests and uploaded the required CI artifact. The final scorecard remains **47/100**; this successful documentation CI does not change the model, validation, calibration, serving or monitoring evidence and does not meet the 90% gate.
+The release documentation follow-up was merged into `main` by PR #23 at `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Its post-merge main CI [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 scaffold/documentation tests and uploaded the required CI artifact. The final scorecard remains **47/100**; this successful documentation CI does not change the model, validation, calibration, serving or monitoring evidence and does not meet the 90% gate.
 
 
 ---
