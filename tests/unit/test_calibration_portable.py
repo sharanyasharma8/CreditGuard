@@ -34,27 +34,28 @@ def synthetic_authorization(
     model_artifact_sha256: str,
     model_manifest_sha256: str,
 ):
-    monkeypatch.setattr(
-        calibration_security,
-        "_validate_github_oidc_token",
-        lambda _token: {"test_only": True},
-    )
-    return calibration_security._issue_calibration_authorization(
-        "synthetic-portable-test-token",
-        "a" * 64,
-        "b" * 64,
-        {"dataset_sha256": "c" * 64},
-        {
+    verified = {
+        "hashes": {"dataset_sha256": "c" * 64},
+        "model_metadata": {
             "logistic_regression": {
                 "artifact_sha256": model_artifact_sha256,
                 "model_manifest_sha256": model_manifest_sha256,
             }
         },
+    }
+    monkeypatch.setattr(
+        calibration_security,
+        "_validate_github_oidc_token",
+        lambda _token: {"test_only": True},
     )
-
-
-
-@pytest.mark.parametrize("method", ["platt", "isotonic"])
+    monkeypatch.setattr(
+        calibration_security,
+        "_verify_fixed_handoff",
+        lambda: (verified, "a" * 64, "b" * 64),
+    )
+    return calibration_security._authorize_calibration_runtime(
+        "synthetic-portable-test-token"
+    )["authorization"]
 def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method, monkeypatch):
     labels, raw_probability = fixture_values()
     model_path = tmp_path / "candidate.joblib"
