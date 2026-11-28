@@ -102,7 +102,10 @@ def verify_runtime() -> dict[str, str]:
         "joblib": "1.6.0",
         "statsmodels": "0.14.6",
     }
-    require(actual == expected, f"Artifact-compatible runtime mismatch: actual={actual}, expected={expected}")
+    require(
+            actual == expected,
+            f"Artifact-compatible runtime mismatch: actual={actual}, expected={expected}"
+    )
     return actual
 
 
@@ -111,26 +114,73 @@ def load_training_evidence(training: Path) -> tuple[dict[str, Any], pd.DataFrame
     cv_path = training / "reports/tables/model_cv_comparison.csv"
     split_manifest = training / "data/processed/split_manifest.json"
     split_indices = training / "data/processed/split_indices.csv"
-    require(provenance_path.is_file() and cv_path.is_file(), "Controlled training provenance/CV output is missing.")
+    require(
+            provenance_path.is_file() and cv_path.is_file(),
+            "Controlled training provenance/CV output is missing."
+    )
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
     require(provenance.get("status") == "completed", "Controlled training run was not completed.")
-    require(provenance.get("test_data_accessed") is False, "Training provenance does not attest test isolation.")
-    require(provenance.get("dataset", {}).get("source_dataframe_sha256") == DATASET_SHA256, "Dataset hash mismatch.")
-    require(provenance.get("integration", {}).get("model_branch_sha") == TRAINING_SOURCE_REVISION, "Training source revision mismatch.")
-    require(provenance.get("validation_export", {}).get("probabilities_are_raw_and_uncalibrated") is True, "Validation scores are not attested raw.")
-    require(provenance.get("validation_export", {}).get("calibration_performed") is False, "Unexpected calibration in training artifact.")
-    require(provenance.get("validation_export", {}).get("selection_or_champion_declared") is False, "Training artifact already declares a candidate.")
+    require(
+            provenance.get("test_data_accessed") is False,
+            "Training provenance does not attest test isolation."
+    )
+    require(
+            provenance.get("dataset", {}).get("source_dataframe_sha256") == DATASET_SHA256,
+            "Dataset hash mismatch."
+    )
+    require(
+            (
+            provenance.get("integration", {}).get("model_branch_sha")
+            == TRAINING_SOURCE_REVISION
+            ),
+            "Training source revision mismatch."
+    )
+    require(
+            (
+            provenance.get("validation_export", {})
+                .get("probabilities_are_raw_and_uncalibrated")
+                is True
+            ),
+            "Validation scores are not attested raw."
+    )
+    require(
+            provenance.get("validation_export", {}).get("calibration_performed") is False,
+            "Unexpected calibration in training artifact."
+    )
+    require(
+            (
+            provenance.get("validation_export", {})
+                .get("selection_or_champion_declared")
+                is False
+            ),
+            "Training artifact already declares a candidate."
+    )
     require(sha256(cv_path) == CV_CSV_SHA256, "CV comparison CSV hash mismatch.")
-    for path, expected in ((split_manifest, SPLIT_MANIFEST_SHA256), (split_indices, SPLIT_INDICES_SHA256)):
-        require(path.is_file() and sha256(path) == expected, f"Controlled split file hash mismatch: {path.name}")
+    for path, expected in (
+        (split_manifest, SPLIT_MANIFEST_SHA256),
+        (split_indices, SPLIT_INDICES_SHA256),
+    ):
+        require(
+                path.is_file() and sha256(path) == expected,
+                f"Controlled split file hash mismatch: {path.name}"
+        )
     hashes = provenance.get("output_sha256", {})
-    require(hashes.get("data/processed/split_manifest.json") == SPLIT_MANIFEST_SHA256, "Training split manifest provenance hash mismatch.")
+    require(
+            hashes.get("data/processed/split_manifest.json") == SPLIT_MANIFEST_SHA256,
+            "Training split manifest provenance hash mismatch."
+    )
     cv = pd.read_csv(cv_path).set_index("model_name")
-    require(set(cv.index) == set(CANDIDATES), "CV evidence must contain exactly LR, RF and XGBoost.")
+    require(
+            set(cv.index) == set(CANDIDATES),
+            "CV evidence must contain exactly LR, RF and XGBoost."
+    )
     return provenance, cv
 
 
-def load_validation(training: Path, data_engineering: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def load_validation(
+    training: Path,
+    data_engineering: Path,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     sidecar_dir = data_engineering / "data/processed/validation_sidecars"
     manifest, partitions = read_validation_sidecar_manifest(
         sidecar_dir,
@@ -146,12 +196,25 @@ def load_validation(training: Path, data_engineering: Path) -> tuple[dict[str, A
     val = partitions["validation"]
     require(val["row_count"] == 6000, "Expected exactly 6,000 validation records.")
     require(val["feature_columns"] == list(val["X"].columns), "Validation feature schema mismatch.")
-    require(val["provenance"]["dataset_sha256"] == DATASET_SHA256, "Sidecar dataset provenance mismatch.")
+    require(
+            val["provenance"]["dataset_sha256"] == DATASET_SHA256,
+            "Sidecar dataset provenance mismatch."
+    )
     label_file = training / "data/processed/validation_labels.csv"
     require(label_file.is_file(), "Controlled validation-label evidence is missing.")
-    training_labels = pd.read_csv(label_file).set_index("row_key")["target"].reindex(val["row_keys"])
-    require(not training_labels.isna().any(), "Controlled validation labels do not cover sidecar keys.")
-    require(np.array_equal(training_labels.to_numpy(), val["y"].to_numpy()), "Controlled training and sidecar validation labels disagree.")
+    training_labels = (
+        pd.read_csv(label_file)
+        .set_index("row_key")["target"]
+        .reindex(val["row_keys"])
+    )
+    require(
+            not training_labels.isna().any(),
+            "Controlled validation labels do not cover sidecar keys."
+    )
+    require(
+            np.array_equal(training_labels.to_numpy(), val["y"].to_numpy()),
+            "Controlled training and sidecar validation labels disagree."
+    )
     return manifest, val
 
 
@@ -165,32 +228,68 @@ def compare_models(
     y = val["y"].to_numpy(dtype=np.int8)
     require(len(X) == len(y) == 6000, "Validation feature/label row counts differ.")
     reference = pd.read_csv(reference_path).set_index("candidate")
-    require(set(reference.index) == set(CANDIDATES), "Historical raw validation reference is incomplete.")
+    require(
+            set(reference.index) == set(CANDIDATES),
+            "Historical raw validation reference is incomplete."
+    )
     cv_metrics: dict[str, dict[str, Any]] = {}
     validation_metrics: dict[str, dict[str, Any]] = {}
     probabilities_by_model: dict[str, np.ndarray] = {}
     for candidate in CANDIDATES:
         model_path = training / "models" / f"{candidate}.joblib"
         manifest_path = training / "models" / f"{candidate}.manifest.json"
-        require(model_path.is_file() and manifest_path.is_file(), f"Missing fitted model: {candidate}")
+        require(
+                model_path.is_file() and manifest_path.is_file(),
+                f"Missing fitted model: {candidate}"
+        )
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        require(sha256(model_path) == MODEL_SHA256[candidate] == manifest.get("artifact_sha256"), f"Model artifact hash mismatch: {candidate}")
+        require(
+                sha256(model_path) == MODEL_SHA256[candidate] == manifest.get("artifact_sha256"),
+                f"Model artifact hash mismatch: {candidate}"
+        )
         require(manifest.get("model_name") == candidate, f"Model identity mismatch: {candidate}")
-        require(manifest.get("dataset_sha256") == DATASET_SHA256, f"Model dataset provenance mismatch: {candidate}")
-        require(manifest.get("training_split_sha256") == TRAIN_SPLIT_SHA256, f"Model train split mismatch: {candidate}")
-        require(manifest.get("validation_split_sha256") == VALIDATION_SPLIT_SHA256, f"Model validation split mismatch: {candidate}")
-        require(manifest.get("test_data_accessed") is False, f"Model test-data attestation failed: {candidate}")
-        require(manifest.get("validation_used_for_search") is False, f"Validation used for search: {candidate}")
-        require(manifest.get("feature_names_and_order") == list(X.columns), f"Feature order mismatch: {candidate}")
-        require(manifest.get("sensitive_attributes_excluded") == ["SEX", "MARRIAGE"], f"Sensitive attributes are not excluded from model X: {candidate}")
+        require(
+                manifest.get("dataset_sha256") == DATASET_SHA256,
+                f"Model dataset provenance mismatch: {candidate}"
+        )
+        require(
+                manifest.get("training_split_sha256") == TRAIN_SPLIT_SHA256,
+                f"Model train split mismatch: {candidate}"
+        )
+        require(
+                manifest.get("validation_split_sha256") == VALIDATION_SPLIT_SHA256,
+                f"Model validation split mismatch: {candidate}"
+        )
+        require(
+                manifest.get("test_data_accessed") is False,
+                f"Model test-data attestation failed: {candidate}"
+        )
+        require(
+                manifest.get("validation_used_for_search") is False,
+                f"Validation used for search: {candidate}"
+        )
+        require(
+                manifest.get("feature_names_and_order") == list(X.columns),
+                f"Feature order mismatch: {candidate}"
+        )
+        require(
+                manifest.get("sensitive_attributes_excluded") == ["SEX", "MARRIAGE"],
+                f"Sensitive attributes are not excluded from model X: {candidate}"
+        )
         model = joblib.load(model_path)
         p = np.asarray(model.predict_proba(X)[:, 1], dtype=float)
-        require(p.shape == (len(y),) and np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all(), f"Invalid raw probabilities: {candidate}")
+        require(
+                p.shape == (len(y),) and np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all(),
+                f"Invalid raw probabilities: {candidate}"
+        )
         probabilities_by_model[candidate] = p
         cv_row = cv.loc[candidate]
         manifest_cv = manifest.get("cross_validation_metrics", {})
         for field in ("cv_log_loss_mean", "cv_log_loss_std", "cv_roc_auc_mean", "cv_roc_auc_std"):
-            require(np.isclose(float(cv_row[field]), float(manifest_cv[field]), rtol=0, atol=1e-12), f"CV table/manifest mismatch: {candidate}/{field}")
+            require(
+                    np.isclose(float(cv_row[field]), float(manifest_cv[field]), rtol=0, atol=1e-12),
+                    f"CV table/manifest mismatch: {candidate}/{field}"
+            )
         cv_metrics[candidate] = {
             "cv_folds": int(cv_row["cv_folds"]),
             "cv_log_loss_mean": float(cv_row["cv_log_loss_mean"]),
@@ -199,7 +298,10 @@ def compare_models(
             "cv_roc_auc_std": float(cv_row["cv_roc_auc_std"]),
         }
         auc = float(roc_auc_score(y, p))
-        require(np.isclose(auc, float(reference.loc[candidate, "roc_auc"]), rtol=0, atol=1e-8), f"Reproduced validation AUC differs from historical raw evidence: {candidate}")
+        require(
+                np.isclose(auc, float(reference.loc[candidate, "roc_auc"]), rtol=0, atol=1e-8),
+                f"Reproduced validation AUC differs from historical raw evidence: {candidate}"
+        )
         validation_metrics[candidate] = {
             "validation_roc_auc": auc,
             "validation_log_loss": float(log_loss(y, p, labels=[0, 1])),
@@ -220,16 +322,30 @@ def write_outputs(
     runtime: dict[str, str],
 ) -> None:
     output.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(candidate["candidates"]).to_csv(output / "candidate_comparison.csv", index=False, float_format="%.10g")
-    (output / "candidate_comparison.json").write_text(json.dumps(json_safe(candidate), indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    fairness_rows.to_csv(output / "threshold_fairness_validation.csv", index=False, float_format="%.10g")
+    pd.DataFrame(candidate["candidates"]).to_csv(
+        output / "candidate_comparison.csv",
+        index=False,
+        float_format="%.10g",
+    )
+    (output / "candidate_comparison.json").write_text(
+        json.dumps(json_safe(candidate), indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    fairness_rows.to_csv(
+        output / "threshold_fairness_validation.csv",
+        index=False,
+        float_format="%.10g",
+    )
     fairness_gaps.to_csv(output / "threshold_fairness_gaps.csv", index=False, float_format="%.10g")
     fairness_json = {
         "metadata": fairness_metadata,
         "subgroup_metrics": fairness_rows.to_dict(orient="records"),
         "maximum_subgroup_gaps": fairness_gaps.to_dict(orient="records"),
     }
-    (output / "threshold_fairness_validation.json").write_text(json.dumps(json_safe(fairness_json), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    (output / "threshold_fairness_validation.json").write_text(
+        json.dumps(json_safe(fairness_json), indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     evidence = {
         "status": "completed",
         "scope": "development_candidate_comparison_and_validation_only_fairness_diagnostics",
@@ -266,34 +382,53 @@ def write_outputs(
             "final_test_accessed": False,
         },
     }
-    (output / "model_decision_diagnostics.json").write_text(json.dumps(json_safe(evidence), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    (output / "model_decision_diagnostics.json").write_text(
+        json.dumps(json_safe(evidence), indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
 
     rule = candidate["registered_rule"]
     lines = [
         "# Development Candidate Selection and Fairness Diagnostics",
         "",
-        "**Disposition:** development candidate evidence completed. No production champion, calibration fit, operating threshold or fairness certification is declared.",
+        "**Disposition:** development candidate evidence completed. No production "
+        "champion, calibration fit, operating threshold or fairness certification is "
+        "declared.",
         "",
         "## Controlled provenance and scope",
         "",
-        f"- Controlled fitted-model run/artifact: {TRAINING_RUN_ID} / {TRAINING_ARTIFACT_ID}; archive SHA256 {TRAINING_ARCHIVE_SHA256}.",
-        f"- Data Engineering sidecar run/artifact: {DATA_ENGINEERING_RUN_ID} / {DATA_ENGINEERING_ARTIFACT_ID}; archive SHA256 {DATA_ENGINEERING_ARCHIVE_SHA256}.",
-        f"- Dataset SHA256: {DATASET_SHA256}. Training and validation membership SHA256: {TRAIN_SPLIT_SHA256} / {VALIDATION_SPLIT_SHA256}.",
+        f"- Controlled fitted-model run/artifact: {TRAINING_RUN_ID} / "
+        f"{TRAINING_ARTIFACT_ID}; archive SHA256 {TRAINING_ARCHIVE_SHA256}.",
+        f"- Data Engineering sidecar run/artifact: {DATA_ENGINEERING_RUN_ID} / "
+        f"{DATA_ENGINEERING_ARTIFACT_ID}; archive SHA256 "
+        f"{DATA_ENGINEERING_ARCHIVE_SHA256}.",
+        f"- Dataset SHA256: {DATASET_SHA256}. Training and validation membership "
+        f"SHA256: {TRAIN_SPLIT_SHA256} / {VALIDATION_SPLIT_SHA256}.",
         f"- Artifact-compatible runtime: {json.dumps(runtime, sort_keys=True)}.",
-        "- Models were loaded as fitted; no retraining, refitting, calibration fitting or test outcome access occurred. Training and Data Engineering validation labels matched by row key.",
-        "- Fairness calculations use validation rows only (6,000 total); test labels, outcomes, predictions and metrics were not read.",
+        "- Models were loaded as fitted; no retraining, refitting, calibration "
+        "fitting or test outcome access occurred. Training and Data Engineering "
+        "validation labels matched by row key.",
+        "- Fairness calculations use validation rows only (6,000 total); test labels, "
+        "outcomes, predictions and metrics were not read.",
         "",
         "## Part A — registered development candidate disposition",
         "",
-        "The primary training-only CV metric is negative log loss; CV ROC-AUC is also reported. Candidate disposition follows the registered champion rule without editing criteria: validation ROC-AUC within 0.005 of the best, raw validation calibration slope in [0.9, 1.1], then simplicity order.",
+        "The primary training-only CV metric is negative log loss; CV ROC-AUC is also "
+        "reported. Candidate disposition follows the registered champion rule without "
+        "editing criteria: validation ROC-AUC within 0.005 of the best, raw "
+        "validation calibration slope in [0.9, 1.1], then simplicity order.",
         "",
-        "| Candidate | CV −log loss (mean ± SD) | CV ROC-AUC (mean ± SD) | Validation ROC-AUC | Raw calibration intercept | Raw calibration slope | Within 0.005 | Slope gate |",
+        "| Candidate | CV −log loss (mean ± SD) | CV ROC-AUC (mean ± SD) | Validation "
+        "ROC-AUC | Raw calibration intercept | Raw calibration slope | Within 0.005 | "
+        "Slope gate |",
         "|---|---:|---:|---:|---:|---:|---|---|",
     ]
     for row in candidate["candidates"]:
         lines.append(
-            f"| {row['candidate']} | {row['cv_negative_log_loss_mean']:.6f} ± {row['cv_log_loss_std']:.6f} | "
-            f"{row['cv_roc_auc_mean']:.6f} ± {row['cv_roc_auc_std']:.6f} | {row['validation_roc_auc']:.6f} | "
+            f"| {row['candidate']} | {row['cv_negative_log_loss_mean']:.6f} ± "
+            f"{row['cv_log_loss_std']:.6f} | "
+            f"{row['cv_roc_auc_mean']:.6f} ± {row['cv_roc_auc_std']:.6f} | "
+            f"{row['validation_roc_auc']:.6f} | "
             f"{row['calibration_intercept']:.4f} | {row['calibration_slope']:.4f} | "
             f"{'Yes' if row['within_validation_roc_auc_tolerance'] else 'No'} | "
             f"{'Pass' if row['calibration_slope_pass'] else 'Fail'} |"
@@ -302,23 +437,46 @@ def write_outputs(
     if selected:
         lines.extend([
             "",
-            f"**Development disposition: {selected} is selected under the registered rule.** This is not a production champion designation.",
-            f"Best validation ROC-AUC: {rule['best_validation_roc_auc']:.6f}; registered tolerance floor: {rule['minimum_eligible_validation_roc_auc']:.6f}.",
-            f"Within-tolerance candidates: {', '.join(candidate['auc_tolerance_candidates'])}. Eligible candidates are ordered by {' → '.join(rule['simplicity_order'])}; selected: {selected}.",
-            f"CV negative log-loss ranking: {' → '.join(candidate['cv_negative_log_loss_ranking'])}. CV ranking is reported as registered; it does not override the explicit validation-AUC-tolerance and simplicity disposition.",
+            f"**Development disposition: {selected} is selected under the registered "
+            f"rule.** This is not a production champion designation.",
+            f"Best validation ROC-AUC: {rule['best_validation_roc_auc']:.6f}; registered "
+            f"tolerance floor: {rule['minimum_eligible_validation_roc_auc']:.6f}.",
+            f"Within-tolerance candidates: "
+            f"{', '.join(candidate['auc_tolerance_candidates'])}. Eligible candidates are "
+            f"ordered by {' → '.join(rule['simplicity_order'])}; selected: {selected}.",
+            f"CV negative log-loss ranking: "
+            f"{' → '.join(candidate['cv_negative_log_loss_ranking'])}. CV ranking is "
+            f"reported as registered; it does not override the explicit "
+            f"validation-AUC-tolerance and simplicity disposition.",
         ])
     else:
-        lines.extend(["", "**Development disposition: no candidate satisfies the registered rule.** No substitute was chosen."])
+        lines.extend([
+            "",
+            "**Development disposition: no candidate satisfies the registered rule.** "
+            "No substitute was chosen.",
+        ])
 
     lines.extend([
         "",
         "## Part B — threshold-dependent fairness diagnostics",
         "",
-        f"- Fixed diagnostic-only threshold grid: {', '.join(f'{x:.2f}' for x in fairness_metadata['thresholds'])}. No operating threshold was selected or recommended.",
-        f"- Sensitive groupings: SEX, MARRIAGE and AGE_BAND. Validation class counts: {fairness_metadata['validation_positive_count']:,} positive and {fairness_metadata['validation_negative_count']:,} negative.",
-        f"- Cluster bootstrap: {fairness_metadata['bootstrap_resamples']:,} duplicate-group resamples, seed {fairness_metadata['random_seed']}, {fairness_metadata['duplicate_group_count']:,} groups including {fairness_metadata['repeated_duplicate_group_count']} repeated groups.",
-        "- Subgroup table contains selection rate, TPR, FPR, precision, group n, positive/negative counts and 95% percentile cluster-bootstrap confidence intervals. The gaps table contains maximum-minus-minimum subgroup gaps with corresponding intervals.",
-        "- Undefined denominators remain unavailable; subgroup or gap estimates with small samples, undefined point estimates or fewer than 95% valid bootstrap replicates are flagged unstable.",
+        f"- Fixed diagnostic-only threshold grid: "
+        f"{', '.join(f'{x:.2f}' for x in fairness_metadata['thresholds'])}. No "
+        f"operating threshold was selected or recommended.",
+        f"- Sensitive groupings: SEX, MARRIAGE and AGE_BAND. Validation class counts: "
+        f"{fairness_metadata['validation_positive_count']:,} positive and "
+        f"{fairness_metadata['validation_negative_count']:,} negative.",
+        f"- Cluster bootstrap: {fairness_metadata['bootstrap_resamples']:,} "
+        f"duplicate-group resamples, seed {fairness_metadata['random_seed']}, "
+        f"{fairness_metadata['duplicate_group_count']:,} groups including "
+        f"{fairness_metadata['repeated_duplicate_group_count']} repeated groups.",
+        "- Subgroup table contains selection rate, TPR, FPR, precision, group n, "
+        "positive/negative counts and 95% percentile cluster-bootstrap confidence "
+        "intervals. The gaps table contains maximum-minus-minimum subgroup gaps with "
+        "corresponding intervals.",
+        "- Undefined denominators remain unavailable; subgroup or gap estimates with "
+        "small samples, undefined point estimates or fewer than 95% valid bootstrap "
+        "replicates are flagged unstable.",
         "",
         "### Largest defined subgroup gaps across the diagnostic grid",
         "",
@@ -334,31 +492,58 @@ def write_outputs(
             else:
                 peak = subset.loc[subset["maximum_subgroup_gap"].idxmax()]
                 values[metric] = f"{peak['maximum_subgroup_gap']:.3f} @ {peak['threshold']:.2f}"
-        lines.append(f"| {model} | {grouping} | {values['selection_rate']} | {values['true_positive_rate']} | {values['false_positive_rate']} | {values['precision']} |")
+        lines.append(
+            f"| {model} | {grouping} | {values['selection_rate']} | "
+            f"{values['true_positive_rate']} | "
+            f"{values['false_positive_rate']} | {values['precision']} |"
+        )
     lines.extend([
         "",
-        "MARRIAGE category 3 contains 91 validation records and is flagged as small-sample. Other subgroup rows are flagged when n is below 100 or either class count is below 20. Threshold-specific precision and gap estimates may be undefined where no positive predictions occur.",
+        "MARRIAGE category 3 contains 91 validation records and is flagged as "
+        "small-sample. Other subgroup rows are flagged when n is below 100 or either "
+        "class count is below 20. Threshold-specific precision and gap estimates may "
+        "be undefined where no positive predictions occur.",
         "",
         "## Limitations and restrictions",
         "",
-        "These descriptive validation-only diagnostics do not constitute fairness certification, demographic-parity/equalized-odds certification, legal compliance, or an operating policy recommendation. Cluster bootstrap reflects the available duplicate-group structure only and does not resolve population representativeness or other unobserved dependence.",
+        "These descriptive validation-only diagnostics do not constitute fairness "
+        "certification, demographic-parity/equalized-odds certification, legal "
+        "compliance, or an operating policy recommendation. Cluster bootstrap "
+        "reflects the available duplicate-group structure only and does not resolve "
+        "population representativeness or other unobserved dependence.",
         "",
-        "Raw calibration intercept/slope are diagnostics only; no calibrator or threshold was fitted. A development candidate is not a production champion. Final-test access and release/serving approval remain outside this analysis.",
+        "Raw calibration intercept/slope are diagnostics only; no calibrator or "
+        "threshold was fitted. A development candidate is not a production champion. "
+        "Final-test access and release/serving approval remain outside this analysis.",
         "",
         "## Reproduction",
         "",
-        "Run scripts/run_model_decision_diagnostics.py with the two controlled artifact roots, output directory reports/decision_diagnostics, 1,000 resamples and seed 42. The specialist workflow verifies immutable artifact digests, downloads the artifacts by ID, and runs the same command.",
+        "Run scripts/run_model_decision_diagnostics.py with the two controlled "
+        "artifact roots, output directory reports/decision_diagnostics, 1,000 "
+        "resamples and seed 42. The specialist workflow verifies immutable artifact "
+        "digests, downloads the artifacts by ID, and runs the same command.",
         "",
     ])
-    (output / "MODEL_DECISION_AND_FAIRNESS_REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    (output / "MODEL_DECISION_AND_FAIRNESS_REPORT.md").write_text(
+        "\n".join(lines),
+        encoding="utf-8",
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--training-dir", type=Path, default=Path("artifacts/training"))
-    parser.add_argument("--data-engineering-dir", type=Path, default=Path("artifacts/data-engineering"))
+    parser.add_argument(
+        "--data-engineering-dir",
+        type=Path,
+        default=Path("artifacts/data-engineering")
+    )
     parser.add_argument("--criteria", type=Path, default=Path("config/validation_criteria.yaml"))
-    parser.add_argument("--reference-performance", type=Path, default=Path("reports/tables/real_data_validation_performance.csv"))
+    parser.add_argument(
+        "--reference-performance",
+        type=Path,
+        default=Path("reports/tables/real_data_validation_performance.csv")
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("reports/decision_diagnostics"))
     parser.add_argument("--bootstrap-resamples", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
@@ -379,7 +564,10 @@ def main() -> int:
         require(path.exists(), f"Missing {label}: {path}")
     criteria = yaml.safe_load(criteria_path.read_text(encoding="utf-8"))
     require(criteria.get("status") == "registered", "Validation criteria are not registered.")
-    require(criteria.get("registration", {}).get("test_set_used") is False, "Criteria registration did not precede test access.")
+    require(
+            criteria.get("registration", {}).get("test_set_used") is False,
+            "Criteria registration did not precede test access."
+    )
     _, cv = load_training_evidence(training)
     val_manifest, val = load_validation(training, data_engineering)
     cv_metrics, val_metrics, probabilities = compare_models(training, val, cv, reference_path)
@@ -399,9 +587,18 @@ def main() -> int:
         output, criteria, val_manifest, candidate, fairness_rows, fairness_gaps,
         fairness_metadata, val_metrics, runtime,
     )
-    print(f"Candidate disposition: {candidate['development_disposition']} ({candidate['selected_development_candidate']})")
-    print(f"Fairness output rows: {len(fairness_rows)} subgroup metrics; {len(fairness_gaps)} subgroup-gap rows")
-    print(f"Validation rows: {fairness_metadata['validation_row_count']}; duplicate groups: {fairness_metadata['duplicate_group_count']}")
+    print(
+    f"Candidate disposition: {candidate['development_disposition']} "
+    f"({candidate['selected_development_candidate']})"
+    )
+    print(
+    f"Fairness output rows: {len(fairness_rows)} subgroup metrics; "
+    f"{len(fairness_gaps)} subgroup-gap rows"
+    )
+    print(
+    f"Validation rows: {fairness_metadata['validation_row_count']}; duplicate "
+    f"groups: {fairness_metadata['duplicate_group_count']}"
+    )
     print(f"Output directory: {output}")
     return 0
 
