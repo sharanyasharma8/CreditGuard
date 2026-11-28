@@ -51,7 +51,7 @@ jobs:
 
       - name: Verify exact selected upstream workflow runs and artifacts
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -97,7 +97,7 @@ jobs:
         with:
           name: creditguard-real-data-model-training
           run-id: 46135031900
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: /tmp/creditguard-training-artifact
 
       - name: Download newest Data Engineering sidecars and split evidence
@@ -105,7 +105,7 @@ jobs:
         with:
           name: creditguard-data-eda
           run-id: 46147611839
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: /tmp/creditguard-data-artifact
 
       - name: Verify provenance and portability in fresh isolated processes
