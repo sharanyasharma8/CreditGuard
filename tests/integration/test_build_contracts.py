@@ -106,6 +106,8 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "scripts/run_training_with_provenance.py" in graph["train"]["cmd"]
     assert "data/raw/default of credit card clients.xls" in graph["prepare"]["deps"]
     assert "data/processed/split_manifest.json" in graph["train"]["deps"]
+    assert "requirements-dev.txt" in graph["train"]["deps"]
+    assert "requirements-serve.txt" in graph["train"]["deps"]
     assert "models/logistic_regression.joblib" in graph["train"]["outs"]
 
 
