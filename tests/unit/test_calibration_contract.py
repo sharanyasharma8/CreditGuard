@@ -16,11 +16,11 @@ from development.calibration_contract import (
     UnverifiedTrainingHandoffError,
     _canonical_handoff_payload,
     _load_verified_training_handoff,
+    _verify_supervisor_signature_with_pin,
     membership_hash,
     sha256_file,
     validate_split_evidence,
     validate_validation_label_evidence,
-    _verify_supervisor_signature_with_pin,
 )
 
 
@@ -605,8 +605,8 @@ def test_canonical_label_file_rejects_unregistered_columns():
 
 
 def test_calibration_runner_requires_protected_github_actions_runtime(monkeypatch):
-    from development.calibration_security import CalibrationAuthorizationError
     from development.calibration_contract import load_verified_training_handoff
+    from development.calibration_security import CalibrationAuthorizationError
 
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
