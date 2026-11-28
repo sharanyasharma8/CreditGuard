@@ -317,7 +317,6 @@ def test_shared_portable_calibration_mapping_matches_loader(
             {
                 "schema_version": "creditguard.calibration.v1",
                 "method": "none",
-                "parameters": {},
             },
             "missing",
         ),
