@@ -247,7 +247,7 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     tmp_path,
     monkeypatch,
 ):
-    """Exercise real file readers and validators using synthetic, producer-shaped files."""
+    """Exercise producer-shaped files through the reader using synthetic data."""
     handoff_path, trust_store_path, model_paths = _producer_shaped_handoff(tmp_path)
     monkeypatch.setenv(
         "CREDITGUARD_TRUST_STORE_SHA256",
