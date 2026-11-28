@@ -36,7 +36,11 @@ def synthetic_authorization(monkeypatch):
         lambda _token: {"test_only": True},
     )
     return calibration_security._issue_calibration_authorization(
-        "synthetic-portable-test-token", "a" * 64, "b" * 64
+        "synthetic-portable-test-token",
+        "a" * 64,
+        "b" * 64,
+        {"dataset_sha256": "c" * 64},
+        {"logistic_regression": {"artifact_sha256": "d" * 64, "model_manifest_sha256": "e" * 64}}
 )
 
 
