@@ -199,7 +199,14 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
         "random_forest",
         "xgboost",
     }
-    assert len(verified["model_metadata"]["logistic_regression"]["feature_names_and_order"]) == 21
+    assert verified["model_metadata"]["logistic_regression"]["feature_names_and_order"] == [
+        "LIMIT_BAL", "EDUCATION", "AGE",
+        "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+        "BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
+        "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+        "PAY_AMT1", "PAY_AMT2", "PAY_AMT3",
+        "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+    ]
     assert verified["model_metadata"]["logistic_regression"]["model_manifest"][
         "test_data_accessed"
     ] is False
@@ -262,6 +269,41 @@ def test_each_handoff_artifact_checksum_is_verified(tmp_path, artifact_name):
     with pytest.raises(
         UnverifiedTrainingHandoffError,
         match=f"Checksum mismatch for handoff artifact {artifact_name}",
+    ):
+        load_verified_training_handoff(
+            tmp_path,
+            tmp_path / "artifacts/handoff/training_handoff.json",
+            trust_path,
+            sha256_file(trust_path),
+        )
+
+
+@pytest.mark.parametrize(
+    ("file_kind", "candidate"),
+    [
+        ("model_artifact", "logistic_regression"),
+        ("model_artifact", "random_forest"),
+        ("model_artifact", "xgboost"),
+        ("model_manifest", "logistic_regression"),
+        ("model_manifest", "random_forest"),
+        ("model_manifest", "xgboost"),
+    ],
+)
+def test_each_candidate_artifact_and_manifest_file_checksum_is_verified(
+    tmp_path, file_kind, candidate
+):
+    _, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    handoff = json.loads(
+        (tmp_path / "artifacts/handoff/training_handoff.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    relative_path = handoff["candidates"][candidate][file_kind]["path"]
+    target = tmp_path / relative_path
+    target.write_bytes(b"changed-after-signed-handoff")
+    with pytest.raises(
+        UnverifiedTrainingHandoffError,
+        match=f"Checksum mismatch for handoff artifact {candidate}",
     ):
         load_verified_training_handoff(
             tmp_path,
@@ -601,8 +643,9 @@ def test_membership_hash_matches_data_preparation_scalar_normalization():
 
 
 def test_registered_threshold_costs_and_empirical_acceptance_fields_are_unchanged():
-    import yaml
     from pathlib import Path
+
+    import yaml
 
     root = Path(__file__).resolve().parents[2]
     params = yaml.safe_load((root / "params.yaml").read_text(encoding="utf-8"))
