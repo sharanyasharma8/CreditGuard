@@ -20,8 +20,8 @@ from validation.performance import bootstrap_group_confidence_intervals
 
 SOURCE_RUN_ID = 46134589735
 SOURCE_ARTIFACT_ID = 15260620104
-DATA_RUN_ID = 46137103698
-DATA_ARTIFACT_ID = 15260436543
+DATA_RUN_ID = 46147611839
+DATA_ARTIFACT_ID = 15264840781
 EXPECTED_HASHES = {
     "predictions": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
     "validation_labels": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552",
