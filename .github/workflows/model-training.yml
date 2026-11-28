@@ -3,7 +3,7 @@ name: Model training checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, release/creditguard-integrated]
     paths:
       - "src/development/train.py"
       - "scripts/train_models.py"
@@ -12,7 +12,7 @@ on:
       - "params.yaml"
       - ".github/workflows/model-training.yml"
   push:
-    branches: [main]
+    branches: [main, release/creditguard-integrated]
     paths:
       - "src/development/train.py"
       - "scripts/train_models.py"
