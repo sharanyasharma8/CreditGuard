@@ -297,3 +297,71 @@ def test_shared_portable_calibration_mapping_matches_loader(
     np.testing.assert_allclose(observed, shared, rtol=0.0, atol=1e-12)
     if expected is not None:
         np.testing.assert_allclose(observed, expected, rtol=0.0, atol=1e-12)
+
+
+
+@pytest.mark.parametrize(
+    ("artifact", "message"),
+    [
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "none",
+                "clip": 1e-6,
+                "parameters": {},
+                "unexpected": True,
+            },
+            "unexpected",
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "none",
+                "parameters": {},
+            },
+            "missing",
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "platt",
+                "clip": 1e-6,
+                "parameters": {"intercept": 0.0, "slope": "1.1"},
+            },
+            "numeric",
+        ),
+        (
+            {
+                "schema_version": "creditguard.calibration.v1",
+                "method": "platt",
+                "clip": 1e-6,
+                "parameters": {"intercept": 0.0, "slope": 1.1, "extra": 1},
+            },
+            "exactly intercept and slope",
+        ),
+    ],
+)
+def test_portable_calibration_rejects_unknown_fields_and_wrong_types(
+    artifact,
+    message,
+):
+    from serving.calibration import PortableCalibrationError, apply_portable_calibrator
+
+    with pytest.raises(PortableCalibrationError, match=message):
+        apply_portable_calibrator(np.asarray([0.25, 0.75]), artifact)
+
+
+def test_isotonic_calibration_rejects_numeric_strings():
+    from serving.calibration import PortableCalibrationError, apply_portable_calibrator
+
+    artifact = {
+        "schema_version": "creditguard.calibration.v1",
+        "method": "isotonic",
+        "clip": 1e-6,
+        "parameters": {
+            "x_thresholds": [0.0, "0.5", 1.0],
+            "y_thresholds": [0.0, 0.4, 1.0],
+        },
+    }
+    with pytest.raises(PortableCalibrationError, match="thresholds must be numeric"):
+        apply_portable_calibrator(np.asarray([0.25, 0.75]), artifact)
