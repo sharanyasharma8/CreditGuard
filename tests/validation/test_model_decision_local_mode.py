@@ -77,7 +77,7 @@ def test_local_prediction_export_aligns_positions_and_all_three_models():
     ("column", "value", "error_match"),
     [
         ("row_key", "uci-99999", "row keys/order"),
-        ("target_label", 1, "labels do not match"),
+        ("target_label", 0, "labels do not match"),
         ("dataset_sha256", "f" * 64, "provenance mismatch"),
         ("raw_probability", np.nan, "finite and in"),
     ],
