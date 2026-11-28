@@ -250,8 +250,10 @@ def validate_split_sidecars(
         )
 
     group_ids = aligned_groups["duplicate_group_id"]
-    if group_ids.isna().any() or group_ids.astype(str).str.strip().eq("").any():
+    if group_ids.isna().any():
         raise SidecarValidationError("Duplicate-group sidecar contains missing group IDs.")
+    if group_ids.astype(str).str.strip().eq("").any():
+        raise SidecarValidationError("Duplicate-group IDs must not be blank.")
 
     feature_to_group: dict[tuple[Any, ...], str] = {}
     group_to_feature: dict[str, tuple[Any, ...]] = {}
