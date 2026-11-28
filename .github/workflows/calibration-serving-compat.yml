@@ -2,7 +2,7 @@ name: Calibration-to-serving compatibility
 
 on:
   push:
-    branches: [phase2/calibration-serving-compat]
+    branches: [phase2/calibration-serving-compat, phase2/serving-api]
   pull_request:
     branches: [phase2/serving-api]
 
