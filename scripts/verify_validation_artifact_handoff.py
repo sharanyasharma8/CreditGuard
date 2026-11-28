@@ -264,20 +264,43 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         ):
             raise ValueError(f"{partition_name} sidecar row-key ordering is not aligned")
 
+    canonical_labels = pd.read_csv(labels_path)
+    if not canonical_labels["row_key"].astype(str).equals(
+        validation_labels["row_key"].astype(str)
+    ):
+        raise ValueError("Validation sidecar label keys differ from canonical labels")
+    if not np.array_equal(
+        canonical_labels["target"].to_numpy(),
+        validation_labels["target"].to_numpy(),
+    ):
+        raise ValueError("Validation sidecar labels differ from canonical labels")
+
     validation_keys = validation_labels["row_key"].astype(str).tolist()
     manifest_keys = split_manifest["splits"]["validation"]["row_keys"]
     if validation_keys != [str(value) for value in manifest_keys]:
         raise ValueError(
             "Validation sidecar labels do not follow canonical split-manifest order"
         )
-    index_validation = indices.loc[indices["split"].astype(str) == "validation"].copy()
-    index_validation["row_key"] = index_validation["row_key"].astype(str)
-    indexed_group = index_validation.set_index("row_key")["duplicate_group_id"].astype(str)
-    exported_group = validation_groups.set_index("row_key")["duplicate_group_id"].astype(str)
-    if not indexed_group.sort_index().equals(exported_group.sort_index()):
-        raise ValueError(
-            "Validation duplicate-group sidecar differs from split indices"
+
+    for partition_name, exported_groups in (
+        ("train", training_groups),
+        ("validation", validation_groups),
+    ):
+        partition_indices = indices.loc[
+            indices["split"].astype(str) == partition_name
+        ].copy()
+        partition_indices["row_key"] = partition_indices["row_key"].astype(str)
+        indexed_group = (
+            partition_indices.set_index("row_key")["duplicate_group_id"].astype(str)
         )
+        exported_group = (
+            exported_groups.set_index("row_key")["duplicate_group_id"].astype(str)
+        )
+        if not indexed_group.sort_index().equals(exported_group.sort_index()):
+            raise ValueError(
+                f"{partition_name} duplicate-group sidecar differs from split indices"
+            )
+
     if set(training_features.row_key.astype(str)) & set(validation_features.row_key.astype(str)):
         raise ValueError("Training/validation feature row keys overlap")
     if (
