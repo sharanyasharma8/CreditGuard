@@ -49,6 +49,7 @@ def synthetic_authorization(monkeypatch, model_metadata_record: dict):
     )["authorization"]
 
 
+@pytest.mark.parametrize("method", ["platt", "isotonic"])
 def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method, monkeypatch):
     labels, raw_probability = fixture_values()
     model_path = tmp_path / "candidate.joblib"
