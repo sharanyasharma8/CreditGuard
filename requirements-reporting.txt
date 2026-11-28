@@ -1,0 +1,4 @@
+# Optional document-generation dependencies for scripts/build_validation_report.py
+mistune==3.2.1
+weasyprint==68.0
+PyYAML==6.0.2

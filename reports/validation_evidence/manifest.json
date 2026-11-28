@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-29T00:00:00Z",
+  "release": {
+    "branch": "release/creditguard-integrated",
+    "head_sha": "5d4e37ac82b4b46651bd14ad5b9a340d0139b0f1",
+    "tree_sha": "8bb8df4cb973c647c1f4a0b250fcf91a0a3cec31"
+  },
+  "files": {
+    "data/data_quality_summary.json": "8477bc10549edcff433348057a400be9f507430d24b8d7e4ff2c32ce11bc488f",
+    "data/validation_sidecar_manifest.json": "6e3f875e8f369e7e7cb038f14b230fdbd1f6738cbc6e5fbce29ac8af73414bc4",
+    "decision_preliminary/candidate_comparison.json": "d06403b39c0652eb29285a3de443d83adcad64e1d9f2c6a04dccbbd6ba578e1f",
+    "decision_preliminary/model_decision_diagnostics.json": "5c2865ff623611bbe797dae5b206799dd43eca9968d4ab936aa7ab15c2ea15c5",
+    "decision_preliminary/threshold_fairness_gaps_prior_head.csv": "782825b1651ada21baddc210119211a074f5ddecb2c0744d051bde060617aa9d",
+    "governance/monitoring_thresholds.yaml": "e4c69b8df7947b9bb40e13f6fc0c14c882a4159576a665675059fa51759678f8",
+    "governance/trusted_supervisor_keys.json": "48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29",
+    "governance/validation_criteria.yaml": "31162fd0e26a5c89b06a79926317227ad89055639324183116f9fd004b594613",
+    "group_bootstrap/real_data_validation_group_bootstrap.csv": "67dc177d69d18cc9ebe64d54bfd2b09743185177421486c4144fc682833579f7",
+    "group_bootstrap/real_data_validation_group_bootstrap.json": "e1814b55bb54594f72cc605ab6994859b583e917da47d9c96d11e4012e06d838",
+    "group_bootstrap/real_data_validation_group_vs_row_bootstrap.csv": "8aa89e8cf10a310bda201e13f1f0161e1746a9711df486bf9931a075795a5fc4",
+    "missingness/missingness_stress.json": "ea02ac5b3ab03c5568fff7f8dab837f37dfec0aa3ee3e2fde3f2cf35af593752",
+    "serving/synthetic_load.json": "a8733072f4168c82cc10bbb46742308ed53e42962738bf56b3934daa9bbc6d3b",
+    "training/model_cv_comparison.csv": "b0954b575e480cf1b0b2f4102698f151a330fb859837c7019cbba139525cb28d",
+    "training/split_manifest.json": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e",
+    "training/training_run_provenance.json": "b53c446175b5d61b550e55f2e97c51384fac512223251d045e2f4d106577d7d2",
+    "validation/feature_challenge.json": "e3c1d19b226f2e6ca73fd54981728fa0701a7a3ac91c2b626626a0c7fa35c048",
+    "validation/group_type_challenge.json": "87bc99af581acc44bc855fe15b9a5a3a2dfb6c2493b2cc9a3f7bd63c48",
+    "validation/group_type_metrics.csv": "bd675152aa010e8565d5f12cf4a27c0c9b39762b9bbcb0bbe0c1a2a532c24dd8",
+    "validation/grouped_permutation_importance.csv": "f0047911613403b799c949c55d565311d4a6be1f64667fffc059e6b24c14cffb",
+    "validation/monetary_input_sensitivity.csv": "05549c949d4d6fd3fd4c361224c88e2caea0de93024877dde8ee4d40ff8b519e",
+    "validation/partial_dependence.csv": "a4f4c52512a369e60c2fa601fd6cb46e7af0d15c077c32c21baba477d11983f9",
+    "validation/repayment_direction_challenges.csv": "020e9f1e17cec5e4ba40e5411c54b115963ead49543881eef50eb81253aa535e",
+    "validation/subgroup_probability_metrics.csv": "8a097a172fbb9b24cf5a9fdf8f2bba1b7d10fef4d4dfdb8c7e1019613b89d560"
+  },
+  "integrations": {
+    "model_development": {
+      "pr": 5,
+      "merged": true,
+      "merge_commit_sha": "5733919ce260d97bac2c4e371fd361994594015d",
+      "training_run_id": 46134589735,
+      "training_artifact_id": 15260620104,
+      "training_archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+      "training_source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
+    },
+    "data_engineering": {
+      "pr": 7,
+      "merged": true,
+      "merge_commit_sha": "7b4fca323a00553042a5313ddd64045f83882f11",
+      "run_id": 46147611839,
+      "artifact_id": 15264840781,
+      "artifact_archive_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
+      "tested_head_sha": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7",
+      "source_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
+    },
+    "account5_independent_validation": {
+      "pr": 11,
+      "merged": true,
+      "merge_commit_sha": "1094273b7a628d592d6ada38e2beed3442c2ae3e",
+      "tested_head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "validation_run_id": 46159379571,
+      "validation_conclusion": "success",
+      "group_bootstrap_run_id": 46159379686,
+      "group_bootstrap_artifact_id": 15268583012,
+      "group_bootstrap_archive_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
+      "group_bootstrap_conclusion": "success"
+    },
+    "account4_serving": {
+      "pr": 10,
+      "merged": true,
+      "merge_commit_sha": "744659baf9eadb54b2648c324040c158f683b61e",
+      "tested_head_sha": "fd1a4e2bf20e3812548be53c1725be7b42b1404b",
+      "workflow_run_id": 46182682971,
+      "workflow_conclusion": "success",
+      "artifact_id": 15277524039,
+      "artifact_archive_sha256": "c9efc341a9fc1eff8c016447e23b7bfb9394c863dd78d55f46cd3cee1f00d4d2"
+    },
+    "account2_missingness": {
+      "pr": 36,
+      "merged": true,
+      "merge_commit_sha": "5d4e37ac82b4b46651bd14ad5b9a340d0139b0f1",
+      "tested_head_sha": "13b8ba424dcef72b7119ba2310bec6a460bb9969",
+      "workflow_run_id": 46185313799,
+      "workflow_conclusion": "success",
+      "artifact_id": 15279362001,
+      "artifact_archive_sha256": "3cf752bb0ca26a6483cb4e6479a5174d03d1085af7fe1193083652dfd61c667a"
+    },
+    "account5_candidate_fairness": {
+      "pr": 38,
+      "merged": false,
+      "base_sha": "5d4e37ac82b4b46651bd14ad5b9a340d0139b0f1",
+      "latest_head_sha": "0a9186650086400cbe7946d0ae972d5fdae4cc89",
+      "latest_workflow_run_id": 46188012960,
+      "latest_workflow_conclusion": "failure",
+      "latest_workflow_failure_stage": "Ruff lint before unit tests and diagnostic reproduction; 32 E501 line-length findings",
+      "latest_validation_run_id": 46188013019,
+      "latest_validation_conclusion": "failure",
+      "latest_ci_run_id": 46188013059,
+      "latest_ci_conclusion": "failure",
+      "prior_successful_head_sha": "293da8532cb4dd7679486679fddca5f025b966ab",
+      "prior_successful_run_id": 46186557557,
+      "prior_successful_conclusion": "success",
+      "prior_candidate_artifact_id": 15279703131,
+      "prior_candidate_archive_sha256": "1065b32515e778fc987f69b1cf244a32e31f122e980f22ce26896a28852fdacd",
+      "prior_validation_extension_artifact_id": 15279608518,
+      "prior_validation_extension_run_id": 46186557552,
+      "prior_validation_extension_archive_sha256": "0a186f4bb835d83520bc4e75598d2f7357021c26c9775f51561c3b20d0d29c42",
+      "prior_output_disposition": "preliminary prior-head evidence only; not current-head verification"
+    }
+  },
+  "upstream_artifacts": {
+    "training": {
+      "run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
+    },
+    "data_engineering": {
+      "run_id": 46147611839,
+      "artifact_id": 15264840781,
+      "archive_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
+      "source_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
+    },
+    "validation_extension": {
+      "run_id": 46186557552,
+      "artifact_id": 15279608518,
+      "archive_sha256": "0a186f4bb835d83520bc4e75598d2f7357021c26c9775f51561c3b20d0d29c42",
+      "source_revision": "293da8532cb4dd7679486679fddca5f025b966ab",
+      "status": "prior_PR38_head_only_no_refit_validation_extension"
+    }
+  }
+}

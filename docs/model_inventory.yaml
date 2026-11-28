@@ -1,2 +1,78 @@
-# Model inventory template. Populate from actual model manifests.
-models: []
+schema_version: 1
+inventory:
+- model_id: CG-DEFAULT-PD-001
+  name: CreditGuard Default of Credit Card Clients classifier
+  version: development-evidence-2026-11-29
+  model_type: binary classification / probability score
+  status: educational_development_candidate_not_approved
+  development_candidate: random_forest
+  development_candidate_evidence_status: provisional_prior_PR38_head_only
+  production_champion: null
+  production_approval: false
+  serving_approval: false
+  intended_use:
+  - educational development
+  - engineering demonstration
+  - model-risk case study
+  prohibited_uses:
+  - underwriting
+  - credit approval or decline
+  - pricing
+  - credit limits
+  - adverse action
+  - customer-impacting decisions
+  - regulatory reporting
+  target: default payment next month
+  data:
+    source: UCI Machine Learning Repository dataset 350
+    geography: Taiwan
+    historical_period: Monthly repayment history for April-September 2005; the processed
+      table has no row-level observation-date field and the source feature documentation
+      places September 2005 repayment status at the most recent end of the series
+    rows: 30000
+    model_predictor_count: 21
+    dataset_sha256: e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2
+    training_artifact_id: 15260620104
+    training_run_id: 46134589735
+    training_archive_sha256: 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449
+    data_artifact_id: 15264840781
+    data_archive_sha256: 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca
+    training_split_sha256: cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8
+    validation_split_sha256: c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b
+    final_test_accessed: false
+  features:
+    count: 21
+    sensitive_attributes_excluded_from_scoring:
+    - SEX
+    - MARRIAGE
+    missing_input_policy: reject; no imputation
+  validation:
+    sample_size: 6000
+    final_test_evaluation: not accessed
+    out_of_time_validation: false
+    external_validation: false
+    fairness_status: threshold-free diagnostics only; current threshold-dependent
+      outputs incomplete
+  calibration:
+    status: not fitted or approved
+    raw_probability_diagnostics_only: true
+  decision_policy:
+    threshold: null
+    risk_band_cutoffs: null
+    approval_status: not approved
+  monitoring:
+    production_telemetry: false
+    thresholds_status: provisional
+  owners:
+    model_owner: Business/model owner - assignment pending
+    development_owner: Model development
+    validation_owner: Independent validation
+    calibration_approver: Calibration owner - assignment pending
+    approval_authority: Account 1 / designated model-risk approver
+  approval_state:
+    model_owner_approval: pending
+    independent_validation_approval: not granted
+    calibration_approval: pending
+    threshold_approval: pending
+    final_test_authorization: not issued
+    production_release: not approved
