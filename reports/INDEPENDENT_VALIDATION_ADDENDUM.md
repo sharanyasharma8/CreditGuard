@@ -1,6 +1,6 @@
 # Independent validation addendum
 
-**Status:** completed for the supplied train/validation inputs, with explicit blocked and not-run diagnostics.  
+**Status:** PASS WITH LIMITATIONS — latest frozen artifact compatibility, independent train/validation diagnostics and validation-only singleton/pair challenge completed; missingness stress and approval-dependent work remain blocked or not run.  
 **Branch:** `phase2/validation-foundation`  
 **Scope:** persisted training and validation partitions only. No test features, labels, predictions, or metrics were loaded or analysed.
 
@@ -91,3 +91,83 @@ This package is an independent train/validation assessment with stated limitatio
 - CreditGuard CI: workflow **46144030462**; lint, tests, UCI acquisition, EDA table/figure generation, notebook execution and artifact upload all succeeded on report commit \`30aeddac973deca984050ac12f3b6bb22c7ced93\`.
 - Independent validation checks: workflow **46144030550**; Ruff, synthetic tests and synthetic demonstration all succeeded on the same report commit.
 - The branch PR remains open and unmerged. No merge was performed.
+
+
+
+## Current artifact close-out — 28 November 2026
+
+This section supersedes the older run and artifact IDs in the historical provenance and workflow sections above. Those older references remain as historical review lineage only.
+
+### Latest upstream provenance
+
+- Training run **46135031900**, artifact **15260665457**, model source SHA 9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78, archive SHA256 358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729. Training provenance records local integration commit 2cd303d0be340ae64650af4bb81b42653547b0cc and Data Engineering source SHA 28c066294de346c32a53f8ac425fa7f2159f3d7d.
+- Current Data Engineering run **46147611839**, artifact **15264840781**, source SHA 43f4895873ca1b6ca95ab47284f4bdd6e82267a7, archive SHA256 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca.
+- These training and Data Engineering source revisions differ. The verifier records this difference; compatibility is established by matching prepared-data hash, split membership hashes, prediction/label hashes, split manifest/index hashes, sidecar file hashes and row-key/group joins, not by claiming identical commits.
+- Prepared data SHA256: e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2. Training membership SHA256: cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8. Validation membership SHA256: c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b.
+- Validation predictions SHA256: 793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8. Canonical validation labels SHA256: 94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552. Split manifest SHA256: da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e. Split-index SHA256: c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103.
+
+### Model portability and sidecar integrity
+
+Independent train-validation sidecar assessment workflow **46151375018** completed successfully on the code-equivalent commit fda90f94a40a3c8f86f770bcc25d2baa56ae1010 and emitted combined evidence artifact **15265792911**. Its clean-environment verification JSON SHA256 is 9c1be87ce95edeb5b59e1c06b85b897b8d306553dfd8fc9c9aa5e36580fca6ba. All three fitted pipelines were loaded in fresh isolated Python processes with imports from src/development blocked. Each reproduced all 6,000 frozen validation predictions with maximum absolute probability difference 0.0. The artifact and manifest hashes matched the training provenance.
+
+The data sidecar verifier confirmed 18,000 train rows and 6,000 validation rows, the canonical 21-feature schema, separately persisted SEX/MARRIAGE fields, no sensitive/target/ID fields in predictors, canonical validation labels equal to the validation label sidecar, both train and validation duplicate-group sidecars agree with split-index rows, train/validation keys and group IDs are disjoint, no group crosses train/validation/test, and no test sidecar files were exported. The original raw validation calculations were not repeated; the earlier raw-review prediction, label and membership hashes match the current frozen evidence.
+
+### Singleton versus repeated-pair validation challenge
+
+Specialist workflow **46151053327** produced the group-type challenge inside artifact **15265792911**. Inputs were restricted to frozen validation predictions, canonical validation labels, duplicate-group IDs and split membership evidence. No sensitive attributes or test-partition content were read.
+
+The 6,000-row validation partition contains **5,977 groups**: 5,954 singleton groups (5,954 rows) and 23 repeated pairs (46 rows). Singleton rows contain 1,311 defaults and 4,643 non-defaults (22.02% default rate). Repeated-pair rows contain 16 defaults and 30 non-defaults (34.78% default rate); six pairs have conflicting labels, five are all-default and 12 are all-non-default. The pair sample is only 23 groups.
+
+| Candidate | Group type | Groups / rows | Default rate | ROC-AUC | Average precision | Log loss | Brier |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | Singleton | 5,954 / 5,954 | 22.02% | 0.7183 | 0.4989 | 0.4655 | 0.1448 |
+| Logistic Regression | Repeated pair | 23 / 46 | 34.78% | 0.4292 | 0.4093 | 0.8095 | 0.2654 |
+| Random Forest | Singleton | 5,954 / 5,954 | 22.02% | 0.7838 | 0.5506 | 0.4267 | 0.1338 |
+| Random Forest | Repeated pair | 23 / 46 | 34.78% | 0.6083 | 0.4271 | 0.6240 | 0.2182 |
+| XGBoost | Singleton | 5,954 / 5,954 | 22.02% | 0.7888 | 0.5571 | 0.4233 | 0.1326 |
+| XGBoost | Repeated pair | 23 / 46 | 34.78% | 0.5396 | 0.3815 | 0.6325 | 0.2216 |
+
+Mean predicted probabilities also differ: Random Forest 0.2219 singleton versus 0.3489 repeated pair; XGBoost 0.2213 versus 0.3215. For every one of the 23 pairs, all three models assign identical raw scores to both rows (maximum within-pair probability range 0.0). That is expected for duplicate feature vectors; six pairs nevertheless have conflicting observed labels.
+
+A stratified cluster percentile bootstrap (1,000 resamples, seed 42) sampled whole groups with replacement independently within the singleton and repeated-pair strata. Pair-minus-singleton estimates and 95% percentile intervals:
+
+| Candidate | Metric | Pair minus singleton | 95% interval |
+|---|---|---:|---:|
+| Logistic Regression | ROC-AUC | -0.2892 | [-0.5303, -0.0340] |
+| Logistic Regression | Average precision | -0.0896 | [-0.3241, +0.1859] |
+| Logistic Regression | Log loss | +0.3440 | [+0.0441, +0.7048] |
+| Logistic Regression | Brier | +0.1206 | [+0.0173, +0.2376] |
+| Random Forest | ROC-AUC | -0.1755 | [-0.3797, -0.0081] |
+| Random Forest | Average precision | -0.1235 | [-0.2743, +0.1016] |
+| Random Forest | Log loss | +0.1973 | [+0.0926, +0.3056] |
+| Random Forest | Brier | +0.0844 | [+0.0344, +0.1355] |
+| XGBoost | ROC-AUC | -0.2492 | [-0.4524, -0.0689] |
+| XGBoost | Average precision | -0.1757 | [-0.3353, +0.0384] |
+| XGBoost | Log loss | +0.2092 | [+0.0829, +0.3360] |
+| XGBoost | Brier | +0.0891 | [+0.0309, +0.1488] |
+
+These are descriptive differences on one fixed validation partition, not causal estimates, fairness measures or model-selection evidence. Only 23 repeated-pair groups are available; intervals are wide, and average-precision intervals cross zero for all candidates.
+
+The full-validation group bootstrap was rerun on workflow **46151291596**, artifact **15266002482**, using 5,977 duplicate groups and 1,000 resamples (seed 42). Resample sizes ranged from 5,984 to 6,016 rows (mean 5,999.914). Group-to-row interval-width ratios ranged from **0.913 to 1.052**, so group intervals were not uniformly wider. This addresses the known duplicate-feature grouping only.
+
+### Challenger and existing diagnostics
+
+The independent fixed Logistic Regression challenger used 18,000 training rows and 17,922 training groups; five-fold StratifiedGroupKFold grouped by duplicate_group_id; preprocessing was fit within each fold. CV ROC-AUC was 0.72514 ± 0.01161, CV log-loss 0.46524 ± 0.00538 and CV Brier 0.14439. Frozen validation ROC-AUC was 0.71613, log-loss 0.46827 and Brier 0.14569. Validation labels were used only for diagnostics, not fitting. No hyperparameter search was performed and no champion was selected.
+
+Existing addendum diagnostics remain descriptive: subgroup performance across SEX, MARRIAGE and AGE bands; a small-sample warning for MARRIAGE category 3 (n=91); bounded monetary perturbation at ±5% and ±10%; grouped permutation importance; partial dependence on LIMIT_BAL, AGE and PAY_1; and ordinal repayment-code probes (7/52 LR, 17/52 RF, 11/52 XGBoost). Record-bootstrap subgroup intervals do not preserve duplicate clusters. These are not fairness certification or causal feature-effect claims.
+
+Random Forest training manifests record a mean CV log-loss validation-minus-train gap of 0.0996 and mean CV ROC-AUC train-minus-validation gap of 0.1422; all five fold ROC-AUC gaps were positive (approximately 0.1230–0.1612). This is a generalisation-risk diagnostic, not a diagnosis of cause or an automatic rejection. The DQ-01 group composition is a plausible representativeness consideration, not a proven explanation. No hyperparameters were changed.
+
+### Reproducible commands
+
+~~~bash
+python scripts/verify_validation_artifact_handoff.py --training-artifact-dir /tmp/creditguard-training-artifact --data-artifact-dir /tmp/creditguard-data-artifact --output-json /tmp/creditguard-clean-verification/clean_environment_artifact_verification.json
+PYTHONPATH=src python scripts/run_validation_sidecar_assessment.py --training-artifact-dir /tmp/creditguard-training-artifact --data-artifact-dir /tmp/creditguard-data-artifact --verification-artifact-dir /tmp/creditguard-clean-verification --output-dir /tmp/creditguard-independent-validation-extension --permutation-repeats 5 --random-seed 42
+python scripts/run_validation_group_type_challenge.py --training-artifact-dir /tmp/creditguard-training-artifact --data-artifact-dir /tmp/creditguard-data-artifact --output-dir /tmp/creditguard-independent-validation-extension/group_type_challenge --n-resamples 1000 --seed 42
+~~~
+
+### Explicit boundaries and final disposition
+
+**PASS WITH LIMITATIONS.** Current model/data artifact compatibility, isolated-process model portability, prediction parity, sidecar integrity, sensitive-field separation, duplicate-group isolation, independent challenger, subgroup diagnostics, monetary sensitivity, feature challenges, full-validation group bootstrap and singleton/pair challenge have completed.
+
+Missingness stress is **blocked** pending the Serving owner's missing-value policy. Threshold-dependent fairness metrics require an owner-approved threshold and were not run. Calibration fitting/approval, threshold selection, champion declaration and serving approval remain with their respective owners. Test features, labels, predictions and performance were not read; no candidates were retrained; no hyperparameter search or tuning was performed; no calibration was fit; no fairness certification or champion selection was made.
