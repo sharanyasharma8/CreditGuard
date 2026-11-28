@@ -483,3 +483,86 @@ def missingness_policy_scenarios(
         )
     return pd.DataFrame(rows)
 
+
+def bounded_numeric_input_sensitivity(
+    estimator: Any,
+    X: pd.DataFrame,
+    y_true: Sequence[int],
+    *,
+    continuous_columns: Sequence[str],
+    integer_columns: Sequence[str] = (),
+    noise_levels: Sequence[float] = (0.05, 0.10),
+    n_repeats: int = 10,
+    random_seed: int = 42,
+    integer_bounds: Mapping[str, tuple[int, int]] | None = None,
+) -> pd.DataFrame:
+    """Stress continuous inputs by bounded multiplicative noise without corrupting codes.
+
+    Continuous amounts are multiplied by independent U(1-bound, 1+bound) factors.
+    Integer-valued continuous measures (e.g. AGE) are perturbed by the same factor,
+    rounded to the nearest integer and clipped to the explicitly supplied valid
+    bounds. Ordinal repayment and categorical education codes are not perturbed.
+    """
+    if not isinstance(X, pd.DataFrame) or X.empty:
+        raise ValueError("X must be a non-empty DataFrame.")
+    if y_true is None or len(y_true) != len(X):
+        raise ValueError("y_true must align with X.")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be positive.")
+    continuous = list(continuous_columns)
+    integer = list(integer_columns)
+    selected = continuous + integer
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError("Continuous and integer perturbation columns must be non-empty and unique.")
+    missing = set(selected) - set(X.columns)
+    if missing:
+        raise ValueError(f"Perturbation columns are missing: {sorted(missing)}")
+    if X[selected].isna().any().any():
+        raise ValueError("Perturbation inputs must be complete.")
+    values = X[selected].to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("Perturbation inputs must be finite.")
+    bounds = integer_bounds or {}
+    for column in integer:
+        if column not in bounds or bounds[column][0] >= bounds[column][1]:
+            raise ValueError(f"Explicit valid integer bounds are required for {column}.")
+
+    baseline = np.asarray(estimator.predict_proba(X)[:, 1], dtype=float)
+    baseline_auc = float(roc_auc_score(y_true, baseline))
+    rng = np.random.default_rng(random_seed)
+    rows = []
+    for bound in noise_levels:
+        level = float(bound)
+        if not 0 < level < 1:
+            raise ValueError("Noise bounds must be between zero and one.")
+        scores = []
+        for _ in range(n_repeats):
+            stressed = X.copy(deep=True)
+            for column in continuous:
+                factors = rng.uniform(1 - level, 1 + level, size=len(X))
+                stressed[column] = X[column].to_numpy(dtype=float) * factors
+            for column in integer:
+                factors = rng.uniform(1 - level, 1 + level, size=len(X))
+                lower, upper = bounds[column]
+                stressed[column] = np.clip(
+                    np.rint(X[column].to_numpy(dtype=float) * factors), lower, upper
+                ).astype(int)
+            scores.append(
+                float(roc_auc_score(y_true, estimator.predict_proba(stressed)[:, 1]))
+            )
+        rows.append(
+            {
+                "noise_bound": level,
+                "repeats": int(n_repeats),
+                "baseline_validation_auc": baseline_auc,
+                "stressed_auc_mean": float(np.mean(scores)),
+                "stressed_auc_std": float(np.std(scores, ddof=1)) if n_repeats > 1 else 0.0,
+                "stressed_auc_min": float(np.min(scores)),
+                "stressed_auc_max": float(np.max(scores)),
+                "mean_auc_change": float(np.mean(scores) - baseline_auc),
+                "continuous_columns_perturbed": ";".join(continuous),
+                "integer_columns_perturbed": ";".join(integer),
+                "ordinal_and_categorical_codes_perturbed": False,
+            }
+        )
+    return pd.DataFrame(rows)
