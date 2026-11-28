@@ -1,0 +1,45 @@
+# Render Blueprint for the public CreditGuard demonstration.
+# The API deploys from Docker; the project overview is a separate static site.
+# The free web service intentionally uses ephemeral logging storage. Do not use
+# this configuration for customer data or production lending decisions.
+services:
+  - type: web
+    name: creditguard-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: release/creditguard-integrated
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: API_KEY
+        generateValue: true
+      - key: CUSTOMER_REF_HASH_SALT
+        generateValue: true
+      - key: PROJECT_ROOT
+        value: /app
+      - key: PREDICTION_LOG_PATH
+        value: /tmp/creditguard/predictions.sqlite3
+      - key: RATE_LIMIT
+        value: 60/minute
+      - key: MAX_REQUEST_BODY_BYTES
+        value: "1048576"
+      - key: INFERENCE_TIMEOUT_SECONDS
+        value: "10"
+
+  - type: web
+    name: creditguard-project
+    runtime: static
+    branch: release/creditguard-integrated
+    buildCommand: "mkdir -p public && cp -R site/. public/"
+    staticPublishPath: ./public
+    autoDeployTrigger: checksPass
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
