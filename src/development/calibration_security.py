@@ -1,4 +1,4 @@
-"""Protected GitHub Actions identity and calibration capability checks."""
+"""Protected GitHub Actions identity and handoff-bound calibration capabilities."""
 from __future__ import annotations
 
 import json
@@ -6,6 +6,7 @@ import os
 import urllib.parse
 import urllib.request
 import weakref
+from collections.abc import Mapping
 from typing import Any
 
 import jwt
@@ -23,8 +24,8 @@ EXPECTED_WORKFLOW_REF = (
 )
 EXPECTED_SUBJECT = "repo:sharanyasharma8/CreditGuard:environment:calibration-production"
 
-# SHA256 of the committed empty trust store. Adding an approved public key
-# requires a reviewed change to both the store and this source pin.
+# SHA256 of the committed empty trust store. An approved key addition must
+# update the store and this source pin together through independent review.
 TRUST_STORE_SHA256_PIN = (
     "48b5404cd1cc5f8898283812a2cb236fc8f6a1e249a6f4f74a625e16e2e4aa29"
 )
@@ -34,37 +35,28 @@ class CalibrationAuthorizationError(RuntimeError):
     """Raised when calibration lacks verified protected execution authorization."""
 
 
-class _VerifiedRuntimeContext:
-    """Opaque runtime identity created only after GitHub OIDC verification."""
-    __slots__ = ("claims", "__weakref__")
-
-    def __init__(self, *_: Any, **__: Any) -> None:
-        raise TypeError("Runtime context is verifier-created.")
-
-
 class CalibrationAuthorization:
-    """Opaque process-local capability for one verified training handoff."""
+    """Opaque process-local capability for one signed training handoff."""
+
     __slots__ = ("__weakref__",)
 
     def __init__(self, *_: Any, **__: Any) -> None:
         raise TypeError("Calibration authorization is verifier-created.")
 
 
-_VERIFIED_RUNTIME_CONTEXTS: weakref.WeakSet[_VerifiedRuntimeContext] = weakref.WeakSet()
-_CALIBRATION_AUTHORIZATIONS: weakref.WeakKeyDictionary[
-    CalibrationAuthorization, dict[str, Any]
-] = weakref.WeakKeyDictionary()
-
-
 def _request_github_oidc_token() -> str:
-    """Request an audience-bound ID token from the GitHub Actions runner."""
+    """Request an audience-bound identity token from the GitHub Actions runner."""
     endpoint = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL", "")
     bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "")
     parsed = urllib.parse.urlsplit(endpoint)
     if (
-        not endpoint or not bearer or parsed.scheme != "https"
+        not endpoint
+        or not bearer
+        or parsed.scheme != "https"
         or parsed.hostname != "pipelines.actions.githubusercontent.com"
-        or parsed.username or parsed.password or parsed.port not in (None, 443)
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
     ):
         raise CalibrationAuthorizationError(
             "GitHub Actions OIDC endpoint is unavailable; local execution is not authorized."
@@ -91,12 +83,15 @@ def _request_github_oidc_token() -> str:
     return token
 
 
-def _validate_github_oidc_token(token: str) -> _VerifiedRuntimeContext:
-    """Verify JWT signature and bind it to the exact repository/workflow."""
+def _validate_github_oidc_token(token: str) -> dict[str, Any]:
+    """Verify JWT signature and bind it to the exact protected repository/workflow."""
     try:
         key = jwt.PyJWKClient(OIDC_JWKS_URL).get_signing_key_from_jwt(token).key
         claims = jwt.decode(
-            token, key, algorithms=["RS256"], audience=OIDC_AUDIENCE,
+            token,
+            key,
+            algorithms=["RS256"],
+            audience=OIDC_AUDIENCE,
             issuer=OIDC_ISSUER,
             options={"require": ["iss", "aud", "exp", "iat", "nbf", "sub"]},
         )
@@ -104,6 +99,7 @@ def _validate_github_oidc_token(token: str) -> _VerifiedRuntimeContext:
         raise CalibrationAuthorizationError(
             "GitHub OIDC token signature, issuer, audience or lifetime verification failed."
         ) from error
+
     expected = {
         "iss": OIDC_ISSUER,
         "sub": EXPECTED_SUBJECT,
@@ -117,64 +113,134 @@ def _validate_github_oidc_token(token: str) -> _VerifiedRuntimeContext:
         "workflow_ref": EXPECTED_WORKFLOW_REF,
         "runner_environment": "github-hosted",
     }
-    wrong = [name for name, value in expected.items() if str(claims.get(name, "")) != value]
-    if wrong:
+    mismatches = [
+        name for name, value in expected.items()
+        if str(claims.get(name, "")) != value
+    ]
+    if mismatches:
         raise CalibrationAuthorizationError(
             "GitHub OIDC identity is not from the protected CreditGuard calibration workflow: "
-            + ", ".join(wrong)
+            + ", ".join(mismatches)
         )
-    context = object.__new__(_VerifiedRuntimeContext)
-    object.__setattr__(context, "claims", dict(claims))
-    _VERIFIED_RUNTIME_CONTEXTS.add(context)
-    return context
+    return dict(claims)
 
 
-def verify_github_actions_runtime() -> _VerifiedRuntimeContext:
-    """Require GitHub's signed identity token for the protected production workflow."""
+def verify_github_actions_runtime() -> str:
+    """Return a verified GitHub OIDC token only from the protected workflow."""
     if os.environ.get("GITHUB_ACTIONS", "").lower() != "true":
         raise CalibrationAuthorizationError(
             "Real calibration is disabled outside the protected GitHub Actions environment."
         )
-    return _validate_github_oidc_token(_request_github_oidc_token())
+    token = _request_github_oidc_token()
+    _validate_github_oidc_token(token)
+    return token
 
 
-def _issue_calibration_authorization(
-    runtime_context: _VerifiedRuntimeContext,
-    handoff_sha256: str,
-    trust_store_sha256: str,
-) -> CalibrationAuthorization:
-    """Mint the process-local capability after runtime and handoff verification."""
-    if runtime_context not in _VERIFIED_RUNTIME_CONTEXTS:
-        raise CalibrationAuthorizationError(
-            "Unverified runtime context cannot authorize calibration."
-        )
-    for label, value in (("handoff", handoff_sha256), ("trust store", trust_store_sha256)):
+def _validated_digest_map(values: Mapping[str, Any], label: str) -> dict[str, str]:
+    if not isinstance(values, Mapping) or not values:
+        raise CalibrationAuthorizationError(f"Verified {label} digest map is missing.")
+    result: dict[str, str] = {}
+    for name, digest in values.items():
         if (
-            not isinstance(value, str) or len(value) != 64
-            or any(c not in "0123456789abcdef" for c in value)
+            not isinstance(name, str)
+            or not name
+            or not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
         ):
-            raise CalibrationAuthorizationError(f"Verified {label} digest is invalid.")
-    capability = object.__new__(CalibrationAuthorization)
-    _CALIBRATION_AUTHORIZATIONS[capability] = {
-        "runtime_context": runtime_context,
-        "handoff_sha256": handoff_sha256,
-        "trust_store_sha256": trust_store_sha256,
-    }
-    return capability
+            raise CalibrationAuthorizationError(f"Verified {label} digest map is malformed.")
+        result[name] = digest
+    return result
 
 
-def require_calibration_authorization(
-    authorization: CalibrationAuthorization | None,
-) -> dict[str, Any]:
-    """Reject caller-created capabilities and unregistered runtime contexts."""
-    try:
-        record = _CALIBRATION_AUTHORIZATIONS[authorization]  # type: ignore[index]
-    except (KeyError, TypeError):
-        raise CalibrationAuthorizationError(
-            "Calibration requires verifier-issued authorization from the protected artifact runner."
-        ) from None
-    if record["runtime_context"] not in _VERIFIED_RUNTIME_CONTEXTS:
-        raise CalibrationAuthorizationError(
-            "The verified GitHub runtime context is no longer valid."
-        )
-    return record
+def _build_authorization_api():
+    """Keep the capability registry private to this module closure."""
+    issued: weakref.WeakKeyDictionary[CalibrationAuthorization, dict[str, Any]] = (
+        weakref.WeakKeyDictionary()
+    )
+
+    def issue(
+        oidc_token: str,
+        handoff_sha256: str,
+        trust_store_sha256: str,
+        artifact_hashes: Mapping[str, Any],
+        model_hashes: Mapping[str, Mapping[str, Any]],
+    ) -> CalibrationAuthorization:
+        # Never trust a caller-supplied approval status or claim dictionary.
+        claims = _validate_github_oidc_token(oidc_token)
+        for label, digest in (("handoff", handoff_sha256), ("trust store", trust_store_sha256)):
+            if (
+                not isinstance(digest, str)
+                or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+            ):
+                raise CalibrationAuthorizationError(f"Verified {label} digest is invalid.")
+
+        verified_artifacts = _validated_digest_map(artifact_hashes, "artifact")
+        if not isinstance(model_hashes, Mapping) or not model_hashes:
+            raise CalibrationAuthorizationError("Verified model digest map is missing.")
+        verified_models: dict[str, dict[str, str]] = {}
+        for model_name, digests in model_hashes.items():
+            if not isinstance(model_name, str) or not isinstance(digests, Mapping):
+                raise CalibrationAuthorizationError("Verified model digest map is malformed.")
+            verified_models[model_name] = _validated_digest_map(digests, model_name)
+
+        capability = object.__new__(CalibrationAuthorization)
+        issued[capability] = {
+            "claims": claims,
+            "handoff_sha256": handoff_sha256,
+            "trust_store_sha256": trust_store_sha256,
+            "artifact_hashes": verified_artifacts,
+            "model_hashes": verified_models,
+        }
+        return capability
+
+    def require(
+        authorization: CalibrationAuthorization | None,
+        *,
+        artifact_hashes: Mapping[str, Any] | None = None,
+        model_hashes: Mapping[str, Mapping[str, Any]] | None = None,
+        model_name: str | None = None,
+        model_artifact_sha256: str | None = None,
+        model_manifest_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            record = issued[authorization]  # type: ignore[index]
+        except (KeyError, TypeError):
+            raise CalibrationAuthorizationError(
+                "Calibration requires verifier-issued authorization from the protected artifact runner."
+            ) from None
+
+        if artifact_hashes is not None:
+            requested = _validated_digest_map(artifact_hashes, "requested artifact")
+            if requested != record["artifact_hashes"]:
+                raise CalibrationAuthorizationError(
+                    "Calculation inputs do not match the signed handoff artifact checksums."
+                )
+        if model_hashes is not None:
+            requested_models = {
+                name: _validated_digest_map(values, f"requested {name}")
+                for name, values in model_hashes.items()
+            }
+            if requested_models != record["model_hashes"]:
+                raise CalibrationAuthorizationError(
+                    "Candidate model inputs do not match the signed handoff checksums."
+                )
+        if model_name is not None:
+            expected = record["model_hashes"].get(model_name)
+            if (
+                expected is None
+                or expected.get("artifact_sha256") != model_artifact_sha256
+                or expected.get("model_manifest_sha256") != model_manifest_sha256
+            ):
+                raise CalibrationAuthorizationError(
+                    "Persistence model does not match the signed handoff candidate."
+                )
+        return record
+
+    return issue, require
+
+
+_issue_calibration_authorization, require_calibration_authorization = (
+    _build_authorization_api()
+)
