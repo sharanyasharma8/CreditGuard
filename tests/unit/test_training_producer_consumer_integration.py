@@ -15,6 +15,7 @@ import pandas as pd
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from development.calibrate import run_calibration_from_artifacts
 from development.calibration_contract import (
     MODEL_CANDIDATES,
     MODEL_FEATURE_ORDER,
@@ -23,7 +24,6 @@ from development.calibration_contract import (
     membership_hash,
     sha256_file,
 )
-from development.calibrate import run_calibration_from_artifacts
 
 
 def _write_bytes(root, relative_path, content):
