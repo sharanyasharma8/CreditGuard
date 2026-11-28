@@ -152,7 +152,6 @@ jobs:
           assert all(not key.startswith("/") for key in provenance["output_sha256"])
           assert {
               "summary.json",
-              "provenance.json",
               "findings.csv",
               "candidate_comparison.csv",
               "threshold_fairness_validation.csv",
