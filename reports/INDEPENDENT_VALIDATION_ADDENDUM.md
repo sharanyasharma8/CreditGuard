@@ -114,7 +114,7 @@ The data sidecar verifier confirmed 18,000 train rows and 6,000 validation rows,
 
 ### Singleton versus repeated-pair validation challenge
 
-Specialist workflow **46151053327** produced the group-type challenge inside artifact **15265792911**. Inputs were restricted to frozen validation predictions, canonical validation labels, duplicate-group IDs and split membership evidence. No sensitive attributes or test-partition content were read.
+Final specialist workflow **46151899953** completed successfully on implementation commit **852531ac3becce8faf6a13297ff7ed87ed9424a0** and produced artifact **15265713290** (30-day retention). It verified clean portability, sidecar integrity, independent train/validation diagnostics and the group-type challenge. Inputs were restricted to frozen validation predictions, canonical validation labels, duplicate-group IDs and split membership evidence. No sensitive attributes or test-partition content were read.
 
 The 6,000-row validation partition contains **5,977 groups**: 5,954 singleton groups (5,954 rows) and 23 repeated pairs (46 rows). Singleton rows contain 1,311 defaults and 4,643 non-defaults (22.02% default rate). Repeated-pair rows contain 16 defaults and 30 non-defaults (34.78% default rate); six pairs have conflicting labels, five are all-default and 12 are all-non-default. The pair sample is only 23 groups.
 
@@ -148,7 +148,7 @@ A stratified cluster percentile bootstrap (1,000 resamples, seed 42) sampled who
 
 These are descriptive differences on one fixed validation partition, not causal estimates, fairness measures or model-selection evidence. Only 23 repeated-pair groups are available; intervals are wide, and average-precision intervals cross zero for all candidates.
 
-The full-validation group bootstrap was rerun on workflow **46151291596**, artifact **15266002482**, using 5,977 duplicate groups and 1,000 resamples (seed 42). Resample sizes ranged from 5,984 to 6,016 rows (mean 5,999.914). Group-to-row interval-width ratios ranged from **0.913 to 1.052**, so group intervals were not uniformly wider. This addresses the known duplicate-feature grouping only.
+The final full-validation group bootstrap was rerun on workflow **46151899929**, artifact **15265079249**, on the same implementation commit, using 5,977 duplicate groups and 1,000 resamples (seed 42). Resample sizes ranged from 5,984 to 6,016 rows (mean 5,999.914). Group-to-row interval-width ratios ranged from **0.913 to 1.052**, so group intervals were not uniformly wider. This addresses the known duplicate-feature grouping only.
 
 ### Challenger and existing diagnostics
 
@@ -171,3 +171,15 @@ python scripts/run_validation_group_type_challenge.py --training-artifact-dir /t
 **PASS WITH LIMITATIONS.** Current model/data artifact compatibility, isolated-process model portability, prediction parity, sidecar integrity, sensitive-field separation, duplicate-group isolation, independent challenger, subgroup diagnostics, monetary sensitivity, feature challenges, full-validation group bootstrap and singleton/pair challenge have completed.
 
 Missingness stress is **blocked** pending the Serving owner's missing-value policy. Threshold-dependent fairness metrics require an owner-approved threshold and were not run. Calibration fitting/approval, threshold selection, champion declaration and serving approval remain with their respective owners. Test features, labels, predictions and performance were not read; no candidates were retrained; no hyperparameter search or tuning was performed; no calibration was fit; no fairness certification or champion selection was made.
+
+
+## Final verification on the implementation head
+
+The last implementation/documentation head tested for PR #11 is **852531ac3becce8faf6a13297ff7ed87ed9424a0**. On that exact SHA:
+
+- CreditGuard CI **46151903996** — success (Ruff and the full configured pytest suite); EDA evidence artifact **15265643168**.
+- Independent validation checks **46151903982** — success (synthetic independent validation suite and reproducible synthetic example).
+- Group-aware validation uncertainty **46151899929** — success; artifact **15265079249**.
+- Independent train-validation sidecar assessment **46151899953** — success; artifact **15265713290**. The clean-load JSON SHA256 is **1db9f7221e844cc151b3752d28f0be93a5115d683c3f47cd3a2b95b4c35a2fdf**. It records all three candidate prediction reproductions at maximum absolute difference 0.0, verified artifact hashes, no development import and no test labels/features/predictions/performance read.
+
+No model, calibration, threshold, champion or serving-readiness behavior was changed. This is the tested implementation SHA; the follow-up documentation update does not change implementation behavior.
