@@ -22,7 +22,7 @@ The JSON manifest contains a source-dataframe SHA256, seed, requested split shar
 
 ### Model training
 
-The model-development branch proposes serialized fitted estimators named `models/{model_name}.joblib`, with `models/{model_name}.manifest.json` alongside them. Logistic-regression and random-forest estimators are preprocessing pipelines; XGBoost is wrapped in a custom `GroupAwareXGBClassifier`. The model manifest includes the fitted-artifact SHA256, model identity, dependency versions, split hashes, training configuration, recorded CV metrics and an explicit `test_data_accessed: false` declaration. The custom XGBoost wrapper creates a portability dependency on the development module; see `reports/model_development_audit.md`.
+The controlled training artifact exports fitted estimators as `models/{model_name}.joblib`, with `models/{model_name}.manifest.json` alongside them. Logistic Regression and Random Forest are fitted sklearn pipelines. XGBoost uses `GroupAwareXGBClassifier` only during training; `_portable_inference_estimator` exports its already-fitted preprocessor and XGBClassifier as a standard sklearn `Pipeline` with steps `preprocessor` and `model`. The serialized XGBoost artifact therefore does not require importing `development.train`. This was verified against controlled training run 46134589735 / artifact 15260620104 and paired clean-process verification run 46135028121 / artifact 15260038480. The model manifest records fitted-artifact SHA256, model identity, dependency versions, split hashes, training configuration, CV metrics and `test_data_accessed: false`. The current model branch still requires its own exact-head CI and release review; see the dated update in `reports/model_development_audit.md`.
 
 The training branch also proposes `reports/tables/model_cv_comparison.csv` and `data/processed/validation_predictions.parquet`. Its current prediction writer emits `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability` and data/split hashes.
 
@@ -34,9 +34,9 @@ The calibration branch proposes persisted calibration objects and manifests unde
 
 The calibration workflow reads validation predictions and split evidence. It must not read test rows or labels. Calibration artefacts and thresholds must be frozen before any final test run.
 
-### Frozen training artifact snapshot (run 46069817208)
+### Historical frozen training artifact snapshot (run 46069817208)
 
-The independent review consumed the frozen training artifact from run 46069817208 (artifact ID 15234114129) and the Data Engineering split artifact from run 46134112503 (artifact ID 15258679325). The training manifest and prediction columns were inspected directly. The training manifest uses the canonical safety attestation `test_data_accessed: false`; validation does not expect an alternate field name.
+This is an earlier, superseded snapshot retained for audit traceability: training run 46069817208 (artifact ID 15234114129) and Data Engineering artifact 15258679325. Do not treat its files or downstream metrics as the current controlled handoff. The current controlled training and data-sidecar artifact identities are recorded below. The canonical model safety field remains `test_data_accessed: false`.
 
 The persisted training comparison CSV uses `model_name`, `status`, `cv_log_loss_mean` and `cv_roc_auc_mean` (plus fold counts, standard deviations, and provenance columns). The validation prediction Parquet contains exactly:
 
@@ -77,22 +77,13 @@ The feature, label, sensitive and group files may be shuffled independently, but
 
 A per-split sidecar manifest must bind the exact four project-relative file paths to their SHA256 digests and repeat all three provenance digests: `dataset_sha256`, `training_split_sha256` and `validation_split_sha256`. Validation checks file hashes before parsing, then compares the provenance digests with the reviewed dataset/split manifest and model/prediction provenance. The independent implementation is `validation.sidecars.verify_sidecar_artifact_hashes` plus `validation.sidecars.validate_split_sidecars`; it does not import `src/development`.
 
-**Current delivery state:** the latest Data Engineering artifact (run 46134112503) contains the split manifest, split indices, validation labels, split summary, duplicate-group audit and seed diagnostics. Its split-index file already provides validation group IDs, which supports the group bootstrap. It does not contain either feature matrix, a row-level training-label file or separately keyed SEX/MARRIAGE sidecars. AGE is in the absent feature matrix. Consequently, fairness, the independent Logistic Regression challenger and feature-based explainability remain blocked until the owner supplies and approves these sidecars. The validation package does not synthesize missing data or read test-split contents to fill the gap.
+**Current delivery state (verified 2026-11-28):** Data Engineering run 46147611839 / artifact 15264840781 (archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`) supplies all eight train/validation sidecars: feature matrix, target labels, SEX/MARRIAGE attributes and duplicate-group IDs for both partitions. Training exports contain 18,000 rows; validation exports contain 6,000 rows. The sidecar manifest binds every file digest to dataset SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, training membership SHA256 `cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8` and validation membership SHA256 `c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b`. All eight file hashes and row-key alignments were independently recomputed and matched the manifest. The sidecar artifact does not export test features, test labels, test-sensitive attributes or test predictions; it records `test_data_exported: false`. The training artifact separately records `test_data_accessed: false`. Fairness, sensitivity and explainability can now be calculated on frozen validation predictions and fitted candidate artifacts. Independent challenger fitting remains deliberately not run under the current no-retraining instruction.
 
 The split manifest and split-index artifacts must still preserve train/validation/test membership and group isolation. Test feature, label and prediction sidecars must not be supplied to this pre-test validation runner.
 
 ## Required persisted data contract for independent analysis
 
-The current data-preparation handoff exposes a `DataSplits` Python object on its development branch, but the validation package must not import that object or its implementation. Before full model validation can run independently, persist a stable validation data export containing:
-
-- Ordered predictive feature columns, using the documented model input names.
-- Target labels.
-- Sensitive attributes in separate columns or a separate aligned file.
-- Original source-row index for every observation.
-- Duplicate feature-group ID for every observation.
-- A SHA256 that ties the export to the split manifest.
-
-The export must include train and validation data for development-side challenge and sensitivity tests. Test observations must remain inaccessible to the validation runner until the final gate is satisfied. The export interface and serialization format must be agreed with the data owner before implementation; this document does not assert that those files already exist.
+The current Data Engineering artifact implements this export independently of the in-memory `DataSplits` object. It supplies train and validation sidecars under `data/processed/validation_sidecars/`: `train_features.csv`, `train_labels.csv`, `train_sensitive_attributes.csv`, `train_duplicate_groups.csv`, and their four `validation_*` counterparts, bound by `validation_sidecar_manifest.json`. Each file is row-keyed and is independently hash-checked and aligned to the split-manifest order by `validation.sidecars.validate_split_sidecars`. Test-side sidecars are intentionally absent. This satisfies the persisted input contract for training-side integrity checks and validation-only diagnostics; it does not authorize final-test access.
 
 ## Champion freeze manifest required by the test gate
 
@@ -147,15 +138,15 @@ PYTHONPATH=src python scripts/run_validation.py \
 
 This command calls the gate with `consume_authorization=False`. It neither consumes the one-time marker nor loads or scores test data. It is not the final evaluation command.
 
-The eventual approved final evaluator must call `authorize_final_test_evaluation(..., consume_authorization=True)` immediately before opening any test-set file, then execute the sole permitted final scoring pass. That evaluator/command has not yet been connected because the independent persisted feature/label/sensitive-attribute export and the final champion/calibrator artifact interface still require integration and review.
+The eventual approved final evaluator must call `authorize_final_test_evaluation(..., consume_authorization=True)` immediately before opening any test-set file, then execute the sole permitted final scoring pass. That evaluator/command has not been connected. The persisted train/validation sidecars are now available, but the champion/calibrator interface, supervisor-signed authorization, frozen criteria and approved evaluator remain external dependencies.
 
 ## Known blockers
 
-1. PR #7 (data preparation), PR #5 (model development) and PR #4 (calibration) must be reviewed and integrated before their interfaces can be consumed from `main`.
-2. Persisted train/validation feature sidecars, training labels and separately keyed SEX/MARRIAGE values must be made available without importing the development package. Validation duplicate-group membership is already available in `split_indices.csv`; a row-keyed training group export is still needed for any training-side analysis.
-3. The serving missing-value policy has not been established. Missingness stress tests remain blocked rather than assuming an imputation rule.
-4. The calibration/model branches must agree the final frozen champion and calibrator manifest schema.
-5. `config/validation_criteria.yaml` currently contains unresolved acceptance thresholds. The final test gate remains closed until all required values are registered.
-6. The prediction/comparison field names and model-manifest safety attestation now match the frozen training output (`model_name`, `cv_log_loss_mean`, `row_key`, `target_label`, `test_data_accessed: false`). The calibration owner still controls the separate signed-handoff approval gate.
-7. The canonical validation label artifact is now present and each prediction label is checked by row key. A separate row-keyed training-label export is still needed for the independent Logistic Regression challenger.
-8. No final test-set metrics, findings or model-use verdict are generated by this foundation.
+1. The data and model artifacts remain branch/workflow artifacts; PR #7 and PR #5 still require their own review/integration before those producer interfaces are available from `main`.
+2. The train/validation feature, label, sensitive-attribute and duplicate-group sidecars are delivered in Data Engineering artifact 15264840781 and their hashes/keys match the controlled split.
+3. The XGBoost portable-pipeline export is verified for the controlled frozen artifact; the serving dependency-version compatibility gap still requires the serving owner to verify the exact runtime.
+4. The serving missing-value policy has not been established. Missingness stress tests remain blocked rather than assuming an imputation rule.
+5. The calibration/model branches must agree and integrate the final frozen champion/calibrator artifact and signed-handoff schema.
+6. `config/validation_criteria.yaml` still contains unresolved acceptance thresholds. The final-test gate remains closed until all required values are registered and supervisor authorization is supplied.
+7. Prediction, label, split-index and model-manifest provenance is checked by the independent verifier; the controlled validation-label file is independently joined by `row_key`.
+8. The independent validation pass does not fit a challenger or change candidate models. Calibration, threshold selection, champion selection, serving approval and final-test evaluation remain unperformed.
