@@ -17,7 +17,6 @@ from validation.data_checks import (
     validate_split_memberships,
 )
 
-
 FEATURES = [
     "LIMIT_BAL", "EDUCATION", "AGE", "PAY_1", "PAY_2", "PAY_3",
     "PAY_4", "PAY_5", "PAY_6", "BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
