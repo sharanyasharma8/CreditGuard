@@ -437,3 +437,8 @@ The updated [release scorecard](https://github.com/sharanyasharma8/CreditGuard/b
 The release branch remains partial. There is no champion, real calibration, final-test result, corrected-artifact serving approval, production deployment or live monitoring. Owner-controlled trust-key provisioning, protected secret pin, signed handoff and final-test authorization remain separate approval gates.
 
 **Release recommendation: HOLD. The 90% completion gate is not met.**
+
+
+### Final release documentation verification — 28 November 2026
+
+The Account 6 follow-up documentation was merged into `main` by PR #23 at `fc52b6aad7c3c95ae27b94f3f6c983f804246e1b`. Its post-merge main CI [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed Ruff and 12 scaffold/documentation tests and uploaded the required CI artifact. The final scorecard remains **47/100**; this successful documentation CI does not change the model, validation, calibration, serving or monitoring evidence and does not meet the 90% gate.
