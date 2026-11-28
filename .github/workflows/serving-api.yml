@@ -203,28 +203,35 @@ jobs:
           set -euo pipefail
           start_ms=$(date +%s%3N)
           docker compose up -d
-          python - <<'PY'
+          if ! python - <<'PY'
           import time
           import urllib.request
-          from urllib.error import URLError
 
           url = "http://127.0.0.1:18081/health"
           started = time.perf_counter()
+          last_error = None
           for _ in range(60):
               try:
                   with urllib.request.urlopen(url, timeout=2) as response:
                       if response.status == 200:
                           break
-              except (URLError, TimeoutError):
-                  pass
+              except OSError as error:
+                  # A newly started uvicorn listener may reset before startup completes.
+                  last_error = error
               time.sleep(1)
           else:
-              raise SystemExit("Docker Compose API did not become healthy within 60 seconds.")
+              print(f"Health endpoint did not become ready: {last_error!r}")
+              raise SystemExit(1)
           elapsed = (time.perf_counter() - started) * 1000
           print(f"Application startup after compose up: {elapsed:.1f} ms")
           with open(".artifacts/docker-runtime.txt", "a", encoding="utf-8") as stream:
-              stream.write(f"application_startup_ms={elapsed:.1f}\n")
+              stream.write(f"application_startup_ms={elapsed:.1f}\\n")
           PY
+          then
+            docker compose ps
+            docker compose logs --no-color api
+            exit 1
+          fi
           end_ms=$(date +%s%3N)
           echo "Container startup elapsed: $((end_ms - start_ms)) ms"
 
