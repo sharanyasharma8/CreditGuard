@@ -9,7 +9,6 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -51,7 +50,10 @@ def compute_metrics(y: np.ndarray, probability: np.ndarray) -> dict[str, float |
     probability = np.asarray(probability, dtype=float)
     if not len(y):
         return {name: None for name in METRICS}
-    if not np.isfinite(probability).all() or ((probability < 0) | (probability > 1)).any():
+    if (
+        not np.isfinite(probability).all()
+        or ((probability < 0) | (probability > 1)).any()
+    ):
         raise ValueError("Raw probabilities must be finite and in [0, 1].")
     both_classes = len(np.unique(y)) == 2
     return {
@@ -106,8 +108,13 @@ def group_bootstrap_difference(
     }
     if not len(groups_by_type["singleton"]) or not len(groups_by_type["repeated_pair"]):
         return {
-            metric: {"estimate_pair_minus_singleton": None, "lower_95": None, "upper_95": None,
-                     "valid_resamples": 0, "requested_resamples": n_resamples}
+            metric: {
+                "estimate_pair_minus_singleton": None,
+                "lower_95": None,
+                "upper_95": None,
+                "valid_resamples": 0,
+                "requested_resamples": n_resamples,
+            }
             for metric in METRICS
         }
 
@@ -123,8 +130,12 @@ def group_bootstrap_difference(
         for group_type in ("singleton", "repeated_pair"):
             pool = groups_by_type[group_type]
             selected = rng.choice(pool, size=len(pool), replace=True)
-            row_positions = np.concatenate([positions_by_group[str(group)] for group in selected])
-            sampled_metrics[group_type] = compute_metrics(y[row_positions], probability[row_positions])
+            row_positions = np.concatenate(
+                [positions_by_group[str(group)] for group in selected]
+            )
+            sampled_metrics[group_type] = compute_metrics(
+                y[row_positions], probability[row_positions]
+            )
         for metric in METRICS:
             singleton_value = sampled_metrics["singleton"][metric]
             pair_value = sampled_metrics["repeated_pair"][metric]
@@ -142,7 +153,10 @@ def group_bootstrap_difference(
             "upper_95": float(np.quantile(values, 0.975)) if len(values) else None,
             "valid_resamples": int(valid_counts[metric]),
             "requested_resamples": int(n_resamples),
-            "bootstrap_method": "stratified cluster percentile bootstrap; whole duplicate groups sampled within group type",
+            "bootstrap_method": (
+                "Stratified cluster percentile bootstrap; whole duplicate groups "
+                "sampled within group type."
+            ),
         }
     return output
 
@@ -159,7 +173,10 @@ def run_challenge(
     labels_path = data_root / "data/processed/validation_labels.csv"
     manifest_path = data_root / "data/processed/split_manifest.json"
     indices_path = data_root / "data/processed/split_indices.csv"
-    group_path = data_root / "data/processed/validation_sidecars/validation_duplicate_groups.csv"
+    group_path = (
+        data_root
+        / "data/processed/validation_sidecars/validation_duplicate_groups.csv"
+    )
 
     for path, expected, name in (
         (predictions_path, PREDICTIONS_SHA256, "validation predictions"),
@@ -181,13 +198,23 @@ def run_challenge(
     groups_frame["row_key"] = groups_frame["row_key"].astype(str)
     if labels["row_key"].tolist() != groups_frame["row_key"].tolist():
         raise ValueError("Validation label/group sidecars do not share canonical key order")
-    if len(labels) != 6000 or labels["target"].isna().any() or set(labels["target"].unique()) != {0, 1}:
+    if (
+        len(labels) != 6000
+        or labels["target"].isna().any()
+        or set(labels["target"].unique()) != {0, 1}
+    ):
         raise ValueError("Validation labels are incomplete or non-binary")
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("split_overlap") is not False or manifest.get("feature_group_overlap") is not False:
+    if (
+        manifest.get("split_overlap") is not False
+        or manifest.get("feature_group_overlap") is not False
+    ):
         raise ValueError("Split manifest does not attest no cross-split leakage")
-    indices = pd.read_csv(indices_path, usecols=["row_key", "split", "duplicate_group_id"])
+    indices = pd.read_csv(
+        indices_path,
+        usecols=["row_key", "split", "duplicate_group_id"],
+    )
     if (indices.groupby("duplicate_group_id")["split"].nunique() > 1).any():
         raise ValueError("A duplicate group crosses split boundaries")
     validation_index = indices.loc[indices["split"].astype(str) == "validation"].copy()
@@ -237,7 +264,10 @@ def run_challenge(
 
     for model_name in EXPECTED_MODELS:
         candidate = predictions.loc[predictions["model_name"].astype(str) == model_name].copy()
-        if len(candidate) != 6000 or candidate["row_key"].astype(str).duplicated().any():
+        if (
+            len(candidate) != 6000
+            or candidate["row_key"].astype(str).duplicated().any()
+        ):
             raise ValueError(f"{model_name} prediction count/key uniqueness mismatch")
         candidate["row_key"] = candidate["row_key"].astype(str)
         candidate = candidate.sort_values("validation_position", kind="stable")
@@ -246,9 +276,14 @@ def run_challenge(
         if candidate["validation_position"].tolist() != list(range(6000)):
             raise ValueError(f"{model_name} validation positions are not consecutive")
         if not np.array_equal(candidate["target_label"].to_numpy(dtype=int), y):
-            raise ValueError(f"{model_name} embedded labels do not match canonical validation labels")
+            raise ValueError(
+                f"{model_name} embedded labels do not match canonical validation labels"
+            )
         probability = candidate["raw_probability"].to_numpy(dtype=float)
-        if not np.isfinite(probability).all() or ((probability < 0) | (probability > 1)).any():
+        if (
+            not np.isfinite(probability).all()
+            or ((probability < 0) | (probability > 1)).any()
+        ):
             raise ValueError(f"{model_name} probability values are invalid")
 
         full_metrics = compute_metrics(y, probability)
@@ -264,7 +299,11 @@ def run_challenge(
             row = {
                 "candidate": model_name,
                 "group_type": group_type,
-                "group_count": int(group_outcomes.loc[group_outcomes["group_type"] == group_type].shape[0]),
+                "group_count": int(
+                    group_outcomes.loc[
+                        group_outcomes["group_type"] == group_type
+                    ].shape[0]
+                ),
                 "row_count": int(mask.sum()),
                 "defaults": int(y[mask].sum()),
                 "non_defaults": int((y[mask] == 0).sum()),
@@ -281,14 +320,22 @@ def run_challenge(
 
         repeated_mask = row_level["group_type"].eq("repeated_pair")
         if repeated_mask.any():
-            repeated_rows = row_level.loc[repeated_mask, ["row_key", "duplicate_group_id"]].copy()
+            repeated_rows = row_level.loc[
+                repeated_mask, ["row_key", "duplicate_group_id"]
+            ].copy()
             repeated_rows["probability"] = probability[repeated_mask.to_numpy()]
-            pair_ranges = repeated_rows.groupby("duplicate_group_id")["probability"].agg(lambda values: float(values.max() - values.min()))
+            pair_ranges = repeated_rows.groupby("duplicate_group_id")[
+                "probability"
+            ].agg(lambda values: float(values.max() - values.min()))
             within_pair_rows.append({
                 "candidate": model_name,
                 "repeated_pair_groups": int(len(pair_ranges)),
-                "groups_with_nonidentical_raw_scores": int((pair_ranges > 1e-12).sum()),
-                "maximum_within_pair_probability_range": float(pair_ranges.max()) if len(pair_ranges) else None,
+                "groups_with_nonidentical_raw_scores": int(
+                    (pair_ranges > 1e-12).sum()
+                ),
+                "maximum_within_pair_probability_range": (
+                    float(pair_ranges.max()) if len(pair_ranges) else None
+                ),
             })
 
         differences = group_bootstrap_difference(
@@ -321,9 +368,18 @@ def run_challenge(
             rows=("group_size", "sum"),
             defaults=("defaults", "sum"),
             non_defaults=("non_defaults", "sum"),
-            mixed_label_groups=("outcome_composition", lambda s: int((s == "mixed_labels").sum())),
-            all_default_groups=("outcome_composition", lambda s: int((s == "all_default").sum())),
-            all_non_default_groups=("outcome_composition", lambda s: int((s == "all_non_default").sum())),
+            mixed_label_groups=(
+                "outcome_composition",
+                lambda s: int((s == "mixed_labels").sum()),
+            ),
+            all_default_groups=(
+                "outcome_composition",
+                lambda s: int((s == "all_default").sum()),
+            ),
+            all_non_default_groups=(
+                "outcome_composition",
+                lambda s: int((s == "all_non_default").sum()),
+            ),
         )
         .reset_index()
     )
@@ -346,7 +402,10 @@ def run_challenge(
         rows=("group_size", "sum"),
         defaults=("defaults", "sum"),
         non_defaults=("non_defaults", "sum"),
-        conflicting_label_groups=("outcome_composition", lambda s: int((s == "mixed_labels").sum())),
+        conflicting_label_groups=(
+            "outcome_composition",
+            lambda s: int((s == "mixed_labels").sum()),
+        ),
     ).to_dict(orient="index")
     metadata = {
         "status": "completed",
@@ -362,7 +421,10 @@ def run_challenge(
         "validation_rows": int(len(row_level)),
         "validation_unique_groups": n_groups,
         "group_counts_and_outcomes": counts,
-        "group_size_counts": {str(int(k)): int(v) for k, v in group_sizes.value_counts().sort_index().items()},
+        "group_size_counts": {
+            str(int(k)): int(v)
+            for k, v in group_sizes.value_counts().sort_index().items()
+        },
         "full_validation_metrics": candidate_point_metrics,
         "n_group_bootstrap_resamples": int(n_resamples),
         "bootstrap_seed": int(seed),
@@ -393,7 +455,10 @@ def run_challenge(
             "repeated_pair_score_identity": within_pair_path.name,
         },
     }
-    metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     return {
         "metrics": candidate_metrics_path,
         "prediction_distributions": prediction_distribution_path,
