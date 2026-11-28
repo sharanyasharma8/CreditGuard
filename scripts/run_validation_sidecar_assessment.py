@@ -380,7 +380,7 @@ def run_assessment(
     permutation_repeats: int = 5,
     random_seed: int = 42,
 ) -> dict[str, Path]:
-    """Run supported subgroup, independent-challenger and feature-challenge analyses."""
+    """Run validation-only subgroup and feature diagnostics on frozen fitted candidates."""
     training_provenance, expected_provenance = _validate_training_provenance(
         training_artifact_dir
     )
@@ -403,26 +403,19 @@ def run_assessment(
         validation,
     )
 
-    from validation.challenge import fit_independent_logistic_challenger
-
-    challenger = fit_independent_logistic_challenger(
-        training["X"],
-        training["y"].to_numpy(),
-        validation["X"],
-        validation["y"].to_numpy(),
-        training["duplicate_group_ids"],
-        n_splits=5,
-        random_seed=random_seed,
-    )
-    challenger_metrics = dict(challenger["metrics"])
-    challenger_metrics.update({
-        "sidecar_data_source_revision": sidecar_manifest["source_revision"],
-        "training_run_id": TRAINING_RUN_ID,
+    # This review is restricted to diagnostics on frozen candidate artifacts.
+    # Do not fit a challenger or retrain any model without separate owner approval.
+    challenger_metrics = {
+        "status": "not_run",
+        "reason": (
+            "Independent challenger fitting is outside this review's no-retraining scope."
+        ),
+        "training_feature_rows_available": int(len(training["row_keys"])),
         "validation_rows": int(len(validation["row_keys"])),
-        "training_feature_rows": int(len(training["row_keys"])),
-        "validation_used_for_fit": False,
+        "training_features_or_labels_used_for_fit": False,
+        "validation_labels_used_for_fit": False,
         "test_rows_read": False,
-    })
+    }
 
     sensitive = validation["sensitive"].copy()
     sensitive["AGE"] = validation["X"]["AGE"].to_numpy()
@@ -523,12 +516,6 @@ def run_assessment(
         "subgroup_probability_metrics": (
             output_dir / "real_data_validation_subgroup_probability_metrics.csv"
         ),
-        "independent_challenger_coefficients": (
-            output_dir / "real_data_validation_independent_logistic_coefficients.csv"
-        ),
-        "independent_challenger_cv_folds": (
-            output_dir / "real_data_validation_independent_logistic_grouped_cv_folds.csv"
-        ),
         "grouped_permutation_importance": (
             output_dir / "real_data_validation_grouped_permutation_importance.csv"
         ),
@@ -545,8 +532,6 @@ def run_assessment(
         "feature_challenge_metadata": output_dir / "real_data_validation_feature_challenge.json",
     }
     subgroup_metrics.to_csv(outputs["subgroup_probability_metrics"], index=False)
-    challenger["coefficients"].to_csv(outputs["independent_challenger_coefficients"], index=False)
-    challenger["cv_folds"].to_csv(outputs["independent_challenger_cv_folds"], index=False)
     permutation.to_csv(outputs["grouped_permutation_importance"], index=False)
     partial_dependence.to_csv(outputs["partial_dependence"], index=False)
     repayment_checks.to_csv(outputs["repayment_direction_challenges"], index=False)
@@ -579,8 +564,11 @@ def run_assessment(
             "sidecar_ingestion": "completed",
             "raw_review_repeated": False,
             "group_aware_logistic_challenger": {
-                "status": "completed",
-                "method": "five-fold StratifiedGroupKFold on training duplicate_group_id",
+                "status": "not_run",
+                "reason": (
+                    "No model fitting or retraining was authorised for this validation pass."
+                ),
+                "training_features_or_labels_used_for_fit": False,
                 "validation_labels_used_for_fit": False,
             },
             "fairness": {
@@ -637,7 +625,9 @@ def run_assessment(
                 "these outputs are challenge signals, not automatic rejection rules."
             ),
         ],
-        "training_features_and_labels_used_only_for_independent_logistic_fit": True,
+        "training_features_and_labels_used_for_independent_logistic_fit": False,
+        "independent_challenger_fit_performed": False,
+        "model_retraining_performed": False,
         "validation_features_used_for_feature_explainability": True,
         "validation_labels_used_only_for_diagnostics": True,
         "test_features_labels_predictions_or_metrics_read": False,
