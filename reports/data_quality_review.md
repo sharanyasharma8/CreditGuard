@@ -155,4 +155,4 @@ The latest PR #7 CI on the updated branch, [run 46134112503](https://github.com/
 
 ## CI scope
 
-This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; data acquisition, split-generation and sidecar checks remain attached to implementation PR #7.
+This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; data acquisition, split-generation and sidecar checks remain attached to implementation PR #7. The report-integrity check deliberately preserves valid Markdown hard line breaks while checking UTF-8 structure and review-scope markers.
