@@ -245,10 +245,16 @@ import pandas as pd
 
 artifact_path, features_path, feature_names_json, output_path = sys.argv[1:]
 model = joblib.load(artifact_path)
+assert type(model).__module__ == "sklearn.pipeline"
 assert model.__class__.__name__ == "Pipeline"
+assert [name for name, _ in model.steps] == ["preprocessor", "model"]
 assert callable(getattr(model, "predict_proba", None))
-assert list(model.feature_names_in_) == json.loads(feature_names_json)
+expected_names = json.loads(feature_names_json)
+assert list(model.feature_names_in_) == expected_names
+assert model.n_features_in_ == len(expected_names) == 21
+assert np.array_equal(np.asarray(model.classes_), np.asarray([0, 1]))
 features = pd.read_csv(features_path)
+assert features.columns.tolist() == expected_names
 probabilities = model.predict_proba(features)
 assert probabilities.shape == (len(features), 2)
 assert not any(
@@ -261,6 +267,7 @@ np.save(output_path, probabilities)
     subprocess.run(
         [
             sys.executable,
+            "-I",
             "-c",
             clean_process,
             str(artifact_path),
@@ -407,7 +414,9 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
     monkeypatch,
 ) -> None:
     pytest.importorskip("xgboost")
-    from development.train import MODEL_ORDER, train_models
+    from sklearn.pipeline import Pipeline
+
+    from development.train import MODEL_ORDER, _sha256_file, train_models
 
     X, y, groups = _make_grouped_data()
     X_train, y_train, groups_train = X.iloc[:200], y.iloc[:200], groups.iloc[:200]
@@ -480,13 +489,29 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
         assert fitted.artifact_path.is_file()
         assert fitted.manifest_path.is_file()
         manifest = json.loads(fitted.manifest_path.read_text(encoding="utf-8"))
-        assert manifest["artifact_sha256"]
+        loaded = joblib.load(fitted.artifact_path)
+        assert isinstance(loaded, Pipeline)
+        assert type(loaded).__module__ == "sklearn.pipeline"
+        assert [step_name for step_name, _ in loaded.steps] == [
+            "preprocessor",
+            "model",
+        ]
+        assert manifest["model_name"] == name
+        assert manifest["model_version"] == "0.1.0"
+        assert manifest["artifact_filename"] == fitted.artifact_path.name
+        assert manifest["artifact_format"] == "sklearn.pipeline.Pipeline"
+        assert manifest["artifact_steps"] == ["preprocessor", "model"]
+        assert manifest["artifact_sha256"] == _sha256_file(fitted.artifact_path)
+        assert manifest["feature_names_and_order"] == X_train.columns.tolist()
+        assert list(loaded.feature_names_in_) == X_train.columns.tolist()
+        assert np.array_equal(np.asarray(loaded.classes_), np.asarray([0, 1]))
+        assert manifest["source_git_commit"] == "test-revision"
         assert manifest["test_data_accessed"] is False
         assert manifest["validation_used_for_search"] is False
-        loaded = joblib.load(fitted.artifact_path)
+        assert manifest["dependency_versions"]["scikit-learn"]
         if name == "xgboost":
-            assert type(loaded).__name__ == "Pipeline"
-            assert list(loaded.feature_names_in_) == X_train.columns.tolist()
+            assert type(loaded.named_steps["model"]).__module__.startswith("xgboost.")
+            assert not type(loaded).__module__.startswith("development.")
         expected = fitted.best_estimator.predict_proba(X_validation)[:, 1]
         actual = loaded.predict_proba(X_validation)[:, 1]
         assert np.allclose(expected, actual)
