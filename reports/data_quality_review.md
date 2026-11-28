@@ -152,3 +152,7 @@ The updated document also makes the intermediate `PreparedDataset` versus downst
 The latest PR #7 CI on the updated branch, [run 46134112503](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134112503), completed successfully. The earlier full official-data evidence in [run 46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152) remains the referenced real-data split/EDA artifact; because the intervening changes were documentation-only, no new allocator or transformation behaviour is being inferred from them.
 
 **DQ-01 remains an accepted, documented medium-priority limitation, not a resolved model-performance issue.** Retain the existing allocator. The next useful evidence is a focused analysis of the 17 larger groups using training-only/development diagnostics and, where relevant, validation-only sidecar inputs. Do not use test labels or aggregate test outcomes to tune, select, calibrate or threshold models. Any change to the group allocator requires demonstrated correctness or representativeness need, an explicit decision, and tests proving row integrity, complete group assignment, reproducibility and the test-data boundary.
+
+## CI scope
+
+This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; data acquisition, split-generation and sidecar checks remain attached to implementation PR #7.
