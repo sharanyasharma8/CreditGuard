@@ -1053,6 +1053,26 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 "random_seed": RANDOM_SEED,
                 "bootstrap_resamples": BOOTSTRAP_RESAMPLES,
             },
+            "data_limitations": {
+                "repayment_code_semantics": (
+                    "The source additional variable information does not define the "
+                    "meaning of repayment status codes -2 and 0. Their frequencies "
+                    "are reported without assigning undocumented month-delay meanings."
+                ),
+                "out_of_time_validation": (
+                    "No suitable observation timestamp is present in this source "
+                    "dataset, so temporal holdout performance is not assessed."
+                ),
+                "raw_source_sha256": (
+                    "The raw workbook is not part of the pinned training ZIP. Its "
+                    "recorded SHA256 is cross-checked against the acquisition manifest "
+                    "but cannot be recomputed from these two pinned artifacts."
+                ),
+                "negative_amount_values": (
+                    "Negative BILL_AMT and PAY_AMT observations are preserved; no "
+                    "unsupported universal lower bound is imposed."
+                ),
+            },
             "data_use_boundary": {
                 "train_features_labels_sensitive_groups_read": True,
                 "validation_features_labels_sensitive_groups_read": True,
