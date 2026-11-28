@@ -440,7 +440,7 @@ def fit_age_excluded_models(
             fitted = estimator
             details = {
                 "fit_strategy": (
-                    "group_isolated_training_inner_early_stopping_then_full_train_refit",
+                    "group_isolated_training_inner_early_stopping_then_full_train_refit"
                 ),
                 "selected_tree_count": int(estimator.final_n_estimators_),
                 "inner_train_row_count": len(estimator.inner_train_indices_),
@@ -656,13 +656,14 @@ def build_report(
     age_gaps = frames["age_gaps"]
     metadata = bootstrap["threshold_sweep"]
     candidate_lines = [
-        "| Candidate | CV negative log loss | CV ROC-AUC | Validation ROC-AUC | "
+        "| Candidate | CV negative log loss (higher is better) | CV ROC-AUC | "
+        "Validation ROC-AUC | "
         "Raw intercept | Raw slope | Converged | AUC tolerance | Slope gate |",
         "|---|---:|---:|---:|---:|---:|---|---|---|",
     ]
     for row in candidates.to_dict(orient="records"):
         candidate_lines.append(
-            f"| {row['candidate']} | {row['cv_log_loss_mean']:.6f} | "
+            f"| {row['candidate']} | {row['cv_negative_log_loss_mean']:.6f} | "
             f"{row['cv_roc_auc_mean']:.6f} | {row['validation_roc_auc']:.6f} | "
             f"{row['calibration_intercept']:.4f} | {row['calibration_slope']:.4f} | "
             f"{row['calibration_converged']} | "
@@ -1007,7 +1008,13 @@ def write_outputs(
     provenance = {
         "status": "completed",
         "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
-        "source_commit": os.environ.get("GITHUB_SHA", "local"),
+        "source_commit": os.environ.get(
+            "CREDITGUARD_SOURCE_HEAD_SHA",
+            os.environ.get("GITHUB_SHA", "local"),
+        ),
+        "workflow_event_sha": os.environ.get("GITHUB_SHA"),
+        "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+        "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "criteria_file": "config/validation_criteria.yaml",
         "criteria_status": criteria.get("status"),
         "candidate_disposition": candidate["selected_development_candidate"],
