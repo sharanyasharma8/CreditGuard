@@ -801,7 +801,7 @@ def build_report(
                 f"{provenance['validation_rows']:,} validation rows; validation "
                 "defaults/non-defaults "
                 f"{metadata['validation_positive_count']:,}/"
-                f"{metadata['validation_negative_count']:,}.",
+                f"{metadata['validation_negative_count']:,}."
             ),
             "- Only train and validation sidecars were loaded. No final-test labels, "
             "outcomes, predictions or metrics were read.",
