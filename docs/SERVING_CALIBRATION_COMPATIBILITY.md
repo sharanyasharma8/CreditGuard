@@ -11,7 +11,7 @@ The portable calibration **file format** emitted by calibration PR #4 is compati
 
 Platt uses finite `intercept` and `slope`; the consumer applies sigmoid scaling to the logit of the clipped model probability. Isotonic uses finite `x_thresholds` and `y_thresholds`, with strictly increasing X and non-decreasing Y. The calibration exporter and serving mapping use the same equations and interpolation behavior.
 
-This compatibility test uses a fitted, standard scikit-learn `Pipeline(StandardScaler, LogisticRegression)`, temporary files and synthetic observations. The serving API loads the files through its normal model loader, then serves single and batch predictions. Both are compared with independent offline calculations to a maximum absolute error of **1e-9**. No production model, UCI test rows or customer data are used.
+The PR #15 compatibility test uses a fitted, standard scikit-learn `Pipeline(StandardScaler, LogisticRegression)`, temporary files and synthetic observations. The serving API loads the files through its normal model loader, then serves single and batch predictions. Both are compared with independent offline calculations to a maximum absolute error of **1e-9**. No production model, UCI test rows or customer data are used. A separate CI job loads all three real trained model artifacts from run `46135031900` (archive SHA-256 `358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729`) and verifies API/offline prediction parity on newly generated synthetic feature rows. It does not open artifact validation/test predictions, feature data or labels.
 
 ## Manifest binding
 
@@ -23,9 +23,9 @@ Readiness returns HTTP 503 for missing files, mismatched hashes, incorrect featu
 
 ## Actual export versus serving gate
 
-There is one deliberate handoff gate, not a JSON-format mismatch: PR #4's `persist_calibrator` always writes `serving_approved: false`. Therefore, the artifact as exported by the development pipeline is **not ready to serve**. A separate authorized review must approve the exact model/calibrator pairing and update the sidecar manifest to `serving_approved: true`. The integration fixture sets this flag to true only in its disposable local copy to test the success path; a separate test proves that the exporter's default false value fails closed. No real artifact is approved by this work.
+There is one deliberate owner-controlled handoff gate, not a JSON-format mismatch: PR #4's `persist_calibrator` writes `serving_approved: false`. Therefore, the actual calibration export is **not ready to serve**. A separately authorized reviewer must approve the exact model/calibrator pairing and update the sidecar manifest to `serving_approved: true` before release. Synthetic API tests use `true` only in disposable fixture manifests so the success path can be exercised; negative tests verify that missing/false approval returns HTTP 503. No real artifact is approved by the serving work.
 
-There is also a code-layout difference worth keeping visible: PR #4 adds `src/serving/calibration.py` and documents `apply_portable_calibrator`, while PR #10's model loader implements the same mapping as its own `CalibrationMapping.transform` and does not import that module. The behavior is tested against the portable formula, but these are duplicate implementations and could drift. This PR does not refactor the serving API; a future cleanup should choose one shared serving-side implementation.
+PR #15's compatibility changes were merged into PR #10's `phase2/serving-api` branch in commit `5f9e4c8f4b41c4d7a6a330918eeca13206b01973`. The model loader now uses the shared `src/serving/calibration.py` implementation (`apply_portable_calibrator`) for both validation and prediction-time mapping; the duplicate calibration formula was removed from the loader.
 
 ## Reproduction and boundary
 
