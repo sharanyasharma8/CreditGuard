@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,6 +17,7 @@ import pytest
 import development.calibration_contract as calibration_contract
 import development.calibrate as calibration_module
 import development.calibration_security as calibration_security
+from serving.calibration import apply_portable_calibrator
 import pandas as pd
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -324,12 +326,21 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     assert pd.read_csv(outputs["development_candidate_selection"])[
         "selection_status"
     ].eq("blocked").all()
-    for manifest_path in (tmp_path / "models/calibrated").glob("*_manifest.json"):
+    calibrator_manifests = list((tmp_path / "models/calibrated").glob("*_manifest.json"))
+    assert calibrator_manifests
+    for manifest_path in calibrator_manifests:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert manifest["serving_approved"] is False
         assert manifest["source_git_commit"] == "c" * 40
         assert manifest["training_source_revision"] == "d" * 40
         assert manifest["integration_provenance"]["data_branch_sha"] == "e" * 40
+        portable_path = Path(manifest["calibrator_artifact"])
+        artifact = json.loads(portable_path.read_text(encoding="utf-8"))
+        sample_raw = np.asarray([0.05, 0.25, 0.50, 0.75, 0.95])
+        served = apply_portable_calibrator(sample_raw, artifact)
+        assert served.shape == sample_raw.shape
+        assert np.isfinite(served).all()
+        assert ((served >= 0.0) & (served <= 1.0)).all()
     assert all(p.is_file() and p.is_relative_to(tmp_path) for p in model_paths.values())
 
 
