@@ -35,56 +35,103 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def signed_handoff(root, *, test_data_accessed=False):
+def signed_handoff(
+    root,
+    *,
+    manifest_overrides=None,
+    remove_manifest_fields=(),
+    candidate_names=("logistic_regression", "random_forest", "xgboost"),
+    artifact_names=(
+        "predictions",
+        "validation_labels",
+        "split_manifest",
+        "split_indices",
+        "cv_metrics",
+    ),
+):
     private_key = Ed25519PrivateKey.generate()
     public_bytes = private_key.public_key().public_bytes(
         serialization.Encoding.Raw,
         serialization.PublicFormat.Raw,
     )
     key_id = digest(public_bytes)
-    model_bytes = b"synthetic-model-payload"
-    model_path = write_file(root, "models/candidate.joblib", model_bytes)
-    model_manifest = {
-        "model_name": "logistic_regression",
-        "artifact_sha256": digest(model_bytes),
-        "dataset_sha256": "1" * 64,
-        "training_split_sha256": "2" * 64,
-        "validation_split_sha256": "3" * 64,
-        "source_git_commit": "a" * 40,
-        "mlflow_run_id": "synthetic-run",
-        "test_data_accessed": test_data_accessed,
-        "model_version": "0.1",
-        "feature_names_and_order": ["feature_a", "feature_b"],
-    }
-    model_manifest_bytes = json.dumps(
-        model_manifest,
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode()
-    model_manifest_path = write_file(
-        root,
-        "models/candidate.manifest.json",
-        model_manifest_bytes,
-    )
+    feature_names = [
+        "LIMIT_BAL", "EDUCATION", "AGE",
+        "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+        "BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
+        "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+        "PAY_AMT1", "PAY_AMT2", "PAY_AMT3",
+        "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+    ]
+    candidates = {}
+    model_paths = {}
+    manifest_paths = {}
+    for model_name in candidate_names:
+        model_id = f"synthetic-run-{model_name}"
+        model_bytes = f"synthetic-model-payload:{model_name}".encode()
+        model_path = write_file(root, f"models/{model_name}.joblib", model_bytes)
+        model_manifest = {
+            "model_name": model_name,
+            "artifact_sha256": digest(model_bytes),
+            "dataset_sha256": "1" * 64,
+            "training_split_sha256": "2" * 64,
+            "validation_split_sha256": "3" * 64,
+            "source_git_commit": "a" * 40,
+            "mlflow_run_id": model_id,
+            "test_data_accessed": False,
+            "validation_used_for_search": False,
+            "model_version": "0.1",
+            "feature_names_and_order": feature_names,
+        }
+        model_manifest.update(manifest_overrides or {})
+        for field in remove_manifest_fields:
+            model_manifest.pop(field, None)
+        model_manifest_bytes = json.dumps(
+            model_manifest,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        manifest_path = write_file(
+            root,
+            f"models/{model_name}.manifest.json",
+            model_manifest_bytes,
+        )
+        candidates[model_name] = {
+            "training_model_identifier": model_id,
+            "model_artifact": {
+                "path": str(model_path.relative_to(root)),
+                "sha256": digest(model_bytes),
+            },
+            "model_manifest": {
+                "path": str(manifest_path.relative_to(root)),
+                "sha256": digest(model_manifest_bytes),
+            },
+        }
+        model_paths[model_name] = model_path
+        manifest_paths[model_name] = manifest_path
 
-    artifact_bytes = {
-        "predictions": b"prediction-fixture",
-        "validation_labels": b"row_key,target\nuci-000001,0\nuci-000002,1\n",
-        "split_manifest": b'{"split":"fixture"}',
-        "split_indices": b"source_row_index,row_key,split,duplicate_group_id\n",
-        "cv_metrics": b"model_name,status,cv_log_loss_mean,cv_roc_auc_mean\n",
+    all_artifacts = {
+        "predictions": ("data/validation_predictions.parquet", b"prediction-fixture"),
+        "validation_labels": (
+            "data/validation_labels.csv",
+            b"row_key,target\nuci-000001,0\nuci-000002,1\n",
+        ),
+        "split_manifest": ("data/split_manifest.json", b'{"split":"fixture"}'),
+        "split_indices": (
+            "data/split_indices.csv",
+            b"source_row_index,row_key,split,duplicate_group_id\n",
+        ),
+        "cv_metrics": (
+            "reports/cv_metrics.csv",
+            b"model_name,status,cv_folds,cv_log_loss_mean,cv_roc_auc_mean\n",
+        ),
+        "unexpected": ("data/unexpected.txt", b"unexpected"),
     }
     artifact_paths = {}
-    for name, content in artifact_bytes.items():
-        suffix = {
-            "predictions": "data/validation_predictions.parquet",
-            "validation_labels": "data/validation_labels.csv",
-            "split_manifest": "data/split_manifest.json",
-            "split_indices": "data/split_indices.csv",
-            "cv_metrics": "reports/cv_metrics.csv",
-        }[name]
-        write_file(root, suffix, content)
-        artifact_paths[name] = {"path": suffix, "sha256": digest(content)}
+    for name in artifact_names:
+        relative_path, content = all_artifacts[name]
+        write_file(root, relative_path, content)
+        artifact_paths[name] = {"path": relative_path, "sha256": digest(content)}
 
     handoff = {
         "schema_version": 1,
@@ -102,19 +149,7 @@ def signed_handoff(root, *, test_data_accessed=False):
             "validation_split_sha256": "3" * 64,
         },
         "artifacts": artifact_paths,
-        "candidates": {
-            "logistic_regression": {
-                "training_model_identifier": "synthetic-run",
-                "model_artifact": {
-                    "path": "models/candidate.joblib",
-                    "sha256": digest(model_bytes),
-                },
-                "model_manifest": {
-                    "path": "models/candidate.manifest.json",
-                    "sha256": digest(model_manifest_bytes),
-                },
-            }
-        },
+        "candidates": candidates,
     }
     handoff["signature"] = base64.b64encode(
         private_key.sign(_canonical_handoff_payload(handoff))
@@ -139,7 +174,14 @@ def signed_handoff(root, *, test_data_accessed=False):
         "config/trusted_supervisor_keys.json",
         json.dumps(trust_store, indent=2).encode(),
     )
-    return handoff, handoff_path, trust_path, artifact_paths, model_path, model_manifest_path
+    return (
+        handoff,
+        handoff_path,
+        trust_path,
+        artifact_paths,
+        model_paths["logistic_regression"],
+        manifest_paths["logistic_regression"],
+    )
 
 
 def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path):
@@ -152,10 +194,12 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
     )
     assert verified["model_metadata"]["logistic_regression"]["artifact_path"] == model_path
     assert verified["model_metadata"]["logistic_regression"]["manifest_path"] == model_manifest_path
-    assert verified["model_metadata"]["logistic_regression"]["feature_names_and_order"] == [
-        "feature_a",
-        "feature_b",
-    ]
+    assert set(verified["model_metadata"]) == {
+        "logistic_regression",
+        "random_forest",
+        "xgboost",
+    }
+    assert len(verified["model_metadata"]["logistic_regression"]["feature_names_and_order"]) == 21
     assert verified["model_metadata"]["logistic_regression"]["model_manifest"][
         "test_data_accessed"
     ] is False
@@ -166,7 +210,7 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
 def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
     _, handoff_path, trust_path, _, _, _ = signed_handoff(
         tmp_path,
-        test_data_accessed=True,
+        manifest_overrides={"test_data_accessed": True},
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="test_data_accessed"):
         load_verified_training_handoff(
@@ -207,18 +251,124 @@ def test_modified_signed_handoff_is_rejected(tmp_path):
         verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
 
 
-def test_handoff_artifact_checksum_mismatch_is_rejected(tmp_path):
-    _, _, _, _, _, _ = signed_handoff(tmp_path)
-    (tmp_path / "data/validation_labels.csv").write_text(
-        "row_key,target_label,validation_position\n1,1,0\n",
-        encoding="utf-8",
-    )
-    with pytest.raises(UnverifiedTrainingHandoffError, match="Checksum mismatch"):
+@pytest.mark.parametrize(
+    "artifact_name",
+    ["predictions", "validation_labels", "split_manifest", "split_indices", "cv_metrics"],
+)
+def test_each_handoff_artifact_checksum_is_verified(tmp_path, artifact_name):
+    _, _, trust_path, artifact_paths, _, _ = signed_handoff(tmp_path)
+    artifact_path = tmp_path / artifact_paths[artifact_name]["path"]
+    artifact_path.write_bytes(b"modified-after-signing")
+    with pytest.raises(
+        UnverifiedTrainingHandoffError,
+        match=f"Checksum mismatch for handoff artifact {artifact_name}",
+    ):
         load_verified_training_handoff(
             tmp_path,
             tmp_path / "artifacts/handoff/training_handoff.json",
-            tmp_path / "config/trusted_supervisor_keys.json",
-            sha256_file(tmp_path / "config/trusted_supervisor_keys.json"),
+            trust_path,
+            sha256_file(trust_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("model_name", "unknown_model"),
+        ("artifact_sha256", "f" * 64),
+        ("dataset_sha256", "f" * 64),
+        ("training_split_sha256", "f" * 64),
+        ("validation_split_sha256", "f" * 64),
+        ("source_git_commit", "b" * 40),
+        ("mlflow_run_id", "different-run"),
+        ("test_data_accessed", True),
+        ("validation_used_for_search", True),
+        ("model_version", ""),
+        ("feature_names_and_order", ["AGE", "LIMIT_BAL"]),
+    ],
+)
+def test_each_candidate_manifest_field_is_bound_to_the_signed_handoff(
+    tmp_path, field, value
+):
+    _, handoff_path, trust_path, _, _, _ = signed_handoff(
+        tmp_path,
+        manifest_overrides={field: value},
+    )
+    with pytest.raises(UnverifiedTrainingHandoffError):
+        load_verified_training_handoff(
+            tmp_path,
+            handoff_path,
+            trust_path,
+            sha256_file(trust_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["test_data_accessed", "validation_used_for_search"],
+)
+def test_each_required_manifest_safety_field_must_be_present(tmp_path, field):
+    _, handoff_path, trust_path, _, _, _ = signed_handoff(
+        tmp_path,
+        remove_manifest_fields=(field,),
+    )
+    with pytest.raises(UnverifiedTrainingHandoffError, match=field):
+        load_verified_training_handoff(
+            tmp_path,
+            handoff_path,
+            trust_path,
+            sha256_file(trust_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "candidate_names",
+    [
+        ("logistic_regression", "random_forest"),
+        ("logistic_regression", "xgboost"),
+        ("random_forest", "xgboost"),
+        ("logistic_regression", "random_forest", "xgboost", "extra"),
+    ],
+)
+def test_handoff_must_include_exactly_the_three_registered_candidates(
+    tmp_path, candidate_names
+):
+    _, handoff_path, trust_path, _, _, _ = signed_handoff(
+        tmp_path,
+        candidate_names=candidate_names,
+    )
+    with pytest.raises(UnverifiedTrainingHandoffError, match="exactly the three"):
+        load_verified_training_handoff(
+            tmp_path,
+            handoff_path,
+            trust_path,
+            sha256_file(trust_path),
+        )
+
+
+@pytest.mark.parametrize(
+    "artifact_names",
+    [
+        ("validation_labels", "split_manifest", "split_indices", "cv_metrics"),
+        ("predictions", "validation_labels", "split_manifest", "split_indices", "cv_metrics", "unexpected"),
+    ],
+)
+def test_handoff_must_contain_exactly_the_five_registered_artifacts(
+    tmp_path, artifact_names
+):
+    _, handoff_path, trust_path, _, _, _ = signed_handoff(
+        tmp_path,
+        artifact_names=artifact_names,
+    )
+    with pytest.raises(
+        UnverifiedTrainingHandoffError,
+        match="Handoff artifacts must be exactly",
+    ):
+        load_verified_training_handoff(
+            tmp_path,
+            handoff_path,
+            trust_path,
+            sha256_file(trust_path),
         )
 
 
@@ -358,6 +508,82 @@ def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeyp
             project_root=tmp_path,
             params_path=params_path,
         )
+
+
+@pytest.mark.parametrize(
+    "frame",
+    [
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest"],
+            "status": ["trained", "trained"],
+            "cv_folds": [5, 5],
+            "cv_log_loss_mean": [0.4, 0.5],
+            "cv_roc_auc_mean": [0.7, 0.8],
+        }),
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest", "xgboost", "xgboost"],
+            "status": ["trained"] * 4,
+            "cv_folds": [5] * 4,
+            "cv_log_loss_mean": [0.4, 0.5, 0.6, 0.7],
+            "cv_roc_auc_mean": [0.7, 0.8, 0.9, 0.8],
+        }),
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest", "xgboost"],
+            "status": ["trained", "failed", "trained"],
+            "cv_folds": [5] * 3,
+            "cv_log_loss_mean": [0.4, 0.5, 0.6],
+            "cv_roc_auc_mean": [0.7, 0.8, 0.9],
+        }),
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest", "xgboost"],
+            "status": ["trained"] * 3,
+            "cv_folds": [5] * 3,
+            "cv_log_loss_mean": [0.4, float("nan"), 0.6],
+            "cv_roc_auc_mean": [0.7, 0.8, 0.9],
+        }),
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest", "xgboost"],
+            "status": ["trained"] * 3,
+            "cv_folds": [5] * 3,
+            "cv_log_loss_mean": [0.4, 0.5, 0.6],
+            "cv_roc_auc_mean": [0.7, 1.1, 0.9],
+        }),
+        pd.DataFrame({
+            "model_name": ["logistic_regression", "random_forest", "xgboost"],
+            "status": ["trained"] * 3,
+            "cv_folds": [4, 5, 5],
+            "cv_log_loss_mean": [0.4, 0.5, 0.6],
+            "cv_roc_auc_mean": [0.7, 0.8, 0.9],
+        }),
+    ],
+)
+def test_cv_metrics_artifact_rejects_missing_duplicate_untrained_or_invalid_rows(frame):
+    from development.calibration_contract import validate_cv_metrics_artifact
+
+    with pytest.raises(CalibrationInputError):
+        validate_cv_metrics_artifact(frame)
+
+
+def test_cv_metrics_artifact_validates_all_candidates_without_ranking():
+    from development.calibration_contract import validate_cv_metrics_artifact
+
+    frame = pd.DataFrame(
+        {
+            "model_name": ["xgboost", "logistic_regression", "random_forest"],
+            "status": ["trained"] * 3,
+            "cv_folds": [5, 5, 5],
+            "cv_log_loss_mean": [0.42, 0.47, 0.43],
+            "cv_roc_auc_mean": [0.78, 0.72, 0.77],
+        }
+    )
+    checked = validate_cv_metrics_artifact(frame)
+    assert checked["model_name"].tolist() == [
+        "logistic_regression",
+        "random_forest",
+        "xgboost",
+    ]
+    assert checked["cv_log_loss_mean"].tolist() == [0.47, 0.43, 0.42]
+    assert checked["cv_roc_auc_mean"].tolist() == [0.72, 0.77, 0.78]
 
 
 def test_membership_hash_matches_data_preparation_scalar_normalization():

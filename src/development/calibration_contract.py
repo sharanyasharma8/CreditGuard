@@ -34,6 +34,27 @@ PREDICTION_COLUMNS = (
     "validation_split_sha256",
 )
 
+MODEL_CANDIDATES = (
+    "logistic_regression",
+    "random_forest",
+    "xgboost",
+)
+MODEL_FEATURE_ORDER = (
+    "LIMIT_BAL", "EDUCATION", "AGE",
+    "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+    "BILL_AMT1", "BILL_AMT2", "BILL_AMT3",
+    "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+    "PAY_AMT1", "PAY_AMT2", "PAY_AMT3",
+    "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+)
+CV_METRIC_COLUMNS = (
+    "model_name",
+    "status",
+    "cv_folds",
+    "cv_log_loss_mean",
+    "cv_roc_auc_mean",
+)
+
 
 class CalibrationInputError(ValueError):
     """Raised when a validation artifact or its evidence is inconsistent."""
@@ -272,8 +293,10 @@ def load_verified_training_handoff(
     )
 
     candidates = handoff.get("candidates", {})
-    if not isinstance(candidates, dict) or not candidates:
-        raise UnverifiedTrainingHandoffError("Handoff has no candidate model records.")
+    if not isinstance(candidates, dict) or set(candidates) != set(MODEL_CANDIDATES):
+        raise UnverifiedTrainingHandoffError(
+            "Handoff must contain exactly the three registered candidate models."
+        )
     model_records = {}
     for model_name, record in candidates.items():
         if not isinstance(record, dict) or not isinstance(
@@ -302,6 +325,7 @@ def load_verified_training_handoff(
             "source_git_commit": handoff["training_commit_sha"],
             "mlflow_run_id": record.get("training_model_identifier"),
             "test_data_accessed": False,
+            "validation_used_for_search": False,
         }
         mismatches = [
             field for field, expected in expected_fields.items()
@@ -311,10 +335,14 @@ def load_verified_training_handoff(
             raise UnverifiedTrainingHandoffError(
                 f"{model_name} model manifest does not match the signed handoff: {mismatches}"
             )
-        if not model_manifest.get("model_version"):
+        model_version = model_manifest.get("model_version")
+        if not isinstance(model_version, str) or not model_version.strip():
             raise UnverifiedTrainingHandoffError(f"{model_name} model version is missing.")
-        if not model_manifest.get("feature_names_and_order"):
-            raise UnverifiedTrainingHandoffError(f"{model_name} feature schema is missing.")
+        feature_order = model_manifest.get("feature_names_and_order")
+        if feature_order != list(MODEL_FEATURE_ORDER):
+            raise UnverifiedTrainingHandoffError(
+                f"{model_name} model feature order differs from the canonical 21-feature schema."
+            )
         model_records[model_name] = {
             "artifact_path": model_artifact,
             "artifact_sha256": record["model_artifact"]["sha256"],
@@ -452,6 +480,51 @@ def validate_split_evidence(
     return validation_row_keys, groups
 
 
+def validate_cv_metrics_artifact(
+    comparison: pd.DataFrame,
+    expected_candidates: Sequence[str] = MODEL_CANDIDATES,
+) -> pd.DataFrame:
+    """Validate training CV evidence without ranking or selecting candidates."""
+    missing = set(CV_METRIC_COLUMNS) - set(comparison.columns)
+    if missing:
+        raise CalibrationInputError(
+            f"CV comparison is missing required columns: {sorted(missing)}."
+        )
+    data = comparison.copy()
+    if data["model_name"].isna().any() or data["model_name"].duplicated().any():
+        raise CalibrationInputError("CV comparison has missing or duplicate candidate names.")
+    names = set(data["model_name"].astype(str))
+    if names != set(expected_candidates) or len(data) != len(expected_candidates):
+        raise CalibrationInputError(
+            "CV comparison must contain exactly one row for every registered candidate."
+        )
+    if not data["status"].astype(str).eq("trained").all():
+        raise CalibrationInputError("Every CV comparison candidate must have status 'trained'.")
+
+    for column in ("cv_log_loss_mean", "cv_roc_auc_mean"):
+        values = pd.to_numeric(data[column], errors="coerce")
+        if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
+            raise CalibrationInputError(f"CV comparison {column} values must be finite.")
+        if column == "cv_log_loss_mean" and (values < 0).any():
+            raise CalibrationInputError("CV log loss values cannot be negative.")
+        if column == "cv_roc_auc_mean" and not values.between(0.0, 1.0).all():
+            raise CalibrationInputError("CV ROC-AUC values must be within [0, 1].")
+        data[column] = values.astype(float)
+
+    folds = pd.to_numeric(data["cv_folds"], errors="coerce")
+    if folds.isna().any() or not np.equal(folds, folds.astype(int)).all():
+        raise CalibrationInputError("CV fold counts must be integers.")
+    if (folds < 2).any() or folds.nunique() != 1:
+        raise CalibrationInputError(
+            "All CV candidates must use the same fold count of at least two."
+        )
+    data["cv_folds"] = folds.astype(int)
+
+    order = {name: index for index, name in enumerate(expected_candidates)}
+    data["_candidate_order"] = data["model_name"].astype(str).map(order)
+    return data.sort_values("_candidate_order").drop(
+        columns="_candidate_order"
+    ).reset_index(drop=True)
 
 
 def validate_validation_label_evidence(

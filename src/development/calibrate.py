@@ -31,6 +31,7 @@ from development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
     load_verified_training_handoff,
+    validate_cv_metrics_artifact,
     membership_hash,
     sha256_file,
     validate_prediction_artifact,
@@ -1168,26 +1169,7 @@ def run_calibration_from_artifacts(
 
     predictions = pd.read_parquet(artifacts["predictions"])
     cv_table = pd.read_csv(artifacts["cv_metrics"])
-    required_cv_columns = {
-        "model_name",
-        "status",
-        "cv_log_loss_mean",
-        "cv_roc_auc_mean",
-    }
-    missing = required_cv_columns - set(cv_table.columns)
-    if missing:
-        raise CalibrationInputError(
-            f"Model comparison file is missing columns: {sorted(missing)}"
-        )
-    trained = cv_table.loc[cv_table["status"] == "trained"].copy()
-    if trained["model_name"].duplicated().any():
-        raise CalibrationInputError("Model comparison contains duplicate candidate rows.")
-    if set(trained["model_name"].astype(str)) != set(model_metadata):
-        raise CalibrationInputError(
-            "Trained model comparison rows do not match signed handoff candidates."
-        )
-    if not set(trained["model_name"].astype(str)).issubset(MODELS):
-        raise CalibrationInputError("Model comparison contains an unknown candidate.")
+    cv_table = validate_cv_metrics_artifact(cv_table, tuple(model_metadata))
 
     criteria_path = root / "config/validation_criteria.yaml"
     if not criteria_path.is_file():
