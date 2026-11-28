@@ -162,17 +162,16 @@ jobs:
       - name: Prepare disposable synthetic model bundle and request
         run: |
           set -euo pipefail
-          mkdir -p .artifacts
           python tests/api/prepare_docker_demo.py \
-            --models-dir models \
-            --env-file .env \
-            --request-file .artifacts/docker-request.json
+            --models-dir .artifacts/docker-demo/models \
+            --env-file .artifacts/docker-demo/demo.env \
+            --request-file .artifacts/docker-demo/request.json
 
       - name: Validate Compose configuration and build clean image
         run: |
           set -euo pipefail
-          docker compose config --quiet
-          docker compose build --pull
+          docker compose --env-file .artifacts/docker-demo/demo.env config --quiet
+          docker compose --env-file .artifacts/docker-demo/demo.env build --pull
 
       - name: Measure built image size and check no secrets are embedded
         shell: bash
@@ -196,13 +195,16 @@ jobs:
             echo "A demo credential was embedded in image history." >&2
             exit 1
           fi
+          docker run --rm --entrypoint sh creditguard-serving:local -c \
+            'test -z "$(find /app/models -type f -print -quit)"'
+          echo "Verified model artifacts are mounted at runtime, not copied into the image."
 
       - name: Start Compose application and measure startup
         shell: bash
         run: |
           set -euo pipefail
           start_ms=$(date +%s%3N)
-          docker compose up -d
+          docker compose --env-file .artifacts/docker-demo/demo.env up -d
           if ! python - <<'PY'
           import time
           import urllib.request
@@ -228,8 +230,8 @@ jobs:
               stream.write(f"application_startup_ms={elapsed:.1f}\\n")
           PY
           then
-            docker compose ps
-            docker compose logs --no-color api
+            docker compose --env-file .artifacts/docker-demo/demo.env ps
+            docker compose --env-file .artifacts/docker-demo/demo.env logs --no-color api
             exit 1
           fi
           end_ms=$(date +%s%3N)
@@ -238,7 +240,7 @@ jobs:
       - name: Smoke-test user, health, readiness, info, authentication and predictions
         run: |
           set -euo pipefail
-          uid=$(docker compose exec -T api id -u | tr -d '\r\n')
+          uid=$(docker compose --env-file .artifacts/docker-demo/demo.env exec -T api id -u | tr -d '\r\n')
           test "$uid" = "10001"
           echo "Container runs as UID ${uid} (non-root)."
           curl --fail --silent --show-error http://127.0.0.1:18081/health
@@ -246,12 +248,12 @@ jobs:
           test "$ready" = "200"
           info=$(curl --fail --silent --show-error -H "X-API-Key: creditguard-docker-smoke-only" http://127.0.0.1:18081/v1/model/info)
           echo "$info" > .artifacts/model-info.json
-          unauth=$(curl --silent --output /dev/null --write-out '%{http_code}' -H "Content-Type: application/json" --data-binary @.artifacts/docker-request.json http://127.0.0.1:18081/v1/predict)
+          unauth=$(curl --silent --output /dev/null --write-out '%{http_code}' -H "Content-Type: application/json" --data-binary @.artifacts/docker-demo/request.json http://127.0.0.1:18081/v1/predict)
           test "$unauth" = "401"
           curl --fail --silent --show-error \
             -H "X-API-Key: creditguard-docker-smoke-only" \
             -H "Content-Type: application/json" \
-            --data-binary @.artifacts/docker-request.json \
+            --data-binary @.artifacts/docker-demo/request.json \
             http://127.0.0.1:18081/v1/predict > .artifacts/single-prediction.json
           python - <<'PY'
           import json
@@ -278,7 +280,7 @@ jobs:
           import urllib.request
           from pathlib import Path
 
-          payload = Path(".artifacts/docker-request.json").read_bytes()
+          payload = Path(".artifacts/docker-demo/request.json").read_bytes()
           samples = []
           for index in range(45):
               request = urllib.request.Request(
@@ -320,7 +322,7 @@ jobs:
       - name: Verify SQLite log remains metadata-only
         run: |
           sleep 2
-          docker compose exec -T api python - <<'PY'
+          docker compose --env-file .artifacts/docker-demo/demo.env exec -T api python - <<'PY'
           import os
           import sqlite3
           from pathlib import Path
@@ -340,7 +342,7 @@ jobs:
           assert "input_features_json" not in columns
           print(f"Verified metadata-only predictions table, {rows} rows, no feature payload.")
           PY
-          docker compose exec -T api python - <<'PY'
+          docker compose --env-file .artifacts/docker-demo/demo.env exec -T api python - <<'PY'
           import os
           from pathlib import Path
           payload = Path(os.environ["PREDICTION_LOG_PATH"]).read_bytes()
@@ -353,12 +355,12 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          path = Path("models/calibrated/logistic_regression_calibration_manifest.json")
+          path = Path(".artifacts/docker-demo/models/calibrated/logistic_regression_calibration_manifest.json")
           payload = json.loads(path.read_text(encoding="utf-8"))
           payload["serving_approved"] = False
           path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
           PY
-          docker compose restart api
+          docker compose --env-file .artifacts/docker-demo/demo.env restart api
           python - <<'PY'
           import time
           import urllib.request
@@ -391,17 +393,15 @@ jobs:
         run: |
           {
             echo "## Docker runtime smoke"
-            echo "- Python runtime: $(docker compose exec -T api python --version 2>/dev/null || true)"
-            echo "- Container UID: $(docker compose exec -T api id -u 2>/dev/null || true)"
+            echo "- Python runtime: $(docker compose --env-file .artifacts/docker-demo/demo.env exec -T api python --version 2>/dev/null || true)"
+            echo "- Container UID: $(docker compose --env-file .artifacts/docker-demo/demo.env exec -T api id -u 2>/dev/null || true)"
             echo "- Docker: $(docker --version)"
-            echo "- Compose: $(docker compose version --short)"
+            echo "- Compose: $(docker compose --env-file .artifacts/docker-demo/demo.env version --short)"
             echo
             cat .artifacts/docker-runtime.txt 2>/dev/null || true
             echo
             cat .artifacts/latency.json 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
-          docker compose down -v --remove-orphans || true
-          rm -f .env
-          rm -f models/logistic_regression.joblib models/logistic_regression.manifest.json
-          rm -rf models/calibrated .artifacts
+          docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orphans || true
+          rm -rf .artifacts/docker-demo
 
