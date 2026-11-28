@@ -301,7 +301,7 @@ def load_verified_training_handoff(
             "validation_split_sha256": verified_hashes["validation_split_sha256"],
             "source_git_commit": handoff["training_commit_sha"],
             "mlflow_run_id": record.get("training_model_identifier"),
-            "test_split_accessed": False,
+            "test_data_accessed": False,
         }
         mismatches = [
             field for field, expected in expected_fields.items()
