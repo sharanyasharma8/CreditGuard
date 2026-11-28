@@ -121,7 +121,7 @@ The JSON artifact now matches the serving loader's established contract exactly:
 
 For isotonic calibration, `parameters` contains equally sized, finite, in-range `x_thresholds` and `y_thresholds`; X must be strictly increasing and Y non-decreasing. Identity mappings are accepted by the serving consumer as `method: "none"` with empty parameters, but this calibration workflow exports the selected Platt or isotonic mapping only.
 
-The sidecar manifest contains the model name/version and original model hash, calibration method and artifact hash, selected threshold, provenance hashes, metrics, threshold objective, feature order and version information. `serving_approved` is written as `false`; this PR does not grant serving approval.
+The sidecar manifest contains the model name/version and original model hash, calibration method and artifact hash, selected threshold, provenance hashes, metrics, threshold objective, feature order and version information. It preserves the local integration revision as `source_git_commit` and the original model-branch revision separately as `training_source_revision`; the older `version_info.training_source_commit` field continues to mirror the local integration revision for compatibility. `serving_approved` is written as `false`; this PR does not grant serving approval.
 
 Serving consumes the JSON through `serving.calibration.apply_portable_calibrator`, which follows the same schema and parameter checks as the serving model loader. It uses NumPy only and does not import development-only calibrator classes or load a Python pickle. Synthetic round-trip tests compare exported Platt and isotonic predictions to the fitted development calibrators.
 
