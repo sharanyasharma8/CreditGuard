@@ -372,3 +372,30 @@ This is the final release-engineering status for the reviewed PR heads:
 The partial release branch still contains placeholders for model training, calibration, independent validation and serving. PRs #14/#16/#17 remain open; PR #18 is closed without merge, with neutral standards incorporated into PR #17. Owner-controlled signing, trust-store setup, real calibration and final-test authorization remain outstanding.
 
 **The 90% gate is not met. Release recommendation: HOLD.**
+
+
+---
+
+## Release engineer final refresh — 28 November 2026
+
+This is the final release-engineering refresh after merging the owned PRs. It supersedes earlier open/pending statements where the newer exact result below is available.
+
+### Owned PR disposition
+
+- **PR #14 — merged.** Artifact review merged into `phase1/model-development` at `e78a626915d3801b414eaef6b213e644cf31a0ad`. The last report-integrity check on the reviewed report head passed: [46153932784](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153932784).
+- **PR #16 — merged.** Shared CI/dependency and reproducibility implementation merged into `release/creditguard-integrated` at `63e7809d6ddf39ce9e9b688299c1447e01520955`. The PR check [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed; the **post-merge release push** [46154017681](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154017681) also passed on the exact merge SHA. It uploaded the resolved dependency/environment bundle (artifact 15266498713) and required data/EDA/sidecar evidence bundle (artifact 15266403833). The job included manifest install, `pip check`, `pip freeze --all`, Python/platform capture, Ruff, applicable pytest, UCI download, EDA, sidecar/DQ export, notebook execution and fail-closed required artifact uploads.
+- **PR #17 — open, pending final check and merge.** Current head `1670ff9995c3af5d59e917da78f8b74917595276`, targeting `main`; [CI 46154688956](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154688956) was in progress at this review. The two internal documentation files are removed from the PR tree, but remain on default `main` until #17 merges. Do not describe the default branch as already cleaned.
+- **PR #18 — closed without merge.** Its neutral standards approach is included in #17; its stale README content was not adopted.
+
+### Current downstream dependencies
+
+- **PR #11 independent validation:** general CI [46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313) and synthetic suite [46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302) passed on head `21091f807c27ca218ef6cca04c95f32d846c4bb6`. Its sidecar workflow remains pinned to excluded duplicate training run **46135031900** / artifact **15260665457**; this is not a corrected-artifact assessment. The designated bundle remains run **46134589735** / artifact **15260620104**.
+- **PR #4 calibration:** latest completed reviewed CI [46154546351](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154546351) failed on an earlier head. A newer branch head `6ca4f6542661462a25b570d0af86817d10ec1b3b` had no completed check at the time of this refresh. The real preflight remains unsigned and blocked; there is no trusted key, real calibration, threshold or champion.
+- **PR #10 serving:** the last fully green API/Docker revision was `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`, [run 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387). It passed 66 API tests (3 skipped), 3 compatibility tests against the **excluded duplicate artifact**, and a disposable synthetic Docker smoke. On later head `1ded23b5f05063dcfb94a0fee802df9a5258dce5`, general CI [46154366190](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366190) failed because the development manifest requires pandas 2.2.3 while serving runtime pins pandas 3.1.1; serving tests [46154366206](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366206) had 67 passed, 3 failed and 3 skipped due test/helper assumptions about staging-directory creation. The newest PR #10 branch head had advanced again without completed checks at review. Its serving workflow still pins artifact 15260665457 rather than corrected artifact 15260620104.
+- **PR #5 model development:** open and non-mergeable against release; head includes the merged #14 report commit `e78a626...`. Release `src/development/train.py` remains a placeholder, so model training is not integrated into the partial release.
+
+### Updated completion score
+
+The [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) records **45/100**. The CI category has 8/10 because PR #16 is merged and its actual release-commit CI passed. Serving credit is held to 3/15 because the latest tested serving head failed despite the prior successful synthetic Docker commit.
+
+**The 90% gate is not met.** The release branch is partial; real corrected-artifact validation, calibration authorization, champion selection, final-test evaluation, real serving and live monitoring remain incomplete. The project remains on HOLD.
