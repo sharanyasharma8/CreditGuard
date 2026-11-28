@@ -656,28 +656,38 @@ def build_report(
     age_gaps = frames["age_gaps"]
     metadata = bootstrap["threshold_sweep"]
     candidate_lines = [
-        "| Candidate | CV negative log loss | CV ROC-AUC | Validation ROC-AUC | Raw "
-        "slope | Converged | AUC tolerance | Slope gate |",
-        "|---|---:|---:|---:|---:|---|---|---|",
+        "| Candidate | CV negative log loss | CV ROC-AUC | Validation ROC-AUC | "
+        "Raw intercept | Raw slope | Converged | AUC tolerance | Slope gate |",
+        "|---|---:|---:|---:|---:|---:|---|---|---|",
     ]
     for row in candidates.to_dict(orient="records"):
         candidate_lines.append(
             f"| {row['candidate']} | {row['cv_log_loss_mean']:.6f} | "
             f"{row['cv_roc_auc_mean']:.6f} | {row['validation_roc_auc']:.6f} | "
-            f"{row['calibration_slope']:.4f} | {row['calibration_converged']} | "
+            f"{row['calibration_intercept']:.4f} | {row['calibration_slope']:.4f} | "
+            f"{row['calibration_converged']} | "
             f"{row['within_validation_roc_auc_tolerance']} | {row['calibration_slope_pass']} |"
         )
     profile_lines = [
-        "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC | "
-        "Mean predicted | Observed | Flagged |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---|",
+        "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC "
+        "| AUC 95% CI | Mean predicted | Predicted 95% CI | Observed | "
+        "Observed 95% CI | Flagged |",
+        "|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---|---|",
     ]
     for row in profiles.sort_values(["model", "grouping", "subgroup"]).to_dict(orient="records"):
         profile_lines.append(
             f"| {row['model']} | {row['grouping']} | {row['subgroup']} | "
             f"{row['sample_size']} | {row['positive_count']} | {row['negative_count']} | "
-            f"{format_number(row['roc_auc'])} | {row['mean_predicted_default_rate']:.4f} | "
-            f"{row['observed_default_rate']:.4f} | {row['unstable_estimate_flag']} |"
+            f"{format_number(row['roc_auc'])} | "
+            f"[{format_number(row['roc_auc_ci_95_lower'])}, "
+            f"{format_number(row['roc_auc_ci_95_upper'])}] | "
+            f"{row['mean_predicted_default_rate']:.4f} | "
+            f"[{format_number(row['mean_predicted_default_rate_ci_95_lower'])}, "
+            f"{format_number(row['mean_predicted_default_rate_ci_95_upper'])}] | "
+            f"{row['observed_default_rate']:.4f} | "
+            f"[{format_number(row['observed_default_rate_ci_95_lower'])}, "
+            f"{format_number(row['observed_default_rate_ci_95_upper'])}] | "
+            f"{row['unstable_estimate_flag']} |"
         )
     gap_lines = [
         "| Model | Grouping | Metric | Largest gap | Threshold | 95% CI |",
@@ -714,7 +724,13 @@ def build_report(
         "excluded gap | Delta |",
         "|---|---|---:|---|---:|---:|---:|",
     ]
-    for row in age_gaps.to_dict(orient="records"):
+    age_gap_summary = []
+    for _, frame in age_gaps.groupby(["candidate", "grouping", "metric"], sort=True):
+        selected = frame.loc[
+            frame["gap_delta_age_excluded_minus_included"].abs().idxmax()
+        ]
+        age_gap_summary.append(selected)
+    for row in age_gap_summary:
         age_gap_lines.append(
             f"| {row['candidate']} | {row['grouping']} | {row['threshold']:.2f} | "
             f"{row['metric']} | {format_number(row['age_included_gap'])} | "
