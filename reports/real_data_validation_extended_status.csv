@@ -1,0 +1,8 @@
+area,status,available_inputs,missing_inputs,notes
+raw_validation_review,completed,frozen predictions and canonical validation labels,none,First-pass review run 46069817208 was not repeated
+group_bootstrap,completed,validation predictions; validation labels; split_indices duplicate_group_id,none,1000 valid cluster resamples; 5977 groups across 6000 rows
+random_forest_generalization_gap,reviewed,existing CV fold metrics and validation ROC-AUC,feature sidecars for causal diagnosis,material consistent gap; not automatic rejection
+subgroup_probability_diagnostics,prepared_not_run,validation target and predictions,validation SEX MARRIAGE and AGE values row-aligned by row_key,Threshold-free function available; actual attributes absent
+thresholded_fairness_gaps,not_run,validation target prediction and sensitive attributes,frozen operating threshold from calibration owner; aligned SEX MARRIAGE and AGE,No threshold analysis performed
+independent_logistic_challenger,not_run,none of required sidecars,training features labels and validation features,Independent statsmodels implementation retained; no src/development import
+feature_explainability,not_run,frozen model artifact checksum only,validation features and training features where refit is required,No estimators deserialized
