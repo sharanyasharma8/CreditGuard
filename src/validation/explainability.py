@@ -324,12 +324,7 @@ def partial_dependence_ice_table(
     max_ice_rows: int = 200,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Produce average partial-dependence and sampled ICE tables.
-
-    The grid is restricted to observed validation support: unique codes for PAY_1
-    and empirical quantiles for continuous features. ICE row identifiers are
-    positional indices only; no customer identifiers are exported.
-    """
+    """Produce average partial-dependence and sampled ICE tables in batched inference."""
     if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
         raise ValueError("X must be a non-empty DataFrame with unique columns.")
     if grid_size < 2 or max_ice_rows < 1:
@@ -341,11 +336,10 @@ def partial_dependence_ice_table(
         raise ValueError("Partial-dependence features must be finite.")
 
     rng = np.random.default_rng(random_seed)
-    ice_positions = np.sort(
-        rng.choice(len(X), size=min(max_ice_rows, len(X)), replace=False)
-    )
-    pdp_rows: list[dict[str, Any]] = []
-    ice_rows: list[dict[str, Any]] = []
+    ice_positions = np.sort(rng.choice(len(X), size=min(max_ice_rows, len(X)), replace=False))
+    full_frames: list[pd.DataFrame] = []
+    ice_frames: list[pd.DataFrame] = []
+    scenario_meta: list[tuple[str, float, int]] = []
     for feature in features:
         if feature not in X:
             raise ValueError(f"Feature not found: {feature}")
@@ -358,43 +352,50 @@ def partial_dependence_ice_table(
                 grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
         else:
             grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
-
-        ice_X = X.iloc[ice_positions].copy(deep=True)
         for grid_position, value in enumerate(grid):
             full_frame = X.copy(deep=True)
             full_frame[feature] = value
-            full_probability = np.asarray(estimator.predict_proba(full_frame)[:, 1], dtype=float)
-            pdp_rows.append(
-                {
-                    "feature": str(feature),
-                    "feature_value": float(value),
-                    "mean_predicted_probability": float(np.mean(full_probability)),
-                    "prediction_p05": float(np.quantile(full_probability, 0.05)),
-                    "prediction_p95": float(np.quantile(full_probability, 0.95)),
-                    "validation_rows": int(len(X)),
-                    "grid_position": int(grid_position),
-                    "grid_support_min": float(observed.min()),
-                    "grid_support_max": float(observed.max()),
-                }
-            )
-            stressed_ice = ice_X.copy(deep=True)
-            stressed_ice[feature] = value
-            ice_probability = np.asarray(
-                estimator.predict_proba(stressed_ice)[:, 1], dtype=float
-            )
-            for sample_position, probability in zip(
-                ice_positions, ice_probability, strict=True
-            ):
-                ice_rows.append(
-                    {
-                        "feature": str(feature),
-                        "feature_value": float(value),
-                        "ice_sample_index": int(sample_position),
-                        "predicted_probability": float(probability),
-                        "grid_position": int(grid_position),
-                    }
-                )
-    return pd.DataFrame(pdp_rows), pd.DataFrame(ice_rows)
+            full_frames.append(full_frame)
+            ice_frame = X.iloc[ice_positions].copy(deep=True)
+            ice_frame[feature] = value
+            ice_frames.append(ice_frame)
+            scenario_meta.append((str(feature), float(value), int(grid_position)))
+
+    combined = pd.concat([*full_frames, *ice_frames], ignore_index=True)
+    all_probability = np.asarray(estimator.predict_proba(combined)[:, 1], dtype=float)
+    full_rows = []
+    ice_rows = []
+    cursor = 0
+    n_full = len(X)
+    n_ice = len(ice_positions)
+    for feature, value, grid_position in scenario_meta:
+        probability = all_probability[cursor:cursor + n_full]
+        cursor += n_full
+        full_rows.append({
+            "feature": feature,
+            "feature_value": value,
+            "mean_predicted_probability": float(np.mean(probability)),
+            "prediction_p05": float(np.quantile(probability, 0.05)),
+            "prediction_p95": float(np.quantile(probability, 0.95)),
+            "validation_rows": int(len(X)),
+            "grid_position": grid_position,
+            "grid_support_min": float(pd.to_numeric(X[feature]).min()),
+            "grid_support_max": float(pd.to_numeric(X[feature]).max()),
+        })
+    for feature, value, grid_position in scenario_meta:
+        probability = all_probability[cursor:cursor + n_ice]
+        cursor += n_ice
+        for sample_position, score in zip(ice_positions, probability, strict=True):
+            ice_rows.append({
+                "feature": feature,
+                "feature_value": value,
+                "ice_sample_index": int(sample_position),
+                "predicted_probability": float(score),
+                "grid_position": grid_position,
+            })
+    if cursor != len(all_probability):
+        raise RuntimeError("PDP/ICE batched prediction cursor mismatch.")
+    return pd.DataFrame(full_rows), pd.DataFrame(ice_rows)
 
 
 def repayment_delay_monotonicity(
@@ -404,16 +405,11 @@ def repayment_delay_monotonicity(
     *,
     tolerance: float = 1e-12,
 ) -> pd.DataFrame:
-    """Test adjacent documented positive delay codes 1..9 for non-decreasing risk.
-
-    The UCI dictionary does not define -2 or 0. Those codes are deliberately
-    excluded from the ordered-delay test and must be audited separately.
-    """
-    columns = list(
-        repayment_columns
-        or [name for name in X.columns if name.startswith("PAY_")]
-    )
-    rows: list[dict[str, Any]] = []
+    """Test adjacent positive repayment delay codes using a single batched prediction."""
+    columns = list(repayment_columns or [name for name in X.columns if name.startswith("PAY_")])
+    scenario_frames: list[pd.DataFrame] = []
+    scenario_labels: list[tuple[str, float]] = []
+    observed_levels: dict[str, list[float]] = {}
     for column in columns:
         if column not in X:
             raise ValueError(f"Repayment feature not found: {column}")
@@ -421,31 +417,46 @@ def repayment_delay_monotonicity(
         if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
             raise ValueError(f"Repayment feature {column} must be complete and finite.")
         levels = np.sort(values.loc[values >= 1].unique())
-        mean_risk: dict[float, float] = {}
+        observed_levels[column] = [float(level) for level in levels]
         for level in levels:
             scenario = X.copy(deep=True)
             scenario[column] = level
-            mean_risk[float(level)] = float(
-                np.mean(estimator.predict_proba(scenario)[:, 1])
-            )
+            scenario_frames.append(scenario)
+            scenario_labels.append((str(column), float(level)))
+    if not scenario_frames:
+        return pd.DataFrame(columns=[
+            "feature", "lower_delay_code", "higher_delay_code", "mean_risk_lower",
+            "mean_risk_higher", "risk_change", "directional_violation", "validation_rows",
+            "tested_code_domain", "excluded_codes",
+        ])
+    combined = pd.concat(scenario_frames, ignore_index=True)
+    probability = np.asarray(estimator.predict_proba(combined)[:, 1], dtype=float)
+    mean_risk: dict[tuple[str, float], float] = {}
+    cursor = 0
+    for label in scenario_labels:
+        mean_risk[label] = float(np.mean(probability[cursor:cursor + len(X)]))
+        cursor += len(X)
+    if cursor != len(probability):
+        raise RuntimeError("Repayment-direction batched prediction cursor mismatch.")
+    rows = []
+    for column in columns:
+        levels = observed_levels[column]
         for lower, upper in zip(levels[:-1], levels[1:], strict=True):
-            lower_risk = mean_risk[float(lower)]
-            higher_risk = mean_risk[float(upper)]
+            lower_risk = mean_risk[(str(column), lower)]
+            higher_risk = mean_risk[(str(column), upper)]
             delta = higher_risk - lower_risk
-            rows.append(
-                {
-                    "feature": str(column),
-                    "lower_delay_code": int(lower),
-                    "higher_delay_code": int(upper),
-                    "mean_risk_lower": lower_risk,
-                    "mean_risk_higher": higher_risk,
-                    "risk_change": float(delta),
-                    "directional_violation": bool(delta < -tolerance),
-                    "validation_rows": int(len(X)),
-                    "tested_code_domain": "documented positive delay codes only",
-                    "excluded_codes": "-2;0 (semantics undocumented by UCI additional information)",
-                }
-            )
+            rows.append({
+                "feature": str(column),
+                "lower_delay_code": int(lower),
+                "higher_delay_code": int(upper),
+                "mean_risk_lower": lower_risk,
+                "mean_risk_higher": higher_risk,
+                "risk_change": float(delta),
+                "directional_violation": bool(delta < -tolerance),
+                "validation_rows": int(len(X)),
+                "tested_code_domain": "documented positive delay codes only",
+                "excluded_codes": "-2;0 (semantics undocumented by UCI additional information)",
+            })
     return pd.DataFrame(rows)
 
 
