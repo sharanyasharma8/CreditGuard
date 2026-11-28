@@ -59,6 +59,17 @@ def test_expected_subject_uses_repository_immutable_ids():
     )
 
 
+def test_boolean_ref_protected_claim_is_accepted(monkeypatch):
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    _stub_jwks(monkeypatch, private_key.public_key())
+    token = _signed_oidc_token(private_key, ref_protected=True)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setattr(
+        security, "_request_github_oidc_token", lambda: token
+    )
+    assert security.verify_github_actions_runtime() == token
+
+
 def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     _stub_jwks(monkeypatch, private_key.public_key())
