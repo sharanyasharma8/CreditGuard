@@ -143,14 +143,51 @@ jobs:
           }
           assert metadata["sensitive_groupings"]["SEX"]
           assert metadata["sensitive_groupings"]["MARRIAGE"]
+          assert candidate["registered_rule"]["validation_roc_auc_tolerance"] == 0.005
+          assert candidate["registered_rule"]["simplicity_order"] == [
+              "logistic_regression", "random_forest", "xgboost"
+          ]
+          assert candidate["selected_development_candidate"] == "random_forest"
+          assert candidate["development_disposition"] == "development_candidate_selected"
           assert len(fairness["subgroup_metrics"]) == 3672
           assert len(fairness["maximum_subgroup_gaps"]) == 1836
+          threshold_rows = pd.DataFrame(fairness["subgroup_metrics"])
+          gap_rows = pd.DataFrame(fairness["maximum_subgroup_gaps"])
+          assert threshold_rows["threshold"].nunique() == 17
+          assert set(threshold_rows["metric"]) == {
+              "selection_rate", "true_positive_rate",
+              "false_positive_rate", "precision"
+          }
+          assert {
+              "demographic_parity_difference",
+              "equalized_odds_difference"
+          }.issubset(set(gap_rows["metric"]))
+          for frame in (threshold_rows, gap_rows):
+              both_bounds = frame["ci_95_lower"].notna() & frame["ci_95_upper"].notna()
+              assert (
+                  frame.loc[both_bounds, "ci_95_lower"]
+                  <= frame.loc[both_bounds, "ci_95_upper"]
+              ).all()
           profiles = json.loads((root / "subgroup_risk_profiles.json").read_text())
-          assert len(profiles["subgroup_risk_profiles"]) == 54
+          profile_rows = pd.DataFrame(profiles["subgroup_risk_profiles"])
+          assert len(profile_rows) == 54
+          assert set(profile_rows["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
+          assert {
+              "roc_auc", "brier_score", "mean_predicted_default_rate",
+              "observed_default_rate", "positive_count", "negative_count"
+          }.issubset(profile_rows.columns)
+          assert profile_rows.groupby(["model", "grouping"])["sample_size"].sum().eq(6000).all()
+          performance = pd.read_csv(root / "age_ablation_comparison.csv")
+          assert len(performance) == 6
+          assert set(performance["age_policy"]) == {"age_included", "age_excluded"}
           gap_comparison = pd.read_csv(root / "age_ablation_gap_comparison.csv")
           assert len(gap_comparison) == 918
-          assert candidate["selected_development_candidate"] is not None
-          assert candidate["development_disposition"] == "development_candidate_selected"
+          assert gap_comparison["candidate"].nunique() == 3
+          assert gap_comparison["threshold"].nunique() == 17
+          assert all(
+              isinstance(item["fit_strategy"], str)
+              for item in age["age_excluded_refits"].values()
+          )
           PY
       - name: Upload reproducible diagnostic outputs
         uses: actions/upload-artifact@v4
