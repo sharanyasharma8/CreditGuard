@@ -8,28 +8,30 @@ CreditGuard is a reproducible project for exploring credit-default modelling, in
 
 ## Current repository status
 
-**The full implementation is not integrated into main.** As of 28 November 2026, main contains the official UCI acquisition and EDA foundation plus the original scaffold. Subsequent implementation work is held in separate, open pull requests. The branch and workflow links below identify what has actually been implemented and verified. Checking out main does not give you every component described here.
+**CreditGuard has a partial integration branch, not a complete release.** The default `main` branch remains the acquisition/EDA foundation and original scaffold. The branch `release/creditguard-integrated` currently includes data preparation/sidecars and the monitoring prototype (PRs #7, #12 and #13 merged into that branch). Its model-training, calibration, independent-validation and serving entry-point modules still contain placeholders. The full implementation for those areas remains on separate, open workstream PRs.
 
-| Workstream | Implementation | Current status |
+| Workstream | Implementation location | Current status |
 |---|---|---|
-| Dataset acquisition and EDA | [main](https://github.com/sharanyasharma8/CreditGuard/tree/main) | Present on main; CI acquired and audited the official workbook and executed the EDA notebook |
-| Preparation, grouped splits and validation sidecars | [PR #7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | Implemented on phase1/data-engineering; open, not merged |
-| Candidate model training | [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Implemented on phase1/model-development; draft, open, not merged |
-| Calibration and selection controls | [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Implemented on phase1/calibration-selection; open, not merged; real calibration blocked |
-| Independent validation | [PR #11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | Implemented on phase2/validation-foundation; open, not merged; report has explicit blocked/not-run items |
-| FastAPI serving and Docker image | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | Implemented on phase2/serving-api; open, not merged |
-| Calibration-to-serving compatibility | [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | Synthetic contract test on top of PR #10; open, not merged |
-| Simulated monitoring | [PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | Six deterministic scenarios and CI checks implemented on phase2/monitoring-repair; open, not merged |
+| Dataset acquisition and EDA | [main](https://github.com/sharanyasharma8/CreditGuard/tree/main) | Present on main; UCI workbook acquisition and EDA are documented and CI-tested |
+| Preparation, grouped splits and validation sidecars | [release branch / PR #7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | PR #7 merged into `release/creditguard-integrated`; branch-level data CI passed |
+| Candidate model training | [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Implementation and corrected real-data artifacts exist on `phase1/model-development`; PR remains open and has not been integrated into release |
+| Calibration security and selection controls | [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Implementation remains on a separate branch; latest CI fails Ruff; real calibration remains blocked |
+| Independent validation | [PR #11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | Implementation and addendum exist on a separate branch; the current sidecar workflow references the disallowed duplicate training run and must be corrected |
+| FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | API and serving-to-monitoring test exist on a separate branch; latest validation stops at Ruff before API tests and Docker smoke |
+| Calibration-to-serving compatibility | [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | Synthetic compatibility changes are included in the PR #10 branch; no real approved bundle exists |
+| Monitoring | [release branch / PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | Monitoring runner and six deterministic simulated scenarios are integrated in release; no live monitoring feed |
+| CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Targets the partial release branch; includes resolved-environment capture and required data-sidecar artifacts. Latest completed check failed under pandas 3.1.1; a 2.2.3 compatibility pin is being re-tested |
+| Documentation and release readiness | [PR #17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | Documentation and solo-project cleanup are under review; this PR targets main, not the partial release branch |
 
-The training workflow locally integrates the model-development and data-engineering branches inside CI to execute training. It does not merge either branch or either pull request. There is not yet a single, merged, end-to-end implementation branch. See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md) and the [local demo runbook](docs/LOCAL_DEMO_RUNBOOK.md) before running component-specific commands.
+The partial release branch is useful for reproducing the integrated data and monitoring pieces, but it is not a full application. The model, validation, calibration and serving branches cannot be treated as integrated just because their artifacts or individual workflows exist. There is no current-head end-to-end release run that verifies data → training → independent validation → calibration → serving → monitoring in one checkout.
 
-
+See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md), the [local demo runbook](docs/LOCAL_DEMO_RUNBOOK.md), and the [weighted release scorecard](docs/RELEASE_READINESS_SCORECARD.md) before running component-specific commands.
 
 ## Project standards and release evidence
 
-The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) tracks verified engineering progress and outstanding requirements against the 90% integration gate.
+The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records the weighted score and evidence for each credit. It currently remains below the 90% gate. The [solo-project presentation audit](docs/SOLO_PROJECT_AUDIT.md) records the current-tree clean-up and historical provenance treatment.
 
-PR #18 was closed without merging. Its neutral standards document and document-presence test have been incorporated into this documentation PR; its outdated README was not adopted.
+PR #18 was closed without merging. Its neutral standards approach has been incorporated into PR #17; its stale README was not adopted.
 
 ## Dataset
 
@@ -72,7 +74,7 @@ These metrics are development evidence only. A CV metric does not select a champ
 
 ### 3. Independent validation
 
-The independent validation workstream consumes separately exported, checksum-verified train/validation sidecars. It does not call development training functions. The completed [independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md) covers the corrected training artifacts and reports the available diagnostics and their limits.
+The independent validation implementation is on a separate branch and consumes separately exported, checksum-verified train/validation sidecars. The [independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md) records the diagnostics and their limits. **The current PR #11 sidecar workflow is not release-ready:** its workflow definition still pins duplicate training run 46135031900 and artifact 15260665457 instead of the designated corrected run 46134589735 / artifact 15260620104. Do not treat the current sidecar workflow as verified until that pin is corrected and the exact current-head run succeeds.
 
 Verified work includes group-aware bootstrap sensitivity, descriptive threshold-free SEX/MARRIAGE/AGE subgroup performance, a fixed independent Logistic Regression challenger fit on training rows, grouped permutation importance, partial-dependence tables, repayment-code probes and a narrow monetary-input perturbation exercise. The challenger recorded five-fold group-aware CV ROC-AUC 0.7251 ± 0.0116 and frozen-validation ROC-AUC 0.7161. These are assessment results, not a model selection.
 
@@ -82,19 +84,19 @@ The report explicitly marks missingness stress as blocked because the serving mi
 
 The calibration code defines a validation-only workflow using group-aware out-of-fold Platt/isotonic comparisons, reliability diagnostics and weighted threshold analysis. Real execution is gated by a signed supervisor handoff, an independently trusted Ed25519 key, and a protected CREDITGUARD_TRUST_STORE_SHA256 value.
 
-**Current gate state:** the trusted-key file is intentionally empty; the latest real-data preflight is preflight_blocked and unsigned; real_calibration_authorized=false and serving_approved=false. No real calibrator, selected threshold or champion has been produced. The policy question of whether raw/no-calibration may be selected also remains for owner review. Read the [calibration handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md) and [calibration policy note](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_METHOD_POLICY_DECISION.md).
+**Current gate state:** the trusted-key file is intentionally empty; the real-data preflight is `preflight_blocked` and unsigned; `real_calibration_authorized=false` and `serving_approved=false`. The current PR #4 CI also fails Ruff checks on its latest head. No real calibrator, selected threshold or champion has been produced. The policy question of whether raw/no-calibration may be selected also remains for owner review. Read the [calibration handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md) and [calibration policy note](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_METHOD_POLICY_DECISION.md).
 
 ### 5. Serving
 
-The serving branch provides a FastAPI contract for the 21 prepared input features, single and batch scoring, model metadata, health/readiness and Prometheus metrics. The loader verifies model/calibration manifests, SHA256 bindings, feature order and an explicit serving-approval marker. It requires the model name to be chosen explicitly; it does not infer a champion.
+The serving implementation is on PR #10; the integrated release branch still has a placeholder `src/serving/app.py`. The PR #10 branch defines a FastAPI contract for the 21 prepared inputs, single/batch scoring, model metadata, health/readiness and Prometheus metrics. Its loader verifies model/calibration manifests, SHA256 bindings, feature order and explicit serving approval. The API requires a key for scoring/metadata and its SQLite log stores metadata, not the 21 input features.
 
-The API requires an API key for scoring and metadata endpoints. Its SQLite prediction log stores prediction metadata and a keyed customer-reference digest, not the 21 input features. The container build and API tests passed on the serving branch; its container check confirmed liveness succeeds while readiness correctly stays HTTP 503 without an approved bundle.
+The latest serving validation run [46151334251](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151334251) failed Ruff before API tests. The Docker-smoke and real-artifact jobs were skipped. An earlier runtime smoke [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) passed liveness and the expected HTTP 503 readiness response on an older serving commit; it is not current-head evidence.
 
 The separate [calibration-to-serving compatibility test](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/calibration-serving-compat/docs/SERVING_CALIBRATION_COMPATIBILITY.md) found the portable JSON calibration format compatible with the loader to 1e-9 on a synthetic fixture. The real calibration exporter writes serving_approved=false; the serving loader requires true. The success-path fixture sets approval only in a disposable test copy. No real model/calibrator bundle has been approved for serving.
 
 ### 6. Simulated monitoring
 
-The monitoring branch compares governed reference/current feature-and-score batches and produces Evidently HTML, JSON alerts and summaries. Its CI workflow successfully exercised six deterministic scenarios: stable, mild_shift, strong_shift, prior_shift, pipeline_break and delayed_labels.
+The monitoring implementation is merged into `release/creditguard-integrated` and compares governed reference/current feature-and-score batches and produces Evidently HTML, JSON alerts and summaries. Its CI workflow successfully exercised six deterministic scenarios: stable, mild_shift, strong_shift, prior_shift, pipeline_break and delayed_labels.
 
 These are **simulations**, not live telemetry or production drift findings. The synthetic fallback generator creates artificial features and proxy scores; it does not call a trained CreditGuard model. The monitor expects separately governed feature-and-score files. It intentionally rejects the current API SQLite log because that log does not store raw input features. The PSI, input-quality, performance and calibration alert cut-offs are provisional conventions, not validated production thresholds. See the [monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_plan.md) and [monitoring input contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_input_contract.md).
 
@@ -125,7 +127,7 @@ The same sequence in one shell command is:
 python -m pip check && ruff check . && pytest -q && python scripts/download_data.py && python scripts/run_eda.py && jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
 ```
 
-The development manifest is a dependency declaration, not a hash-locked environment. PR #16 adds `pip check` and uploads the resolved `pip freeze --all`, Python and platform metadata from CI. Until PR #16 merges, the current `main` CI workflow still installs its scaffold dependencies directly. For exact setup and reproduction of each open component branch, including the liveness-only Docker demo, follow [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md).
+The development manifest is a dependency declaration, not a hash-locked environment. PR #16 adds `pip check` and uploads the resolved `pip freeze --all`, Python and platform metadata from CI. PR #16 adds a shared dependency manifest, pandas 2.2.3 compatibility pin, `pip check`, resolved dependency capture and sidecar artifact retention. Its previous run failed under pandas 3.1.1 before the pin was added; the new head needs a green run before this can be claimed as verified. For exact setup and reproduction of each open component branch, including the liveness-only Docker demo, follow [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md).
 
 The command sequence above checks the current checkout only. It does **not** by itself perform controlled model training, real calibration, a final-test evaluation, a scoring-ready API demo or a serving-to-monitoring integration test.
 
