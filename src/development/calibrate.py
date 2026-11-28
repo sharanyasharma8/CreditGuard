@@ -642,7 +642,12 @@ def _persist_calibrator_authorized(
     integration_provenance: Mapping[str, Any] | None = None,
 ) -> tuple[Path, Path]:
     """Export only after protected handoff authorization."""
-    require_calibration_authorization(authorization)
+    require_calibration_authorization(
+        authorization,
+        model_name=model_name,
+        model_artifact_sha256=original_model_sha256,
+        model_manifest_sha256=model_manifest_sha256,
+    )
     if not original_model_path.is_file():
         raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
     actual_model_hash = sha256_file(original_model_path)
@@ -886,7 +891,18 @@ def _run_calibration_workflow_authorized(
     random_state: int = 42,
 ) -> dict[str, Path]:
     """Process only the bundle authorized by the protected handoff loader."""
-    require_calibration_authorization(authorization)
+    model_hashes = {
+        name: {
+            "artifact_sha256": metadata["artifact_sha256"],
+            "model_manifest_sha256": metadata["model_manifest_sha256"],
+        }
+        for name, metadata in model_metadata.items()
+    }
+    require_calibration_authorization(
+        authorization,
+        artifact_hashes=expected_hashes,
+        model_hashes=model_hashes,
+    )
     import matplotlib.pyplot as plt
 
     if false_negative_cost != 5.0 or false_positive_cost != 1.0:
