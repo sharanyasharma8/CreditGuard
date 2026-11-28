@@ -9,7 +9,7 @@ description = "Educational credit-risk model assessment and monitoring framework
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "CreditGuard contributors" }]
+maintainers = [{ name = "Sharanya Sharma" }]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
