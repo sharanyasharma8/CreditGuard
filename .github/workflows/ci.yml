@@ -29,10 +29,33 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
           python -m pip check
-      - name: Record resolved dependency versions
+      - name: Record resolved dependency and runtime versions
         run: |
           mkdir -p reports/ci
           python -m pip freeze --all > reports/ci/requirements-resolved.txt
+          python - <<'PY'
+          import json
+          import platform
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          pip_version = subprocess.check_output(
+              [sys.executable, "-m", "pip", "--version"], text=True
+          ).strip()
+          report = {
+              "python_version": platform.python_version(),
+              "python_implementation": platform.python_implementation(),
+              "platform": platform.platform(),
+              "pip": pip_version,
+              "requirements_manifest": "requirements-dev.txt",
+              "resolved_packages_file": "requirements-resolved.txt",
+          }
+          Path("reports/ci/environment.json").write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
       - name: Lint
         run: ruff check .
       - name: Test
@@ -55,13 +78,15 @@ jobs:
             reports/figures/*.png
             data/raw/dataset_manifest.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload resolved dependency report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: creditguard-ci-dependencies-${{ github.run_id }}
-          path: reports/ci/requirements-resolved.txt
-          if-no-files-found: warn
+          path: |
+            reports/ci/requirements-resolved.txt
+            reports/ci/environment.json
+          if-no-files-found: error
           retention-days: 30
