@@ -193,7 +193,6 @@ def test_modified_artifact_is_rejected_before_parsing(tmp_path):
         )
 
 
-
 def test_capability_rejects_caller_substituted_candidate_metadata(monkeypatch):
     signed_metadata = {
         "artifact_sha256": "a" * 64,
