@@ -343,8 +343,8 @@ def test_readiness_fails_closed_for_missing_or_invalid_artifacts(
 @pytest.mark.parametrize(
     ("mutation", "message"),
     [
-        ("missing_slope", "Platt parameters are incomplete"),
-        ("non_finite_slope", "Platt parameters must be finite"),
+        ("missing_slope", "Platt parameters must contain exactly intercept and slope"),
+        ("non_finite_slope", "Platt parameters must be numeric"),
     ],
 )
 def test_loader_rejects_incomplete_or_non_finite_calibration_parameters(
