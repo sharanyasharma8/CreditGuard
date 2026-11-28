@@ -386,6 +386,7 @@ def subgroup_metrics(
                 {
                     "grouping": name,
                     "subgroup": str(category),
+                    "group": str(category),
                     "sample_size": int(len(group_y)),
                     "positive_count": positive,
                     "negative_count": negative,
@@ -504,6 +505,9 @@ def bootstrap_disparity_intervals(
                     "ci_95_lower": lower,
                     "ci_95_upper": upper,
                     "ci_valid_resamples": valid,
+                    "lower": lower,
+                    "upper": upper,
+                    "resamples": valid,
                     "bootstrap_resamples": n_resamples,
                     "confidence": confidence,
                     "unstable_estimate_flag": not stable,
