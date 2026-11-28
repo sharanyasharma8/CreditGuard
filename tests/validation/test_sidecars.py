@@ -99,6 +99,31 @@ def test_sidecar_rejects_missing_or_blank_duplicate_group_ids():
         validate(frames)
 
 
+def test_sidecar_rejects_identical_features_with_different_group_ids():
+    frames = list(sidecar_frames())
+    frames[0].loc[1, ["AGE", "LIMIT_BAL"]] = frames[0].loc[
+        0, ["AGE", "LIMIT_BAL"]
+    ].to_numpy()
+    frames[3].loc[1, "duplicate_group_id"] = "different-group"
+
+    with pytest.raises(
+        sidecars.SidecarValidationError,
+        match="inconsistent duplicate-group IDs",
+    ):
+        validate(frames)
+
+
+def test_sidecar_rejects_one_group_id_for_different_feature_rows():
+    frames = list(sidecar_frames())
+    frames[3].loc[1, "duplicate_group_id"] = frames[3].loc[0, "duplicate_group_id"]
+
+    with pytest.raises(
+        sidecars.SidecarValidationError,
+        match="assigned to different feature rows",
+    ):
+        validate(frames)
+
+
 def test_sidecar_rejects_invalid_labels_and_missing_sensitive_values():
     frames = list(sidecar_frames())
     frames[1].loc[0, "target"] = 2
