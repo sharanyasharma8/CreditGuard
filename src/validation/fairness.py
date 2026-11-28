@@ -334,7 +334,6 @@ def subgroup_probability_metrics(
     )
     return profiles.rename(
         columns={
-            "subgroup": "group",
             "positive_count": "default_count",
             "negative_count": "non_default_count",
             "roc_auc_ci_95_lower": "roc_auc_ci_lower",
