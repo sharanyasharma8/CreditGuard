@@ -15,12 +15,12 @@ from development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
     _canonical_handoff_payload,
-    load_verified_training_handoff,
+    _load_verified_training_handoff,
     membership_hash,
     sha256_file,
     validate_split_evidence,
     validate_validation_label_evidence,
-    verify_supervisor_signature,
+    _verify_supervisor_signature_with_pin,
 )
 
 
@@ -201,7 +201,7 @@ def signed_handoff(
 
 def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path):
     _, _, trust_path, _, model_path, model_manifest_path = signed_handoff(tmp_path)
-    verified = load_verified_training_handoff(
+    verified = _load_verified_training_handoff(
         tmp_path,
         tmp_path / "artifacts/handoff/training_handoff.json",
         trust_path,
@@ -239,7 +239,7 @@ def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
         manifest_overrides={"test_data_accessed": True},
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="test_data_accessed"):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             handoff_path,
             trust_path,
@@ -255,7 +255,7 @@ def test_empty_trust_store_blocks_even_a_handoff_claiming_supervisor_verificatio
         json.dumps({"schema_version": 1, "trusted_supervisor_keys": []}).encode(),
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="No supervisor signing keys"):
-        verify_supervisor_signature(handoff, empty_store, sha256_file(empty_store))
+        _verify_supervisor_signature_with_pin(handoff, empty_store, sha256_file(empty_store))
 
 
 def test_modified_trust_store_is_rejected_before_signature_verification(tmp_path):
@@ -266,28 +266,28 @@ def test_modified_trust_store_is_rejected_before_signature_verification(tmp_path
         encoding="utf-8",
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="key store"):
-        verify_supervisor_signature(handoff, trust_path, "0" * 64)
+        _verify_supervisor_signature_with_pin(handoff, trust_path, "0" * 64)
 
 
 def test_signed_handoff_requires_complete_integration_provenance(tmp_path):
     handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
     handoff.pop("integration_provenance")
     with pytest.raises(UnverifiedTrainingHandoffError, match="missing fields"):
-        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
+        _verify_supervisor_signature_with_pin(handoff, trust_path, sha256_file(trust_path))
 
 
 def test_signed_handoff_rejects_mismatched_integration_commit_role(tmp_path):
     handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
     handoff["integration_provenance"]["local_integration_commit"] = "9" * 40
     with pytest.raises(UnverifiedTrainingHandoffError, match="does not match"):
-        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
+        _verify_supervisor_signature_with_pin(handoff, trust_path, sha256_file(trust_path))
 
 
 def test_signed_handoff_requires_separate_training_source_revision(tmp_path):
     handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
     handoff.pop("training_source_revision")
     with pytest.raises(UnverifiedTrainingHandoffError, match="missing fields"):
-        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
+        _verify_supervisor_signature_with_pin(handoff, trust_path, sha256_file(trust_path))
 
 
 def test_modified_signed_handoff_is_rejected(tmp_path):
@@ -295,7 +295,7 @@ def test_modified_signed_handoff_is_rejected(tmp_path):
     handoff["hashes"]["dataset_sha256"] = "f" * 64
     trust_path = tmp_path / "config/trusted_supervisor_keys.json"
     with pytest.raises(UnverifiedTrainingHandoffError, match="signature verification failed"):
-        verify_supervisor_signature(handoff, trust_path, sha256_file(trust_path))
+        _verify_supervisor_signature_with_pin(handoff, trust_path, sha256_file(trust_path))
 
 
 @pytest.mark.parametrize(
@@ -310,7 +310,7 @@ def test_each_handoff_artifact_checksum_is_verified(tmp_path, artifact_name):
         UnverifiedTrainingHandoffError,
         match=f"Checksum mismatch for handoff artifact {artifact_name}",
     ):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             tmp_path / "artifacts/handoff/training_handoff.json",
             trust_path,
@@ -345,7 +345,7 @@ def test_each_candidate_artifact_and_manifest_file_checksum_is_verified(
         UnverifiedTrainingHandoffError,
         match=f"Checksum mismatch for handoff artifact {candidate}",
     ):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             tmp_path / "artifacts/handoff/training_handoff.json",
             trust_path,
@@ -377,7 +377,7 @@ def test_each_candidate_manifest_field_is_bound_to_the_signed_handoff(
         manifest_overrides={field: value},
     )
     with pytest.raises(UnverifiedTrainingHandoffError):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             handoff_path,
             trust_path,
@@ -395,7 +395,7 @@ def test_each_required_manifest_safety_field_must_be_present(tmp_path, field):
         remove_manifest_fields=(field,),
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match=field):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             handoff_path,
             trust_path,
@@ -420,7 +420,7 @@ def test_handoff_must_include_exactly_the_three_registered_candidates(
         candidate_names=candidate_names,
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="exactly the three"):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             handoff_path,
             trust_path,
@@ -453,7 +453,7 @@ def test_handoff_must_contain_exactly_the_five_registered_artifacts(
         UnverifiedTrainingHandoffError,
         match="Handoff artifacts must be exactly",
     ):
-        load_verified_training_handoff(
+        _load_verified_training_handoff(
             tmp_path,
             handoff_path,
             trust_path,
