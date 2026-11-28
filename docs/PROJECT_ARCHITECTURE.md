@@ -1,7 +1,7 @@
 # CreditGuard Architecture and Integration Status
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** [43/100 — the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)  
+**Verified engineering score:** [44/100 — the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)  
 **Default branch:** `main`, still the acquisition/EDA foundation and original scaffold.  
 **Partial integration branch:** `release/creditguard-integrated`.
 
@@ -15,7 +15,7 @@ CreditGuard has a partial release branch, not a complete end-to-end application.
 | Preparation, grouped splits, sidecars, DQ-01 | `src/development/data.py`, `features.py`, `sidecars.py`; `scripts/export_validation_sidecars.py` | Merged to partial release by PR #7; passed in [CI 46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) |
 | Candidate training | Release `src/development/train.py` is a placeholder; full implementation on PR #5 | PR #5 open/draft and non-mergeable. Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), paired clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) |
 | Independent validation | Release `src/validation/performance.py` is a placeholder; full implementation on PR #11 | PR #11 open. Current workflow references duplicate run 46135031900 rather than corrected 46134589735; current CI failed |
-| Calibration | Release `src/development/calibrate.py` is a placeholder; gated implementation on PR #4 | PR #4 open; real-data preflight blocked/unsigned; current CI pending at review |
+| Calibration | Release `src/development/calibrate.py` is a placeholder; gated implementation on PR #4 | PR #4 open; real-data preflight blocked/unsigned; latest CI [46151789589] failed Ruff due duplicate Ed25519 imports and test import-order errors |
 | Serving API and Docker | Release `src/serving/app.py` is a placeholder; full implementation on PR #10 | PR #10 open; no completed green current-head check. Earlier Ruff failures skipped Docker and real-artifact jobs |
 | Monitoring | `src/monitoring/`, `scripts/simulate_drift.py` | Merged into partial release by PR #12; six synthetic scenarios passed [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) |
 | CI/reproducibility | `.github/workflows/ci.yml`, `requirements-dev.txt` | PR #16 targets release; head passed [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047); PR remains open |
@@ -69,7 +69,7 @@ Grouped CV metrics are development diagnostics only (LR ROC-AUC 0.724758, RF 0.7
 
 ## Independent validation and calibration
 
-The validation branch contains manifest-first sidecar ingestion, group-bootstrap sensitivity, threshold-free subgroup diagnostics, an independent LR challenger, permutation/PDP and bounded input-sensitivity probes. The current PR #11 workflow is not valid for the corrected bundle because it still downloads duplicate run 46135031900 instead of 46134589735. Current PR #11 general CI failed. Missingness stress is blocked pending an agreed serving policy; threshold-dependent fairness, calibration assessment, champion selection and final-test evaluation were not run.
+The validation branch contains manifest-first sidecar ingestion, group-bootstrap sensitivity, threshold-free subgroup diagnostics, an independent LR challenger, permutation/PDP and bounded input-sensitivity probes. The current PR #11 workflow is not valid for the corrected bundle because it still downloads duplicate run 46135031900 instead of 46134589735. Current PR #11 general CI failed [46151678794]; synthetic checks [46151678783] and sidecar workflow [46151674514] completed, but the latter used that wrong run. Missingness stress is blocked pending an agreed serving policy; threshold-dependent fairness, calibration assessment, champion selection and final-test evaluation were not run.
 
 Calibration requires a signed supervisor handoff, trusted Ed25519 key and protected `CREDITGUARD_TRUST_STORE_SHA256`. The latest preflight is unsigned and blocked; the trust store is empty; `real_calibration_authorized=false` and `serving_approved=false`. No real calibrator, threshold or champion exists. Owner authorization is required.
 
