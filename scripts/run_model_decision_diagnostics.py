@@ -15,10 +15,10 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+from sklearn.metrics import log_loss, roc_auc_score
 import statsmodels
 import xgboost
 import yaml
-from sklearn.metrics import log_loss, roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
@@ -380,7 +380,7 @@ def main() -> int:
     criteria = yaml.safe_load(criteria_path.read_text(encoding="utf-8"))
     require(criteria.get("status") == "registered", "Validation criteria are not registered.")
     require(criteria.get("registration", {}).get("test_set_used") is False, "Criteria registration did not precede test access.")
-    provenance, cv = load_training_evidence(training)
+    _, cv = load_training_evidence(training)
     val_manifest, val = load_validation(training, data_engineering)
     cv_metrics, val_metrics, probabilities = compare_models(training, val, cv, reference_path)
     candidate = compare_candidates(criteria, cv_metrics, val_metrics)
