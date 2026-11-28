@@ -148,7 +148,10 @@ def load_training_evidence(training: Path) -> tuple[dict[str, Any], pd.DataFrame
         export.get("probabilities_are_raw_and_uncalibrated") is True,
         "Validation scores are not attested raw.",
     )
-    require(export.get("calibration_performed") is False, "Unexpected calibration in training artifact.")
+    require(
+        export.get("calibration_performed") is False,
+        "Unexpected calibration in training artifact.",
+    )
     require(
         export.get("selection_or_champion_declared") is False,
         "Training artifact already declares a candidate.",
@@ -245,7 +248,10 @@ def compare_models(
     X = val["X"]
     y = val["y"].to_numpy(dtype=np.int8)
     reference = pd.read_csv(reference_path).set_index("candidate")
-    require(set(reference.index) == set(CANDIDATES), "Historical validation reference is incomplete.")
+    require(
+        set(reference.index) == set(CANDIDATES),
+        "Historical validation reference is incomplete.",
+    )
     cv_metrics: dict[str, dict[str, Any]] = {}
     validation_metrics: dict[str, dict[str, Any]] = {}
     probabilities_by_model: dict[str, np.ndarray] = {}
@@ -261,7 +267,10 @@ def compare_models(
             sha256(model_path) == MODEL_SHA256[candidate] == model_manifest.get("artifact_sha256"),
             f"Model artifact hash mismatch: {candidate}",
         )
-        require(model_manifest.get("model_name") == candidate, f"Model identity mismatch: {candidate}")
+        require(
+            model_manifest.get("model_name") == candidate,
+            f"Model identity mismatch: {candidate}",
+        )
         require(
             model_manifest.get("dataset_sha256") == DATASET_SHA256,
             f"Model dataset provenance mismatch: {candidate}",
@@ -430,7 +439,9 @@ def fit_age_excluded_models(
             estimator.fit_final(X_train, y_train, train_groups)
             fitted = estimator
             details = {
-                "fit_strategy": "group_isolated_training_inner_early_stopping_then_full_train_refit",
+                "fit_strategy": (
+                    "group_isolated_training_inner_early_stopping_then_full_train_refit",
+                ),
                 "selected_tree_count": int(estimator.final_n_estimators_),
                 "inner_train_row_count": len(estimator.inner_train_indices_),
                 "inner_early_stop_row_count": len(estimator.inner_stop_indices_),
@@ -645,7 +656,8 @@ def build_report(
     age_gaps = frames["age_gaps"]
     metadata = bootstrap["threshold_sweep"]
     candidate_lines = [
-        "| Candidate | CV negative log loss | CV ROC-AUC | Validation ROC-AUC | Raw slope | Converged | AUC tolerance | Slope gate |",
+        "| Candidate | CV negative log loss | CV ROC-AUC | Validation ROC-AUC | Raw "
+        "slope | Converged | AUC tolerance | Slope gate |",
         "|---|---:|---:|---:|---:|---|---|---|",
     ]
     for row in candidates.to_dict(orient="records"):
@@ -656,7 +668,8 @@ def build_report(
             f"{row['within_validation_roc_auc_tolerance']} | {row['calibration_slope_pass']} |"
         )
     profile_lines = [
-        "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC | Mean predicted | Observed | Flagged |",
+        "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC | "
+        "Mean predicted | Observed | Flagged |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for row in profiles.sort_values(["model", "grouping", "subgroup"]).to_dict(orient="records"):
@@ -697,7 +710,8 @@ def build_report(
                 f"{pair.loc['age_excluded', metric] - pair.loc['age_included', metric]:+.6f} |"
             )
     age_gap_lines = [
-        "| Candidate | Grouping | Threshold | Metric | AGE included gap | AGE excluded gap | Delta |",
+        "| Candidate | Grouping | Threshold | Metric | AGE included gap | AGE "
+        "excluded gap | Delta |",
         "|---|---|---:|---|---:|---:|---:|",
     ]
     for row in age_gaps.to_dict(orient="records"):
@@ -715,49 +729,86 @@ def build_report(
         [
             "# Account 5 — Development Candidate and Full Fairness Assessment",
             "",
-            "**Disposition:** development candidate evidence completed. This report does not name a production champion, certify fairness or recommend an operating threshold.",
+            "**Disposition:** development candidate evidence completed. This report does "
+            "not name a production champion, certify fairness or recommend an operating "
+            "threshold.",
             "",
             "## Controlled provenance and scope",
             "",
-            f"- Training run/artifact: {provenance['training_artifact']['run_id']} / {provenance['training_artifact']['artifact_id']}; archive SHA256 {provenance['training_artifact']['archive_sha256']}.",
-            f"- Data Engineering run/artifact: {provenance['data_engineering_artifact']['run_id']} / {provenance['data_engineering_artifact']['artifact_id']}; archive SHA256 {provenance['data_engineering_artifact']['archive_sha256']}.",
-            f"- Dataset/training split/validation split SHA256: {provenance['dataset_sha256']} / {provenance['training_split_sha256']} / {provenance['validation_split_sha256']}.",
+            f"- Training run/artifact: {provenance['training_artifact']['run_id']} / "
+            f"{provenance['training_artifact']['artifact_id']}; archive SHA256 "
+            f"{provenance['training_artifact']['archive_sha256']}.",
+            f"- Data Engineering run/artifact: "
+            f"{provenance['data_engineering_artifact']['run_id']} / "
+            f"{provenance['data_engineering_artifact']['artifact_id']}; archive SHA256 "
+            f"{provenance['data_engineering_artifact']['archive_sha256']}.",
+            f"- Dataset/training split/validation split SHA256: "
+            f"{provenance['dataset_sha256']} / {provenance['training_split_sha256']} / "
+            f"{provenance['validation_split_sha256']}.",
             f"- Runtime: {json.dumps(provenance['runtime'], sort_keys=True)}.",
-            f"- {provenance['training_rows']:,} training rows; {provenance['validation_rows']:,} validation rows; validation defaults/non-defaults {metadata['validation_positive_count']:,}/{metadata['validation_negative_count']:,}.",
-            "- Only train and validation sidecars were loaded. No final-test labels, outcomes, predictions or metrics were read.",
+            (
+                f"- {provenance['training_rows']:,} training rows; "
+                f"{provenance['validation_rows']:,} validation rows; validation "
+                "defaults/non-defaults "
+                f"{metadata['validation_positive_count']:,}/"
+                f"{metadata['validation_negative_count']:,}.",
+            ),
+            "- Only train and validation sidecars were loaded. No final-test labels, "
+            "outcomes, predictions or metrics were read.",
             "",
             "## Part A — registered candidate decision",
             "",
-            "The registered rule is unchanged: training-only CV negative log loss primary; candidates within 0.005 of the best validation ROC-AUC; converged raw validation calibration slope in [0.9, 1.1]; then Logistic Regression → Random Forest → XGBoost.",
+            "The registered rule is unchanged: training-only CV negative log loss "
+            "primary; candidates within 0.005 of the best validation ROC-AUC; converged "
+            "raw validation calibration slope in [0.9, 1.1]; then Logistic Regression → "
+            "Random Forest → XGBoost.",
             "",
             *candidate_lines,
             "",
-            f"**Development candidate:** {provenance['candidate_disposition']}. This is not a production champion.",
+            f"**Development candidate:** {provenance['candidate_disposition']}. This is "
+            f"not a production champion.",
             "",
             "## Part B — full subgroup-risk assessment",
             "",
-            "- Required groupings: SEX and all four AGE_BAND groups. MARRIAGE is retained as an additional diagnostic grouping.",
-            f"- Fixed 17-threshold diagnostic grid: {', '.join(f'{value:.2f}' for value in metadata['thresholds'])}.",
-            f"- Duplicate-group bootstrap: {metadata['bootstrap_resamples']:,} resamples, seed {metadata['random_seed']}, {metadata['duplicate_group_count']:,} clusters including {metadata['repeated_duplicate_group_count']} repeated clusters.",
-            "- Threshold metrics include selection rate, TPR, FPR and precision with n, positive/negative counts and percentile cluster-bootstrap intervals.",
-            "- Threshold-free risk profiles include ROC-AUC, mean predicted default probability and observed default rate with duplicate-group-bootstrap intervals.",
-            "- DP difference is the range of subgroup selection rates. EO difference is the maximum of the subgroup TPR range and FPR range. Both have threshold-specific cluster-bootstrap intervals.",
+            "- Required groupings: SEX and all four AGE_BAND groups. MARRIAGE is retained "
+            "as an additional diagnostic grouping.",
+            f"- Fixed 17-threshold diagnostic grid: "
+            f"{', '.join(f'{value:.2f}' for value in metadata['thresholds'])}.",
+            f"- Duplicate-group bootstrap: {metadata['bootstrap_resamples']:,} resamples, "
+            f"seed {metadata['random_seed']}, {metadata['duplicate_group_count']:,} "
+            f"clusters including {metadata['repeated_duplicate_group_count']} repeated "
+            f"clusters.",
+            "- Threshold metrics include selection rate, TPR, FPR and precision with n, "
+            "positive/negative counts and percentile cluster-bootstrap intervals.",
+            "- Threshold-free risk profiles include ROC-AUC, mean predicted default "
+            "probability and observed default rate with duplicate-group-bootstrap "
+            "intervals.",
+            "- DP difference is the range of subgroup selection rates. EO difference is "
+            "the maximum of the subgroup TPR range and FPR range. Both have "
+            "threshold-specific cluster-bootstrap intervals.",
             "",
             "### Subgroup risk profiles",
             "",
             *profile_lines,
             "",
-            f"{len(small_profiles)} profile rows have small sample/class counts or unstable estimates. Undefined denominators remain unavailable; intervals are omitted where fewer than 95% of replicates are valid.",
+            f"{len(small_profiles)} profile rows have small sample/class counts or "
+            f"unstable estimates. Undefined denominators remain unavailable; intervals are "
+            f"omitted where fewer than 95% of replicates are valid.",
             "",
             "### Largest threshold-specific gaps",
             "",
             *gap_lines,
             "",
-            "The displayed maxima are descriptive across the diagnostic grid. They are not chosen operating thresholds.",
+            "The displayed maxima are descriptive across the diagnostic grid. They are "
+            "not chosen operating thresholds.",
             "",
             "## Part C — AGE ablation",
             "",
-            "All three candidate pipelines were refit with AGE excluded using training partition rows only and the original frozen best hyperparameters. XGBoost used a duplicate-group-isolated internal training early-stopping split. Validation was used only for scoring. No AGE-excluded hyperparameter search, calibration fit or candidate reselection was run.",
+            "All three candidate pipelines were refit with AGE excluded using training "
+            "partition rows only and the original frozen best hyperparameters. XGBoost "
+            "used a duplicate-group-isolated internal training early-stopping split. "
+            "Validation was used only for scoring. No AGE-excluded hyperparameter search, "
+            "calibration fit or candidate reselection was run.",
             "",
             *ablation_lines,
             "",
@@ -765,24 +816,38 @@ def build_report(
             "",
             *age_gap_lines,
             "",
-            "Each AGE policy retains its own marginal cluster-bootstrap interval in the gap source table. The delta is a point-estimate difference without a paired confidence interval. Hyperparameters were not retuned after AGE removal; the ablation is exploratory, not causal and not a new candidate selection.",
+            "Each AGE policy retains its own marginal cluster-bootstrap interval in the "
+            "gap source table. The delta is a point-estimate difference without a paired "
+            "confidence interval. Hyperparameters were not retuned after AGE removal; the "
+            "ablation is exploratory, not causal and not a new candidate selection.",
             "",
             "## Evidence-linked findings",
             "",
             *[
-                f"- **{item['finding_id']}** ({item['severity']}): {item['finding']} Evidence: {item['evidence_file']} with filter {json.dumps(item['evidence_filter'], sort_keys=True)}."
+                f"- **{item['finding_id']}** ({item['severity']}): {item['finding']} Evidence: "
+                f"{item['evidence_file']} with filter "
+                f"{json.dumps(item['evidence_filter'], sort_keys=True)}."
                 for item in findings
             ],
             "",
             "## Limitations and restrictions",
             "",
-            "Small-sample groups, low class counts, undefined denominators and unstable estimates are flagged. Duplicate-group bootstrap preserves the recorded group IDs only and does not address unknown dependence or population representativeness.",
+            "Small-sample groups, low class counts, undefined denominators and unstable "
+            "estimates are flagged. Duplicate-group bootstrap preserves the recorded "
+            "group IDs only and does not address unknown dependence or population "
+            "representativeness.",
             "",
-            "No fairness certification, legal compliance conclusion, production champion, operating threshold, calibration fit, serving approval or final-test evaluation is claimed. Registered null acceptance thresholds remain unresolved.",
+            "No fairness certification, legal compliance conclusion, production champion, "
+            "operating threshold, calibration fit, serving approval or final-test "
+            "evaluation is claimed. Registered null acceptance thresholds remain "
+            "unresolved.",
             "",
             "## Reproduction",
             "",
-            "The specialist workflow verifies the pinned model and sidecar artifact IDs/digests, reads train/validation partitions, reproduces the candidate comparison, performs training-only AGE-excluded refits and writes all outputs under reports/validation/fairness/.",
+            "The specialist workflow verifies the pinned model and sidecar artifact "
+            "IDs/digests, reads train/validation partitions, reproduces the candidate "
+            "comparison, performs training-only AGE-excluded refits and writes all "
+            "outputs under reports/validation/fairness/.",
             "",
         ]
     )
@@ -859,9 +924,11 @@ def write_outputs(
             "subgroup_gap_comparison_csv": "age_ablation_gap_comparison.csv",
             "limitations": [
                 "Original best hyperparameters were held fixed; no AGE-excluded search was run.",
-                "Validation was used only for descriptive scoring, never fitting, early stopping or search.",
+                "Validation was used only for descriptive scoring, never fitting, early "
+                "stopping or search.",
                 "The AGE-excluded models are training-only refits and are not replacements.",
-                "This post-hoc feature ablation is not a causal AGE effect or a new champion selection.",
+                "This post-hoc feature ablation is not a causal AGE effect or a new champion "
+                "selection.",
             ],
         },
     )
