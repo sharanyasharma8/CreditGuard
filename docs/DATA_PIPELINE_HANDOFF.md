@@ -223,7 +223,7 @@ The same directory contains \`validation_sidecar_manifest.json\`. It records eac
 
 The sidecar directory contains only the eight train/validation CSVs and its manifest, plus the separate training-only DQ-01 evidence described below. Existing split evidence elsewhere under \`data/processed/\` remains a different contract: for example, \`split_indices.csv\` records all partition memberships (including test row keys and group IDs) without targets, and split summaries retain aggregate stratification counts. Do not confuse that general split-evidence directory with the narrower sidecar export boundary.
 
-The CI workflow runs this export and includes the sidecar directory in the \`creditguard-data-eda\` artifact. For the verified run, the manifest records source revision \`0728232165373da9bef359ac447d7631fd5ed3fe\` and source dataframe SHA256 \`e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2\`. Train contains 18,000 unique row keys; validation contains 6,000. All eight CSV checksums and row counts were checked against the manifest, their row-key sets match the split-index evidence exactly, train and validation memberships are disjoint, and no test keys appear in the sidecar directory.
+The CI workflow runs this export and includes the sidecar directory in the \`creditguard-data-eda\` artifact. For the verified run, the manifest records source revision \`2cb2163298e6ef399c3b1a07e2b084ef3fe8670b\` and source dataframe SHA256 \`e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2\`. Train contains 18,000 unique row keys; validation contains 6,000. All eight CSV checksums and row counts were checked against the manifest, their row-key sets match the split-index evidence exactly, train and validation memberships are disjoint, and no test keys appear in the sidecar directory.
 
 ## 11. DQ-01 training-only profile and workflow impact
 
@@ -246,12 +246,13 @@ Sensitive attributes are not part of the group identity and are retained separat
 
 ## 12. Latest verification
 
-GitHub Actions [run 46136507192](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136507192), for head \`0728232165373da9bef359ac447d7631fd5ed3fe\`, completed successfully:
+GitHub Actions [run 46136914549](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136507192), for head \`0728232165373da9bef359ac447d7631fd5ed3fe\`, completed successfully:
 
 - Ruff: all checks passed.
 - Pytest: 49 passed.
-- Official UCI acquisition, EDA generation, real-data split preparation and diagnostics: passed.
+- Official UCI acquisition and EDA generation: passed.
+- Split preparation, existing split diagnostics, row-keyed train/validation sidecar export and training-only DQ-01 profiling: passed. The workflow prepares the splits once and reuses that `DataSplits` object for both diagnostics and exports.
 - Train/validation sidecar and training-only DQ-01 export: passed.
 - EDA notebook execution and CI artifact upload: passed.
 
-The uploaded \`creditguard-data-eda\` artifact has SHA256 \`6bc5a667e616d4cb9d1cfa37b64f220ad9aac1814b2157964ba59f207efd69cb\`. The sidecar manifest contains the individual file hashes and membership hashes. The first export CI attempt exposed two lint-only issues; both were corrected before this successful run.
+The uploaded \`creditguard-data-eda\` artifact has SHA256 \`8622bf7b926043371ceb93f04690ba9ad6fb24e6f61719829cffdfb86981cd6a\`. The sidecar manifest contains the individual file hashes and membership hashes. The first export CI attempt exposed two lint-only issues; both were corrected before this successful run.
