@@ -444,7 +444,7 @@ TRUSTED_KEYS_RELATIVE_PATH = Path("config/trusted_supervisor_keys.json")
 
 def load_verified_training_handoff() -> dict[str, Any]:
     """Verify protected runtime and fixed signed handoff before returning paths."""
-    runtime_context = verify_github_actions_runtime()
+    oidc_token = verify_github_actions_runtime()
     root = PROJECT_ROOT.resolve()
     handoff_file = (root / HANDOFF_RELATIVE_PATH).resolve()
     trust_file = (root / TRUSTED_KEYS_RELATIVE_PATH).resolve()
@@ -452,7 +452,7 @@ def load_verified_training_handoff() -> dict[str, Any]:
         root, handoff_file, trust_file, TRUST_STORE_SHA256_PIN
     )
     verified["authorization"] = _issue_calibration_authorization(
-        runtime_context, sha256_file(handoff_file), sha256_file(trust_file)
+        oidc_token, sha256_file(handoff_file), sha256_file(trust_file)
     )
     verified["project_root"] = root
     return verified
