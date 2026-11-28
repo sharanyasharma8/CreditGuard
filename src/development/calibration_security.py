@@ -152,10 +152,7 @@ def verify_github_actions_runtime() -> str:
 
 def _verify_fixed_handoff() -> tuple[dict[str, Any], str, str]:
     """Reopen and cryptographically verify the fixed production handoff and trust root."""
-    from development.calibration_contract import (
-        _load_verified_training_handoff,
-        sha256_file,
-    )
+    from development.calibration_contract import _load_verified_training_handoff
 
     root = PROJECT_ROOT.resolve()
     handoff_path = (root / HANDOFF_RELATIVE_PATH).resolve()
@@ -166,7 +163,9 @@ def _verify_fixed_handoff() -> tuple[dict[str, Any], str, str]:
         trust_path,
         TRUST_STORE_SHA256_PIN,
     )
-    return verified, sha256_file(handoff_path), sha256_file(trust_path)
+    # These digests are computed from the same bytes that were parsed and
+    # cryptographically verified, not by reopening either file path.
+    return verified, verified["handoff_sha256"], verified["trust_store_sha256"]
 
 
 def _validated_digest_map(values: Mapping[str, Any], label: str) -> dict[str, str]:

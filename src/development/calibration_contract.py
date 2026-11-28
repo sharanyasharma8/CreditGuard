@@ -117,7 +117,12 @@ def _require_hash(value: Any, name: str) -> str:
     return value
 
 
-def _resolve_file(root: Path, item: Mapping[str, Any], name: str) -> Path:
+def _read_verified_file(
+    root: Path,
+    item: Mapping[str, Any],
+    name: str,
+) -> tuple[Path, bytes]:
+    """Read and hash one immutable byte snapshot of a handoff file."""
     relative = item.get("path")
     if not isinstance(relative, str) or not relative:
         raise UnverifiedTrainingHandoffError(f"Handoff has no path for {name}.")
@@ -131,9 +136,16 @@ def _resolve_file(root: Path, item: Mapping[str, Any], name: str) -> Path:
     if not candidate.is_file():
         raise FileNotFoundError(f"Handoff artifact is missing: {candidate}")
     expected_hash = _require_hash(item.get("sha256"), f"{name}.sha256")
-    actual_hash = sha256_file(candidate)
+    content = candidate.read_bytes()
+    actual_hash = hashlib.sha256(content).hexdigest()
     if actual_hash != expected_hash:
         raise UnverifiedTrainingHandoffError(f"Checksum mismatch for handoff artifact {name}.")
+    return candidate, content
+
+
+def _resolve_file(root: Path, item: Mapping[str, Any], name: str) -> Path:
+    """Verify a handoff file and return its canonical path."""
+    candidate, _ = _read_verified_file(root, item, name)
     return candidate
 
 
@@ -152,7 +164,7 @@ def _verify_supervisor_signature_with_pin(
     handoff: Mapping[str, Any],
     trusted_keys_path: Path,
     expected_trust_store_sha256: str,
-) -> None:
+) -> str:
     """Verify a signed handoff using only supervisor keys installed in the trust store."""
     required = {
         "schema_version",
@@ -262,17 +274,33 @@ def _verify_supervisor_signature_with_pin(
         expected_trust_store_sha256,
         "CREDITGUARD_TRUST_STORE_SHA256",
     )
-    if sha256_file(trusted_keys_path) != expected_store_hash:
+    # Hash and parse the same byte snapshot; never reopen a path after checking it.
+    trust_store_bytes = trusted_keys_path.read_bytes()
+    actual_store_hash = hashlib.sha256(trust_store_bytes).hexdigest()
+    if actual_store_hash != expected_store_hash:
         raise UnverifiedTrainingHandoffError(
             "Trusted-supervisor key store does not match its protected SHA256 pin."
         )
-    trusted = json.loads(trusted_keys_path.read_text(encoding="utf-8"))
+    try:
+        trusted = json.loads(trust_store_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key store is malformed."
+        ) from error
+    if not isinstance(trusted, dict):
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key store must be a JSON object."
+        )
     if trusted.get("schema_version") != 1:
         raise UnverifiedTrainingHandoffError("Unsupported trusted-supervisor key-store version.")
     entries = trusted.get("trusted_supervisor_keys", [])
     if not isinstance(entries, list) or not entries:
         raise UnverifiedTrainingHandoffError(
             "No supervisor signing keys are trusted yet; calibration is blocked."
+        )
+    if any(not isinstance(entry, dict) for entry in entries):
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key entries must be JSON objects."
         )
 
     key_id = handoff["supervisor_key_id"]
@@ -297,10 +325,11 @@ def _verify_supervisor_signature_with_pin(
             signature,
             _canonical_handoff_payload(handoff),
         )
-    except (KeyError, ValueError, InvalidSignature) as error:
+    except (KeyError, TypeError, ValueError, InvalidSignature) as error:
         raise UnverifiedTrainingHandoffError(
             "Supervisor handoff signature verification failed."
         ) from error
+    return actual_store_hash
 
 
 def _load_verified_training_handoff(
@@ -322,9 +351,12 @@ def _load_verified_training_handoff(
     if not handoff_file.is_file():
         raise FileNotFoundError(f"Supervisor training handoff not found: {handoff_file}")
 
-    handoff = json.loads(handoff_file.read_text(encoding="utf-8"))
+    # Preserve the exact bytes whose signature is verified and record their digest.
+    handoff_bytes = handoff_file.read_bytes()
+    handoff_sha256 = hashlib.sha256(handoff_bytes).hexdigest()
+    handoff = json.loads(handoff_bytes.decode("utf-8"))
     trust_file = trusted_keys_path if trusted_keys_path.is_absolute() else root / trusted_keys_path
-    _verify_supervisor_signature_with_pin(
+    trust_store_sha256 = _verify_supervisor_signature_with_pin(
         handoff,
         trust_file,
         expected_trust_store_sha256,
@@ -381,12 +413,13 @@ def _load_verified_training_handoff(
                 f"{model_name} training identifier is missing."
             )
         model_artifact = _resolve_file(root, record["model_artifact"], f"{model_name}.model")
-        model_manifest_path = _resolve_file(
+        model_manifest_path, model_manifest_bytes = _read_verified_file(
             root,
             record["model_manifest"],
             f"{model_name}.manifest",
         )
-        model_manifest = json.loads(model_manifest_path.read_text(encoding="utf-8"))
+        # Parse the exact manifest bytes whose signed checksum was verified.
+        model_manifest = json.loads(model_manifest_bytes.decode("utf-8"))
         expected_fields = {
             "model_name": model_name,
             "artifact_sha256": record["model_artifact"]["sha256"],
@@ -430,6 +463,8 @@ def _load_verified_training_handoff(
 
     return {
         "handoff": handoff,
+        "handoff_sha256": handoff_sha256,
+        "trust_store_sha256": trust_store_sha256,
         "hashes": verified_hashes,
         "artifact_hashes": {
             name: artifact_entries[name]["sha256"] for name in HANDOFF_ARTIFACTS
