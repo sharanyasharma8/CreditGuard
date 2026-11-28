@@ -1,161 +1,139 @@
-# CreditGuard architecture and execution boundaries
+# CreditGuard Architecture and Integration Status
 
-**Status date: 28 November 2026**
+**Status date:** 28 November 2026  
+**Release score:** [60/100; the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)
 
-CreditGuard is an educational credit-default modelling and assessment framework. The code is developed in separate workstream branches. The workstream PRs described here are open and unmerged; the current main branch does not contain the complete workflow. The diagram describes the components that have been implemented and verified independently, not a single integrated deployment.
+CreditGuard is an educational credit-default modelling and assessment framework. This document describes implementation on named workstream branches and the exact evidence available for those branches. It does not describe a single integrated deployment: the core implementation PRs remain open and unmerged, while `main` still contains the acquisition/EDA foundation and scaffold.
 
-## Component and integration map
+## Current component map
 
-| Component | Code location on implementation branch | Branch / PR | Verification evidence |
-|---|---|---|---|
-| Official data acquisition and EDA | scripts/download_data.py, scripts/run_eda.py, src/common | main; data workstream extended in #7 | Data CI run [46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698) |
-| Preparation, feature schema, grouped splits, sidecars | src/development/data.py, features.py, sidecars.py; scripts/export_validation_sidecars.py | phase1/data-engineering, [PR #7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | Same data CI run; source revision 59030e946ec74b5ddda1934f07c44ea5c15f1b41 |
-| Candidate model training | src/development/train.py; scripts/train_models.py | phase1/model-development, [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Training [run 46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) |
-| Clean model artifact loading and validation prediction parity | controlled training artifact and clean scoring subprocess | training/verifier workflows | [Verifier run 46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) |
-| Independent assessment | src/validation; scripts/run_validation_sidecar_assessment.py | phase2/validation-foundation, [PR #11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | [Independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md) and its linked workflows |
-| Calibration and model-selection controls | src/development/calibrate.py; scripts/run_calibration.py | phase1/calibration-selection, [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Unsigned preflight only; real run is blocked |
-| Prediction API and container | src/serving; Dockerfile; docker-compose.yml | phase2/serving-api, [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | [Serving CI run 46136649428](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136649428) |
-| Portable calibration compatibility | src/serving/model_loader.py; tests/api | phase2/calibration-serving-compat, [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | [Compatibility run 46070948250](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46070948250) |
-| Operational monitoring prototype | src/monitoring; scripts/simulate_drift.py | phase2/monitoring-repair, [PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | [Six-scenario workflow 46134589198](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589198) |
+| Component | Main implementation | Current branch / PR | Current evidence | Integration status |
+|---|---|---|---|---|
+| Source acquisition and EDA | `scripts/download_data.py`, `scripts/run_eda.py`, `src/common` | `main`; extended on [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | [Data CI 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | Acquisition/EDA present on main; complete preparation layer remains unmerged |
+| Preparation, feature schema, grouped splits and sidecars | `src/development/data.py`, `features.py`, `sidecars.py`; `scripts/export_validation_sidecars.py` | `phase1/data-engineering`, [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7) | [Sidecar artifact run 46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698); current CI 46147611839 | Verified as a separate branch |
+| Candidate training | `src/development/train.py`; `scripts/train_models.py` | `phase1/model-development`, [#5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | [Controlled training 46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735); [clean-load verifier 46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | Controlled local branch integration only; no PR merge |
+| Independent assessment | `src/validation/`; `scripts/run_validation_sidecar_assessment.py` | `phase2/validation-foundation`, [#11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | [Independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md); [current suite 46148097078](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078) | Separate validation branch; limited to train/validation evidence |
+| Calibration and selection controls | `src/development/calibrate.py`; `scripts/run_calibration.py` | `phase1/calibration-selection`, [#4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | [Calibration preflight run 46141737851](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46141737851) | Signed preflight is blocked; no real calibration or threshold |
+| Prediction API and container | `src/serving/`, `Dockerfile`, `docker-compose.yml` | `phase2/serving-api`, [#10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | [Serving/Docker validation 46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) | API tests and liveness/blocked-readiness smoke pass; no real approved bundle |
+| Portable calibration compatibility | `src/serving/model_loader.py`; `tests/api` | `phase2/calibration-serving-compat`, [#15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | [Synthetic compatibility 46146962563](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46146962563) | Synthetic fixture only |
+| Operational monitoring prototype | `src/monitoring/`; `scripts/simulate_drift.py` | `phase2/monitoring-repair`, [#12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | [Six-scenario workflow 46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) | Simulated batch workflow only |
+| CI and reproducibility | `.github/workflows/ci.yml`, `requirements-dev.txt` | `ci/release-readiness-audit`, [#16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | [CI 46147347838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147347838) | General CI changes are in an open PR |
+| Release documentation | README, this file, local runbook, scorecard | `docs/reproducible-project-guide`, [#17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | [Prior docs CI 46147596682](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147596682) | Documentation changes remain unmerged |
 
-The training workflow performs a temporary, local integration of the model-development branch with the data-engineering branch inside the GitHub Actions runner. Its provenance records the contributing branch revisions and local integration commit. It does not update remote branches or merge pull requests. Do not infer that the application has been assembled just because each component has its own successful CI run.
+PR #18 was closed without merging. Its neutral project-standards document and document-presence test are incorporated into PR #17. Its stale README text is not carried forward. See [the solo-project presentation audit](SOLO_PROJECT_AUDIT.md).
 
-## End-to-end conceptual flow
+## Logical workflow
 
-~~~mermaid
+```mermaid
 flowchart TD
-    A[Official UCI historical XLS] --> B[Download manifest and SHA256]
+    A[UCI historical XLS] --> B[Acquisition manifest and SHA256]
     B --> C[EDA and source audit]
-    C --> D[Preparation and 21 model features]
-    D --> E[60 / 20 / 20 grouped split evidence]
+    C --> D[Prepared 21-feature table]
+    D --> E[Group-aware 60/20/20 split]
     E --> F[Training-only grouped CV]
-    F --> G[Logistic Regression / Random Forest / XGBoost]
-    G --> H[Raw validation predictions and model manifests]
-    H --> I[Independent train / validation sidecars]
-    I --> J[Independent train-validation assessment]
-    H --> K[Signed supervisor handoff gate]
-    K --> L[Validation-only calibration and threshold analysis]
-    L --> M[Portable calibrator and approval manifest]
-    G --> N[Integrity-checked FastAPI loader]
-    M --> N
-    N --> O[Prediction API and metadata-only SQLite log]
-    O --> P[Separately governed feature-and-score batch]
-    P --> Q[Reference/current monitoring]
-    Q --> R[Explicitly simulated scenarios or future governed data]
-~~~
+    F --> G[LR / Random Forest / XGBoost]
+    G --> H[Hashed pipelines and raw validation probabilities]
+    H --> I[Independent train/validation sidecars]
+    I --> J[Independent train/validation assessment]
+    H --> K[Signed supervisor authorization]
+    K --> L[Validation-only calibration and threshold review]
+    G --> M[Integrity-checked serving loader]
+    L --> M
+    M --> N[FastAPI and metadata-only prediction log]
+    N --> O[Separate governed feature-and-score batch]
+    O --> P[Reference/current monitoring]
+    P --> Q[Simulated scenarios today; governed data feed not implemented]
+```
 
-The dashed governance boundaries are represented in the implementation by checksums, manifests, signed authorization contracts and fail-closed readiness rather than by an automatic pipeline trigger. Calibration, final test evaluation and serving approval are not automatic consequences of training success.
+The diagram describes intended data relationships, not a verified end-to-end runtime. The training workflow makes a temporary local integration of the data and model-development branches inside a GitHub Actions runner. It records the source branch SHAs and local integration commit but does not merge remote PRs or create a release branch. Calibration, final-test evaluation and serving approval are independent gated steps, not automatic consequences of training.
 
-## 1. Source data and preparation
+## Data and preparation contracts
 
-### Source
+### Source data
 
-The source is UCI Machine Learning Repository dataset 350, Default of Credit Card Clients. It describes a Taiwanese credit-card client sample with repayment and billing periods spanning April–September 2005. It is a historical, single-source dataset, not a representative sample of current lending applicants. The source, licence, attribution and acquisition behavior are in [data/README.md](../data/README.md).
+The source is UCI Machine Learning Repository dataset 350, *Default of Credit Card Clients*. Its observations concern Taiwanese credit-card clients and repayment/billing periods from April through September 2005. The downloaded workbook contains 30,000 rows and 25 columns, including ID and target. The source audit reported zero missing cells, 6,636 defaults (22.12%), 35 additional duplicate rows after the first when comparing all columns except ID, and several undocumented category/repayment codes. These are source-data facts, not model performance results.
 
-The EDA audit verified 30,000 rows and 25 source columns (including ID and target), zero missing values, 6,636 default observations (22.12%), 35 extra duplicate rows excluding ID, and undocumented categorical/repayment codes. This is a description of the downloaded source workbook, not proof of a model's predictive quality.
+Attribution: Yeh, I. (2009), *Default of Credit Card Clients* [Dataset], UCI Machine Learning Repository, [DOI 10.24432/C55S3H](https://doi.org/10.24432/C55S3H). The source record identifies CC BY 4.0. Acquisition, source URL and licence details are in [data/README.md](../data/README.md).
 
-### Preparation contract
+### Prepared feature schema
 
-The data workstream prepares a canonical 21-column predictive matrix in this order:
+The serving/training matrix contains 21 columns in a fixed order:
 
-1. LIMIT_BAL, EDUCATION, AGE
-2. PAY_1 through PAY_6
-3. BILL_AMT1 through BILL_AMT6
-4. PAY_AMT1 through PAY_AMT6
+`LIMIT_BAL, EDUCATION, AGE, PAY_1, PAY_2, PAY_3, PAY_4, PAY_5, PAY_6, BILL_AMT1, BILL_AMT2, BILL_AMT3, BILL_AMT4, BILL_AMT5, BILL_AMT6, PAY_AMT1, PAY_AMT2, PAY_AMT3, PAY_AMT4, PAY_AMT5, PAY_AMT6`.
 
-Source PAY_0 is mapped to model PAY_1. EDUCATION codes 0, 5 and 6 are recoded to 4 under the documented preparation rule. Negative bill amounts are retained. ID is removed from the predictive matrix. SEX and MARRIAGE are excluded from model features and retained separately for descriptive subgroup analysis. The API accepts already-prepared input and does not repeat these transformations.
+Preparation renames source `PAY_0` to `PAY_1), maps EDUCATION values 0, 5 and 6 to 4 under its recorded rule, and retains negative bill values. ID, SEX and MARRIAGE are not predictive features. SEX and MARRIAGE remain separate aligned fields for descriptive subgroup assessment. Serving receives already-prepared values and does not repeat these transformations.
 
-The partition contract is 60% training, 20% validation and 20% test, seed 42. Duplicate-feature groups are assigned wholly to one split. The exported training/validation sidecars have canonical row keys, aligned labels and subgroup fields. The independent validation implementation checks sidecar manifests, file hashes, row-key membership, feature order and group isolation without importing the development package.
+The split configuration is 60% train, 20% validation and 20% test with seed 42. Duplicate-feature groups are allocated to a single split, and the independent-validation export contains aligned row-keyed train/validation features, labels, sensitive attributes and group IDs. It does not export row-level test labels or test sidecars.
 
-### Test-data qualification
+### Test-boundary caveat
 
-The data preparation process uses the complete target column to stratify and construct the partitions. The split object can materialise test features and sensitive attributes, and aggregate test class counts/rates remain in split metadata. The downstream training interface deliberately exposes y_train and y_validation but no y_test, and model training uses training/validation only. The current evidence supports the statement that test outcomes were not used for model fitting, search, scoring, calibration, candidate selection or performance evaluation. It does not support the stronger statement that no test-related information was ever touched.
+The preparation process uses the complete target series to stratify and construct the partitions. Test features and sensitive attributes can exist in the split object, and aggregate test target counts/rates are retained in the split manifest. The downstream training interface uses training/validation labels only; the controlled model run did not use test outcomes for fitting, search, calibration, candidate selection or performance evaluation. No test predictions or test performance metrics are present. It is therefore inaccurate to say that test information was never touched.
 
-No final-test performance report or authorised final-test evaluation exists. The separate final-test gate requires frozen artifacts, registered acceptance thresholds and supervisor authorization; the final evaluator has not been connected.
+The current data audit also found that all 17 repeated groups with three or four rows (55 rows total) were assigned to training; validation and test contain repeated pairs. There is no cross-split group leakage, but the effect of this allocation asymmetry on performance has not been measured. The source has no suitable observation timestamp for a genuine out-of-time split.
 
-### Known data limitation
+## Model training and artifact interfaces
 
-The split audit found that all 13 groups of size three and all four groups of size four (55 rows) were assigned to training in the current split. Validation and test contain repeated pairs only. This reflects the current grouped allocation objective and is not cross-split leakage. Its effect on model results has not been measured. The data owner documents this as a representativeness limitation, not a resolved performance issue. See the [data pipeline handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/data-engineering/docs/DATA_PIPELINE_HANDOFF.md).
+The model-development workflow trains Logistic Regression, Random Forest and XGBoost with fitted preprocessing pipelines and five-fold group-aware cross-validation. The primary search score is negative log loss; ROC-AUC is reported as a secondary metric. The controlled run saved raw, uncalibrated probabilities for 6,000 validation rows per candidate.
 
-## 2. Model development
+The controlled run is [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104. The paired clean-process verifier is [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480. The three fitted candidate pipelines loaded in isolated scoring processes and reproduced the 6,000 saved validation probabilities each. The scoring subprocess blocked development-package imports. The parent verifier did import development data-preparation code to reconstruct the split; the no-development-import finding applies to the scoring subprocess.
 
-The training workflow reads the data-split interface and trains Logistic Regression, Random Forest and XGBoost pipelines. Transformations are fitted within each CV training fold. The saved artifacts are fitted scikit-learn pipelines with accompanying manifests and hashes. Training exports raw, uncalibrated probabilities for each of the 6,000 validation rows per candidate.
+The candidate manifests bind artifact checksums, model identity/version, source integration commit, dataset/split hashes and the canonical feature order. The three controlled files are standalone-loadable. The accompanying `mlflow.db` is present, but its run records reference runner-local artifact directories under `mlruns/`; those directories are not included in the bundle. Full MLflow store replay is therefore not verified. See the [training artifact review](../reports/training_artifact_review.md).
 
-The designated real-data run is [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104. The paired clean-environment verifier is [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480. The verifier independently loaded the candidate artifacts in clean scoring processes and reproduced validation probabilities. It did not calibrate probabilities or select a candidate. The isolated scoring subprocess blocks development-package imports; the parent verifier process reconstructs the split using development data code, so the no-development-import statement applies to the scoring subprocess, not the entire verifier.
+Training-only mean grouped-CV results:
 
-Training-only mean grouped-CV log loss / ROC-AUC:
-
-| Candidate | CV log loss | CV ROC-AUC |
+| Candidate | Mean CV log loss | Mean CV ROC-AUC |
 |---|---:|---:|
 | Logistic Regression | 0.465180 | 0.724758 |
 | Random Forest | 0.426555 | 0.784523 |
 | XGBoost | 0.425370 | 0.786497 |
 
-These are CV metrics, not final-test results or champion selection. The training run did not declare a champion. The repeated run 46135031900 is explicitly not the designated controlled training evidence.
+These are development metrics only. The Random Forest train-fold/held-out CV AUC gap is a generalisation-risk signal; none of these values is a final-test score, champion selection or calibration result.
 
-## 3. Independent validation
+## Independent validation boundary
 
-The validation workstream is separately implemented under src/validation and uses checksummed training/validation sidecars. The latest [independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md) covers the corrected training run.
+The validation implementation reads checksummed sidecars and is kept separate from model-development functions. Its addendum reports group-aware bootstrap sensitivity, threshold-free subgroup descriptions, a fixed independent Logistic Regression challenger, grouped permutation importance, partial-dependence tables, repayment-code probes and a bounded monetary-input perturbation check.
 
-Completed on the supplied inputs: group-aware bootstrap review; threshold-free SEX, MARRIAGE and AGE subgroup probability diagnostics; an independently fitted fixed Logistic Regression challenger using only training observations and grouped CV; grouped permutation importance; partial dependence; repayment-code direction probes; and a narrow monetary-input perturbation test.
+It does **not** run threshold-dependent fairness metrics because no approved threshold exists. Missingness stress is blocked pending an agreed serving missing-value policy. Calibration assessment, threshold selection, champion selection and final-test performance are not run. See the [independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md).
 
-The challenger recorded five-fold group-aware CV ROC-AUC 0.7251 ± 0.0116 and frozen-validation ROC-AUC 0.7161. The duplicate-group bootstrap compared with a row bootstrap produced interval-width ratios from 0.913 to 1.052 across the reported candidate/metric intervals. This only addresses the persisted duplicate-feature groups and does not establish general observation independence.
+## Calibration security gate
 
-Not completed: missingness stress (blocked until serving's missing-value policy is established), decision-threshold fairness metrics (no approved threshold supplied), calibration fitting/assessment, threshold sweeps, champion selection, final-test evaluation and serving approval. Subgroup diagnostics are descriptive, threshold-free evidence; they are not a fairness certification. Permutation importance and partial dependence are not causal explanations.
+The calibration implementation requires a signed supervisor handoff, an independently trusted Ed25519 key and the protected `CREDITGUARD_TRUST_STORE_SHA256` environment value matching the trusted-key file. The latest preflight is `preflight_blocked` and unsigned; the current trusted-key list is empty, `real_calibration_authorized=false` and `serving_approved=false`.
 
-The earlier raw validation review used an older frozen training artifact. The addendum binds the corrected training artifact to the prior frozen predictions/labels/split evidence and expressly states that the original raw performance calculations were not repeated. Read the addendum for the correct scope; do not silently present the earlier review as a fresh rerun.
+No real calibrator, selected operating threshold or champion exists. The raw/no-calibration eligibility question and final-test acceptance criteria also require owner review. See [calibration handoff](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md) and [preflight report](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/reports/training_handoff_preflight_run_46134589735.json).
 
-## 4. Calibration, model selection and final-test gates
+## Serving API and Docker
 
-The calibration implementation defines group-aware out-of-fold Platt and isotonic comparisons, calibration diagnostics and weighted threshold comparisons on the designated validation data. Final calibrator fitting is separate from the out-of-fold evaluation predictions. The configured false-negative/false-positive costs are 5 and 1; threshold candidates are 0.10 through 0.90 in increments of 0.10. The selected threshold, if and when an approved run occurs, would be a development operating point—not a lending policy.
+The serving branch exposes:
 
-Real calibration is blocked until all of the following exist and verify:
-
-- A supervisor-signed handoff at artifacts/handoff/training_handoff.json.
-- A trusted Ed25519 public key in config/trusted_supervisor_keys.json, added through an independently reviewed change.
-- A protected environment variable CREDITGUARD_TRUST_STORE_SHA256 matching the exact trusted-key file.
-- Supervisor review of training provenance, artifact hashes and the producer/consumer revision mapping.
-- Explicit methodology review of the unresolved raw/no-calibration eligibility question.
-
-The current trusted-key list is empty. The latest real-data preflight is unsigned and preflight_blocked, with real_calibration_authorized=false and serving_approved=false. Therefore no real calibration, chosen calibrator, selected threshold or champion exists.
-
-The pre-registered champion criteria still have unresolved empirical test acceptance thresholds. A final-test run remains blocked until the criteria and authorization requirements are satisfied. The validation preflight command does not consume authorization and does not run final evaluation.
-
-## 5. Serving
-
-The FastAPI service accepts exactly the prepared 21 model features. Its routes are:
-
-| Route | Authentication | Behavior |
+| Route | Purpose | Access |
 |---|---|---|
-| GET /health | None | Process liveness |
-| GET /ready | None | Readiness of verified model bundle and API key |
-| POST /v1/predict | X-API-Key | One prepared observation |
-| POST /v1/predict/batch | X-API-Key | Batch of 1–1,000 observations |
-| GET /v1/model/info | X-API-Key | Verified model/calibration metadata |
-| GET /metrics | X-API-Key | Prometheus metrics |
+| `GET /health` | Process liveness | Public |
+| `GET /ready` | Approved, integrity-verified bundle readiness | Public |
+| `POST /v1/predict` | Score one prepared row | API key |
+| `POST /v1/predict/batch` | Score a batch of 1–1,000 rows | API key |
+| `GET /v1/model/info` | Verified model/calibration metadata | API key |
+| `GET /metrics` | Prometheus metrics | API key |
 
-The loader requires an explicit MODEL_NAME and verifies the model artifact hash, manifest, feature order, calibration artifact hash, model/calibrator pairing, threshold and the serving_approved marker. The calibration manifest must have serving_approved=true. Risk-band cut-offs must be explicitly configured; the service does not infer a champion or operating policy.
+The loader requires an explicit model name and checks artifact hashes, manifests, the 21-feature contract, matching model/calibrator versions and hashes, portable calibration JSON and an explicit `serving_approved=true` marker. Risk-band boundaries must be supplied explicitly; the service does not infer a champion. The API SQLite log is metadata-only and does not store the model input vector.
 
-Liveness can succeed without a loaded model. Readiness returns HTTP 503 until a verified bundle and API authentication settings exist. The container CI verified this fail-closed behavior. The documented local demo therefore exercises liveness plus expected not-ready status only; it does not score predictions.
+The serving/Docker workflow verified API/artifact-integrity tests, an image build/size measurement, container liveness and fail-closed readiness. Without an approved bundle, `/health` succeeds and `/ready` returns HTTP 503 by design. PR #15 adds synthetic portable calibration-format compatibility only. It does not serve the real UCI-trained artifact through an approved calibration manifest.
 
-The API's SQLite log stores timestamp, request ID, model version, HMAC customer-reference digest, probability and decision. It does not store the input feature vector. If CUSTOMER_REF_HASH_SALT is unset, the API uses a random process-local key and HMACs will not correlate across restarts. The application does not implement automatic record expiry; a real deployment would need governed access, encryption, retention/deletion and key management.
+## Monitoring contract
 
-PR #15 tests the portable calibration JSON contract on disposable synthetic artifacts. It sets serving approval true only inside a temporary test fixture, while the actual exporter default remains false. This proves compatibility behavior, not approval of any real model.
+Monitoring compares separate reference/current CSV or Parquet files. Each governed batch requires the 21 prepared features, the probability actually emitted by the scoring path, a single model version and scoring timestamp. Optional outcomes require valid label-availability timestamps. The monitor does not ingest the API SQLite prediction log because that log contains no model input features.
 
-## 6. Monitoring
+The checked-in workflow generates six deterministic scenarios: `stable`, `mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break` and `delayed_labels`. Synthetic fallback features and proxy probabilities are not generated by a trained CreditGuard model. Thresholds are provisional; no live telemetry, governed production feed, outcome join, alert routing or automated response is configured.
 
-The monitoring runner compares reference and current Parquet/CSV batches. Each requires the 21 features, an actual predicted probability, one model version and a scoring timestamp. Optional outcome metrics require labels and label-availability timestamps; subgroup checks need separately governed subgroup fields.
+## CI, reproducibility and evidence
 
-The checked-in workflow creates and tests six deterministic scenarios: stable, mild_shift, strong_shift, prior_shift, pipeline_break and delayed_labels. Synthetic fallback data uses artificial feature values and a proxy scoring formula. It is not scored by the CreditGuard candidate models. Every scenario output is labelled simulated.
+The release-engineering PR #16 standardizes general development CI on `requirements-dev.txt`, includes `pip check`, captures the resolved environment and keeps expensive real-data training opt-in and serialized. Specialist workflows remain separately scoped. Until PR #16 merges, the default branch still has the older ad-hoc scaffold CI installation.
 
-The monitor does not ingest the API SQLite log as a feature source: that log intentionally contains metadata only and lacks input features. A future real feed would require a separately governed feature-and-score export and, for outcome metrics, an approved delayed-outcome join. The thresholds in config/monitoring_thresholds.yaml are provisional starting conventions, not validated production limits. No live telemetry, customer data, production alert routing or automated response is configured.
+The PR #17 [local runbook](LOCAL_DEMO_RUNBOOK.md) gives branch-specific instructions. The [release scorecard](RELEASE_READINESS_SCORECARD.md) lists exact runs and the weighted score; it records 60/100, below the required 90%. The [solo-project audit](SOLO_PROJECT_AUDIT.md) documents removal of account/AI task fiction from the current tree without rewriting history.
 
-## 7. Reproducibility and local demo entry points
+## Short technical-interview summary
 
-Use Python 3.11. The main-branch acquisition/EDA instructions and the commands for each unmerged workstream are in the [local demo runbook](LOCAL_DEMO_RUNBOOK.md). It gives exact branch names, dependency commands, artifact-download commands, the read-only independent assessment reproduction, a liveness-only Docker demo, synthetic serving tests and six-scenario monitoring instructions.
-
-The main-branch CI currently runs scaffold checks plus the data acquisition/EDA notebook workflow. Component branches have separate CI runs. A successful component CI run does not mean the code has been merged or the complete product has passed one integrated CI pipeline.
+CreditGuard separates the pipeline into five responsibilities: source acquisition and preparation; leakage-aware candidate training with grouped cross-validation; independent assessment from checksum-verified train/validation sidecars; fail-closed calibration and serving approval; and monitoring over a separate, governed batch contract. Fitted preprocessing travels with each model. Artifact manifests bind checksums and feature order. The API refuses readiness without a verified, approved model/calibrator bundle. Monitoring currently demonstrates behavior on labelled synthetic scenarios, not real traffic.
 
 ## Disclaimer
 
-CreditGuard is an educational project. It is not affiliated with, endorsed by, or sponsored by American Express; it does not use AmEx customer data; it is not an American Express model; and it is not a production credit-decision system. Nothing in the code, model metrics, subgroup diagnostics, synthetic simulations or demo API is an approval to make real lending decisions.
+CreditGuard is not affiliated with, endorsed by, or sponsored by American Express. It does not use AmEx customer data and is not an AmEx model. It is an educational project, not a production credit-decision system, lending policy, regulatory validation or recommendation for real credit decisions.
