@@ -10,6 +10,8 @@ import os
 import platform
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1385,10 +1387,11 @@ def build_report(
             "",
             "## Reproduction",
             "",
-            "The specialist workflow verifies the pinned model and sidecar artifact "
-            "IDs/digests, reads train/validation partitions, reproduces the candidate "
-            "comparison, performs training-only AGE-excluded refits and writes all "
-            "outputs under reports/validation/fairness/.",
+            (
+                "The runner verifies its local or pinned model and sidecar inputs, "
+                "reproduces candidate disposition, performs training-only AGE-excluded "
+                "refits, and writes the complete evidence tables and provenance."
+            ),
             "",
         ]
     )
@@ -1410,6 +1413,10 @@ def write_outputs(
     validation_metrics: dict[str, dict[str, Any]],
     age_refit_info: dict[str, dict[str, Any]],
     runtime: dict[str, str],
+    *,
+    input_mode: str = "pinned",
+    local_provenance: dict[str, Any] | None = None,
+    run_timing: dict[str, Any] | None = None,
 ) -> None:
     output.mkdir(parents=True, exist_ok=True)
     candidate_frame = pd.DataFrame(candidate["candidates"])
@@ -1486,53 +1493,156 @@ def write_outputs(
     write_json(output / "bootstrap_metadata.json", bootstrap_metadata)
     findings = build_findings(threshold_gaps, risk_profiles, performance)
     write_json(output / "findings.json", findings)
-    provenance = {
-        "status": "completed",
-        "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
-        "source_commit": os.environ.get(
-            "CREDITGUARD_SOURCE_HEAD_SHA",
-            os.environ.get("GITHUB_SHA", "local"),
-        ),
-        "workflow_event_sha": os.environ.get("GITHUB_SHA"),
-        "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
-        "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-        "criteria_file": "config/validation_criteria.yaml",
-        "criteria_status": criteria.get("status"),
-        "candidate_disposition": candidate["selected_development_candidate"],
-        "registered_selection_rule": candidate["registered_rule"],
-        "training_artifact": {
-            "run_id": TRAINING_RUN_ID,
-            "artifact_id": TRAINING_ARTIFACT_ID,
-            "archive_sha256": TRAINING_ARCHIVE_SHA256,
-            "source_revision": TRAINING_SOURCE_REVISION,
-        },
-        "data_engineering_artifact": {
-            "run_id": DATA_ENGINEERING_RUN_ID,
-            "artifact_id": DATA_ENGINEERING_ARTIFACT_ID,
-            "archive_sha256": DATA_ENGINEERING_ARCHIVE_SHA256,
-            "source_revision": DATA_ENGINEERING_SOURCE_REVISION,
-            "sidecar_manifest_version": val_manifest.get("manifest_version"),
-        },
-        "dataset_sha256": DATASET_SHA256,
-        "training_split_sha256": TRAIN_SPLIT_SHA256,
-        "validation_split_sha256": VALIDATION_SPLIT_SHA256,
-        "split_manifest_sha256": SPLIT_MANIFEST_SHA256,
-        "split_indices_sha256": SPLIT_INDICES_SHA256,
-        "training_rows": 18000,
-        "validation_rows": 6000,
-        "validation_positive_count": fairness_metadata["validation_positive_count"],
-        "validation_negative_count": fairness_metadata["validation_negative_count"],
-        "candidate_model_hashes": MODEL_SHA256,
-        "candidate_validation_metrics": validation_metrics,
-        "age_ablation_refits": age_refit_info,
-        "test_rows_or_outcomes_read": False,
-        "calibration_fitted": False,
-        "operating_threshold_selected_or_recommended": False,
-        "production_champion_declared": False,
-        "fairness_certification": False,
-        "runtime": runtime,
-    }
+    require(
+        input_mode in {"pinned", "local"},
+        "input_mode must be pinned or local.",
+    )
+    if input_mode == "local":
+        require(
+            local_provenance is not None
+            and local_provenance.get("execution_mode") == "local",
+            "Local provenance must be supplied for local input mode.",
+        )
+        provenance = {
+            "status": "completed",
+            "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
+            "execution_mode": "local",
+            "source_commit": local_provenance.get("source_commit"),
+            "model_source_commit": local_provenance.get("model_source_commit"),
+            "command": (
+                "PYTHONPATH=src python scripts/run_model_decision_diagnostics.py "
+                "--project-root . --output-dir reports/validation/fairness "
+                "--input-mode local"
+            ),
+            "start_time_utc": (run_timing or {}).get("start_time_utc"),
+            "end_time_utc": (run_timing or {}).get("end_time_utc"),
+            "runtime_seconds": (run_timing or {}).get("runtime_seconds"),
+            "runtime": runtime,
+            "criteria_file": "config/validation_criteria.yaml",
+            "criteria_status": criteria.get("status"),
+            "registered_selection_rule": candidate["registered_rule"],
+            "candidate_disposition": candidate["selected_development_candidate"],
+            "candidate_validation_metrics": validation_metrics,
+            "candidate_model_hashes": local_provenance["model_file_sha256"],
+            "candidate_model_manifest_hashes": local_provenance[
+                "model_manifest_sha256"
+            ],
+            "dataset_sha256": local_provenance["dataset_sha256"],
+            "raw_dataset_sha256": local_provenance["raw_dataset_sha256"],
+            "training_split_sha256": local_provenance["training_split_sha256"],
+            "validation_split_sha256": local_provenance["validation_split_sha256"],
+            "split_manifest_sha256": local_provenance["split_manifest_sha256"],
+            "split_indices_sha256": local_provenance["split_indices_sha256"],
+            "sidecar_manifest_sha256": local_provenance["sidecar_manifest_sha256"],
+            "sidecar_source_revision": local_provenance["sidecar_source_revision"],
+            "cv_comparison_sha256": local_provenance["cv_comparison_sha256"],
+            "validation_predictions_sha256": local_provenance[
+                "validation_predictions_sha256"
+            ],
+            "input_sha256": local_provenance["input_sha256"],
+            "training_rows": local_provenance["training_rows"],
+            "validation_rows": local_provenance["validation_rows"],
+            "validation_positive_count": fairness_metadata[
+                "validation_positive_count"
+            ],
+            "validation_negative_count": fairness_metadata[
+                "validation_negative_count"
+            ],
+            "age_ablation_refits": age_refit_info,
+            "test_rows_or_outcomes_read": False,
+            "calibration_fitted": False,
+            "operating_threshold_selected_or_recommended": False,
+            "production_champion_declared": False,
+            "fairness_certification": False,
+        }
+    else:
+        require(
+            local_provenance is None,
+            "Pinned input mode must not include local execution provenance.",
+        )
+        provenance = {
+            "status": "completed",
+            "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
+            "execution_mode": "pinned_artifact",
+            "source_commit": os.environ.get(
+                "CREDITGUARD_SOURCE_HEAD_SHA",
+                os.environ.get("GITHUB_SHA", "local"),
+            ),
+            "workflow_event_sha": os.environ.get("GITHUB_SHA"),
+            "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+            "criteria_file": "config/validation_criteria.yaml",
+            "criteria_status": criteria.get("status"),
+            "candidate_disposition": candidate["selected_development_candidate"],
+            "registered_selection_rule": candidate["registered_rule"],
+            "training_artifact": {
+                "run_id": TRAINING_RUN_ID,
+                "artifact_id": TRAINING_ARTIFACT_ID,
+                "archive_sha256": TRAINING_ARCHIVE_SHA256,
+                "source_revision": TRAINING_SOURCE_REVISION,
+            },
+            "data_engineering_artifact": {
+                "run_id": DATA_ENGINEERING_RUN_ID,
+                "artifact_id": DATA_ENGINEERING_ARTIFACT_ID,
+                "archive_sha256": DATA_ENGINEERING_ARCHIVE_SHA256,
+                "source_revision": DATA_ENGINEERING_SOURCE_REVISION,
+                "sidecar_manifest_version": val_manifest.get("manifest_version"),
+            },
+            "dataset_sha256": DATASET_SHA256,
+            "training_split_sha256": TRAIN_SPLIT_SHA256,
+            "validation_split_sha256": VALIDATION_SPLIT_SHA256,
+            "split_manifest_sha256": SPLIT_MANIFEST_SHA256,
+            "split_indices_sha256": SPLIT_INDICES_SHA256,
+            "training_rows": 18000,
+            "validation_rows": 6000,
+            "validation_positive_count": fairness_metadata[
+                "validation_positive_count"
+            ],
+            "validation_negative_count": fairness_metadata[
+                "validation_negative_count"
+            ],
+            "candidate_model_hashes": MODEL_SHA256,
+            "candidate_validation_metrics": validation_metrics,
+            "age_ablation_refits": age_refit_info,
+            "test_rows_or_outcomes_read": False,
+            "calibration_fitted": False,
+            "operating_threshold_selected_or_recommended": False,
+            "production_champion_declared": False,
+            "fairness_certification": False,
+            "runtime": runtime,
+        }
     write_json(output / "provenance_manifest.json", provenance)
+    if input_mode == "local":
+        findings_frame = pd.DataFrame(findings)
+        if "evidence_filter" in findings_frame.columns:
+            findings_frame["evidence_filter"] = findings_frame[
+                "evidence_filter"
+            ].map(json.dumps)
+        findings_frame.to_csv(output / "findings.csv", index=False)
+        write_json(output / "provenance.json", provenance)
+        summary = {
+            "status": "completed",
+            "execution_mode": "local",
+            "candidate_disposition": candidate["selected_development_candidate"],
+            "development_disposition": candidate["development_disposition"],
+            "training_rows": provenance["training_rows"],
+            "validation_rows": provenance["validation_rows"],
+            "validation_positive_count": provenance["validation_positive_count"],
+            "validation_negative_count": provenance["validation_negative_count"],
+            "threshold_count": len(fairness_metadata["thresholds"]),
+            "models_assessed": fairness_metadata["models"],
+            "groupings": fairness_metadata["sensitive_groupings"],
+            "subgroup_metric_rows": len(threshold_rows),
+            "subgroup_gap_rows": len(threshold_gaps),
+            "subgroup_risk_profile_rows": len(risk_profiles),
+            "age_ablation_models": sorted(age_refit_info),
+            "age_ablation_gap_rows": len(age_gap_comparison),
+            "bootstrap": bootstrap_metadata,
+            "final_test_accessed": False,
+            "production_champion_declared": False,
+            "fairness_certification": False,
+        }
+        write_json(output / "summary.json", summary)
     report_frames = {
         "candidate": pd.read_csv(output / "candidate_comparison.csv"),
         "thresholds": pd.read_csv(output / "threshold_fairness_validation.csv"),
