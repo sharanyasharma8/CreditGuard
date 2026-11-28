@@ -11,6 +11,12 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
+
+from development.calibration_security import (
+    TRUST_STORE_SHA256_PIN,
+    _issue_calibration_authorization,
+    verify_github_actions_runtime,
+)
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -143,7 +149,7 @@ def _canonical_handoff_payload(handoff: Mapping[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
-def verify_supervisor_signature(
+def _verify_supervisor_signature_with_pin(
     handoff: Mapping[str, Any],
     trusted_keys_path: Path,
     expected_trust_store_sha256: str,
@@ -298,7 +304,7 @@ def verify_supervisor_signature(
         ) from error
 
 
-def load_verified_training_handoff(
+def __load_verified_training_handoff(
     project_root: Path,
     handoff_path: Path,
     trusted_keys_path: Path,
@@ -319,7 +325,7 @@ def load_verified_training_handoff(
 
     handoff = json.loads(handoff_file.read_text(encoding="utf-8"))
     trust_file = trusted_keys_path if trusted_keys_path.is_absolute() else root / trusted_keys_path
-    verify_supervisor_signature(
+    _verify_supervisor_signature_with_pin(
         handoff,
         trust_file,
         expected_trust_store_sha256,
@@ -428,6 +434,28 @@ def load_verified_training_handoff(
         "artifacts": artifact_paths,
         "model_metadata": model_records,
     }
+
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+HANDOFF_RELATIVE_PATH = Path("artifacts/handoff/training_handoff.json")
+TRUSTED_KEYS_RELATIVE_PATH = Path("config/trusted_supervisor_keys.json")
+
+
+def load_verified_training_handoff() -> dict[str, Any]:
+    """Verify protected runtime and fixed signed handoff before returning paths."""
+    runtime_context = verify_github_actions_runtime()
+    root = PROJECT_ROOT.resolve()
+    handoff_file = (root / HANDOFF_RELATIVE_PATH).resolve()
+    trust_file = (root / TRUSTED_KEYS_RELATIVE_PATH).resolve()
+    verified = _load_verified_training_handoff(
+        root, handoff_file, trust_file, TRUST_STORE_SHA256_PIN
+    )
+    verified["authorization"] = _issue_calibration_authorization(
+        runtime_context, sha256_file(handoff_file), sha256_file(trust_file)
+    )
+    verified["project_root"] = root
+    return verified
 
 
 def validate_split_evidence(
