@@ -51,6 +51,7 @@ def _producer_shaped_handoff(root):
     dataset_sha = hashlib.sha256(b"synthetic-only-source-dataset").hexdigest()
     integration_commit = "c" * 40
     training_source_revision = "d" * 40
+    data_branch_sha = "e" * 40
 
     split_rows = []
     split_definitions = (
@@ -228,6 +229,19 @@ def _producer_shaped_handoff(root):
         "approved_at_utc": "2026-11-28T00:00:00Z",
         "training_commit_sha": integration_commit,
         "training_source_revision": training_source_revision,
+        "integration_provenance": {
+            "model_branch": "phase1/model-development",
+            "model_branch_sha": training_source_revision,
+            "data_branch": "phase1/data-engineering",
+            "data_branch_sha": data_branch_sha,
+            "local_integration_commit": integration_commit,
+            "training_workflow_run_id": 12345,
+            "training_artifact_id": 23456,
+            "training_archive_sha256": "1" * 64,
+            "verification_workflow_run_id": 34567,
+            "verification_artifact_id": 45678,
+            "verification_archive_sha256": "2" * 64,
+        },
         "hashes": {
             "dataset_sha256": dataset_sha,
             "training_split_sha256": training_split_sha,
@@ -283,6 +297,7 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
         metadata = verified["model_metadata"][model_name]
         assert metadata["source_git_commit"] == "c" * 40
         assert metadata["training_source_revision"] == "d" * 40
+        assert metadata["integration_provenance"]["data_branch_sha"] == "e" * 40
 
     outputs = run_calibration_from_artifacts(
         project_root=tmp_path,
@@ -312,6 +327,9 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     for manifest_path in (tmp_path / "models/calibrated").glob("*_manifest.json"):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert manifest["serving_approved"] is False
+        assert manifest["source_git_commit"] == "c" * 40
+        assert manifest["training_source_revision"] == "d" * 40
+        assert manifest["integration_provenance"]["data_branch_sha"] == "e" * 40
 
     assert all(path.is_file() for path in model_paths.values())
     assert all(path.is_relative_to(tmp_path) for path in model_paths.values())
@@ -356,12 +374,26 @@ def test_synthetic_sidecar_preserves_both_training_revisions(tmp_path):
         random_seed=17,
         source_commit="1" * 40,
         training_source_revision="2" * 40,
+        integration_provenance={
+            "model_branch": "phase1/model-development",
+            "model_branch_sha": "2" * 40,
+            "data_branch": "phase1/data-engineering",
+            "data_branch_sha": "3" * 40,
+            "local_integration_commit": "1" * 40,
+            "training_workflow_run_id": 12,
+            "training_artifact_id": 23,
+            "training_archive_sha256": "4" * 64,
+            "verification_workflow_run_id": 34,
+            "verification_artifact_id": 45,
+            "verification_archive_sha256": "5" * 64,
+        },
     )
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     serving_artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
     assert manifest["source_git_commit"] == "1" * 40
     assert manifest["training_source_revision"] == "2" * 40
+    assert manifest["integration_provenance"]["data_branch_sha"] == "3" * 40
     assert manifest["serving_approved"] is False
     assert set(serving_artifact) == {
         "schema_version",
