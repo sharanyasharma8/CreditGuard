@@ -67,7 +67,7 @@ def smoke_render_deployment(
     if docs_status != 200:
         raise DeploymentSmokeError(f"/docs returned HTTP {docs_status}.")
 
-    ready_status, ready_body = _get(f"{base}/ready")
+    ready_status, _ = _get(f"{base}/ready")
     if ready_status not in {200, 503}:
         raise DeploymentSmokeError(f"/ready returned unexpected HTTP {ready_status}.")
     if require_ready and ready_status != 200:
