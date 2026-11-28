@@ -75,6 +75,25 @@ jobs:
       - name: Reproduce acquisition, EDA and preparation using DVC
         run: make data
 
+      - name: Run read-only preflight against prepared split evidence
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+
+          result = subprocess.run(
+              ["make", "preflight"],
+              check=True,
+              capture_output=True,
+              text=True,
+          )
+          report = json.loads(result.stdout)
+          assert report["mode"] == "preflight"
+          assert report["test_data_loaded"] is False
+          assert "split_artifacts" in report["checks"]
+          print(json.dumps(report, indent=2, sort_keys=True))
+          PY
+
       - name: Execute the EDA notebook
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb

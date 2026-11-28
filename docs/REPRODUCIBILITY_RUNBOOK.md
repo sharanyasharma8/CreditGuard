@@ -99,7 +99,7 @@ On a fresh checkout with network access to the UCI repository:
 
 This opt-in test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation, performs the complete configured model-training search, verifies the generated training provenance, invokes preflight, and runs the available synthetic missingness and synthetic validation examples.
 
-The test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that require workflow artifacts from specific past runs, and it cannot test the pending final independent-validation or report-generation CLIs.
+The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The opt-in clean-checkout test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The integration test also cannot test the pending final independent-validation or report-generation CLIs.
 
 ## DVC remote limitation
 
