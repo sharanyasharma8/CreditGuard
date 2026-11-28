@@ -21,7 +21,7 @@ Before calculating metrics, validation checks:
 - Duplicate feature-group IDs remain within one split; no group crosses train, validation or test.
 - Model artifact and manifest SHA256 checks, including an optional pinned manifest hash.
 
-The validator does not recreate the data-preparation transformations. It verifies persisted evidence produced by the data owner. Until the corrected data-preparation split contract is merged and integrated, the required persisted row-index/group-ID files remain an upstream dependency.
+The validator does not recreate the data-preparation transformations. It verifies persisted evidence produced by the data owner. The frozen Data Engineering artifact currently persists `validation_labels.csv`, `split_manifest.json` and `split_indices.csv` (including validation `row_key` and `duplicate_group_id`), but does not persist train/validation feature matrices, row-level training labels or separately aligned SEX/MARRIAGE attributes. Group-bootstrap uncertainty can therefore be calculated, but subgroup analysis, an independently fitted Logistic Regression challenger and feature-based explainability remain blocked.
 
 ## 3. Performance and uncertainty
 
@@ -57,11 +57,17 @@ Ties are kept together in ranking order where practical; equal-sized array chunk
 
 The specified implementation uses an ordinary row bootstrap with replacement and percentile intervals. The default workflow uses **1,000 valid resamples**, confidence level 95% and configured random seed 42. The reported interval is the empirical 2.5th and 97.5th percentiles of the valid bootstrap metric values.
 
-ROC-AUC and KS are undefined when a resample contains only one target class. Such a draw is discarded and replaced using the same seeded generator. The output records valid resample count and total attempts. A safety limit prevents an endless loop; if the requested number of valid resamples cannot be obtained, the function raises rather than returning an interval with fewer draws. This is a row bootstrap, not a grouped bootstrap; any dependence structure requiring group-level resampling must be explicitly specified before that method is used.
+ROC-AUC and KS are undefined when a resample contains only one target class. Such a draw is discarded and replaced using the same seeded generator. The output records valid resample count and total attempts. A safety limit prevents an endless loop; if the requested number of valid resamples cannot be obtained, the function raises rather than returning an interval with fewer draws. This row bootstrap treats records as independent sampling units and can separate rows belonging to the same duplicate feature group. It must not be described as group-adjusted.
 
 The existing synthetic regression test uses 50 resamples for speed and checks seed reproducibility, exact percentile bounds against an independent calculation, and replacement of single-class draws. The function default remains 1,000 for the eventual full validation workflow.
 
-**Design review.** An ordinary row bootstrap with a fixed seed, a percentile interval and a bounded retry loop is proportionate and explainable for a first validation implementation. The retry loop is necessary because ROC-AUC and KS are undefined in a one-class draw; the attempt cap prevents an unbounded loop for extreme class prevalence. The implementation deliberately avoids nested bootstrap, automatic interval-method selection and hidden model refitting. One limitation must remain visible: row resampling assumes rows are the relevant independent sampling units. CreditGuard also tracks duplicate feature groups; if those groups create dependence relevant to uncertainty, the owner must decide whether uncertainty intervals should instead resample whole groups. The current intervals are row-bootstrap intervals and must not be described as group-adjusted confidence intervals.
+**Design review.** The row bootstrap remains a simple record-level uncertainty estimate. A second, separate cluster bootstrap is now implemented in `validation.performance.bootstrap_group_confidence_intervals`. It draws the same number of `duplicate_group_id` clusters as the validation set, with replacement, and keeps every row in each selected cluster. A sampled cluster can appear more than once. Because clusters have different sizes, the number of sampled rows varies. One-class resamples are discarded and replaced, with the same bounded-attempt safeguard as the row bootstrap. The returned table identifies `sampling_unit=duplicate_group_id`, cluster count and resample row-count range. This is a sensitivity estimate for dependence represented by the persisted duplicate-feature groups; it is not a universal correction for every dependence or sampling-design issue.
+
+### Duplicate-group sensitivity bootstrap
+
+The frozen real-data run contains 6,000 validation rows and 5,977 distinct duplicate groups: 23 two-row groups (46 rows) and 5,954 singleton groups. A 1,000-resample, seed-42 cluster bootstrap was compared with the already-completed 1,000-resample row bootstrap. Point estimates are identical, as both use the same frozen observations. Group-to-row interval-width ratios ranged from 0.913 to 1.052, so grouped intervals were not uniformly wider. The small number of repeated validation rows helps explain why the intervals are similar; it does not prove that all observations are independent.
+
+The row bootstrap and group bootstrap answer slightly different resampling questions. Row bootstrap allows members of a duplicate group to be sampled separately. Group bootstrap keeps those members together and samples groups as the units. The two interval sets must be reported side by side rather than replacing one with the other. The source outputs are `reports/tables/real_data_validation_group_bootstrap.csv` and `reports/tables/real_data_validation_group_vs_row_bootstrap.csv`.
 
 ## 4. Calibration diagnostics
 
@@ -90,16 +96,16 @@ Effective challenge also compares an independently fit logistic model with a fro
 
 ## 6. Fairness and subgroup analysis
 
-Subgroup analysis uses `SEX` and the specified age bands:
+Subgroup analysis uses separately supplied `SEX` and `MARRIAGE` attributes plus `AGE` from the predictive feature sidecar. Report each attribute independently and use the specified age bands:
 
 - `under_30`: age ≤ 29;
 - `30_39`: age 30–39;
 - `40_49`: age 40–49;
 - `50_plus`: age ≥ 50.
 
-Report subgroup sample size, observed and mean predicted default rate, ROC-AUC where both target classes are present, selection rate, TPR, FPR and precision. Report demographic-parity difference and equalized-odds difference across groups. Decisions must correspond to the supplied frozen threshold; inconsistent probabilities and decisions are rejected.
+The threshold-free probability report includes sample and class counts, observed default rate, mean predicted default probability, ROC-AUC where both classes are present, and Brier score. Groups below the configured minimum count are retained but receive a small-sample warning. No threshold is inferred for these diagnostics.
 
-Bootstrap disparity intervals resample observations within each sensitive group, preserving observed group sizes. Small subgroup counts are explicitly flagged. Differences are descriptive statistical evidence; they are not automatic legal or ethical pass/fail determinations and require contextual review. Any policy thresholds must be registered separately before assessment.
+Selection rate, TPR, FPR, precision, demographic-parity difference and equalized-odds difference require decisions at an operating threshold. Those calculations may only use a threshold already frozen by the calibration/decision owner; independent validation does not search or select it. Bootstrap disparity intervals likewise preserve the observed sensitive-group sizes and require the same supplied threshold. Small subgroup counts are explicitly flagged. Differences are descriptive statistical evidence, not automatic legal or ethical pass/fail determinations, and require contextual review. Any policy thresholds must be registered separately before assessment.
 
 ## 7. Sensitivity and robustness
 
