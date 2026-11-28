@@ -197,3 +197,61 @@ jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/0
 \`\`\`
 
 Model fitting, tuning, calibration, independent validation, serving and deployment are outside this data-engineering workstream.
+
+## 10. Independent-validation train/validation sidecars
+
+The independent-validation input export is a separate, reproducible step after acquisition and split preparation:
+
+\`\`\`bash
+python scripts/export_validation_sidecars.py
+\`\`\`
+
+It calls \`load_and_split_data()\` and writes to \`data/processed/validation_sidecars/\`. The export is intentionally a separate module from split allocation. It does not change the split, allocator, model-feature schema or model-development interface.
+
+For each permitted partition, the directory contains four row-keyed files:
+
+| File | Contents |
+|---|---|
+| \`train_features.csv\` / \`validation_features.csv\` | \`row_key\` followed by the exact 21 model features in canonical order |
+| \`train_labels.csv\` / \`validation_labels.csv\` | Separate \`row_key,target\` pairs |
+| \`train_sensitive_attributes.csv\` / \`validation_sensitive_attributes.csv\` | Separate \`row_key,SEX,MARRIAGE\` columns |
+| \`train_duplicate_groups.csv\` / \`validation_duplicate_groups.csv\` | Separate \`row_key,duplicate_group_id\` pairs |
+
+Every file is sorted by \`row_key\`; joins must nevertheless be performed by key and validated one-to-one, not by assuming row order. \`SEX\` and \`MARRIAGE\` are not included in either feature matrix. The export validates the canonical feature order, target and sensitive schemas, unique/non-null keys, index alignment of the source objects, matching key sets across the four files in each partition, and consistency between group IDs and the 21-column feature identity.
+
+The same directory contains \`validation_sidecar_manifest.json\`. It records each file's relative path, SHA256, row count, columns and unique-key result; the dataset source hash; train/validation source-index membership hashes and row-key membership hashes; feature names and order; sensitive-field exclusion; group alignment; and source revision. Its security-boundary section explicitly records that only train and validation were exported and that no test rows, features, labels, sensitive fields or duplicate-group IDs were written.
+
+The sidecar directory contains only the eight train/validation CSVs and its manifest, plus the separate training-only DQ-01 evidence described below. Existing split evidence elsewhere under \`data/processed/\` remains a different contract: for example, \`split_indices.csv\` records all partition memberships (including test row keys and group IDs) without targets, and split summaries retain aggregate stratification counts. Do not confuse that general split-evidence directory with the narrower sidecar export boundary.
+
+The CI workflow runs this export and includes the sidecar directory in the \`creditguard-data-eda\` artifact. For the verified run, the manifest records source revision \`0728232165373da9bef359ac447d7631fd5ed3fe\` and source dataframe SHA256 \`e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2\`. Train contains 18,000 unique row keys; validation contains 6,000. All eight CSV checksums and row counts were checked against the manifest, their row-key sets match the split-index evidence exactly, train and validation memberships are disjoint, and no test keys appear in the sidecar directory.
+
+## 11. DQ-01 training-only profile and workflow impact
+
+The training-only profile is generated alongside the sidecars as \`dq01_large_training_groups.csv\` and \`dq01_training_group_summary.json\`. The analysis reads only \`X_train\`, \`y_train\`, \`sensitive_train\`, \`row_keys_train\` and \`duplicate_group_ids_train\`. It does not access validation or test features, labels or sensitive attributes. It profiles complete repeated feature groups of size at least three and writes one row per group, including the shared feature vector, target counts, row keys and aggregated sensitive-attribute counts.
+
+Measured results for the configured seed:
+
+- 17 groups: 13 groups of size three and four groups of size four; 55 rows total.
+- 38 non-default and 17 default rows; default rate 30.91%, compared with 22.12% across all 18,000 training rows. The difference is +8.79 percentage points.
+- 13 groups have conflicting labels, containing 41 rows (24 non-default and 17 default). The remaining four groups contain 14 rows and all 14 labels are non-default.
+- The 55 rows represent 0.306% of the training partition and 40.74% of the 135 train rows in any repeated feature group.
+
+The 17 group profiles are concentrated in a narrow part of the feature space. Across the 17 distinct feature vectors, \`LIMIT_BAL\` has seven values (20,000–360,000; median 210,000), \`AGE\` has 12 values (23–49; median 29), and \`EDUCATION\` takes values 1 or 2. \`PAY_1\` takes -2, 1 or 2; \`PAY_2\` takes -2 or 2; each of \`PAY_3\`–\`PAY_6\` takes -2 or 4. Each \`BILL_AMT1\`–\`BILL_AMT6\` column takes only 0 or 1,650 across these profiles, while all six \`PAY_AMT1\`–\`PAY_AMT6\` columns are zero in every profile. These summaries are calculated across the 17 distinct group feature vectors, not weighted by the number of rows in each group.
+
+Sensitive attributes are not part of the group identity and are retained separately. Across the 55 rows, \`SEX\` counts are 20 category-1 and 35 category-2 observations; \`MARRIAGE\` counts are 19 category-1 and 36 category-2 observations. Eleven of the 17 groups vary in \`SEX\`, eleven vary in \`MARRIAGE\`, and nine vary in both. This is precisely why the independent-validation input needs the sensitive fields separately, even when the predictive features are identical.
+
+**Workflow assessment:** DQ-01 does not currently justify changing the allocator or blocking model development. The affected rows are a very small fraction of the training partition, and no incorrect assignment or cross-split leakage has been found. However, their target rate is elevated and 13 groups contain conflicting labels; identical predictive inputs can also carry differing sensitive attributes. These are meaningful challenge signals, not evidence that model performance or fairness is already compromised. The profile should be used to guide grouped cross-validation and independent challenge, sensitivity/fairness review, and feature-dependent explanation checks. Any measured impact on model performance or subgroup outcomes remains unassessed because model fitting and validation are outside this data-engineering task.
+
+**Disposition:** retain the current grouped allocator and keep DQ-01 as a documented representativeness limitation for downstream assessment. Do not add group-size quotas or modify the allocator merely to distribute the 17 groups across partitions. The machine-readable evidence and group-level records are the source for the figures above; see [\`docs/DQ01_TRAINING_EVIDENCE.md\`](DQ01_TRAINING_EVIDENCE.md).
+
+## 12. Latest verification
+
+GitHub Actions [run 46136507192](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136507192), for head \`0728232165373da9bef359ac447d7631fd5ed3fe\`, completed successfully:
+
+- Ruff: all checks passed.
+- Pytest: 49 passed.
+- Official UCI acquisition, EDA generation, real-data split preparation and diagnostics: passed.
+- Train/validation sidecar and training-only DQ-01 export: passed.
+- EDA notebook execution and CI artifact upload: passed.
+
+The uploaded \`creditguard-data-eda\` artifact has SHA256 \`6bc5a667e616d4cb9d1cfa37b64f220ad9aac1814b2157964ba59f207efd69cb\`. The sidecar manifest contains the individual file hashes and membership hashes. The first export CI attempt exposed two lint-only issues; both were corrected before this successful run.
