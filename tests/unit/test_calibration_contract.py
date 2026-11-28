@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,6 +12,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+import development.calibration_contract as calibration_contract
 from development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
@@ -256,7 +258,6 @@ def test_empty_trust_store_blocks_even_a_handoff_claiming_supervisor_verificatio
     )
     with pytest.raises(UnverifiedTrainingHandoffError, match="No supervisor signing keys"):
         _verify_supervisor_signature_with_pin(handoff, empty_store, sha256_file(empty_store))
-
 
 
 def test_unknown_supervisor_signer_is_rejected(tmp_path):
@@ -602,8 +603,6 @@ def test_canonical_label_file_rejects_unregistered_columns():
         validate_validation_label_evidence(labels, ["uci-000001", "uci-000002"])
 
 
-
-
 def test_calibration_runner_requires_protected_github_actions_runtime(monkeypatch):
     from development.calibration_contract import load_verified_training_handoff
     from development.calibration_security import CalibrationAuthorizationError
@@ -720,3 +719,121 @@ def test_registered_threshold_costs_and_empirical_acceptance_fields_are_unchange
     assert criteria["acceptance"]["minimum_test_roc_auc"] is None
     assert criteria["acceptance"]["maximum_train_test_auc_gap"] is None
     assert criteria["acceptance"]["maximum_subgroup_tpr_gap"] is None
+
+
+def test_trust_store_replacement_after_hash_cannot_inject_signer(tmp_path, monkeypatch):
+    """A path swap after hash verification must not replace the parsed trust root."""
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    attacker_private_key = Ed25519PrivateKey.generate()
+    attacker_public_bytes = attacker_private_key.public_key().public_bytes(
+        serialization.Encoding.Raw,
+        serialization.PublicFormat.Raw,
+    )
+    attacker_key_id = digest(attacker_public_bytes)
+    attacker_handoff = json.loads(json.dumps(handoff))
+    attacker_handoff["supervisor_login"] = "attacker"
+    attacker_handoff["supervisor_key_id"] = attacker_key_id
+    attacker_handoff["signature"] = base64.b64encode(
+        attacker_private_key.sign(_canonical_handoff_payload(attacker_handoff))
+    ).decode("ascii")
+    attacker_store = {
+        "schema_version": 1,
+        "trusted_supervisor_keys": [
+            {
+                "supervisor_login": "attacker",
+                "key_id": attacker_key_id,
+                "public_key_base64": base64.b64encode(attacker_public_bytes).decode("ascii"),
+            }
+        ],
+    }
+    attacker_store_bytes = json.dumps(attacker_store).encode("utf-8")
+    original_store_hash = hashlib.sha256(trust_path.read_bytes()).hexdigest()
+    real_sha256_file = calibration_contract.sha256_file
+    swapped = False
+
+    def replace_after_hash(path):
+        nonlocal swapped
+        actual = real_sha256_file(path)
+        if Path(path).resolve() == trust_path.resolve():
+            swapped = True
+            trust_path.write_bytes(attacker_store_bytes)
+        return actual
+
+    monkeypatch.setattr(calibration_contract, "sha256_file", replace_after_hash)
+    with pytest.raises(UnverifiedTrainingHandoffError):
+        _verify_supervisor_signature_with_pin(
+            attacker_handoff,
+            trust_path,
+            original_store_hash,
+        )
+
+    # The verifier must use a single read/hash/parse snapshot; the old
+    # hash-then-read implementation invoked replace_after_hash and trusted it.
+    assert not swapped
+
+
+def test_candidate_manifest_replacement_after_hash_is_not_parsed(tmp_path, monkeypatch):
+    """The parsed candidate metadata must come from the exact hashed bytes."""
+    _, handoff_path, trust_path, _, _, manifest_path = signed_handoff(tmp_path)
+    original_trust_hash = hashlib.sha256(trust_path.read_bytes()).hexdigest()
+    original_sha256_file = calibration_contract.sha256_file
+    attacker_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    attacker_manifest["model_version"] = "attacker-substituted-version"
+    attacker_manifest_bytes = json.dumps(
+        attacker_manifest,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    replaced = False
+
+    def replace_after_hash(path):
+        nonlocal replaced
+        actual = original_sha256_file(path)
+        if Path(path).resolve() == manifest_path.resolve():
+            replaced = True
+            manifest_path.write_bytes(attacker_manifest_bytes)
+        return actual
+
+    monkeypatch.setattr(calibration_contract, "sha256_file", replace_after_hash)
+    verified = _load_verified_training_handoff(
+        tmp_path,
+        handoff_path,
+        trust_path,
+        original_trust_hash,
+    )
+    assert verified["model_metadata"]["logistic_regression"]["model_version"] == "0.1"
+    assert not replaced
+
+
+@pytest.mark.parametrize(
+    "malformed_store",
+    [
+        b"{not-json",
+        b"[]",
+        b'{"schema_version":1,"trusted_supervisor_keys":[null]}',
+    ],
+)
+def test_malformed_trust_store_is_rejected_even_when_its_pin_matches(
+    tmp_path,
+    malformed_store,
+):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    trust_path.write_bytes(malformed_store)
+
+    with pytest.raises(UnverifiedTrainingHandoffError):
+        _verify_supervisor_signature_with_pin(
+            handoff,
+            trust_path,
+            hashlib.sha256(malformed_store).hexdigest(),
+        )
+
+
+def test_mismatched_trust_store_pin_is_rejected(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+
+    with pytest.raises(UnverifiedTrainingHandoffError, match="protected SHA256 pin"):
+        _verify_supervisor_signature_with_pin(
+            handoff,
+            trust_path,
+            "0" * 64,
+        )
