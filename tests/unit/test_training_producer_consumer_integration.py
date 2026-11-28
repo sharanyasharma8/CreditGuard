@@ -12,30 +12,25 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import development.calibration_contract as calibration_contract
 import development.calibrate as calibration_module
 import development.calibration_security as calibration_security
-from serving.calibration import apply_portable_calibrator
-import pandas as pd
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from development.calibrate import (
-    PlattCalibrator,
-    persist_calibrator,
-    run_calibration_from_artifacts,
-)
+from development.calibrate import persist_calibrator, run_calibration_from_artifacts
 from development.calibration_contract import (
     MODEL_CANDIDATES,
     MODEL_FEATURE_ORDER,
+    UnverifiedTrainingHandoffError,
     _canonical_handoff_payload,
     _load_verified_training_handoff,
     membership_hash,
     sha256_file,
-    UnverifiedTrainingHandoffError,
 )
+from serving.calibration import apply_portable_calibrator
 
 
 def _write_bytes(root, relative_path, content):
