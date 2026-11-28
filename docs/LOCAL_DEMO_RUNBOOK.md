@@ -49,7 +49,7 @@ python scripts/run_eda.py
 jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
 ~~~
 
-Expected outputs include the untouched source workbook under data/raw, a dataset manifest with locally computed checksums, EDA CSV tables under reports/tables, and figures under reports/figures. Do not commit the raw workbook or generated data. The main-branch requirements files are not fully locked; use the branch-specific environments below for reproducibility of later workstreams.
+Expected outputs include the untouched source workbook under data/raw, a dataset manifest with locally computed checksums, EDA CSV tables under reports/tables, and figures under reports/figures. Do not commit the raw workbook or generated data. The main CI installs the scaffold/EDA dependencies directly rather than installing requirements-dev.txt. The shared requirements file is not fully locked; use the branch-specific environments below for reproducibility of later workstreams.
 
 ## 3. Generate preparation splits and validation sidecars
 
