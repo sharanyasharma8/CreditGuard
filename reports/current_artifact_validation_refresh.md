@@ -70,3 +70,59 @@ The run bound its inputs to the corrected training artifact 15260620104 and curr
 Across the 12 candidate/metric intervals (ROC-AUC, PR-AUC, KS and Brier for each of three candidates), group-to-row interval-width ratios ranged from **0.913 to 1.052**. Group-bootstrap intervals were therefore not uniformly wider than row-bootstrap intervals. This is a sensitivity comparison for the persisted duplicate-group structure, not a proof that all dependence has been addressed.
 
 The bootstrap runner did not deserialize model artifacts, read training features/labels or sensitive attributes, repeat the raw validation review, or access test labels/features/predictions/metrics. Calibration and threshold analysis were not performed.
+
+## Exact-head workflow verification — 28 November 2026
+
+The following Actions runs completed successfully for the validation implementation head `6614c55ecd982255e151eaafdb6d366f6b7919a1`. Later commits changed only report documentation.
+
+| Workflow | Run | Result | Evidence |
+|---|---:|---|---|
+| [CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46157816049) | 46157816049 | **Success** | Ruff clean; full repository suite **200 passed, 3 warnings**; UCI acquisition, EDA generation, sidecar export, notebook execution and uploads succeeded |
+| [Independent validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46157816063) | 46157816063 | **Success** | Targeted Ruff clean; **96 passed, 3 warnings**; reproducible synthetic validation example passed |
+| [Independent train-validation sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46157816079) | 46157816079 | **Success** | Corrected training/data artifact checks; clean-process load; frozen prediction parity; sidecar validation; subgroup, sensitivity and explainability diagnostics; singleton/repeated-pair challenge |
+| [Group-aware validation uncertainty](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46157816114) | 46157816114 | **Success** | 1,000 duplicate-group bootstrap resamples; current controlled input artifacts |
+
+The independent sidecar assessment produced artifact **15268636088** (archive SHA256 `4b9cba8c7d090f033ff258ee4ad5d72c82c623e291f9b8ee50ba7b4a393ba1b6`). The clean-environment verifier loaded all three fitted estimators in fresh isolated processes while blocking imports from `src/development`. It reproduced all 6,000 frozen validation probabilities per model with maximum absolute difference **0.0**; model artifact and manifest hashes matched provenance. The verified runtime was Python 3.11 with NumPy 2.4.6, pandas 3.1.1, scikit-learn 1.9.1, SciPy 1.17.1, XGBoost 3.2.0 and joblib 1.6.0. This is training-runtime portability evidence, not proof of compatibility with the separately pinned serving runtime.
+
+### Current validation-only diagnostic results
+
+The sidecar assessment used frozen predictions and fitted candidate artifacts only. It did not fit the independent Logistic Regression challenger or retrain any candidate. The challenger status is explicitly `not_run` in the output JSON. The three frozen candidates were rescored on the validation feature matrix only to verify probability parity; validation labels were used for metrics, not fitting.
+
+Subgroup diagnostics generated 27 candidate/group rows (three candidates across SEX 1/2, MARRIAGE 1/2/3 and four AGE bands), each with 1,000 bootstrap attempts and 95% intervals. MARRIAGE category 3 has only **91** observations and is flagged as small-sample. No threshold-dependent selection-rate, TPR/FPR, demographic-parity or equalized-odds measures were calculated because no decision threshold was approved. These are descriptive subgroup performance measures, not a fairness pass or certification.
+
+Grouped permutation importance (five repeats) consistently identifies repayment-status features as the largest validation discrimination-sensitivity group: AUC drops were **0.1674** (Logistic Regression), **0.1666** (Random Forest) and **0.1692** (XGBoost). Payment-amount group drops were 0.0177, 0.0472 and 0.0492 respectively. These are not causal effects. Partial-dependence tables were generated for LIMIT_BAL, AGE and PAY_1; ordinal repayment-code probes flagged 7/52, 17/52 and 11/52 adjacent-code comparisons for LR, RF and XGBoost. The probes treat codes as ordinal inputs, not literal month counts.
+
+Bounded multiplicative noise was applied to monetary inputs only (LIMIT_BAL, bill amounts and payment amounts), at ±5% and ±10% over five seeded repeats. Mean validation AUC changes were:
+
+| Candidate | ±5% mean AUC change | ±10% mean AUC change |
+|---|---:|---:|
+| Logistic Regression | -0.000009 | +0.000024 |
+| Random Forest | -0.000070 | +0.000108 |
+| XGBoost | -0.000726 | -0.000508 |
+
+This is a narrow local perturbation check, not evidence of robustness to population, policy or missing-data shifts. Missingness stress remains blocked pending the Serving owner's missing-value policy.
+
+### Singleton versus repeated-pair challenge
+
+The validation partition contains **5,977 duplicate-feature groups**: 5,954 singleton groups (5,954 rows) and 23 repeated pairs (46 rows). Six of the repeated pairs have conflicting target labels; five are all-default and 12 are all-non-default. All three candidates assign identical raw probabilities to both rows in every repeated pair (maximum within-pair probability range 0.0), as expected for identical feature vectors.
+
+| Candidate | Group type | Rows | Default rate | ROC-AUC | Log loss | Brier |
+|---|---|---:|---:|---:|---:|---:|
+| Logistic Regression | Singleton | 5,954 | 22.02% | 0.7183 | 0.4655 | 0.1448 |
+| Logistic Regression | Repeated pair | 46 | 34.78% | 0.4292 | 0.8095 | 0.2654 |
+| Random Forest | Singleton | 5,954 | 22.02% | 0.7838 | 0.4267 | 0.1338 |
+| Random Forest | Repeated pair | 46 | 34.78% | 0.6083 | 0.6240 | 0.2182 |
+| XGBoost | Singleton | 5,954 | 22.02% | 0.7888 | 0.4233 | 0.1326 |
+| XGBoost | Repeated pair | 46 | 34.78% | 0.5396 | 0.6325 | 0.2216 |
+
+The repeated-pair subgroup contains only 23 groups; its metrics are highly uncertain and descriptive, not a cause finding or model-selection result. This challenge used only validation predictions, labels and duplicate-group membership, not sensitive attributes or test-partition content.
+
+The group-bootstrap run uploaded artifact **15268790752** (archive SHA256 `9d125ee080dbea7d25744db164879388674e76464ac03d5d8f46f055086e2c45`). Across 12 candidate/metric intervals, group-to-row confidence-interval width ratios ranged from **0.913 to 1.052**; intervals were not uniformly wider. This is a sensitivity comparison for the known duplicate-group structure, not a correction for every possible dependence mechanism.
+
+## Remaining release blockers
+
+- The model-development PR #5 still needs its own current-head CI and review; controlled-artifact portability does not merge or approve that PR.
+- Serving-runtime dependency compatibility remains for the Serving owner to prove against the exact deployment pins.
+- Missingness stress cannot be run until the serving missing-value policy is defined.
+- Calibration, threshold-dependent fairness, threshold selection, champion selection, final-test evaluation and serving approval remain **not run**. The final-test gate remains closed.
+- PR #11 remains open and unmerged. No merge, retraining, model tuning or test evaluation was performed by this workstream.
