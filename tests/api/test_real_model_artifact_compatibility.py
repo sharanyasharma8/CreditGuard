@@ -16,9 +16,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import RecordingLogger, valid_record
 from fastapi.testclient import TestClient
 
-from conftest import RecordingLogger, valid_record
 from serving.app import AppSettings, create_app
 from serving.model_loader import load_model_bundle, sha256_file
 from serving.schemas import FEATURE_COLUMNS
