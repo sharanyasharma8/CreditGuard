@@ -58,7 +58,11 @@ def compute_metrics(y: np.ndarray, probability: np.ndarray) -> dict[str, float |
     both_classes = len(np.unique(y)) == 2
     return {
         "roc_auc": float(roc_auc_score(y, probability)) if both_classes else None,
-        "average_precision": float(average_precision_score(y, probability)) if both_classes else None,
+        "average_precision": (
+            float(average_precision_score(y, probability))
+            if both_classes
+            else None
+        ),
         "log_loss": float(log_loss(y, probability, labels=[0, 1])),
         "brier_score": float(brier_score_loss(y, probability)),
     }
@@ -383,12 +387,24 @@ def run_challenge(
         )
         .reset_index()
     )
-    candidate_metrics_path = output_dir / "real_data_validation_group_type_metrics.csv"
-    prediction_distribution_path = output_dir / "real_data_validation_group_type_prediction_distributions.csv"
-    outcome_summary_path = output_dir / "real_data_validation_group_type_outcomes.csv"
-    bootstrap_path = output_dir / "real_data_validation_group_type_bootstrap.csv"
-    within_pair_path = output_dir / "real_data_validation_repeated_pair_score_identity.csv"
-    metadata_path = output_dir / "real_data_validation_group_type_challenge.json"
+    candidate_metrics_path = (
+        output_dir / "real_data_validation_group_type_metrics.csv"
+    )
+    prediction_distribution_path = (
+        output_dir / "real_data_validation_group_type_prediction_distributions.csv"
+    )
+    outcome_summary_path = (
+        output_dir / "real_data_validation_group_type_outcomes.csv"
+    )
+    bootstrap_path = (
+        output_dir / "real_data_validation_group_type_bootstrap.csv"
+    )
+    within_pair_path = (
+        output_dir / "real_data_validation_repeated_pair_score_identity.csv"
+    )
+    metadata_path = (
+        output_dir / "real_data_validation_group_type_challenge.json"
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(group_rows).to_csv(candidate_metrics_path, index=False)
     pd.DataFrame(prediction_rows).to_csv(prediction_distribution_path, index=False)
@@ -442,10 +458,22 @@ def run_challenge(
         "champion_selected": False,
         "limitations": [
             "The repeated-pair stratum contains only 23 groups (46 rows).",
-            "The singleton stratum is much larger, so group-type metrics have very different sample sizes.",
-            "Repeated feature groups can contain conflicting outcomes; identical raw scores within a pair do not imply identical outcomes.",
-            "This is descriptive model behaviour on the fixed validation partition, not a causal effect, fairness assessment, or generalisation guarantee.",
-            "The separate full-validation group bootstrap does not make the pair-versus-singleton comparison causal or certify fairness.",
+            (
+                "The singleton stratum is much larger, so group-type metrics have "
+                "very different sample sizes."
+            ),
+            (
+                "Repeated feature groups can contain conflicting outcomes; identical raw "
+                "scores within a pair do not imply identical outcomes."
+            ),
+            (
+                "This is descriptive model behaviour on the fixed validation partition, "
+                "not a causal effect, fairness assessment, or generalisation guarantee."
+            ),
+            (
+                "The separate full-validation group bootstrap does not make the "
+                "pair-versus-singleton comparison causal or certify fairness."
+            ),
         ],
         "output_files": {
             "group_type_metrics": candidate_metrics_path.name,
