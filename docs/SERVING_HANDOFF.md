@@ -105,6 +105,8 @@ export PYTHONPATH=src
 uvicorn serving.app:app --host 0.0.0.0 --port 8080
 ~~~
 
+The combined `requirements-dev.txt` includes `requirements-serve.txt` and intentionally does not override its pandas pin. The real candidate pipelines were serialized with pandas 3.1.1; do not add a conflicting development-only pandas version to the shared environment. A clean install of `requirements-dev.txt` must resolve the same model-runtime versions used by `requirements-serve.txt`.
+
 For a local container:
 
 ~~~bash
