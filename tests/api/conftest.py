@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import platform
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +154,13 @@ def artifact_set(tmp_path: Path, test_pipeline) -> dict[str, Path | str]:
         "model_version": model_version,
         "artifact_filename": model_path.name,
         "artifact_sha256": model_hash,
+        "artifact_format": "sklearn.pipeline.Pipeline",
+        "algorithm": "LogisticRegression",
+        "dependency_versions": {
+            package: version(package)
+            for package in ("joblib", "numpy", "pandas", "scikit-learn")
+        },
+        "python_version": platform.python_version(),
         "feature_names_and_order": list(FEATURE_COLUMNS),
         "excluded_columns": ["ID", "SEX", "MARRIAGE"],
         "sensitive_attributes_excluded": ["SEX", "MARRIAGE"],
