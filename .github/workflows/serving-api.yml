@@ -378,7 +378,8 @@ jobs:
                           print("Liveness remains healthy; readiness rejects serving_approved=false.")
                           break
                       raise
-              except URLError:
+              except OSError:
+                  # The listener may reset briefly after Compose restart.
                   pass
               time.sleep(1)
           else:
