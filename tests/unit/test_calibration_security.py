@@ -59,10 +59,27 @@ def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setattr(security, "_request_github_oidc_token", lambda: token)
     verified_token = security.verify_github_actions_runtime()
+    artifacts = {
+        "dataset_sha256": "c" * 64,
+        "training_split_sha256": "d" * 64,
+    }
+    models = {
+        "candidate": {
+            "artifact_sha256": "e" * 64,
+            "model_manifest_sha256": "f" * 64,
+        }
+    }
     capability = security._issue_calibration_authorization(
-        verified_token, "a" * 64, "b" * 64
+        verified_token, "a" * 64, "b" * 64, artifacts, models
     )
-    assert security.require_calibration_authorization(capability)["handoff_sha256"] == "a" * 64
+    record = security.require_calibration_authorization(
+        capability, artifact_hashes=artifacts, model_hashes=models
+    )
+    assert record["handoff_sha256"] == "a" * 64
+    with pytest.raises(security.CalibrationAuthorizationError, match="do not match"):
+        security.require_calibration_authorization(
+            capability, artifact_hashes={"dataset_sha256": "0" * 64}
+        )
 
 
 @pytest.mark.parametrize(
@@ -121,13 +138,30 @@ def test_local_runtime_without_oidc_is_rejected(monkeypatch):
         security.verify_github_actions_runtime()
 
 
+def test_missing_protected_oidc_configuration_fails_closed(monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", raising=False)
+    with pytest.raises(
+        security.CalibrationAuthorizationError,
+        match="endpoint is unavailable",
+    ):
+        security.verify_github_actions_runtime()
+
+
 def test_callers_cannot_construct_or_forge_authorization(monkeypatch):
     with pytest.raises(TypeError, match="verifier-created"):
         security.CalibrationAuthorization()
     with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
         security.require_calibration_authorization(object())
     with pytest.raises(security.CalibrationAuthorizationError, match="signature"):
-        security._issue_calibration_authorization("not-a-jwt", "a" * 64, "b" * 64)
+        security._issue_calibration_authorization(
+            "not-a-jwt",
+            "a" * 64,
+            "b" * 64,
+            {"dataset_sha256": "c" * 64},
+            {"candidate": {"artifact_sha256": "d" * 64}},
+        )
 
 
 def test_public_statistical_helpers_reject_raw_inputs_without_capability():
