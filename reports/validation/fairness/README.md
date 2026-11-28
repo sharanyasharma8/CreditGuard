@@ -15,6 +15,30 @@ The specialist GitHub Actions workflow generates this directory from the pinned 
 | `findings.json` | Evidence-linked subgroup-risk, fairness-gap and AGE-ablation findings |
 | `MODEL_DECISION_AND_FAIRNESS_REPORT.md` | Report generated from the CSV output tables |
 
+## Execution modes
+
+**Local clean-clone mode** (the default interface for Account 6 orchestration):
+
+```bash
+PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
+  --project-root . \
+  --output-dir reports/validation/fairness \
+  --input-mode local
+```
+
+Local mode consumes `models/*.joblib` and their manifests, the local CV comparison, persisted validation predictions, registered criteria, split manifests and hash-verified train/validation sidecars. It checks model SHA256 and manifest identity, dependency/feature/split provenance, canonical row-key and validation-position order, target alignment, and prediction parity by re-scoring each local candidate. It writes `summary.json`, `provenance.json`, and `findings.csv` in addition to the detailed output tables. Its provenance is explicitly `execution_mode=local`, records input/output SHA256 hashes and does not assert frozen GitHub run IDs.
+
+**Pinned frozen-evidence mode** remains available separately and is the specialist workflow's default:
+
+```bash
+PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
+  --training-dir artifacts/training \
+  --data-engineering-dir artifacts/data-engineering \
+  --output-dir reports/validation/fairness
+```
+
+Pinned mode retains the immutable controlled upstream artifact IDs, archive SHA256 values, runtime pins and historical raw-performance comparison. Do not relabel local outputs as the pinned controlled run.
+
 ## Method and restrictions
 
 - Training-only CV negative log loss remains the primary tuning metric. Candidate selection uses the registered 0.005 validation ROC-AUC tolerance, converged raw validation calibration slope in [0.9, 1.1], and the registered Logistic Regression → Random Forest → XGBoost simplicity order.
