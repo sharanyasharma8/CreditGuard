@@ -26,7 +26,11 @@ class _Handler(BaseHTTPRequestHandler):
             body = b"<!doctype html><title>CreditGuard API</title>"
         elif self.path == "/ready":
             self.send_response(self.ready_status)
-            body = b'{"status":"ready"}' if self.ready_status == 200 else b'{"detail":"not ready"}'
+            body = (
+                b'{"status":"ready"}'
+                if self.ready_status == 200
+                else b'{"detail":"not ready"}'
+            )
         elif self.path == "/v1/model/info":
             if self.headers.get("X-API-Key") == self.api_key:
                 self.send_response(200)
@@ -62,6 +66,7 @@ def test_not_ready_deployment_passes_liveness_and_docs_but_reports_blocked_model
     result = smoke_render_deployment(
         api_server,
         require_ready=False,
+        allow_insecure_local=True,
     )
     assert result == {
         "health": "passed",
@@ -76,7 +81,7 @@ def test_not_ready_deployment_passes_liveness_and_docs_but_reports_blocked_model
 def test_require_ready_rejects_a_503_model(api_server):
     with pytest.raises(DeploymentSmokeError, match="not HTTP 200"):
         smoke_render_deployment(
-            api_server.replace("http://", "https://", 1),
+            api_server,
             require_ready=True,
             allow_insecure_local=True,
         )
@@ -87,11 +92,12 @@ def test_ready_deployment_requires_authenticated_model_info(api_server):
     try:
         with pytest.raises(DeploymentSmokeError, match="RENDER_API_KEY is missing"):
             smoke_render_deployment(
-                api_server.replace("http://", "https://", 1),
+                api_server,
                 require_ready=True,
+                allow_insecure_local=True,
             )
         result = smoke_render_deployment(
-            api_server.replace("http://", "https://", 1),
+            api_server,
             api_key=_Handler.api_key,
             require_ready=True,
             allow_insecure_local=True,
