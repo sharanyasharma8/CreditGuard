@@ -352,7 +352,12 @@ def cross_fit_calibration(
             ("platt", "platt_probability"),
             ("isotonic", "isotonic_probability"),
         ):
-            model = fit_calibrator(method, probs[fit_rows], y[fit_rows], authorization=authorization)
+            model = fit_calibrator(
+                method,
+                probs[fit_rows],
+                y[fit_rows],
+                authorization=authorization,
+            )
             oof[column][hold_rows] = model.predict(probs[hold_rows])
 
     if not np.all(counts == 1) or np.isnan(oof["platt_probability"]).any():
