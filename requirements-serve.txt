@@ -1,12 +1,13 @@
-# Serving dependencies. Versions will be pinned after a successful clean install.
-fastapi
-uvicorn[standard]
-pydantic>=2
-scikit-learn
-xgboost
-numpy
-pandas
-joblib
-prometheus-client
-slowapi
-pyarrow
+# Python 3.11 serving runtime aligned to the verified model artifact manifests.
+# sklearn/joblib/NumPy/pandas/XGBoost pins match canonical training run 46134589735, artifact 15260620104 (SHA256 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449).
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+scikit-learn==1.9.1
+xgboost==3.2.0
+numpy==2.4.6
+scipy==1.17.1
+pandas==3.1.1
+joblib==1.6.0
+prometheus-client==0.21.1
+slowapi==0.1.9

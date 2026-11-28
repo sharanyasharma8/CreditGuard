@@ -16,10 +16,21 @@ def apply_portable_calibrator(
     raw_probability: Sequence[float],
     artifact: Mapping[str, Any],
 ) -> np.ndarray:
-    """Apply the same JSON mapping contract used by the serving model loader."""
+    """Apply the portable identity/Platt/isotonic JSON contract."""
     if artifact.get("schema_version") != CALIBRATION_SCHEMA:
         raise PortableCalibrationError(
             f"Unsupported calibration schema_version; expected {CALIBRATION_SCHEMA!r}."
+        )
+
+    allowed_fields = {"schema_version", "method", "clip", "parameters"}
+    required_fields = {"schema_version", "method", "parameters"}
+    missing_fields = required_fields - set(artifact)
+    unexpected_fields = set(artifact) - allowed_fields
+    if missing_fields or unexpected_fields:
+        raise PortableCalibrationError(
+            "Calibration artifact fields are invalid; "
+            f"missing={sorted(missing_fields)}, "
+            f"unexpected={sorted(unexpected_fields)}."
         )
 
     values = np.asarray(raw_probability, dtype=float)
@@ -39,9 +50,11 @@ def apply_portable_calibrator(
 
     probabilities = np.clip(values, clip, 1.0 - clip)
     method = artifact.get("method")
-    parameters = artifact.get("parameters", {})
-    if not isinstance(parameters, Mapping):
-        raise PortableCalibrationError("Calibration parameters must be a JSON object.")
+    parameters = artifact.get("parameters")
+    if not isinstance(method, str) or not isinstance(parameters, Mapping):
+        raise PortableCalibrationError(
+            "Calibration method must be a string and parameters must be a JSON object."
+        )
 
     if method == "none":
         if parameters:
@@ -50,24 +63,42 @@ def apply_portable_calibrator(
             )
         calibrated = probabilities
     elif method == "platt":
-        try:
-            intercept = float(parameters["intercept"])
-            slope = float(parameters["slope"])
-        except (KeyError, TypeError, ValueError) as error:
+        required_parameters = {"intercept", "slope"}
+        if set(parameters) != required_parameters:
             raise PortableCalibrationError(
-                "Platt parameters are incomplete (intercept and slope are required)."
-            ) from error
+                "Platt parameters must contain exactly intercept and slope."
+            )
+        raw_intercept = parameters["intercept"]
+        raw_slope = parameters["slope"]
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            for value in (raw_intercept, raw_slope)
+        ):
+            raise PortableCalibrationError("Platt parameters must be numeric.")
+        intercept = float(raw_intercept)
+        slope = float(raw_slope)
         if not np.isfinite([intercept, slope]).all():
             raise PortableCalibrationError("Platt parameters must be finite.")
         logits = np.log(probabilities / (1.0 - probabilities))
         linear = np.clip(intercept + slope * logits, -700.0, 700.0)
         calibrated = 1.0 / (1.0 + np.exp(-linear))
     elif method == "isotonic":
-        try:
-            x = tuple(float(value) for value in parameters["x_thresholds"])
-            y = tuple(float(value) for value in parameters["y_thresholds"])
-        except (KeyError, TypeError, ValueError) as error:
-            raise PortableCalibrationError("Isotonic thresholds are incomplete.") from error
+        required_parameters = {"x_thresholds", "y_thresholds"}
+        if set(parameters) != required_parameters:
+            raise PortableCalibrationError(
+                "Isotonic parameters must contain exactly x_thresholds and y_thresholds."
+            )
+        x_raw = parameters["x_thresholds"]
+        y_raw = parameters["y_thresholds"]
+        if not isinstance(x_raw, list) or not isinstance(y_raw, list):
+            raise PortableCalibrationError("Isotonic thresholds must be JSON arrays.")
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            for value in (*x_raw, *y_raw)
+        ):
+            raise PortableCalibrationError("Isotonic thresholds must be numeric.")
+        x = tuple(float(value) for value in x_raw)
+        y = tuple(float(value) for value in y_raw)
         valid = (
             len(x) >= 2
             and len(x) == len(y)
