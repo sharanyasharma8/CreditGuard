@@ -8,8 +8,8 @@ docs/SERVING_HANDOFF.md before a real model bundle can become ready.
 from __future__ import annotations
 
 import hashlib
-import importlib.metadata
 import hmac
+import importlib.metadata
 import json
 import os
 import sys
