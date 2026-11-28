@@ -8,7 +8,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from scripts.bootstrap_render_model import BundleBootstrapError, bootstrap_model_bundle
 
 
