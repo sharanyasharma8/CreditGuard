@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from monitoring import run_monitor as monitor_module
-from monitoring.run_monitor import read_prediction_log
+from monitoring.run_monitor import FEATURE_COLUMNS, read_prediction_log
 from scripts.simulate_drift import SCENARIOS, create_scenario, generate_synthetic_reference
 
 
@@ -127,13 +127,102 @@ def test_simulation_outputs_are_marked_simulated(reference, tmp_path):
     assert "SIMULATED MONITORING RESULT" in report
 
 
-def test_current_serving_log_schema_fails_with_actionable_message(tmp_path):
+@pytest.mark.parametrize("batch_side", ["reference", "current"])
+@pytest.mark.parametrize(
+    ("missing_column", "message"),
+    [
+        ("AGE", "all 21 model features"),
+        ("predicted_probability", "actual model score probabilities"),
+        ("model_version", "must include model_version and scored_at_utc"),
+        ("scored_at_utc", "must include model_version and scored_at_utc"),
+    ],
+)
+def test_incomplete_monitoring_batches_fail_closed(
+    reference,
+    tmp_path,
+    batch_side,
+    missing_column,
+    message,
+):
+    incomplete = reference.drop(columns=[missing_column])
+    reference_batch = incomplete if batch_side == "reference" else reference
+    current_batch = incomplete if batch_side == "current" else reference.copy()
+    output_dir = tmp_path / "must-not-be-created"
+
+    with pytest.raises(ValueError, match=message):
+        monitor_module.run_monitor(
+            reference_batch,
+            current_batch,
+            output_dir=output_dir,
+            as_of=datetime.now(timezone.utc),
+        )
+
+    assert not output_dir.exists()
+
+
+def test_mixed_model_versions_fail_closed(reference, tmp_path):
+    current = reference.copy()
+    current.loc[0, "model_version"] = "another-model-version"
+
+    with pytest.raises(ValueError, match="one non-empty model_version"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "mixed-versions",
+        )
+
+
+def test_reference_and_current_model_versions_must_match(reference, tmp_path):
+    current = reference.copy()
+    current["model_version"] = "different-baseline-version"
+
+    with pytest.raises(ValueError, match="same model_version"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "version-mismatch",
+        )
+
+
+def test_invalid_scoring_timestamp_fails_closed(reference, tmp_path):
+    current = reference.copy()
+    current.loc[0, "scored_at_utc"] = "not-a-timestamp"
+
+    with pytest.raises(ValueError, match="valid UTC timestamps"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "invalid-timestamp",
+        )
+
+
+def test_labels_without_availability_timestamps_are_not_treated_as_outcomes(
+    reference,
+    tmp_path,
+):
+    current = create_scenario(reference, "prior_shift", seed=84)
+    current = current.drop(columns=["label_available_at"])
+
+    result = monitor_module.run_monitor(
+        reference,
+        current,
+        output_dir=tmp_path / "labels-without-availability",
+        as_of=datetime.now(timezone.utc),
+    )
+    metric_names = {item["metric"] for item in _payload(result)["alerts"]}
+
+    assert "labelled_prevalence_calibration_gap" not in metric_names
+    assert "labelled_calibration_slope" not in metric_names
+    assert "labelled_roc_auc_drop" not in metric_names
+
+
+def test_api_metadata_only_prediction_log_is_rejected_by_monitor(tmp_path):
     database = tmp_path / "predictions.sqlite3"
     with sqlite3.connect(database) as connection:
         connection.execute(
             """
             CREATE TABLE predictions (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 timestamp_utc TEXT NOT NULL,
                 request_id TEXT NOT NULL,
                 model_version TEXT NOT NULL,
@@ -143,6 +232,38 @@ def test_current_serving_log_schema_fails_with_actionable_message(tmp_path):
             )
             """
         )
+        connection.execute(
+            """
+            INSERT INTO predictions (
+                timestamp_utc, request_id, model_version,
+                customer_reference_hmac, probability, decision
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "2026-11-28T10:00:00+00:00",
+                "synthetic-request",
+                "creditguard-api-test-v1",
+                "a" * 64,
+                0.73,
+                "flag",
+            ),
+        )
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(predictions)")
+        }
+
+    expected_api_columns = {
+        "id",
+        "timestamp_utc",
+        "request_id",
+        "model_version",
+        "customer_reference_hmac",
+        "probability",
+        "decision",
+    }
+    assert columns == expected_api_columns
+    assert not set(FEATURE_COLUMNS).intersection(columns)
+    assert "input_features_json" not in columns
 
     with pytest.raises(ValueError, match="does not contain input_features_json"):
         read_prediction_log(database)
