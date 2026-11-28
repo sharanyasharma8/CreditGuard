@@ -1,13 +1,13 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 45/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 47/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
 The partial branch `release/creditguard-integrated` contains data preparation/sidecars and the monitoring prototype. `main` remains the acquisition/EDA foundation and original scaffold. The release branch still has placeholders for model training, calibration, independent validation and the serving app. There is no one-checkout full-stack demo.
 
-PR #16 CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed dependency installation, `pip check`, resolved environment capture, Ruff, applicable pytest, UCI acquisition, EDA, sidecar/DQ export, notebook execution and required artifact uploads. PR #16 is now merged; the post-merge release check [46154017681](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154017681) is still running on the merge commit. This verifies the partial release components, not the missing model/calibration/validation/serving implementations.
+PR #16 is merged into `release/creditguard-integrated`. PR CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) and post-merge release CI [46154681904](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154681904) passed. The post-merge run verifies the partial release, not the missing model/calibration/validation/serving implementations. This verifies the partial release components, not the missing model/calibration/validation/serving implementations.
 
 ## 2. Environment setup
 
@@ -109,16 +109,18 @@ The current preflight is unsigned and `preflight_blocked`; the trust store is em
 
 ## 7. Local Docker demo — disposable synthetic fixture
 
-The FastAPI/Docker implementation is on PR #10, not the partial release branch; the partial release still has a placeholder `src/serving/app.py`. The Docker demo uses a **disposable synthetic pipeline** created by `tests/api/prepare_docker_demo.py`. It tests the HTTP/container contract; it is not a trained CreditGuard candidate, real calibration or owner approval.
+The FastAPI/Docker implementation is on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. The Docker demo uses a **disposable synthetic pipeline** created by `tests/api/prepare_docker_demo.py`. It tests the HTTP/container contract; it is not a trained CreditGuard candidate, real calibration or owner approval.
 
-Use a fresh clone or disposable worktree of the serving branch. The helper writes these exact paths under `models/` and will overwrite existing files with the same names, so do not run it in a working tree containing real model artifacts:
+Use a fresh clone or disposable worktree of the serving branch. The helper refuses to overwrite an existing environment file, request file or non-empty model staging directory. It writes only below `.artifacts/docker-demo/`:
 
-- `models/logistic_regression.joblib`
-- `models/logistic_regression.manifest.json`
-- `models/calibrated/logistic_regression_calibrator.json`
-- `models/calibrated/logistic_regression_calibration_manifest.json`
+- `.artifacts/docker-demo/models/logistic_regression.joblib`
+- `.artifacts/docker-demo/models/logistic_regression.manifest.json`
+- `.artifacts/docker-demo/models/calibrated/logistic_regression_calibrator.json`
+- `.artifacts/docker-demo/models/calibrated/logistic_regression_calibration_manifest.json`
+- `.artifacts/docker-demo/demo.env`
+- `.artifacts/docker-demo/request.json`
 
-Create the serving environment and synthetic request/model bundle:
+Prepare the throwaway fixture:
 
 ```bash
 git fetch origin
@@ -128,22 +130,21 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements-serve.txt
 python -m pip install httpx==0.27.2
-mkdir -p .artifacts
 python tests/api/prepare_docker_demo.py \
-  --models-dir models \
-  --env-file .env \
-  --request-file .artifacts/docker-request.json
+  --models-dir .artifacts/docker-demo/models \
+  --env-file .artifacts/docker-demo/demo.env \
+  --request-file .artifacts/docker-demo/request.json
 ```
 
-The fixture trains a small temporary Logistic Regression pipeline on generated data, writes manifests with `synthetic_demo_only=true`, and creates a disposable calibration manifest whose `serving_approved=true` exists only so the demo can exercise the successful HTTP prediction path. It writes a fake local API key and HMAC salt into `.env`; neither is a real credential. Do not copy any of these files into a real model/artifact directory or use this synthetic marker to authorize a real candidate.
+The helper trains a small temporary Logistic Regression pipeline on generated data and writes manifests labelled `synthetic_demo_only=true`. The synthetic calibration manifest sets `serving_approved=true` only to exercise the prediction success path. The generated API key and HMAC salt are fake local values; they are not credentials or authorization for a real candidate.
 
 Validate Compose and build/run the container:
 
 ```bash
-docker compose config --quiet
-docker compose build --pull
-docker compose up -d
-docker compose ps
+docker compose --env-file .artifacts/docker-demo/demo.env config --quiet
+docker compose --env-file .artifacts/docker-demo/demo.env build --pull
+docker compose --env-file .artifacts/docker-demo/demo.env up -d
+docker compose --env-file .artifacts/docker-demo/demo.env ps
 curl --fail --silent --show-error http://localhost:18081/health
 curl --fail --silent --show-error http://localhost:18081/ready
 curl --fail --silent --show-error \
@@ -151,76 +152,52 @@ curl --fail --silent --show-error \
   http://localhost:18081/v1/model/info
 ```
 
-Exercise authentication and a prediction using the generated synthetic request:
+Authentication and synthetic prediction:
 
 ```bash
-# Missing key must be rejected with HTTP 401.
+# Missing key must return HTTP 401.
 curl -i -H "Content-Type: application/json" \
-  --data-binary @.artifacts/docker-request.json \
+  --data-binary @.artifacts/docker-demo/request.json \
   http://localhost:18081/v1/predict
 
-# The disposable synthetic fixture should return a prediction.
+# The synthetic fixture should return a prediction.
 curl --fail --silent --show-error \
   -H "X-API-Key: creditguard-docker-smoke-only" \
   -H "Content-Type: application/json" \
-  --data-binary @.artifacts/docker-request.json \
+  --data-binary @.artifacts/docker-demo/request.json \
   http://localhost:18081/v1/predict
 ```
 
-The workflow then submits 40 additional synthetic requests, verifies the SQLite prediction table contains metadata only (including no raw customer reference or input-feature JSON), and checks that the container runs as non-root UID 10001.
+The CI smoke adds 40 prediction requests after the first five warm-up requests, verifies metadata-only SQLite logging, checks that the container runs as non-root UID 10001, and records image/latency metrics.
 
-Finally, verify the security gate fails closed after withdrawing the *synthetic fixture's* approval. Do not change a real handoff or manifest:
+To verify fail-closed behavior, withdraw the approval marker from this **synthetic-only** manifest and restart Compose:
 
 ```bash
 python - <<'PY'
 import json
 from pathlib import Path
 
-manifest = Path("models/calibrated/logistic_regression_calibration_manifest.json")
+manifest = Path(
+    ".artifacts/docker-demo/models/calibrated/"
+    "logistic_regression_calibration_manifest.json"
+)
 payload = json.loads(manifest.read_text(encoding="utf-8"))
 payload["serving_approved"] = False
 manifest.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
-docker compose restart api
-python - <<'PY'
-import time
-import urllib.request
-from urllib.error import HTTPError
-
-health = "http://localhost:18081/health"
-ready = "http://localhost:18081/ready"
-for _ in range(45):
-    try:
-        with urllib.request.urlopen(health, timeout=2) as response:
-            assert response.status == 200
-        try:
-            urllib.request.urlopen(ready, timeout=2)
-        except HTTPError as error:
-            if error.code == 503:
-                print("Readiness failed closed with HTTP 503.")
-                break
-            raise
-    except OSError:
-        # A transient connection reset can occur while the app restarts.
-        pass
-    time.sleep(1)
-else:
-    raise SystemExit("Readiness did not fail closed after approval withdrawal.")
-PY
+docker compose --env-file .artifacts/docker-demo/demo.env restart api
 ```
 
-Clean all demo files and the container:
+Poll until liveness returns HTTP 200 and readiness returns HTTP 503. A transient connection reset during restart is expected, so the poll must retry on `OSError`. Do not change a real handoff or manifest.
+
+Clean up:
 
 ```bash
-docker compose down -v --remove-orphans
-rm -f .env
-rm -f models/logistic_regression.joblib models/logistic_regression.manifest.json
-rm -rf models/calibrated .artifacts
+docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orphans
+rm -rf .artifacts/docker-demo
 ```
 
-**Last fully passing synthetic demo:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed API/unit tests (66 passed, 3 skipped), artifact compatibility (3 passed on excluded duplicate artifact 15260665457) and Docker Compose smoke. This validated health/readiness, authenticated synthetic prediction, repeated requests, non-root execution, metadata-only logging and fail-closed HTTP 503. It does not verify corrected artifact 15260620104 or real serving approval.
-
-**Current PR #10 head is not green:** head `1ded23b5f05063dcfb94a0fee802df9a5258dce5` general CI [46154366190](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366190) fails because `requirements-dev.txt` resolves pandas 2.2.3 while the serving runtime manifest pins pandas 3.1.1. Serving tests [46154366206](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154366206) report 67 passed, 3 failed, 3 skipped: two helper tests fail because the models directory is created before existing env/request conflicts are rejected; the compose-mount test uses a pre-existing staging directory which the helper now rejects. Do not call the current branch demo verified until these are fixed and rerun.
+**Current verified synthetic demo:** PR #10 head `7d459638b28521ddaf9f6d7cd888a82be6ca5802`; [general CI 46154900844](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900844) and [serving validation 46154900748](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900748) passed. The API job reported **71 passed, 3 skipped**. The artifact-parity job passed 3 tests but still downloaded excluded duplicate artifact 15260665457/run 46135031900; this does not verify corrected artifact 15260620104. The Docker Compose smoke passed: health/readiness, authenticated synthetic prediction, 40 measured synthetic requests, container UID 10001, metadata-only SQLite logging (46 rows), and HTTP 503 after withdrawing synthetic approval. The image measured 616 MiB; latency over 40 measured requests was mean 3.34 ms, p50 3.25 ms and p95 4.11 ms in that GitHub Actions environment. These are synthetic demonstration measurements, not production latency or real-model performance.
 
 ## 8. Feature/test matrix
 
@@ -240,4 +217,4 @@ rm -rf models/calibrated .artifacts
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 45/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 47/100. The [final release checklist](RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
