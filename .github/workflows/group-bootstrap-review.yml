@@ -1,0 +1,77 @@
+name: Group-aware validation uncertainty
+
+on:
+  pull_request:
+    branches: [release/creditguard-integrated]
+    paths:
+      - ".github/workflows/group-bootstrap-review.yml"
+      - "scripts/run_group_bootstrap_review.py"
+      - "scripts/verify_validation_artifact_handoff.py"
+      - "scripts/run_validation_group_type_challenge.py"
+      - "src/validation/performance.py"
+      - "reports/tables/real_data_validation_confidence_intervals.csv"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
+  workflow_dispatch:
+    inputs:
+      n_resamples:
+        description: "Number of valid group-bootstrap draws"
+        required: true
+        default: "1000"
+      random_seed:
+        description: "Bootstrap random seed"
+        required: true
+        default: "42"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  group-bootstrap:
+    name: Frozen validation duplicate-group bootstrap only
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out independent validation branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install minimal numerical and Parquet dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==2.4.6 pandas==3.1.1 scikit-learn==1.9.1 pyarrow==26.0.1
+      - name: Download corrected frozen model predictions from training run 46134589735
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          run-id: 46134589735
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-training-artifact
+      - name: Download verified labels and split evidence from data run 46147611839
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-data-eda
+          run-id: 46147611839
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-data-artifact
+      - name: Compute duplicate-group uncertainty only
+        env:
+          PYTHONPATH: src
+          N_RESAMPLES: ${{ github.event.inputs.n_resamples || '1000' }}
+          RANDOM_SEED: ${{ github.event.inputs.random_seed || '42' }}
+        run: |
+          python scripts/run_group_bootstrap_review.py \
+            --training-artifact-dir /tmp/creditguard-training-artifact \
+            --data-artifact-dir /tmp/creditguard-data-artifact \
+            --row-bootstrap-csv reports/tables/real_data_validation_confidence_intervals.csv \
+            --output-dir /tmp/creditguard-group-bootstrap \
+            --n-resamples "$N_RESAMPLES" \
+            --random-seed "$RANDOM_SEED"
+      - name: Upload grouped uncertainty comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-validation-group-bootstrap-46134589735
+          path: /tmp/creditguard-group-bootstrap/
+          if-no-files-found: error
+          retention-days: 30

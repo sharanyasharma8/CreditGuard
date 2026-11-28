@@ -1,0 +1,626 @@
+{
+  "diagnostic_availability": {
+    "calibration_and_decision_thresholds": {
+      "not_run": [
+        "Platt/isotonic fitting",
+        "calibration slope/intercept",
+        "reliability assessment",
+        "threshold analysis or selection"
+      ],
+      "status": "deferred_to_calibration_owner"
+    },
+    "challenge": {
+      "status": "not_run",
+      "reason": "The independent Logistic Regression challenger requires training features and labels plus validation features; none are persisted in the latest Data Engineering artifact. No candidate artifact was deserialized and no development-side code was imported."
+    },
+    "explainability": {
+      "status": "not_run",
+      "reason": "Grouped permutation, partial dependence, repayment-direction probes and feature ablation require row-aligned feature matrices. Those sidecars have not been provided; no model objects were deserialized."
+    },
+    "fairness": {
+      "status": "not_run",
+      "reason": "Data Engineering run 46134112503 artifact 15258679325 includes validation_labels.csv and duplicate_group_id in split_indices.csv, but no persisted train/validation features or separately aligned SEX/MARRIAGE sidecars. AGE is in the absent feature sidecar. Threshold-free subgroup diagnostic code is prepared; no actual subgroup values were calculated."
+    },
+    "group_bootstrap": {
+      "status": "completed",
+      "method": "ordinary cluster bootstrap with duplicate_group_id as the sampling unit",
+      "workflow_run_id": 46137342503,
+      "workflow_artifact_id": 15260132832,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "repeated_groups": 23,
+      "repeated_group_rows": 46,
+      "singleton_groups": 5954,
+      "resamples": 1000,
+      "random_seed": 42,
+      "confidence": 0.95,
+      "interval_width_ratio_range": {
+        "minimum": 0.9130121578318625,
+        "maximum": 1.0517038412287472
+      },
+      "uniformly_wider_than_row_bootstrap": false,
+      "outputs": [
+        "tables/real_data_validation_group_bootstrap.csv",
+        "tables/real_data_validation_group_vs_row_bootstrap.csv",
+        "real_data_validation_group_bootstrap.json"
+      ]
+    }
+  },
+  "integrity_checks": {
+    "candidate_models": {
+      "logistic_regression": {
+        "artifact_sha256": "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd",
+        "manifest_sha256": "8a29f7536f61da6dd9844342b709fbb364ffc68e02b842d23db071f18647f3bc"
+      },
+      "random_forest": {
+        "artifact_sha256": "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82",
+        "manifest_sha256": "7c65aa70b43c9852a9116b68576519bcebfdb9b6621a457af141bbb5e0fce73f"
+      },
+      "xgboost": {
+        "artifact_sha256": "f2ce49fa8e3902fe1f18a23a6629ea88c9bae80f25da153cde7ad2d2e0ec4691",
+        "manifest_sha256": "12ef405682d370b05b30e9682f55b8d99b0ba714723df04a594e7a43636f283b"
+      }
+    },
+    "candidate_predictions": {
+      "logistic_regression": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.9935703603311239,
+        "minimum_probability": 0.000003961211336376097,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      },
+      "random_forest": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.9650357995556114,
+        "minimum_probability": 0.004800644129758118,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      },
+      "xgboost": {
+        "embedded_labels_match_canonical": true,
+        "exact_row_key_coverage": true,
+        "maximum_probability": 0.8957514762878418,
+        "minimum_probability": 0.021151866763830185,
+        "probabilities_finite_and_bounded": true,
+        "row_keys_unique": true,
+        "rows": 6000
+      }
+    },
+    "exact_candidate_coverage": [
+      "logistic_regression",
+      "random_forest",
+      "xgboost"
+    ],
+    "no_test_labels_or_predictions_opened": true,
+    "prediction_parquet_sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
+    "split_membership_and_group_isolation": {
+      "duplicate_group_overlap": false,
+      "indices_file_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103",
+      "membership_sha256": {
+        "test": "11bf2093f46ef15afd549bee3cca7c1010912b0d7146705da91d3d17d7a610ae",
+        "train": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+        "validation": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+      },
+      "row_overlap": false,
+      "source_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "split_rows": {
+        "test": 6000,
+        "train": 18000,
+        "validation": 6000
+      }
+    },
+    "validation_labels": {
+      "keys_match_split_indices_and_manifest": true,
+      "negative_count": 4673,
+      "positive_count": 1327,
+      "row_keys_unique": true,
+      "rows": 6000,
+      "sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+    }
+  },
+  "limitations": [
+    "The validation partition has 23 repeated feature groups (46 rows), with 6 groups containing conflicting labels; group dependence may make row-bootstrap intervals optimistic.",
+    "No aligned sensitive-attribute export or feature matrices were supplied, so fairness, challenge and feature-dependent diagnostics are unsupported.",
+    "The training provenance records the data/model integration as local-only and the contributing PRs as unmerged.",
+    "Row-bootstrap intervals remain ordinary record-level intervals. A separate duplicate-group bootstrap is now available; its interval widths are similar and not uniformly wider because 23 repeated validation groups comprise 46 of 6,000 validation rows.",
+    "The latest Data Engineering artifact provides validation labels and duplicate-group membership, but no persisted train/validation features, training labels or row-key-aligned SEX/MARRIAGE sidecars. AGE is carried by the missing feature sidecar."
+  ],
+  "outputs": {
+    "confidence_intervals": "tables/real_data_validation_confidence_intervals.csv",
+    "gains_lift": "tables/real_data_validation_gains_lift.csv",
+    "performance": "tables/real_data_validation_performance.csv",
+    "prior_shift": "tables/real_data_validation_prior_shift_sensitivity.csv",
+    "rf_gap": "tables/real_data_validation_rf_cv_gap.csv",
+    "group_bootstrap": "tables/real_data_validation_group_bootstrap.csv",
+    "group_vs_row_bootstrap": "tables/real_data_validation_group_vs_row_bootstrap.csv",
+    "extended_status": "real_data_validation_extended_status.csv"
+  },
+  "random_forest_cv_gap": {
+    "assessment": "Generalization-risk signal; not an automatic model-failure finding.",
+    "cv_heldout_log_loss_mean": 0.4265547051969397,
+    "cv_heldout_roc_auc_mean": 0.7845228548013187,
+    "cv_train_log_loss_mean": 0.3269721899557566,
+    "cv_train_roc_auc_mean": 0.9267406622706835,
+    "folds": [
+      {
+        "cv_heldout_log_loss": 0.41150901561166875,
+        "cv_heldout_roc_auc": 0.8032830880508104,
+        "cv_train_log_loss": 0.3292471927433239,
+        "cv_train_roc_auc": 0.9262545495379453,
+        "fold": 1,
+        "log_loss_generalization_gap": 0.08226182286834482,
+        "roc_auc_generalization_gap": 0.12297146148713489
+      },
+      {
+        "cv_heldout_log_loss": 0.42660219812725825,
+        "cv_heldout_roc_auc": 0.7866746196954701,
+        "cv_train_log_loss": 0.32657876484507287,
+        "cv_train_roc_auc": 0.926637369356929,
+        "fold": 2,
+        "log_loss_generalization_gap": 0.10002343328218538,
+        "roc_auc_generalization_gap": 0.13996274966145883
+      },
+      {
+        "cv_heldout_log_loss": 0.43148723674346995,
+        "cv_heldout_roc_auc": 0.7835058405436598,
+        "cv_train_log_loss": 0.3264679701467033,
+        "cv_train_roc_auc": 0.9277559292477087,
+        "fold": 3,
+        "log_loss_generalization_gap": 0.10501926659676664,
+        "roc_auc_generalization_gap": 0.14425008870404887
+      },
+      {
+        "cv_heldout_log_loss": 0.422598978736957,
+        "cv_heldout_roc_auc": 0.783189045477118,
+        "cv_train_log_loss": 0.32806782703169723,
+        "cv_train_roc_auc": 0.925928808577652,
+        "fold": 4,
+        "log_loss_generalization_gap": 0.09453115170525977,
+        "roc_auc_generalization_gap": 0.14273976310053405
+      },
+      {
+        "cv_heldout_log_loss": 0.44057609676534476,
+        "cv_heldout_roc_auc": 0.7659616802395354,
+        "cv_train_log_loss": 0.32449919501198554,
+        "cv_train_roc_auc": 0.927126654633183,
+        "fold": 5,
+        "log_loss_generalization_gap": 0.11607690175335922,
+        "roc_auc_generalization_gap": 0.16116497439364763
+      }
+    ],
+    "independent_validation_roc_auc": 0.7835756113742287,
+    "mean_log_loss_generalization_gap": 0.09958251524118311,
+    "mean_roc_auc_generalization_gap": 0.14221780746936485,
+    "validation_auc_95pct_row_bootstrap_ci": {
+      "confidence": 0.95,
+      "lower": 0.7688951775618755,
+      "resamples": 1000,
+      "upper": 0.7982826843358868
+    },
+    "validation_minus_heldout_cv_auc": -0.000947243427089961,
+    "stability_review": {
+      "training_auc_range": [
+        0.925928808577652,
+        0.9277559292477087
+      ],
+      "heldout_cv_auc_range": [
+        0.7659616802395354,
+        0.8032830880508104
+      ],
+      "auc_gap_range": [
+        0.12297146148713489,
+        0.16116497439364763
+      ],
+      "all_five_auc_gaps_positive": true,
+      "independent_validation_matches_heldout_cv_mean": true,
+      "interpretation": "The train/held-out difference is consistent across folds, while independent validation ROC-AUC is 0.0009 below the held-out CV mean. This supports a persistent generalisation-risk signal, not an automatic rejection or a diagnosis of cause.",
+      "hypotheses_not_proven": [
+        "Random Forest capacity or learned interactions may fit training observations better than held-out observations.",
+        "All 17 size-3/size-4 duplicate feature groups (55 rows) were allocated to training in the Data Engineering split review, while validation/test contain only size-2 repeated groups; this representativeness difference could contribute but has not been tested."
+      ],
+      "evidence_not_available": [
+        "Train/validation feature sidecars needed to inspect covariate patterns or subgroup composition.",
+        "A controlled feature ablation or refit is intentionally not performed by this independent review."
+      ]
+    }
+  },
+  "raw_validation_performance": [
+    {
+      "brier_score": 0.14568549332995728,
+      "candidate": "logistic_regression",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.43234289689635874,
+      "ks": 0.38625698689790844,
+      "maximum_raw_probability": 0.9935703603311239,
+      "mean_raw_probability": 0.22140610978663564,
+      "minimum_raw_probability": 0.000003961211336376097,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.49756715926702255,
+      "roc_auc": 0.7161714484481794
+    },
+    {
+      "brier_score": 0.13446023121612685,
+      "candidate": "random_forest",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.5671512227484574,
+      "ks": 0.439384422465087,
+      "maximum_raw_probability": 0.9650357995556114,
+      "mean_raw_probability": 0.22285015859689328,
+      "minimum_raw_probability": 0.004800644129758118,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.5503868305068911,
+      "roc_auc": 0.7835756113742287
+    },
+    {
+      "brier_score": 0.13324311561274116,
+      "candidate": "xgboost",
+      "default_rate": 0.22116666666666668,
+      "defaults": 1327,
+      "gini": 0.5768330986695684,
+      "ks": 0.4444743496728226,
+      "maximum_raw_probability": 0.8957514762878418,
+      "mean_raw_probability": 0.2220518620784084,
+      "minimum_raw_probability": 0.021151866763830185,
+      "n": 6000,
+      "non_defaults": 4673,
+      "pr_auc": 0.5566830189100427,
+      "roc_auc": 0.7884165493347842
+    }
+  ],
+  "review_scope": "frozen_validation_partition_only",
+  "review_status": "completed_with_explicit_input_limitations",
+  "row_bootstrap_confidence_intervals": [
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.7161714484481794,
+      "lower": 0.6983165941637125,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.733179263578498
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.49756715926702255,
+      "lower": 0.4701968519525874,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5282194212839304
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.38625698689790844,
+      "lower": 0.36009560395797574,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4176402896085331
+    },
+    {
+      "attempts": 1000,
+      "candidate": "logistic_regression",
+      "confidence": 0.95,
+      "estimate": 0.14568549332995728,
+      "lower": 0.14004038558179716,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.15172731682920274
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.7835756113742287,
+      "lower": 0.7688951775618755,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.7982826843358868
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.5503868305068911,
+      "lower": 0.521342155510959,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5797496676658647
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.439384422465087,
+      "lower": 0.41672696499892836,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4727018309152996
+    },
+    {
+      "attempts": 1000,
+      "candidate": "random_forest",
+      "confidence": 0.95,
+      "estimate": 0.13446023121612685,
+      "lower": 0.1286490179496542,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.14019064034565382
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.7884165493347842,
+      "lower": 0.7730998477254497,
+      "metric": "roc_auc",
+      "resamples": 1000,
+      "upper": 0.8032219497316637
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.5566830189100427,
+      "lower": 0.5284591930876454,
+      "metric": "pr_auc",
+      "resamples": 1000,
+      "upper": 0.5850745802151509
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.4444743496728226,
+      "lower": 0.421069378942636,
+      "metric": "ks",
+      "resamples": 1000,
+      "upper": 0.4788042172643857
+    },
+    {
+      "attempts": 1000,
+      "candidate": "xgboost",
+      "confidence": 0.95,
+      "estimate": 0.13324311561274116,
+      "lower": 0.12723882954734764,
+      "metric": "brier_score",
+      "resamples": 1000,
+      "upper": 0.13932722785218377
+    }
+  ],
+  "sample_context": {
+    "conflicting_target_duplicate_groups": 6,
+    "default_rate": 0.22116666666666668,
+    "defaults": 1327,
+    "non_defaults": 4673,
+    "repeated_feature_groups": 23,
+    "rows_in_repeated_feature_groups": 46,
+    "unique_duplicate_groups": 5977,
+    "validation_rows": 6000
+  },
+  "sensitivity": {
+    "interpretation": "Hypothetical prior-odds adjustments only; not observed population shift or calibration.",
+    "not_run": {
+      "covariate_slices": "row-aligned LIMIT_BAL and AGE observations are absent",
+      "hyperparameter_sensitivity": "training and validation feature matrices are absent",
+      "missingness_stress": "validation features and serving-owned missing-value rule are absent",
+      "numeric_input_noise": "validation feature matrix and fitted estimator are absent",
+      "seed_stability": "training and validation feature matrices are absent",
+      "threshold_sweep": "deferred to calibration owner"
+    },
+    "prior_shift_scenarios": [
+      {
+        "brier_score": 0.15082032848328378,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.14568543568326112,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.15120362265410556,
+        "candidate": "logistic_regression",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.43234289689635874,
+        "ks": 0.38625698689790844,
+        "n": 6000,
+        "pr_auc": 0.49756715926702255,
+        "roc_auc": 0.7161714484481794,
+        "target_prevalence": 0.3
+      },
+      {
+        "brier_score": 0.1390394463829334,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.13446227626636084,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.13883393303926475,
+        "candidate": "random_forest",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5671512227484574,
+        "ks": 0.439384422465087,
+        "n": 6000,
+        "pr_auc": 0.5503868305068911,
+        "roc_auc": 0.7835756113742287,
+        "target_prevalence": 0.3
+      },
+      {
+        "brier_score": 0.1378452899180433,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.15
+      },
+      {
+        "brier_score": 0.13324971487579806,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.22
+      },
+      {
+        "brier_score": 0.13709945477220675,
+        "candidate": "xgboost",
+        "default_rate": 0.22116666666666668,
+        "gini": 0.5768330986695684,
+        "ks": 0.4444743496728226,
+        "n": 6000,
+        "pr_auc": 0.5566830189100427,
+        "roc_auc": 0.7884165493347842,
+        "target_prevalence": 0.3
+      }
+    ]
+  },
+  "source_artifact_id": "15234114129",
+  "source_artifact_sha256": "395380f430ec865c05d88d0f3a9c164dbfe6f255ba71f308883378dce72be8b0",
+  "source_workflow_run_id": "46069817208",
+  "training_provenance": {
+    "calibration_performed": false,
+    "data_branch": "phase1/data-engineering",
+    "data_branch_sha": "c84f779246088d40124eba9603e298635a4e6e1e",
+    "integration_was_local_only": true,
+    "model_branch": "phase1/model-development",
+    "model_branch_sha": "913de830bd61a97b65bc306c532fe51441e0ec80",
+    "pull_request_merged": false,
+    "raw_probabilities": true,
+    "selection_or_champion_declared": false,
+    "source_dataframe_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "test_data_accessed": false
+  },
+  "validation_branch_commit": "79e4cc4dd3aa4a4ef670d22e5f2b533dec8669e0",
+  "follow_on_independent_validation": {
+    "group_bootstrap": {
+      "status": "completed",
+      "method": "cluster percentile bootstrap: sample 5,977 duplicate groups with replacement, retaining all member rows",
+      "source_training_run_id": 46069817208,
+      "source_training_artifact_id": 15234114129,
+      "source_data_run_id": 46134112503,
+      "source_data_artifact_id": 15258679325,
+      "workflow_run_id": 46137342503,
+      "workflow_artifact_id": 15260132832,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "repeated_groups": 23,
+      "repeated_group_rows": 46,
+      "groups_with_conflicting_labels": 6,
+      "singleton_groups": 5954,
+      "resamples": 1000,
+      "confidence": 0.95,
+      "random_seed": 42,
+      "mean_resample_rows": 5999.914,
+      "resample_row_count_range": [
+        5984,
+        6016
+      ],
+      "group_to_row_interval_width_ratio_range": [
+        0.9130121578318625,
+        1.0517038412287472
+      ],
+      "interpretation": "Group intervals are close to the prior row-bootstrap intervals and are not uniformly wider. Repeated pairs account for 46 of 6,000 validation rows; this analysis addresses the persisted duplicate-feature grouping only and does not eliminate every possible dependence concern.",
+      "outputs": [
+        "tables/real_data_validation_group_bootstrap.csv",
+        "tables/real_data_validation_group_vs_row_bootstrap.csv",
+        "real_data_validation_group_bootstrap.json"
+      ],
+      "test_data_read": false,
+      "raw_validation_review_repeated": false,
+      "calibration_or_threshold_analysis_performed": false
+    },
+    "sidecar_availability": {
+      "status": "partial_upstream_delivery",
+      "data_engineering_run_id": 46134112503,
+      "data_engineering_artifact_id": 15258679325,
+      "data_engineering_artifact_sha256": "60fa35a2e770b723b5ce6e59ed09fd5c667be9cb27a076c99594afc73802145a",
+      "available": [
+        "data/processed/split_manifest.json",
+        "data/processed/split_indices.csv (contains validation row_key and duplicate_group_id)",
+        "data/processed/validation_labels.csv"
+      ],
+      "unavailable": [
+        "train feature sidecar with row_key and the 21 canonical feature columns",
+        "train label sidecar with row_key,target",
+        "validation feature sidecar with row_key and the 21 canonical feature columns",
+        "separately persisted train/validation sensitive sidecars with row_key,SEX,MARRIAGE"
+      ],
+      "age_source": "AGE is one of the 21 predictive features and is unavailable because no feature sidecar was exported.",
+      "validation_contract": "src/validation/sidecars.py",
+      "contract_tests": "tests/validation/test_sidecars.py"
+    },
+    "subgroup_diagnostics": {
+      "status": "implementation_prepared_data_blocked",
+      "threshold_free_function": "validation.fairness.subgroup_probability_metrics",
+      "groupings": [
+        "SEX",
+        "MARRIAGE",
+        "AGE_BAND"
+      ],
+      "minimum_count_warning": true,
+      "actual_metrics_generated": false,
+      "thresholded_fairness_metrics_generated": false
+    },
+    "independent_logistic_challenger": {
+      "status": "not_run",
+      "reason": "training features, training labels and validation features are absent from the persisted Data Engineering artifact."
+    },
+    "feature_explainability": {
+      "status": "not_run",
+      "reason": "validation feature rows are absent; fitted candidate objects were not deserialized."
+    },
+    "independence": {
+      "imports_development_package": false,
+      "imports_development_training_or_calibration_functions": false,
+      "test_rows_read": false,
+      "champion_selected": false
+    }
+  }
+}

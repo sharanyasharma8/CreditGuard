@@ -1,0 +1,610 @@
+{
+  "status": "pass_with_limitations",
+  "branch": "phase2/validation-foundation",
+  "scope": "train_validation_only",
+  "provenance": {
+    "training": {
+      "workflow_run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+      "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+    },
+    "clean_environment_verification": {
+      "workflow_run_id": 46135028121,
+      "artifact_id": 15260038480,
+      "status": "verified",
+      "archive_sha256": "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e",
+      "json_sha256": "114932edc72c17dfad21bf6269e4eeb90e9bc2b487b7ee889752d7dd68824255",
+      "all_artifacts_loaded_in_clean_processes": true,
+      "all_validation_predictions_reproduced": true,
+      "development_package_imported": false,
+      "test_labels_or_metrics_accessed": false
+    },
+    "data_engineering": {
+      "workflow_run_id": 46137103698,
+      "artifact_id": 15260436543,
+      "source_revision": "59030e946ec74b5ddda1934f07c44ea5c15f1b41",
+      "archive_sha256": "88418c12ac615f6e4b5a24ec8bb4c6f6d94beb63696322c1b9894641eeebf2f3"
+    },
+    "prepared_dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "training_membership_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+    "validation_membership_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+  },
+  "raw_review_continuity": {
+    "raw_review_repeated": false,
+    "frozen_predictions_sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
+    "validation_labels_sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552",
+    "split_manifest_sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e",
+    "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103",
+    "conclusion": "Prediction, label and membership hashes match the prior raw review; its raw calculations were not repeated."
+  },
+  "sidecar_ingestion": {
+    "status": "completed",
+    "manifest_version": 1,
+    "permitted_files": 8,
+    "training_rows": 18000,
+    "validation_rows": 6000,
+    "test_sidecar_files_present": false,
+    "canonical_feature_count": 21,
+    "sensitive_fields_excluded_from_predictors": [
+      "SEX",
+      "MARRIAGE"
+    ],
+    "alignment_by_row_key": true,
+    "duplicate_group_identity_checked_both_directions": true,
+    "split_membership_hashes_recomputed": true,
+    "train_validation_key_group_disjoint": true
+  },
+  "group_bootstrap": {
+    "status": "completed",
+    "workflow_run_id": 46143640573,
+    "artifact_id": 15262728477,
+    "artifact_sha256": "272b7ec9602a02b328b9a22d7270321565872fbd02a288a86a24a86ffc7a12b2",
+    "resamples": 1000,
+    "seed": 42,
+    "confidence": 0.95,
+    "validation_rows": 6000,
+    "unique_groups": 5977,
+    "singleton_groups": 5954,
+    "repeated_groups": 23,
+    "rows_in_repeated_groups": 46,
+    "repeated_groups_with_conflicting_labels": 6,
+    "resample_rows": {
+      "minimum": 5984,
+      "maximum": 6016,
+      "mean": 5999.914
+    },
+    "group_to_row_interval_width_ratio": {
+      "minimum": 0.9130121578318625,
+      "maximum": 1.0517038412287472
+    },
+    "intervals_not_uniformly_wider": true,
+    "raw_review_repeated": false,
+    "test_data_read": false
+  },
+  "fairness": {
+    "status": "completed_descriptive_threshold_free",
+    "confidence": 0.95,
+    "default_rate_interval": "Wilson score",
+    "roc_auc_and_brier_intervals": "1,000 within-subgroup record-bootstrap resamples, seed 42",
+    "small_group_warning_n": 100,
+    "decision_threshold_metrics": "not_run",
+    "subgroups": [
+      {
+        "grouping": "SEX",
+        "group": "1",
+        "n": 2402,
+        "defaults": 590,
+        "default_rate": 0.245629,
+        "ci": [
+          0.228829,
+          0.26324
+        ]
+      },
+      {
+        "grouping": "SEX",
+        "group": "2",
+        "n": 3598,
+        "defaults": 737,
+        "default_rate": 0.204836,
+        "ci": [
+          0.191967,
+          0.218335
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "1",
+        "n": 2776,
+        "defaults": 654,
+        "default_rate": 0.235591,
+        "ci": [
+          0.220177,
+          0.251736
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "2",
+        "n": 3133,
+        "defaults": 653,
+        "default_rate": 0.208426,
+        "ci": [
+          0.194565,
+          0.223002
+        ]
+      },
+      {
+        "grouping": "MARRIAGE",
+        "group": "3",
+        "n": 91,
+        "defaults": 20,
+        "default_rate": 0.21978,
+        "ci": [
+          0.147021,
+          0.315239
+        ],
+        "small_sample_warning": true
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "under_30",
+        "n": 1917,
+        "defaults": 445,
+        "default_rate": 0.232134,
+        "ci": [
+          0.213781,
+          0.251557
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "30_39",
+        "n": 2249,
+        "defaults": 437,
+        "default_rate": 0.194309,
+        "ci": [
+          0.178483,
+          0.211177
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "40_49",
+        "n": 1261,
+        "defaults": 290,
+        "default_rate": 0.229976,
+        "ci": [
+          0.207591,
+          0.254002
+        ]
+      },
+      {
+        "grouping": "AGE_BAND",
+        "group": "50_plus",
+        "n": 573,
+        "defaults": 155,
+        "default_rate": 0.270506,
+        "ci": [
+          0.235751,
+          0.308318
+        ]
+      }
+    ],
+    "limitations": [
+      "Record-bootstrap subgroup confidence intervals do not preserve duplicate groups.",
+      "MARRIAGE category 3 has n=91 and wide uncertainty.",
+      "No threshold-dependent selection-rate, TPR/FPR, demographic-parity or equalized-odds claims are made."
+    ]
+  },
+  "independent_challenger": {
+    "status": "completed",
+    "model": "sklearn LogisticRegression(C=1.0)",
+    "training_rows": 18000,
+    "training_groups": 17922,
+    "validation_rows": 6000,
+    "cv": "five-fold StratifiedGroupKFold by duplicate_group_id",
+    "group_overlap_between_folds": false,
+    "preprocessing_fit_inside_each_fold": true,
+    "hyperparameter_search": false,
+    "cv_roc_auc_mean": 0.7251395014158675,
+    "cv_roc_auc_std": 0.01161166298551684,
+    "cv_log_loss_mean": 0.46523909295109805,
+    "cv_log_loss_std": 0.00538252724745253,
+    "cv_brier_score_mean": 0.1443924140747832,
+    "validation_roc_auc": 0.7161296814695397,
+    "validation_log_loss": 0.468271442582812,
+    "validation_brier_score": 0.1456861377081784,
+    "validation_used_for_fit": false,
+    "champion_selected": false
+  },
+  "sensitivity": {
+    "status": "completed_for_permitted_numeric_noise_only",
+    "method": "Independent bounded multiplicative noise to LIMIT_BAL, BILL_AMT1..6 and PAY_AMT1..6; 5 repeats per bound",
+    "noise_bounds": [
+      0.05,
+      0.1
+    ],
+    "mean_validation_auc_change": {
+      "logistic_regression": {
+        "at_5_percent": -0.000009,
+        "at_10_percent": 0.000024
+      },
+      "random_forest": {
+        "at_5_percent": -0.00007,
+        "at_10_percent": 0.000108
+      },
+      "xgboost": {
+        "at_5_percent": -0.000726,
+        "at_10_percent": -0.000508
+      }
+    },
+    "missingness_stress": {
+      "status": "blocked",
+      "reason": "Serving missing-value policy is not established."
+    },
+    "prior_shift": "Existing hypothetical scenarios retained from raw review; not recalculated."
+  },
+  "explainability": {
+    "status": "completed",
+    "permutation_repeats": 5,
+    "permutation_auc_drop_by_feature_group": {
+      "logistic_regression": {
+        "repayment_status": 0.167411,
+        "payment_amounts": 0.017693,
+        "credit_profile": 0.009664,
+        "bill_amounts": 0.00285
+      },
+      "random_forest": {
+        "repayment_status": 0.166584,
+        "payment_amounts": 0.047153,
+        "credit_profile": 0.021163,
+        "bill_amounts": 0.019831
+      },
+      "xgboost": {
+        "repayment_status": 0.169198,
+        "payment_amounts": 0.049166,
+        "credit_profile": 0.022206,
+        "bill_amounts": 0.019527
+      }
+    },
+    "partial_dependence_features": [
+      "LIMIT_BAL",
+      "AGE",
+      "PAY_1"
+    ],
+    "repayment_direction_flags": {
+      "logistic_regression": 7,
+      "random_forest": 17,
+      "xgboost": 11
+    },
+    "repayment_direction_comparisons_per_candidate": 52,
+    "limitations": [
+      "Permutation is discrimination sensitivity, not causal importance.",
+      "Partial dependence can form implausible combinations under feature correlation.",
+      "Ordinal repayment probes are challenge signals, not definitive domain rules."
+    ]
+  },
+  "prohibited_or_blocked": {
+    "test_data_and_performance": "not_run",
+    "calibration_fitting": "not_run",
+    "calibration_assessment": "not_run",
+    "threshold_sweeps": "not_run",
+    "threshold_selection": "not_run",
+    "champion_selection": "not_run",
+    "serving_approval": "not_run",
+    "missingness_stress": "blocked"
+  },
+  "analysis_code_commit": "20baf20fbffd384d087f148886dd9cc3b93d50e6",
+  "workflow_verification": {
+    "sidecar_assessment": {
+      "workflow_run_id": 46143786373,
+      "artifact_id": 15263077380,
+      "artifact_sha256": "8613ed352d02543096df7d093b36168a8811f4c1edf6541766a7f7c3c1da5a26",
+      "status": "success",
+      "head_sha": "20baf20fbffd384d087f148886dd9cc3b93d50e6"
+    },
+    "group_bootstrap": {
+      "workflow_run_id": 46143640573,
+      "artifact_id": 15262728477,
+      "artifact_sha256": "272b7ec9602a02b328b9a22d7270321565872fbd02a288a86a24a86ffc7a12b2",
+      "status": "success",
+      "head_sha": "627bf0a79ceb27f882ad290ed90de003cc7e73fb"
+    },
+    "creditguard_ci": {
+      "workflow_run_id": 46144030462,
+      "status": "success",
+      "head_sha": "30aeddac973deca984050ac12f3b6bb22c7ced93"
+    },
+    "independent_validation_checks": {
+      "workflow_run_id": 46144030550,
+      "status": "success",
+      "head_sha": "30aeddac973deca984050ac12f3b6bb22c7ced93"
+    }
+  },
+  "current_follow_up": {
+    "status": "pass_with_limitations",
+    "scope": "latest controlled frozen training artifact and current train/validation sidecars; no-refit validation-only assessment",
+    "training": {
+      "workflow_run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+      "local_integration_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+      "recorded_data_branch_revision": "28c066294de346c32a53f8ac425fa7f2159f3d7d",
+      "artifact_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+    },
+    "data_engineering": {
+      "workflow_run_id": 46147611839,
+      "artifact_id": 15264840781,
+      "source_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7",
+      "artifact_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
+      "note": "Training and data source revisions differ; compatibility is established by prepared-data, membership, prediction, label, split-manifest and split-index hashes plus direct eight-sidecar row/group checks."
+    },
+    "hashes": {
+      "prepared_data_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+      "training_membership_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+      "validation_membership_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+      "validation_predictions_sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8",
+      "validation_labels_sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552",
+      "split_manifest_sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e",
+      "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
+    },
+    "clean_environment_portability": {
+      "specialist_workflow_run_id": 46159379571,
+      "combined_artifact_id": 15268697904,
+      "combined_artifact_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
+      "result": "passed",
+      "model_candidates": [
+        "logistic_regression",
+        "random_forest",
+        "xgboost"
+      ],
+      "validation_rows_per_model": 6000,
+      "max_absolute_prediction_difference": 0,
+      "fresh_isolated_processes": true,
+      "development_import_blocked": true
+    },
+    "singleton_vs_repeated_pair": {
+      "specialist_workflow_run_id": 46159379571,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "singleton_groups_and_rows": 5954,
+      "repeated_pair_groups": 23,
+      "repeated_pair_rows": 46,
+      "singleton_defaults": 1311,
+      "singleton_non_defaults": 4643,
+      "singleton_default_rate": 0.220188,
+      "repeated_pair_defaults": 16,
+      "repeated_pair_non_defaults": 30,
+      "repeated_pair_default_rate": 0.347826,
+      "repeated_pair_groups_with_conflicting_labels": 6,
+      "all_three_models_have_identical_scores_within_all_pairs": true,
+      "group_type_bootstrap_resamples": 1000,
+      "random_seed": 42,
+      "estimates_pair_minus_singleton": {
+        "logistic_regression": {
+          "roc_auc": {
+            "estimate": -0.28918,
+            "ci95": [
+              -0.530317,
+              -0.034024
+            ]
+          },
+          "average_precision": {
+            "estimate": -0.08955,
+            "ci95": [
+              -0.324115,
+              0.185859
+            ]
+          },
+          "log_loss": {
+            "estimate": 0.344036,
+            "ci95": [
+              0.044105,
+              0.704817
+            ]
+          },
+          "brier_score": {
+            "estimate": 0.120629,
+            "ci95": [
+              0.017339,
+              0.237627
+            ]
+          }
+        },
+        "random_forest": {
+          "roc_auc": {
+            "estimate": -0.175469,
+            "ci95": [
+              -0.379686,
+              -0.008087
+            ]
+          },
+          "average_precision": {
+            "estimate": -0.123547,
+            "ci95": [
+              -0.274285,
+              0.101602
+            ]
+          },
+          "log_loss": {
+            "estimate": 0.197293,
+            "ci95": [
+              0.092619,
+              0.3056
+            ]
+          },
+          "brier_score": {
+            "estimate": 0.084362,
+            "ci95": [
+              0.03441,
+              0.135492
+            ]
+          }
+        },
+        "xgboost": {
+          "roc_auc": {
+            "estimate": -0.249189,
+            "ci95": [
+              -0.452417,
+              -0.068947
+            ]
+          },
+          "average_precision": {
+            "estimate": -0.175655,
+            "ci95": [
+              -0.335315,
+              0.038357
+            ]
+          },
+          "log_loss": {
+            "estimate": 0.209166,
+            "ci95": [
+              0.08288,
+              0.336003
+            ]
+          },
+          "brier_score": {
+            "estimate": 0.089051,
+            "ci95": [
+              0.030866,
+              0.148778
+            ]
+          }
+        }
+      },
+      "interpretation": "Descriptive fixed-validation partition comparison only; not causal, not fairness certification, not model selection. Repeated stratum has only 23 groups and wide intervals.",
+      "output_artifact_id": 15268697904
+    },
+    "full_validation_group_bootstrap": {
+      "workflow_run_id": 46159379686,
+      "artifact_id": 15268583012,
+      "artifact_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
+      "resamples": 1000,
+      "seed": 42,
+      "validation_rows": 6000,
+      "unique_groups": 5977,
+      "mean_resample_rows": 5999.914,
+      "resample_row_range": [
+        5984,
+        6016
+      ],
+      "group_to_row_interval_width_ratio_range": [
+        0.913012,
+        1.051704
+      ],
+      "intervals_uniformly_wider": false
+    },
+    "independent_logistic_challenger": {
+      "training_rows": 18000,
+      "training_groups": 17922,
+      "validation_rows": 6000,
+      "method": "Fixed sklearn LogisticRegression(C=1.0) with five-fold StratifiedGroupKFold by duplicate_group_id; fold-local preprocessing.",
+      "hyperparameter_search": false,
+      "cv_roc_auc_mean": 0.7251395014,
+      "cv_roc_auc_std": 0.011611663,
+      "cv_log_loss_mean": 0.4652390929,
+      "cv_log_loss_std": 0.0053825272,
+      "cv_brier_score_mean": 0.1443924141,
+      "validation_roc_auc": 0.7161296815,
+      "validation_log_loss": 0.4682714426,
+      "validation_brier_score": 0.1456861377,
+      "validation_used_for_fit": false,
+      "champion_selected": false
+    },
+    "random_forest_generalization_risk": {
+      "cv_log_loss_validation_minus_train_mean": 0.0995825152,
+      "cv_roc_auc_train_minus_validation_mean": 0.1422178075,
+      "positive_auc_gap_all_five_folds": true,
+      "auc_gap_range": [
+        0.122971,
+        0.161165
+      ],
+      "interpretation": "Persistent CV generalisation-risk diagnostic; cause not established, no hyperparameter changes made."
+    },
+    "explicit_blockers_and_not_run": {
+      "missingness_stress": "blocked_pending_serving_missing_value_policy",
+      "threshold_dependent_fairness_metrics": "not_run_no_approved_threshold",
+      "calibration": "not_run_owner_controlled",
+      "threshold_selection": "not_run_owner_controlled",
+      "champion_selection": "not_run_owner_controlled",
+      "serving_approval": "not_run_owner_controlled",
+      "final_test_evaluation": "not_run_fail_closed_gate",
+      "test_data": "not_read_or_exported_to_validation_sidecars",
+      "independent_challenger_fit_current_refresh": "not_run"
+    },
+    "historical_artifact_lineage": {
+      "prior_training_run": 46134589735,
+      "prior_training_artifact": 15260620104,
+      "prior_clean_check_run": 46135028121,
+      "prior_clean_check_artifact": 15260038480,
+      "prior_data_run": 46137103698,
+      "prior_data_artifact": 15260436543,
+      "note": "These are historical artifacts and are not presented as the current clean-portability verification for training run 46135031900."
+    },
+    "final_verified_implementation_sha": "852531ac3becce8faf6a13297ff7ed87ed9424a0",
+    "final_workflows": {
+      "creditguard_ci": {
+        "run_id": 46151903996,
+        "status": "success",
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "independent_validation_checks": {
+        "run_id": 46151903982,
+        "status": "success",
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "group_aware_validation_uncertainty": {
+        "run_id": 46151899929,
+        "status": "success",
+        "artifact_id": 15265079249,
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      },
+      "independent_train_validation_sidecar_assessment": {
+        "run_id": 46151899953,
+        "status": "success",
+        "artifact_id": 15265713290,
+        "commit": "852531ac3becce8faf6a13297ff7ed87ed9424a0"
+      }
+    },
+    "excluded_duplicate_training_run": {
+      "workflow_run_id": 46135031900,
+      "artifact_id": 15260665457,
+      "used": false,
+      "reason": "Excluded duplicate run; not an input to the current assessment."
+    }
+  },
+  "final_verified_implementation_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+  "final_workflows": {
+    "creditguard_ci": {
+      "run_id": 46159379563,
+      "status": "success",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "pytest_passed": 334,
+      "pytest_warnings": 3,
+      "ruff": "passed"
+    },
+    "independent_validation_checks": {
+      "run_id": 46159379555,
+      "status": "success",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "pytest_passed": 96,
+      "pytest_warnings": 3,
+      "ruff": "passed"
+    },
+    "group_aware_validation_uncertainty": {
+      "run_id": 46159379686,
+      "status": "success",
+      "artifact_id": 15268583012,
+      "artifact_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4"
+    },
+    "independent_train_validation_sidecar_assessment": {
+      "run_id": 46159379571,
+      "status": "success",
+      "artifact_id": 15268697904,
+      "artifact_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
+      "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4"
+    }
+  }
+}

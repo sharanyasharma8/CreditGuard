@@ -1,0 +1,61 @@
+name: Historical frozen real-data validation review
+
+# Historical one-off review workflow. The pinned 46069817208 artifact is
+# retained for reproducibility only; the current handoff uses the sidecar workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  review:
+    name: Reproduce historical validation snapshot (run 46069817208)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out validation branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install review dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==2.4.6 pandas==3.1.1 scipy==1.17.1 scikit-learn==1.9.1 pyarrow==26.0.1 statsmodels==0.15.0 ruff==0.17.6
+      - name: Download frozen training artifact from run 46069817208
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          run-id: 46069817208
+          github-token: ${{ github.token }}
+          path: /tmp/creditguard-real-data-artifact
+      - name: Lint independent validation and review script
+        run: ruff check src/validation scripts/run_real_data_validation_review.py
+      - name: Execute frozen validation review
+        env:
+          PYTHONPATH: src
+          CREDITGUARD_SOURCE_RUN_ID: "46069817208"
+          CREDITGUARD_SOURCE_ARTIFACT_ID: "15234114129"
+          CREDITGUARD_SOURCE_ARTIFACT_SHA256: "395380f430ec865c05d88d0f3a9c164dbfe6f255ba71f308883378dce72be8b0"
+        run: |
+          python scripts/run_real_data_validation_review.py --artifact-dir /tmp/creditguard-real-data-artifact --output-dir reports
+      - name: Commit verified review outputs to validation branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/real_data_validation_review.md reports/real_data_validation_review.json
+          git add -f reports/tables/real_data_validation_*.csv
+          git commit -m "reports(validation): add frozen real-data review for run 46069817208"
+          git push origin HEAD:refs/heads/phase2/validation-foundation
+      - name: Upload validation review outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-real-data-validation-review-46069817208
+          path: |
+            reports/real_data_validation_review.md
+            reports/real_data_validation_review.json
+            reports/tables/real_data_validation_*.csv
+          if-no-files-found: error
+          retention-days: 30
