@@ -157,6 +157,7 @@ def verify_supervisor_signature(
         "approval_reference",
         "approved_at_utc",
         "training_commit_sha",
+        "training_source_revision",
         "signature",
     }
     missing = required - set(handoff)
@@ -177,6 +178,9 @@ def verify_supervisor_signature(
     commit_sha = handoff.get("training_commit_sha")
     if not isinstance(commit_sha, str) or not COMMIT_PATTERN.fullmatch(commit_sha):
         raise UnverifiedTrainingHandoffError("Training commit SHA is missing or invalid.")
+    source_revision = handoff.get("training_source_revision")
+    if not isinstance(source_revision, str) or not COMMIT_PATTERN.fullmatch(source_revision):
+        raise UnverifiedTrainingHandoffError("Training source revision is missing or invalid.")
     try:
         approved_at = datetime.fromisoformat(
             str(handoff["approved_at_utc"]).replace("Z", "+00:00")
@@ -353,6 +357,7 @@ def load_verified_training_handoff(
             "feature_names_and_order": list(model_manifest["feature_names_and_order"]),
             "training_model_identifier": record["training_model_identifier"],
             "source_git_commit": handoff["training_commit_sha"],
+            "training_source_revision": handoff["training_source_revision"],
         }
 
     return {
