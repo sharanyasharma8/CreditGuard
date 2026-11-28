@@ -232,7 +232,10 @@ def _calibration_line(
     labels: np.ndarray,
     probs: np.ndarray,
     clip: float,
+    *,
+    authorization: Any = None,
 ) -> tuple[float, float]:
+    require_calibration_authorization(authorization)
     values = logit(np.clip(probs, clip, 1 - clip))
     if np.unique(values).size < 2:
         return float("nan"), float("nan")
@@ -273,7 +276,9 @@ def calibration_metrics(
         np.abs(bins.observed_default_rate - bins.mean_predicted_probability),
         weights=bins["count"],
     )
-    intercept, slope = _calibration_line(y, p, clip)
+    intercept, slope = _calibration_line(
+        y, p, clip, authorization=authorization
+    )
     return {
         "log_loss": float(log_loss(y, p, labels=[0, 1])),
         "brier_score": float(brier_score_loss(y, p)),
@@ -822,7 +827,10 @@ def _write_mapping_plot(
     frame: pd.DataFrame,
     model_name: str,
     output_path: Path,
+    *,
+    authorization: Any = None,
 ) -> None:
+    require_calibration_authorization(authorization)
     import matplotlib.pyplot as plt
 
     order = np.argsort(frame["raw_probability"].to_numpy())
@@ -952,6 +960,7 @@ def _run_calibration_workflow_authorized(
             oof,
             model_name,
             figures_dir / f"mapping_{model_name}.png",
+            authorization=authorization,
         )
 
         selected_method = None
@@ -1048,6 +1057,7 @@ def _run_calibration_workflow_authorized(
             oof[f"{selected_method}_probability"].to_numpy(),
             false_negative_cost=false_negative_cost,
             false_positive_cost=false_positive_cost,
+            authorization=authorization,
         )
         selected_cost_row = selected_costs.loc[
             np.isclose(selected_costs["threshold"], selected_threshold)
