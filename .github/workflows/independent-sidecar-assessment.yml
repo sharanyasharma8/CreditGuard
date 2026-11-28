@@ -55,19 +55,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          training_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46135031900")"
+          training_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46134589735")"
           jq -e '
-            .id == 46135031900 and
+            .id == 46134589735 and
             .name == "Real-data model training" and
             .workflow_id == 433133803 and
             .head_branch == "phase1/model-development" and
-            .head_sha == "9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78" and
+            .head_sha == "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5" and
             .status == "completed" and .conclusion == "success"
           ' <<<"${training_run}" >/dev/null
-          training_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46135031900/artifacts")"
+          training_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46134589735/artifacts")"
           jq -e '
             [.artifacts[] | select(
-              .id == 15260665457 and
+              .id == 15260620104 and
               .name == "creditguard-real-data-model-training" and
               .expired == false
             )] | length == 1
@@ -96,7 +96,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: creditguard-real-data-model-training
-          run-id: 46135031900
+          run-id: 46134589735
           github-token: ${{ github.token }}
           path: /tmp/creditguard-training-artifact
 
@@ -144,7 +144,7 @@ jobs:
       - name: Upload provenance, clean-load and independent validation outputs
         uses: actions/upload-artifact@v4
         with:
-          name: creditguard-independent-validation-extension-46135031900
+          name: creditguard-independent-validation-extension-46134589735
           path: |
             /tmp/creditguard-clean-verification/
             /tmp/creditguard-independent-validation-extension/
