@@ -81,6 +81,8 @@ Monitoring consumes separate governed reference/current feature-and-score batche
 
 ## CI and interview summary
 
+The [environment and CI matrix](ENVIRONMENT_AND_CI_MATRIX.md) records runtime manifests, trigger behavior, the current verified workflow paths, resolved-environment evidence and specialist-workflow limitations.
+
 PR #16 installs the shared development manifest with Python 3.11, runs `pip check`, captures `pip freeze --all` and environment metadata, runs Ruff and the full applicable pytest suite, acquires UCI, produces EDA, exports sidecars/DQ evidence, executes the notebook and uploads required outputs with 30-day retention. Its head passed [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047). This verifies the partial release checkout, not the full CreditGuard application.
 
 For runnable commands and current limitations see [LOCAL_DEMO_RUNBOOK.md](LOCAL_DEMO_RUNBOOK.md). Technically, the design separates source preparation, leakage-aware model fitting, independent sidecar validation, signed calibration/selection, integrity-checked API scoring and a separately governed monitoring batch interface. The fitted preprocessing travels with the model. These component boundaries are partly verified but not fully integrated.
