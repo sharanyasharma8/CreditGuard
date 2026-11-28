@@ -10,6 +10,34 @@ The repository trust store, `config/trusted_supervisor_keys.json`, intentionally
 
 The selection criteria are `registered` and synchronized with the data-engineering branch. Their champion rule and simplicity order are preserved exactly. The three empirical acceptance thresholds remain null and unresolved; no champion has been declared.
 
+## Protected execution and public API boundary
+
+Production calibration is invoked only by `scripts/run_calibration.py` inside
+`.github/workflows/calibration-production.yml` on protected `main`. The workflow
+requests `id-token: write` and targets GitHub Environment `calibration-production`.
+The owner must configure that Environment in GitHub settings with required
+reviewers and deployment-branch restrictions allowing only protected `main`.
+This code change does not create or verify those external settings; they remain
+an owner-controlled prerequisite.
+
+The runner uses fixed project-relative handoff and trust-store paths and a
+source-controlled SHA256 pin. The CLI does not accept `--trusted-keys`,
+`--handoff` or `--project-root`; no local environment variable can set the
+production pin. Before prediction or label payloads are read, it verifies the
+OIDC token, pinned trust store, Ed25519 handoff signature, five artifact
+checksums, model/manifest checksums and candidate provenance/safety fields.
+
+Public `run_calibration_workflow()` rejects caller-supplied DataFrames, and
+public `persist_calibrator()` rejects direct persistence. The protected
+artifact orchestrator receives a process-local capability only after runtime
+and signed handoff verification. Both internal calculation and persistence
+workers require this capability. Synthetic tests use temporary artifacts,
+temporary keys and an explicitly registered test runtime; that test seam is
+not accepted by the production OIDC verifier.
+
+The checked-in trust store remains empty and the real handoff remains unsigned.
+No real calibration or serving approval is authorized.
+
 ## Input contract
 
 The calibration runner accepts a supervisor-signed JSON file at:
@@ -30,7 +58,7 @@ The file must contain:
 - A `candidates` mapping for every trained candidate. Each entry has `training_model_identifier`, `model_artifact` path/hash, and `model_manifest` path/hash.
 - A base64 Ed25519 `signature`.
 
-The signature is calculated over canonical UTF-8 JSON (sorted keys, compact separators, excluding the `signature` member). The public key is raw 32-byte Ed25519 data encoded as base64. Its key ID is the SHA256 digest of those raw public bytes. The trust store maps the key ID to the supervisor login and public key. The runner also requires the protected environment variable `CREDITGUARD_TRUST_STORE_SHA256` to match the exact trust-store file checksum, preventing an unreviewed branch edit from introducing a different trusted key list. Private signing keys must never be committed.
+The signature is calculated over canonical UTF-8 JSON (sorted keys, compact separators, excluding the `signature` member). The public key is raw 32-byte Ed25519 data encoded as base64. Its key ID is the SHA256 digest of those raw public bytes. The trust store maps the key ID to the supervisor login and public key. The production trust-store SHA256 is pinned in reviewed source at `src/development/calibration_security.py`; it is not accepted from a CLI option or local environment variable. An owner-approved key change must update the trust-store file and source pin together through independent review. Private signing keys must never be committed.
 
 The trust-store entry shape is:
 
@@ -42,7 +70,7 @@ The trust-store entry shape is:
 }
 ```
 
-The trust store is the root of trust. Adding a key is an approval-controlled supervisor action, not a contributor convenience. The approval reference is retained as provenance and checked for GitHub pull-request URL shape. Signature verification is performed locally using the trusted key; the URL is not independently fetched or treated as proof of an approval by itself.
+The trust store is the root of trust. Adding a key is an owner-controlled action requiring an independently reviewed repository change and a corresponding source-pin update. The production runner also verifies a GitHub-issued OIDC JWT (signature, issuer, audience, lifetime, repository and workflow claims) for this repository, protected `main`, the exact manual-dispatch workflow, and the `calibration-production` GitHub Environment. The approval reference is retained as provenance and checked for GitHub pull-request URL shape; it is not independently fetched or treated as proof of approval by itself.
 
 All artifact paths must resolve inside the project root. The runner verifies every declared checksum before reading its contents. Candidate model manifests must match the signed model name, model artifact digest, dataset digest, training/validation split digests, training run identifier, `training_commit_sha` via the manifest's `source_git_commit`, and `test_data_accessed: false` plus `validation_used_for_search: false`. Model version and exact canonical feature order must be present. `training_source_revision` is a distinct top-level signed provenance field; it must not be substituted for the local integration commit in the manifests. The signed `integration_provenance` object must include `model_branch`, `model_branch_sha`, `data_branch`, `data_branch_sha`, `local_integration_commit`, `training_workflow_run_id`, `training_artifact_id`, `training_archive_sha256`, `verification_workflow_run_id`, `verification_artifact_id`, and `verification_archive_sha256`. The verifier requires the model-branch SHA to equal `training_source_revision` and the local integration SHA to equal `training_commit_sha`.
 
