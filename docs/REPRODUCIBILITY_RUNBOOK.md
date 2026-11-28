@@ -70,7 +70,7 @@ The DVC graph defines four stages and their dependencies:
 - prepare invokes scripts/export_validation_sidecars.py; the implementation in src/development remains the sole owner of feature preparation and split allocation.
 - train invokes scripts/run_training_with_provenance.py, which calls the existing scripts/train_models.py CLI and then verifies its three candidate artifacts and manifests. It does not train a second model or recompute analytical metrics.
 
-Preparation and training depend on the relevant params.yaml keys. DVC invalidates downstream stages when their declared source files, code dependencies or parameters change. The models, raw/processed data and generated reports remain local DVC outputs and are not committed to Git.
+Preparation and training depend on the relevant params.yaml keys. DVC invalidates downstream stages when their declared source files, code dependencies or parameters change. The repository includes a Git-backed `.dvc/config` and `.dvc/.gitignore` (with DVC analytics disabled); local cache, temporary files and `.dvc/config.local` are ignored. The models, raw/processed data and generated reports remain local DVC outputs and are not committed to Git.
 
 The first successful dvc repro creates dvc.lock. Review and commit that lockfile after a successful run so the exact dependency/output hashes become part of the repository history. Do not hand-author a lockfile without executing the pipeline.
 

@@ -93,6 +93,9 @@ def _training_fixture(root: Path) -> None:
 
 
 def test_dvc_graph_uses_existing_stage_interfaces() -> None:
+    assert (ROOT / ".dvc" / "config").is_file()
+    assert "analytics = false" in (ROOT / ".dvc" / "config").read_text(encoding="utf-8")
+    assert (ROOT / ".dvc" / ".gitignore").is_file()
     graph = yaml.safe_load((ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
     assert set(graph) == {"acquire", "eda", "prepare", "train"}
     assert "scripts/download_data.py" in graph["acquire"]["cmd"]
