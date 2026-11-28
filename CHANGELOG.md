@@ -7,7 +7,7 @@
 - PR #16 standardizes Python 3.11 development CI, direct dependencies, `pip check`, resolved environment capture, data-sidecar/DQ evidence and 30-day artifact retention. Its updated head passed run 46151521047.
 - Corrected controlled training run 46134589735 and clean-process verifier 46135028121 verify standalone model loading and validation prediction reproduction; full MLflow tracking-store replay remains unverified.
 - Updated training artifact review, README, architecture, local runbook, weighted completion scorecard and solo-project audit.
-- Current verified engineering score: **43/100**. The 90% gate is not met.
+- Current verified engineering score: **44/100**. The 90% gate is not met.
 
 This is not a full release. No real calibration, champion selection, final-test result, serving approval or live monitoring is claimed.
 
