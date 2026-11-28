@@ -35,7 +35,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def signed_handoff(root):
+def signed_handoff(root, *, test_data_accessed=False):
     private_key = Ed25519PrivateKey.generate()
     public_bytes = private_key.public_key().public_bytes(
         serialization.Encoding.Raw,
@@ -52,7 +52,7 @@ def signed_handoff(root):
         "validation_split_sha256": "3" * 64,
         "source_git_commit": "a" * 40,
         "mlflow_run_id": "synthetic-run",
-        "test_split_accessed": False,
+        "test_data_accessed": test_data_accessed,
         "model_version": "0.1",
         "feature_names_and_order": ["feature_a", "feature_b"],
     }
@@ -156,8 +156,25 @@ def test_signed_training_handoff_verifies_signer_and_artifact_checksums(tmp_path
         "feature_a",
         "feature_b",
     ]
+    assert verified["model_metadata"]["logistic_regression"]["model_manifest"][
+        "test_data_accessed"
+    ] is False
     assert verified["artifacts"]["validation_labels"].is_file()
     assert verified["hashes"]["validation_split_sha256"] == "3" * 64
+
+
+def test_candidate_manifest_rejects_test_data_accessed(tmp_path):
+    _, handoff_path, trust_path, _, _, _ = signed_handoff(
+        tmp_path,
+        test_data_accessed=True,
+    )
+    with pytest.raises(UnverifiedTrainingHandoffError, match="test_data_accessed"):
+        load_verified_training_handoff(
+            tmp_path,
+            handoff_path,
+            trust_path,
+            sha256_file(trust_path),
+        )
 
 
 def test_empty_trust_store_blocks_even_a_handoff_claiming_supervisor_verification(tmp_path):
