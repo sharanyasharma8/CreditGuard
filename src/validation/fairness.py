@@ -262,6 +262,10 @@ def subgroup_risk_profiles(
                         "roc_auc_ci_95_lower": auc_low,
                         "roc_auc_ci_95_upper": auc_high,
                         "roc_auc_ci_valid_resamples": auc_valid,
+                        "brier_score": brier_point,
+                        "brier_ci_95_lower": brier_low,
+                        "brier_ci_95_upper": brier_high,
+                        "brier_ci_valid_resamples": brier_valid,
                         "mean_predicted_default_rate": predicted_point,
                         "mean_predicted_default_rate_ci_95_lower": pred_low,
                         "mean_predicted_default_rate_ci_95_upper": pred_high,
@@ -328,7 +332,20 @@ def subgroup_probability_metrics(
         confidence=confidence,
         small_group_n=minimum_group_size,
     )
-    return profiles
+    return profiles.rename(
+        columns={
+            "subgroup": "group",
+            "positive_count": "default_count",
+            "negative_count": "non_default_count",
+            "roc_auc_ci_95_lower": "roc_auc_ci_lower",
+            "roc_auc_ci_95_upper": "roc_auc_ci_upper",
+            "observed_default_rate_ci_95_lower": "observed_default_rate_ci_lower",
+            "observed_default_rate_ci_95_upper": "observed_default_rate_ci_upper",
+            "brier_ci_95_lower": "brier_ci_lower",
+            "brier_ci_95_upper": "brier_ci_upper",
+            "small_sample_flag": "small_sample_warning",
+        }
+    )
 
 
 def subgroup_metrics(
@@ -375,8 +392,11 @@ def subgroup_metrics(
                     "selection_rate": sr,
                     "true_positive_rate": tpr,
                     "false_positive_rate": fpr,
+                    "tpr": tpr,
+                    "fpr": fpr,
                     "precision": precision,
                     "small_sample_flag": bool(len(group_y) < small_group_size),
+                    "small_sample_warning": bool(len(group_y) < small_group_size),
                     "threshold": float(threshold),
                 }
             )
