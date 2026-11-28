@@ -4,7 +4,7 @@
 
 The operational monitor reads two independently prepared files: a reference batch and a current batch. Each file is Parquet or CSV and contains one row per scored observation. The source owner supplies the already-prepared model inputs and the probability actually emitted by the model/serving path.
 
-This is a file contract for the existing `monitoring.run_monitor` interface. It does not add a collection service, database, queue, customer join, or production ingestion workflow. The six checked-in monitoring scenarios remain explicitly simulated and are not evidence of live traffic or model performance.
+This is a file contract for the existing `monitoring.run_monitor` interface. The CLI accepts only the governed reference/current CSV or Parquet pair; it has no SQLite prediction-log input. It does not add a collection service, database, queue, customer join, or production ingestion workflow. The six checked-in monitoring scenarios remain explicitly simulated and are not evidence of live traffic or model performance.
 
 ## Required fields
 
@@ -52,6 +52,8 @@ LIMIT_BAL,EDUCATION,AGE,PAY_1,PAY_2,PAY_3,PAY_4,PAY_5,PAY_6,BILL_AMT1,BILL_AMT2,
 
 The same named columns are required in Parquet. Column order may follow the header above; the runner selects the model features by name.
 
+The runner rejects undeclared columns rather than silently accepting arbitrary metadata. Recognised optional columns are `y_true` and `label_available_at` for delayed outcomes; `SEX`, `MARRIAGE`, `age_band` or `subgroup` only when an approved subgroup analysis requires them; `decision` when the scored decision is supplied; and `simulation_source` / `simulation_scenario` for explicitly simulated batches. The legacy score alias `probability` is accepted only when `predicted_probability` is absent. Do not include row IDs, request IDs, customer references, HMAC reference digests, account identifiers or arbitrary log fields.
+
 ## Privacy boundary
 
 Do **not** add raw feature values to the API SQLite prediction log. The current serving logger creates `predictions` with exactly these columns:
@@ -64,9 +66,9 @@ Do **not** add raw feature values to the API SQLite prediction log. The current 
 - `probability`
 - `decision`
 
-That log is intentionally metadata-only: it has neither `input_features_json` nor the 21 model feature columns. The monitor's `--prediction-log` path checks for `input_features_json` and rejects this schema with an actionable error. That rejection is expected; it must not be bypassed by changing the API logger or by inferring features from scores.
+That log is intentionally metadata-only: it has neither `input_features_json` nor the 21 model feature columns. The monitoring CLI has no `--prediction-log` option and the runner does not read SQLite prediction logs, even if a future log schema adds `input_features_json`. The retained `read_prediction_log` compatibility entry point always rejects raw API logs. Do not bypass this boundary by adding features to the API logger or by inferring features from scores.
 
-The governed monitoring file is a separate, access-controlled export. It must not contain customer IDs, names, account numbers, request IDs, raw customer references, HMAC customer-reference digests, or other direct or pseudonymous customer identifiers. The 21 feature values are themselves sensitive financial data: restrict who can prepare, read and retain the batch; protect it in transit and at rest; and agree retention/deletion controls before any real-data use. A customer-reference hash would not make the feature rows anonymous.
+The governed monitoring file is a separate, access-controlled export. It must not contain customer IDs, names, account numbers, request IDs, raw customer references, HMAC customer-reference digests, or other direct or pseudonymous customer identifiers. The 21 feature values are themselves sensitive financial data: restrict who can prepare, read and retain the governed batch; protect it in transit and at rest; and agree retention/deletion controls before any real-data use. The API request/prediction logs remain metadata-only and must not capture raw feature values or request bodies. A customer-reference hash would not make the feature rows anonymous.
 
 No production source, automated export, label-joining service, access-control system, or retention mechanism is introduced by this contract.
 
@@ -87,10 +89,10 @@ Without available labels, feature PSI, score PSI, predicted-rate and input-quali
 
 ## Current data flow
 
-1. The API continues to write only its minimal SQLite prediction metadata.
-2. A separately authorised source owner prepares a reference and current CSV/Parquet pair containing the 21 prepared features, actual probabilities, one model version and scoring timestamps.
-3. The existing runner validates that contract and calculates the existing operational metrics. Any supplied labels are gated by `label_available_at`.
-4. The runner writes its existing alerts, summary and HTML report. It does not write features back to the API log.
+1. The API continues to write only its minimal SQLite prediction metadata; request middleware logs method/path/status/latency and request ID, not request bodies or feature values.
+2. A separately authorised source owner prepares a reference and current CSV/Parquet pair containing the 21 prepared features, actual probabilities, one model version and scoring timestamps, without customer or request identifiers.
+3. The existing runner validates the declared batch schema and calculates the existing operational metrics. Any supplied labels are gated by `label_available_at`.
+4. The runner writes its existing alerts, summary and HTML report. It does not read from or write features back to the API log.
 
 For local reproduction, see [the monitoring plan](monitoring_plan.md) and the existing `tests/unit/test_monitor_runner.py` tests.
 
