@@ -42,6 +42,8 @@ jobs:
           print(splits.summary.to_string(index=False));
           print('MULTI_SEED_DIAGNOSTICS');
           print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))"
+      - name: Export independent-validation sidecars and DQ-01 training evidence
+        run: PYTHONPATH=src python scripts/export_validation_sidecars.py
       - name: Execute EDA notebook
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
@@ -61,5 +63,7 @@ jobs:
             data/processed/validation_labels.csv
             data/processed/duplicate_group_audit.csv
             data/processed/seed_split_diagnostics.csv
+            data/processed/validation_sidecars/*.csv
+            data/processed/validation_sidecars/*.json
           if-no-files-found: error
           retention-days: 14

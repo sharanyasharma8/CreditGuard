@@ -515,3 +515,174 @@ def test_split_configuration_must_sum_to_one(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="sum to 1.0"):
         create_data_splits(prepared, params=params, output_dir=tmp_path)
+
+
+def _make_sidecar_splits(tmp_path: Path):
+    prepared = prepare_dataset(make_raw_frame())
+    return create_data_splits(
+        prepared, params=split_params(tmp_path), output_dir=tmp_path
+    )
+
+
+def test_train_validation_sidecars_are_keyed_separate_and_checksummed(
+    tmp_path: Path,
+) -> None:
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    manifest_path = export_training_validation_sidecars(
+        splits, tmp_path / "sidecars", source_revision="test-revision"
+    )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    output_dir = manifest_path.parent
+
+    assert manifest["source_revision"] == "test-revision"
+    assert manifest["source_dataset_sha256"] == json.loads(
+        splits.split_manifest_path.read_text(encoding="utf-8")
+    )["source_dataframe_sha256"]
+    assert manifest["security_boundary"]["exported_splits"] == [
+        "train",
+        "validation",
+    ]
+    assert manifest["security_boundary"]["test_data_exported"] is False
+    assert manifest["security_boundary"]["test_rows_written"] is False
+    assert manifest["security_boundary"]["test_features_written"] is False
+    assert manifest["security_boundary"]["test_labels_written"] is False
+    assert manifest["feature_schema"]["columns_in_order"] == list(MODEL_FEATURE_COLUMNS)
+
+    for partition in ("train", "validation"):
+        feature_file = output_dir / f"{partition}_features.csv"
+        label_file = output_dir / f"{partition}_labels.csv"
+        sensitive_file = output_dir / f"{partition}_sensitive_attributes.csv"
+        group_file = output_dir / f"{partition}_duplicate_groups.csv"
+        features = pd.read_csv(feature_file)
+        labels = pd.read_csv(label_file)
+        sensitive = pd.read_csv(sensitive_file)
+        groups = pd.read_csv(group_file)
+
+        assert features.columns.tolist() == ["row_key", *MODEL_FEATURE_COLUMNS]
+        assert "SEX" not in features.columns
+        assert "MARRIAGE" not in features.columns
+        assert labels.columns.tolist() == ["row_key", "target"]
+        assert sensitive.columns.tolist() == ["row_key", "SEX", "MARRIAGE"]
+        assert groups.columns.tolist() == ["row_key", "duplicate_group_id"]
+        assert all(
+            frame["row_key"].is_unique
+            for frame in (features, labels, sensitive, groups)
+        )
+        assert set(features["row_key"]) == set(labels["row_key"])
+        assert set(features["row_key"]) == set(sensitive["row_key"])
+        assert set(features["row_key"]) == set(groups["row_key"])
+        assert len(features) == manifest["partitions"][partition]["row_count"]
+
+    assert not any(path.name.startswith("test_") for path in output_dir.iterdir())
+    for filename, metadata in manifest["files"].items():
+        assert metadata["row_count"] > 0
+        assert metadata["unique_row_keys"] is True
+        assert hashlib.sha256((output_dir / filename).read_bytes()).hexdigest() == (
+            metadata["sha256"]
+        )
+
+
+def test_sidecar_export_rejects_missing_feature_rows(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    invalid = replace(splits, X_train=splits.X_train.iloc[1:].copy())
+    with pytest.raises(ValueError, match="row keys are misaligned"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_sidecar_export_rejects_duplicate_row_keys(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    keys = splits.row_keys_train.copy()
+    keys.iloc[1] = keys.iloc[0]
+    invalid = replace(splits, row_keys_train=keys)
+    with pytest.raises(ValueError, match="row keys must be unique"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_sidecar_export_rejects_misaligned_labels(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    invalid = replace(splits, y_train=splits.y_train.iloc[::-1].copy())
+    with pytest.raises(ValueError, match="labels are misaligned"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_sidecar_export_rejects_misaligned_sensitive_attributes(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    invalid = replace(
+        splits,
+        sensitive_train=splits.sensitive_train.iloc[::-1].copy(),
+    )
+    with pytest.raises(ValueError, match="sensitive attributes are misaligned"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_sidecar_export_rejects_incorrect_feature_order(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    columns = list(splits.X_train.columns)
+    columns[0], columns[1] = columns[1], columns[0]
+    invalid = replace(splits, X_train=splits.X_train.loc[:, columns])
+    with pytest.raises(ValueError, match="canonical 21-column order"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_sidecar_export_rejects_mismatched_duplicate_group_ids(
+    tmp_path: Path,
+) -> None:
+    from dataclasses import replace
+
+    from development.sidecars import export_training_validation_sidecars
+
+    splits = _make_sidecar_splits(tmp_path)
+    group_ids = splits.duplicate_group_ids_train.copy()
+    group_ids.iloc[0] = group_ids.iloc[1]
+    invalid = replace(splits, duplicate_group_ids_train=group_ids)
+    with pytest.raises(ValueError, match="duplicate-group ID is assigned"):
+        export_training_validation_sidecars(invalid, tmp_path / "sidecars")
+
+
+def test_dq01_evidence_uses_training_partition_only(tmp_path: Path) -> None:
+    from development.dq01 import build_dq01_training_evidence
+
+    splits = _make_sidecar_splits(tmp_path)
+    profiles, summary = build_dq01_training_evidence(splits)
+
+    assert summary["analysis_scope"] == "training partition only"
+    assert summary["test_data_used"] is False
+    assert profiles.columns.tolist()[:9] == [
+        "duplicate_group_id",
+        "group_size",
+        "non_default_count",
+        "default_count",
+        "default_rate",
+        "has_conflicting_labels",
+        "row_keys",
+        "sex_counts",
+        "marriage_counts",
+    ]
+    if not profiles.empty:
+        assert set(profiles["group_size"]) >= {3}
+        assert "SEX" not in profiles.columns
+        assert "MARRIAGE" not in profiles.columns
