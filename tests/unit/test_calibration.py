@@ -1,7 +1,6 @@
 """Synthetic tests for validation calibration and threshold selection."""
 from __future__ import annotations
 
-import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -15,7 +14,6 @@ from development.calibrate import (
     cross_fit_calibration,
     run_calibration_workflow,
     select_cost_minimizing_threshold,
-    sha256_file,
     threshold_cost_table,
 )
 from development.calibration_contract import (
@@ -288,8 +286,12 @@ def test_group_crossfit_keeps_each_duplicate_group_in_one_fold(monkeypatch):
 def test_group_crossfit_is_reproducible(monkeypatch):
     authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, groups, row_keys, _ = make_data()
-    first = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
-    second = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
+    first = cross_fit_calibration(
+        labels, probabilities, groups, row_keys=row_keys, authorization=authorization
+    )
+    second = cross_fit_calibration(
+        labels, probabilities, groups, row_keys=row_keys, authorization=authorization
+    )
     pd.testing.assert_frame_equal(first[0], second[0])
     pd.testing.assert_frame_equal(first[1], second[1])
 
@@ -299,7 +301,9 @@ def test_group_with_inconsistent_labels_is_rejected(monkeypatch):
     labels, probabilities, groups, row_keys, _ = make_data()
     labels[1] = 1 - labels[1]
     with pytest.raises(CalibrationInputError, match="inconsistent target labels"):
-        cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
+        cross_fit_calibration(
+            labels, probabilities, groups, row_keys=row_keys, authorization=authorization
+        )
 
 
 def test_group_folds_require_enough_independent_groups_per_class(monkeypatch):
@@ -308,7 +312,9 @@ def test_group_folds_require_enough_independent_groups_per_class(monkeypatch):
     groups = np.array(["a", "a", "b", "b", "c", "c", "d", "d"])
     authorization = synthetic_authorization(monkeypatch)
     with pytest.raises(CalibrationInputError, match="at least n_splits"):
-        cross_fit_calibration(labels, probabilities, groups, n_splits=3, authorization=authorization)
+        cross_fit_calibration(
+            labels, probabilities, groups, n_splits=3, authorization=authorization
+        )
 
 
 def test_calibration_method_disagreement_requires_review(monkeypatch):
@@ -334,7 +340,9 @@ def test_threshold_sweep_uses_registered_range_and_costs(monkeypatch):
     assert (at_half.fn, at_half.fp) == (1, 1)
     assert at_half.total_expected_cost == 6
     assert at_half.average_expected_cost == 1.5
-    assert select_cost_minimizing_threshold(table, authorization=authorization) in np.round(np.arange(0.1, 1.0, 0.1), 2)
+    assert select_cost_minimizing_threshold(
+        table, authorization=authorization
+    ) in np.round(np.arange(0.1, 1.0, 0.1), 2)
 
 
 def test_threshold_ties_prefer_nearest_half_then_higher(monkeypatch):
