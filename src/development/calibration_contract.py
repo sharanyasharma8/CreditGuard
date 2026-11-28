@@ -450,8 +450,19 @@ def load_verified_training_handoff() -> dict[str, Any]:
     verified = _load_verified_training_handoff(
         root, handoff_file, trust_file, TRUST_STORE_SHA256_PIN
     )
+    model_hashes = {
+        name: {
+            "artifact_sha256": metadata["artifact_sha256"],
+            "model_manifest_sha256": metadata["model_manifest_sha256"],
+        }
+        for name, metadata in verified["model_metadata"].items()
+    }
     verified["authorization"] = _issue_calibration_authorization(
-        oidc_token, sha256_file(handoff_file), sha256_file(trust_file)
+        oidc_token,
+        sha256_file(handoff_file),
+        sha256_file(trust_file),
+        verified["hashes"],
+        model_hashes,
     )
     verified["project_root"] = root
     return verified
