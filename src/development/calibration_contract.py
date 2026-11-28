@@ -281,13 +281,26 @@ def _verify_supervisor_signature_with_pin(
         raise UnverifiedTrainingHandoffError(
             "Trusted-supervisor key store does not match its protected SHA256 pin."
         )
-    trusted = json.loads(trust_store_bytes.decode("utf-8"))
+    try:
+        trusted = json.loads(trust_store_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key store is malformed."
+        ) from error
+    if not isinstance(trusted, dict):
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key store must be a JSON object."
+        )
     if trusted.get("schema_version") != 1:
         raise UnverifiedTrainingHandoffError("Unsupported trusted-supervisor key-store version.")
     entries = trusted.get("trusted_supervisor_keys", [])
     if not isinstance(entries, list) or not entries:
         raise UnverifiedTrainingHandoffError(
             "No supervisor signing keys are trusted yet; calibration is blocked."
+        )
+    if any(not isinstance(entry, dict) for entry in entries):
+        raise UnverifiedTrainingHandoffError(
+            "Trusted-supervisor key entries must be JSON objects."
         )
 
     key_id = handoff["supervisor_key_id"]
@@ -312,7 +325,7 @@ def _verify_supervisor_signature_with_pin(
             signature,
             _canonical_handoff_payload(handoff),
         )
-    except (KeyError, ValueError, InvalidSignature) as error:
+    except (KeyError, TypeError, ValueError, InvalidSignature) as error:
         raise UnverifiedTrainingHandoffError(
             "Supervisor handoff signature verification failed."
         ) from error
