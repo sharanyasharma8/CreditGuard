@@ -64,6 +64,7 @@ def _stub_jwks(monkeypatch, public_key):
         ("iss", "https://attacker.example"),
         ("aud", "untrusted-calibration-audience"),
         ("exp", int(time.time()) - 120),
+        ("ref_type", "tag"),
     ],
 )
 def test_oidc_rejects_wrong_issuer_audience_or_expiry(monkeypatch, claim, value):
@@ -189,4 +190,46 @@ def test_modified_artifact_is_rejected_before_parsing(tmp_path):
             path,
             trusted_digest,
             "predictions",
+        )
+
+
+
+def test_capability_rejects_caller_substituted_candidate_metadata(monkeypatch):
+    signed_metadata = {
+        "artifact_sha256": "a" * 64,
+        "model_manifest_sha256": "b" * 64,
+        "model_version": "signed-version",
+    }
+    verified = {
+        "hashes": {"dataset_sha256": "c" * 64},
+        "model_metadata": {"logistic_regression": signed_metadata},
+    }
+    monkeypatch.setattr(
+        security,
+        "_validate_github_oidc_token",
+        lambda _token: {"synthetic_identity": True},
+    )
+    monkeypatch.setattr(
+        security,
+        "_verify_fixed_handoff",
+        lambda: (verified, "d" * 64, "e" * 64),
+    )
+    capability = security._authorize_calibration_runtime(
+        "synthetic-redteam-token"
+    )["authorization"]
+    substituted_metadata = {
+        **signed_metadata,
+        "model_version": "attacker-version",
+    }
+
+    with pytest.raises(
+        security.CalibrationAuthorizationError,
+        match="does not match the signed candidate manifest",
+    ):
+        security.require_calibration_authorization(
+            capability,
+            model_name="logistic_regression",
+            model_artifact_sha256="a" * 64,
+            model_manifest_sha256="b" * 64,
+            model_metadata_record=substituted_metadata,
         )
