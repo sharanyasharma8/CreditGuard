@@ -29,8 +29,7 @@ From the repository root, create a virtual environment and install the developme
 ~~~bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
 ~~~
 
 Windows PowerShell activation:
@@ -86,13 +85,7 @@ The canonical controlled training workflow resolves this by locally integrating 
 python scripts/train_models.py
 ~~~
 
-To dispatch the workflow from the repository root (requires GitHub Actions write permission):
-
-~~~bash
-gh workflow run real-data-model-training.yml --repo sharanyasharma8/CreditGuard --ref phase1/model-development
-~~~
-
-The workflow is named Real-data model training and is defined in .github/workflows/real-data-model-training.yml on the model-development branch. It creates a local-only integration commit; it does not merge either feature branch or update either pull request.
+The workflow is named Real-data model training and is defined in .github/workflows/real-data-model-training.yml on the model-development branch. The verified run was initiated from that workstream's pull-request workflow. It creates a local-only integration commit; it does not merge either feature branch or update either pull request. There is not yet a verified single-command local training procedure across these unmerged branches.
 
 The designated evidence is [training run 46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104. Its paired clean-load/prediction-parity verification is [run 46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480. Do not substitute duplicate run 46135031900.
 
