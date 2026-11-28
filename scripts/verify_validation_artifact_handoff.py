@@ -35,7 +35,9 @@ TRAINING_ARTIFACT_SHA256 = (
 EXPECTED_DATASET_SHA256 = "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2"
 EXPECTED_TRAINING_SPLIT_SHA256 = "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8"
 EXPECTED_VALIDATION_SPLIT_SHA256 = "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
-EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+EXPECTED_PREDICTIONS_SHA256 = (
+    "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+)
 EXPECTED_LABELS_SHA256 = "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
 EXPECTED_SPLIT_MANIFEST_SHA256 = "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
 EXPECTED_SPLIT_INDICES_SHA256 = "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
@@ -187,7 +189,9 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         sidecar_manifest.get("security_boundary", {}).get("test_data_exported")
         is not False
     ):
-        raise ValueError("Data sidecar security boundary does not attest that test data was excluded")
+        raise ValueError(
+            "Data sidecar security boundary does not attest that test data was excluded"
+        )
 
     indices = pd.read_csv(
         split_indices_path,
