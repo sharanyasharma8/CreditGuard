@@ -11,6 +11,7 @@ from scripts.simulate_drift import (
     SCENARIOS,
     create_scenario,
     generate_synthetic_reference,
+    load_reference,
 )
 
 
@@ -84,3 +85,17 @@ def test_scenario_generation_does_not_mutate_reference(reference: pd.DataFrame) 
     for scenario in SCENARIOS:
         create_scenario(reference, scenario)
     pd.testing.assert_frame_equal(reference, before)
+
+
+
+def test_reference_loader_does_not_invent_label_availability(tmp_path) -> None:
+    source = generate_synthetic_reference(rows=100, seed=42).drop(
+        columns=["label_available_at"]
+    )
+    batch_path = tmp_path / "scored_reference.csv"
+    source.to_csv(batch_path, index=False)
+
+    loaded = load_reference(batch_path)
+
+    assert loaded["y_true"].notna().all()
+    assert "label_available_at" not in loaded.columns
