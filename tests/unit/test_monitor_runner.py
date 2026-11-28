@@ -248,7 +248,7 @@ def test_naive_label_availability_timestamp_is_not_treated_as_available(
     assert "labelled_roc_auc_drop" not in metric_names
 
 
-def test_api_metadata_only_prediction_log_is_rejected_by_monitor(tmp_path):
+def test_api_prediction_logs_are_never_monitoring_batches(tmp_path):
     database = tmp_path / "predictions.sqlite3"
     with sqlite3.connect(database) as connection:
         connection.execute(
@@ -263,22 +263,6 @@ def test_api_metadata_only_prediction_log_is_rejected_by_monitor(tmp_path):
                 decision TEXT NOT NULL
             )
             """
-        )
-        connection.execute(
-            """
-            INSERT INTO predictions (
-                timestamp_utc, request_id, model_version,
-                customer_reference_hmac, probability, decision
-            ) VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (
-                "2026-11-28T10:00:00+00:00",
-                "synthetic-request",
-                "creditguard-api-test-v1",
-                "a" * 64,
-                0.73,
-                "flag",
-            ),
         )
         columns = {
             row[1] for row in connection.execute("PRAGMA table_info(predictions)")
@@ -297,5 +281,135 @@ def test_api_metadata_only_prediction_log_is_rejected_by_monitor(tmp_path):
     assert not set(FEATURE_COLUMNS).intersection(columns)
     assert "input_features_json" not in columns
 
-    with pytest.raises(ValueError, match="does not contain input_features_json"):
+    # Even a future/raw API log that adds a JSON feature payload is not a
+    # permissible monitoring source. Monitoring must use the governed batch.
+    with sqlite3.connect(database) as connection:
+        connection.execute("ALTER TABLE predictions ADD COLUMN input_features_json TEXT")
+
+    with pytest.raises(ValueError, match="Raw API prediction logs are not an accepted"):
         read_prediction_log(database)
+
+
+@pytest.mark.parametrize(
+    "identifier_column",
+    [
+        "id",
+        "row_key",
+        "request_id",
+        "customer_id",
+        "customer_reference",
+        "customer_reference_hmac",
+        "input_features_json",
+    ],
+)
+def test_undeclared_identifiers_and_api_log_fields_are_rejected(
+    reference,
+    tmp_path,
+    identifier_column,
+):
+    current = reference.copy()
+    current[identifier_column] = "synthetic-identifier"
+
+    with pytest.raises(ValueError, match="unsupported columns"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "rejected-batch",
+        )
+
+    assert not (tmp_path / "rejected-batch").exists()
+
+
+def test_reference_baseline_with_missing_features_fails_closed(reference, tmp_path):
+    invalid_reference = reference.copy()
+    invalid_reference.loc[invalid_reference.index[0], "AGE"] = float("nan")
+
+    with pytest.raises(ValueError, match="Reference baseline contains"):
+        monitor_module.run_monitor(
+            invalid_reference,
+            reference,
+            output_dir=tmp_path / "invalid-reference",
+        )
+
+    assert not (tmp_path / "invalid-reference").exists()
+
+
+def test_partial_current_feature_missingness_is_reported(reference, tmp_path):
+    current = reference.copy()
+    missing_rows = current.index[:60]
+    current.loc[missing_rows, "AGE"] = float("nan")
+
+    result = monitor_module.run_monitor(
+        reference,
+        current,
+        output_dir=tmp_path / "partial-missing",
+        as_of=datetime.now(timezone.utc),
+    )
+
+    quality_alert = _alert(result, "missing_or_out_of_range_input_share")
+    assert quality_alert["value"] == pytest.approx(len(missing_rows) / len(current))
+    assert quality_alert["status"] == "amber"
+
+
+def test_all_missing_current_feature_fails_as_red(reference, tmp_path):
+    current = reference.copy()
+    current["AGE"] = float("nan")
+
+    result = monitor_module.run_monitor(
+        reference,
+        current,
+        output_dir=tmp_path / "all-missing",
+        as_of=datetime.now(timezone.utc),
+    )
+
+    assert _alert(result, "feature_psi:AGE")["status"] == "red"
+    assert _alert(result, "missing_or_out_of_range_input_share")["status"] == "red"
+
+
+def test_malformed_current_feature_fails_as_red(reference, tmp_path):
+    current = reference.copy()
+    current.loc[current.index[0], "AGE"] = "not-a-number"
+
+    result = monitor_module.run_monitor(
+        reference,
+        current,
+        output_dir=tmp_path / "malformed-feature",
+        as_of=datetime.now(timezone.utc),
+    )
+
+    assert _alert(result, "feature_psi:AGE")["status"] == "red"
+    assert _alert(result, "missing_or_out_of_range_input_share")["value"] > 0
+
+
+def test_non_binary_optional_labels_fail_closed(reference, tmp_path):
+    current = reference.copy()
+    current.loc[current.index[0], "y_true"] = 2
+
+    with pytest.raises(ValueError, match="y_true values must be binary"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "invalid-labels",
+        )
+
+    assert not (tmp_path / "invalid-labels").exists()
+
+
+@pytest.mark.parametrize("status_line", ["status: approved", ""])
+def test_thresholds_must_be_explicitly_provisional(
+    reference,
+    tmp_path,
+    status_line,
+):
+    thresholds = tmp_path / "non-provisional.yaml"
+    thresholds.write_text(status_line + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="status: provisional"):
+        monitor_module.run_monitor(
+            reference,
+            reference.copy(),
+            output_dir=tmp_path / "non-provisional",
+            thresholds_path=thresholds,
+        )
+
+    assert not (tmp_path / "non-provisional").exists()
