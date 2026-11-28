@@ -37,19 +37,23 @@ The model-development interface writes one fitted candidate pipeline and manifes
 - models/<model_name>.joblib
 - models/<model_name>.manifest.json
 
-The serving loader expects the manifest fields model_name, model_version, artifact_filename, artifact_sha256, feature_names_and_order and excluded_columns. It verifies the artifact checksum and exact feature order before deserialization. The manifest must confirm ID, SEX and MARRIAGE are excluded. The saved fitted pipeline must expose predict_proba and binary classes labelled 0 and 1. The same fitted preprocessing/model pipeline is used for online scoring; the API does not create a second feature-transformation implementation.
+The serving loader requires these model-manifest fields: `model_name`, `model_version`, `artifact_filename`, `artifact_sha256`, `artifact_format`, `algorithm`, `dependency_versions`, `python_version`, `feature_names_and_order`, `excluded_columns`, `sensitive_attributes_excluded` and `test_data_accessed`. Only a standard fitted `sklearn.pipeline.Pipeline` with the expected final estimator is supported: `LogisticRegression`, `RandomForestClassifier` or `XGBClassifier`. The loader verifies the model and model-manifest hashes, exact feature order, ID/SEX/MARRIAGE exclusion, class labels `[0, 1]`, fitted 21-feature count and serialization-runtime versions before readiness. Each feature row must contain exactly the canonical 21 names and valid numeric values; integer-coded feature types and documented ranges are checked before scoring. The same fitted preprocessing/model pipeline is used for online scoring; the API does not create a second feature-transformation implementation.
 
 No candidate is selected automatically. MODEL_NAME must be configured explicitly. The service does not infer a champion from model filenames, file timestamps, training metrics or calibration output.
 
-### XGBoost portability
+### Verified model artifact compatibility
 
-The current XGBoost training implementation wraps XGBClassifier in a custom GroupAwareXGBClassifier class declared under development.train. A joblib artifact referencing that class may require the development package during unpickling. The serving image deliberately excludes development code. Until the training owner exports a portable inference estimator/pipeline or an agreed runtime-independent format, this candidate will fail closed at loading rather than importing the training module into serving.
+The real-data training artifact from workflow run [46135031900](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135031900), artifact ID `15260665457`, has archive SHA-256 `358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729`. It contains three standard sklearn Pipeline candidates, not a development-only custom estimator. The XGBoost pipeline's final estimator is `XGBClassifier`; the random forest and logistic candidates identify `RandomForestClassifier` and `LogisticRegression`.
+
+The artifact manifests all declare Python `3.11.18`, scikit-learn `1.9.1`, NumPy `2.4.6`, pandas `3.1.1` and joblib `1.6.0`; XGBoost is `3.2.0`. `requirements-serve.txt` is pinned to this serialization environment. At load time, the serving package compares the manifest's runtime dependency versions to installed distributions and rejects mismatches before deserializing. Python compatibility is checked at major/minor level. The serving image does not add or import `src/development`.
+
+The dedicated CI job downloads this specific, SHA-pinned workflow artifact and extracts only the three model joblib files and their three manifests. It then loads each through the production model loader and checks API predictions against offline predictions on newly generated synthetic requests. It does not open the workflow artifact's validation/test prediction rows, split files or labels. These checks establish serialization and API compatibility for the checked artifact revision, not approval or production performance.
 
 ## Calibration artifact interface and review required
 
 The current calibration exporter in PR #4, `persist_calibrator`, emits a **portable JSON mapping**, not a calibrator `.joblib` file. The development-only IdentityCalibrator, PlattCalibrator and IsotonicCalibrator objects are used while fitting and validating, but their custom Python classes are not serialized for serving. The JSON artifact is written to `models/calibrated/{model_name}_calibrator.json`; the sidecar manifest is written to `models/calibrated/{model_name}_calibration_manifest.json`.
 
-The four-field JSON format shown below is already implemented by the calibration exporter and consumed by the serving loader. The actual handoff gap is approval and manifest binding, not a JSON schema mismatch.
+The four-field JSON format shown below is implemented by the calibration exporter and consumed by the serving loader. The serving loader uses the shared `src/serving/calibration.py` `apply_portable_calibrator` implementation from PR #4 for both mapping validation and prediction-time application, avoiding a duplicate formula. The remaining handoff gate is owner approval of the exact model/calibrator pair and manifest binding, not a JSON schema mismatch. PR #15's manifest-binding and API parity changes were merged into PR #10 in commit `5f9e4c8f4b41c4d7a6a330918eeca13206b01973`.
 
 The proposed portable calibration artifact is JSON:
 
@@ -109,11 +113,15 @@ docker compose up --build
 
 Docker Compose expects .env and a models/ directory containing the approved model and calibration files. The image runs as a non-root user and excludes data, notebooks, MLflow files, reports, tests, scripts, development, validation and monitoring code.
 
-## Verification boundary
+## Verification and release boundary
 
-API tests use an isolated synthetic sklearn pipeline created in the test suite. They do not use the UCI test split or any candidate model artifact. The tests compare API probabilities with the same fixture's offline sklearn predict_proba and portable calibration transformation.
+The standard API and calibration tests use disposable synthetic sklearn pipelines and synthetic requests. The dedicated real-artifact compatibility test separately loads the three SHA-pinned model artifacts from training workflow `46135031900` and compares single/batch API probabilities with each loaded pipeline's offline `predict_proba` on newly generated synthetic feature rows (maximum absolute tolerance `1e-9`). That test uses a temporary identity-calibration manifest with `serving_approved: true` only inside the test fixture; it does **not** approve the real model/calibrator pairing.
 
-No production champion, frozen calibration artifact, deployment endpoint, cloud service or real traffic is included in this interface. Docker build size and runtime performance should be reported only from a completed container build and measurement.
+The Docker Compose smoke test builds the serving image from a clean CI checkout, generates a throwaway synthetic sklearn model bundle, verifies non-root execution, liveness, readiness, model metadata, an authenticated synthetic prediction, unauthenticated rejection and metadata-only SQLite logging, then withdraws the disposable approval flag and requires readiness to return HTTP 503. It records image size, startup and synthetic request latency from the workflow environment.
+
+The serving batch-to-monitoring integration test is run when PR #10 is evaluated against `release/creditguard-integrated`, where the monitoring runner is present. It takes API-generated synthetic probabilities, constructs the documented governed monitoring batch (21 features, score, one model version and timezone-aware scoring timestamp), and runs the existing monitoring runner. It introduces no production ingestion or source integration.
+
+No real calibration export is currently approved for serving: PR #4's actual exporter sets `serving_approved: false`. No owner approval, model champion, production deployment or real customer credit decision is claimed. The API must remain not-ready for that real artifact until the authorized calibration/model approval is completed and all corresponding artifact hashes are updated. All Docker, API and monitoring demonstration traffic is synthetic.
 
 ## Calibration-to-serving compatibility
 
