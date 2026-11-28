@@ -81,3 +81,14 @@ def test_demo_writes_compose_mount_paths_into_temporary_env(tmp_path: Path) -> N
     assert (models_dir / "logistic_regression.joblib").is_file()
     assert (models_dir / "calibrated/logistic_regression_calibrator.json").is_file()
     assert request_file.is_file()
+
+
+
+def test_real_model_directory_is_excluded_from_docker_build_context() -> None:
+    root = SCRIPT_PATH.parents[2]
+    ignored = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "models/" in ignored
+    assert "COPY models/" not in dockerfile
+    assert "COPY --chown=creditguard:creditguard models/" not in dockerfile
