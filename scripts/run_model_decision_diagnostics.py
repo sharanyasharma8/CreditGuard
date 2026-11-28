@@ -15,10 +15,10 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.metrics import log_loss, roc_auc_score
 import statsmodels
 import xgboost
 import yaml
+from sklearn.metrics import log_loss, roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
