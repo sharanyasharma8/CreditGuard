@@ -436,6 +436,44 @@ def validate_sidecar_directory(
         feature_frame = loaded[split]["features"].set_index("row_key")
         label_series = loaded[split]["labels"].set_index("row_key")["target"]
         sensitive_frame = loaded[split]["sensitive_attributes"].set_index("row_key")
+        for feature in feature_names:
+            if not pd.api.types.is_numeric_dtype(feature_frame[feature]):
+                raise DataValidationError(
+                    f"{split} predictive feature {feature} is not numeric."
+                )
+        if (feature_frame["LIMIT_BAL"] <= 0).any():
+            raise DataValidationError(
+                f"{split} LIMIT_BAL contains non-positive credit limits."
+            )
+        education = feature_frame["EDUCATION"]
+        if (
+            not education.mod(1).eq(0).all()
+            or not education.isin({1, 2, 3, 4}).all()
+        ):
+            raise DataValidationError(
+                f"{split} EDUCATION contains non-integer or undocumented model codes."
+            )
+        age = feature_frame["AGE"]
+        if (
+            not age.mod(1).eq(0).all()
+            or not age.between(18, 100).all()
+        ):
+            raise DataValidationError(
+                f"{split} AGE contains non-integer or out-of-range values."
+            )
+        for feature in (
+            "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"
+        ):
+            values = feature_frame[feature]
+            if (
+                not values.mod(1).eq(0).all()
+                or not values.between(-2, 9).all()
+            ):
+                raise DataValidationError(
+                    f"{split} {feature} contains non-integer or undocumented codes."
+                )
+        # BILL_AMT and PAY_AMT are allowed to be negative; only numeric/finite
+        # and missingness checks apply because no universal lower bound is registered.
         validate_model_inputs(
             feature_frame,
             label_series,
