@@ -334,3 +334,22 @@ Current PR #16 head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41`; [CI 46151521047]
 The latest scorecard reports **44/100**, below the 90% threshold. Credit is partial for the model evidence, independent-validation code, gated calibration implementation, serving code and Docker definition; withheld for the wrong training artifact pin, blocked real calibration, current Docker runtime uncertainty, placeholder release modules and lack of a one-checkout full-path test.
 
 **Release remains HOLD.** No champion, real calibration, final-test result, approved real serving bundle or live monitoring is claimed.
+
+
+---
+
+## Final release evidence refresh — 28 November 2026
+
+This update supersedes interim status rows above.
+
+- **PR #14:** the current report head is `5d570e98b208cd0fa1189b94830b9f5112a39a5e`; report-integrity workflow [46152815229](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152815229) passed.
+- **PR #16:** head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41`; shared reproducibility/data CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed. This covers the partial release merge context, not the model/validation/calibration/serving placeholders.
+- **PR #17:** docs head `8beb827e34d0d687fd4923779c93eb044d2c507c` passed [CI 46152726473](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152726473). Additional README/architecture/runbook/scorecard status text was subsequently committed; a fresh docs check is required for that later tip.
+- **PR #11:** head `21091f807c27ca218ef6cca04c95f32d846c4bb6`; general CI [46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313) and independent-validation suite [46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302) passed. The workflow definition still pins duplicate training run 46135031900/artifact 15260665457; therefore the corrected controlled artifact remains unverified by the current sidecar consumer workflow.
+- **PR #4:** head `1decca6b4c94a28f241a3b5dcb9619ac2cae018c`; [CI 46151863621](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151863621) failed Ruff (duplicate Ed25519 imports and test import-order errors). The preflight remains unsigned/blocked.
+- **PR #10:** head `5ff8e62b66af876454c136e037d316992f0f1d34`; [serving validation 46152637186](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152637186) passed the API lint/unit job and the real-artifact compatibility job. The latter still uses excluded duplicate artifact 15260665457, so this does not verify corrected artifact 15260620104. The Docker job was still running at the time of this update. Its previous head's health probe failed with a connection reset; the new workflow now preserves Compose logs on a failed health check. The PR #10 general CI run 46152637136 was also still running.
+- **PR #16** keeps full real-data training opt-in via `workflow_dispatch` and serialized; light model checks remain a specialist workflow. Specialist workflows are still present in the repository. The CI manifests declare direct test dependencies; resolved environments are uploaded. Artifact uploads fail closed with `if-no-files-found: error` and 30-day retention.
+
+The documentation refresh revised the [weighted scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) to **44/100**. PR #17's later documentation edits need a new current-head check before claiming CI-green for that tip.
+
+**Gate result:** 44/100, below 90%. The partial release branch remains incomplete. Owner-controlled key provisioning, trust-store pin, signed supervisor handoff, calibration and final-test authorization are not approved and do not count as engineering-completion credit.
