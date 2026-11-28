@@ -30,7 +30,12 @@
     "all_validation_predictions_reproduced": true,
     "calibration_performed": false,
     "champion_selected": false,
-    "test_labels_or_metrics_accessed": false
+    "test_labels_or_metrics_accessed": false,
+    "verification_report_file": {
+      "path": "clean_environment_artifact_verification.json",
+      "size_bytes": 4039,
+      "sha256": "114932edc72c17dfad21bf6269e4eeb90e9bc2b487b7ee889752d7dd68824255"
+    }
   },
   "ignored_duplicate_training_run_id": 46135031900,
   "handoff_artifacts": {
