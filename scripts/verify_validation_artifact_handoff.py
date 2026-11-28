@@ -77,9 +77,10 @@ sys.meta_path.insert(0, BlockDevelopment())
 
 artifact_path, feature_path, expected_columns_json, output_path = sys.argv[1:]
 expected_columns = json.loads(expected_columns_json)
-features = pd.read_csv(feature_path)
-if features.columns.tolist() != expected_columns:
+feature_frame = pd.read_csv(feature_path)
+if feature_frame.columns.tolist() != ["row_key", *expected_columns]:
     raise RuntimeError("Clean process received an unexpected feature schema")
+features = feature_frame.loc[:, expected_columns]
 estimator = joblib.load(artifact_path)
 if not callable(getattr(estimator, "predict_proba", None)):
     raise RuntimeError("Loaded estimator has no predict_proba method")
