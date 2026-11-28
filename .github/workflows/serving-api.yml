@@ -65,8 +65,8 @@ jobs:
     env:
       PYTHONPATH: src
       PYTHONUNBUFFERED: "1"
-      MODEL_TRAINING_ARTIFACT_ID: "15260665457"
-      MODEL_TRAINING_ARCHIVE_SHA256: "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
+      MODEL_TRAINING_ARTIFACT_ID: "15260620104"
+      MODEL_TRAINING_ARCHIVE_SHA256: "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
