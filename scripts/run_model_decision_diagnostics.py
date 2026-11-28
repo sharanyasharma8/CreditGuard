@@ -1695,23 +1695,61 @@ def write_outputs(
         report,
         encoding="utf-8",
     )
+    if input_mode == "local":
+        output_hashes = {}
+        for generated in sorted(output.rglob("*")):
+            if generated.is_file() and generated.name not in {
+                "provenance.json",
+                "provenance_manifest.json",
+            }:
+                output_hashes[str(generated.relative_to(output))] = sha256(generated)
+        if report_path.is_file():
+            output_hashes[str(report_path)] = sha256(report_path)
+        provenance["output_sha256"] = output_hashes
+        write_json(output / "provenance_manifest.json", provenance)
+        write_json(output / "provenance.json", provenance)
+
+
+def _project_path(project_root: Path, value: Path) -> Path:
+    """Resolve CLI paths relative to the explicit project root."""
+    return value if value.is_absolute() else project_root / value
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--project-root",
+        type=Path,
+        default=Path("."),
+        help="CreditGuard project root for local or pinned inputs.",
+    )
+    parser.add_argument(
+        "--input-mode",
+        choices=("pinned", "local"),
+        default="pinned",
+        help="Pinned frozen GitHub artifact evidence, or locally generated clean-clone evidence.",
+    )
     parser.add_argument("--training-dir", type=Path, default=Path("artifacts/training"))
     parser.add_argument(
         "--data-engineering-dir",
         type=Path,
         default=Path("artifacts/data-engineering"),
     )
-    parser.add_argument("--criteria", type=Path, default=Path("config/validation_criteria.yaml"))
+    parser.add_argument(
+        "--criteria",
+        type=Path,
+        default=Path("config/validation_criteria.yaml"),
+    )
     parser.add_argument(
         "--reference-performance",
         type=Path,
         default=Path("reports/tables/real_data_validation_performance.csv"),
     )
-    parser.add_argument("--output-dir", type=Path, default=Path("reports/validation/fairness"))
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("reports/validation/fairness"),
+    )
     parser.add_argument(
         "--report-path",
         type=Path,
@@ -1721,39 +1759,84 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    runtime = verify_runtime()
-    training = args.training_dir.resolve()
-    data_engineering = args.data_engineering_dir.resolve()
-    criteria_path = args.criteria.resolve()
-    reference_path = args.reference_performance.resolve()
-    output = args.output_dir.resolve()
-    report_path = args.report_path.resolve()
-    for path, label in (
-        (training, "controlled training artifact"),
-        (data_engineering, "Data Engineering sidecars"),
-        (criteria_path, "registered criteria"),
-        (reference_path, "historical raw validation reference"),
-    ):
-        require(path.exists(), f"Missing {label}: {path}")
+    start_clock = time.perf_counter()
+    start_time_utc = datetime.now(timezone.utc).isoformat()
+    project_root = args.project_root.resolve()
+    criteria_path = _project_path(project_root, args.criteria).resolve()
+    output = _project_path(project_root, args.output_dir).resolve()
+    report_path = _project_path(project_root, args.report_path).resolve()
+    require(
+        criteria_path.is_file(),
+        f"Registered validation criteria are missing: {criteria_path}",
+    )
     criteria = yaml.safe_load(criteria_path.read_text(encoding="utf-8"))
-    require(criteria.get("status") == "registered", "Validation criteria are not registered.")
+    require(
+        criteria.get("status") == "registered",
+        "Validation criteria are not registered.",
+    )
     require(
         criteria.get("registration", {}).get("test_set_used") is False,
         "Criteria registration did not precede test access.",
     )
-    _, cv = load_training_evidence(training)
-    sidecar_manifest, train, val = load_partitions(training, data_engineering)
-    cv_metrics, validation_metrics, baseline_probabilities = compare_models(
-        training,
+    runtime = verify_runtime(strict_pinned=args.input_mode == "pinned")
+
+    local_provenance: dict[str, Any] | None = None
+    if args.input_mode == "local":
+        (
+            sidecar_manifest,
+            train,
+            val,
+            cv_metrics,
+            validation_metrics,
+            baseline_probabilities,
+            local_provenance,
+        ) = load_local_inputs(project_root, runtime)
+        criteria_relative = str(criteria_path.relative_to(project_root))
+        local_provenance["criteria_sha256"] = sha256(criteria_path)
+        local_provenance["input_sha256"][criteria_relative] = (
+            local_provenance["criteria_sha256"]
+        )
+        candidate = compare_candidates(criteria, cv_metrics, validation_metrics)
+    else:
+        training = _project_path(project_root, args.training_dir).resolve()
+        data_engineering = _project_path(
+            project_root,
+            args.data_engineering_dir,
+        ).resolve()
+        reference_path = _project_path(
+            project_root,
+            args.reference_performance,
+        ).resolve()
+        for input_path, label in (
+            (training, "controlled training artifact"),
+            (data_engineering, "Data Engineering sidecars"),
+            (reference_path, "historical raw validation reference"),
+        ):
+            require(input_path.exists(), f"Missing {label}: {input_path}")
+        _, cv = load_training_evidence(training)
+        sidecar_manifest, train, val = load_partitions(
+            training,
+            data_engineering,
+        )
+        cv_metrics, validation_metrics, baseline_probabilities = compare_models(
+            training,
+            val,
+            cv,
+            reference_path,
+        )
+        candidate = compare_candidates(criteria, cv_metrics, validation_metrics)
+
+    no_age_probabilities, age_refit_info = fit_age_excluded_models(
+        project_root if args.input_mode == "local" else training,
+        train,
         val,
-        cv,
-        reference_path,
     )
-    candidate = compare_candidates(criteria, cv_metrics, validation_metrics)
-    no_age_probabilities, age_refit_info = fit_age_excluded_models(training, train, val)
 
     labels = val["y"].to_numpy(dtype=np.int8)
-    groupings = registered_groupings(val["sensitive"], val["X"]["AGE"].to_numpy())
+    groupings = registered_groupings(
+        val["sensitive"],
+        val["X"]["AGE"].to_numpy(),
+    )
     all_probabilities: dict[str, np.ndarray] = {}
     for name in CANDIDATES:
         all_probabilities[f"{name}__age_included"] = baseline_probabilities[name]
@@ -1775,8 +1858,17 @@ def main() -> int:
         n_resamples=args.bootstrap_resamples,
         random_seed=args.seed,
     )
-    performance = performance_comparison(labels, baseline_probabilities, no_age_probabilities)
+    performance = performance_comparison(
+        labels,
+        baseline_probabilities,
+        no_age_probabilities,
+    )
     age_gaps = age_ablation_gap_comparison(threshold_gaps)
+    run_timing = {
+        "start_time_utc": start_time_utc,
+        "end_time_utc": datetime.now(timezone.utc).isoformat(),
+        "runtime_seconds": round(time.perf_counter() - start_clock, 6),
+    }
     write_outputs(
         output,
         report_path,
@@ -1793,9 +1885,13 @@ def main() -> int:
         validation_metrics,
         age_refit_info,
         runtime,
+        input_mode=args.input_mode,
+        local_provenance=local_provenance,
+        run_timing=run_timing,
     )
     print(
-        f"Candidate disposition: {candidate['development_disposition']} "
+        f"Execution mode: {args.input_mode}; candidate disposition: "
+        f"{candidate['development_disposition']} "
         f"({candidate['selected_development_candidate']})"
     )
     print(
@@ -1813,7 +1909,6 @@ def main() -> int:
     print(f"Output directory: {output}")
     print(f"Report: {report_path}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
