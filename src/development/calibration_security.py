@@ -1,11 +1,13 @@
 """Protected GitHub Actions identity and calibration capability checks."""
 from __future__ import annotations
+
 import json
 import os
 import urllib.parse
 import urllib.request
 import weakref
 from typing import Any
+
 import jwt
 
 OIDC_ISSUER = "https://token.actions.githubusercontent.com"
@@ -143,7 +145,9 @@ def _issue_calibration_authorization(
 ) -> CalibrationAuthorization:
     """Mint the process-local capability after runtime and handoff verification."""
     if runtime_context not in _VERIFIED_RUNTIME_CONTEXTS:
-        raise CalibrationAuthorizationError("Unverified runtime context cannot authorize calibration.")
+        raise CalibrationAuthorizationError(
+            "Unverified runtime context cannot authorize calibration."
+        )
     for label, value in (("handoff", handoff_sha256), ("trust store", trust_store_sha256)):
         if (
             not isinstance(value, str) or len(value) != 64
@@ -170,5 +174,7 @@ def require_calibration_authorization(
             "Calibration requires verifier-issued authorization from the protected artifact runner."
         ) from None
     if record["runtime_context"] not in _VERIFIED_RUNTIME_CONTEXTS:
-        raise CalibrationAuthorizationError("The verified GitHub runtime context is no longer valid.")
+        raise CalibrationAuthorizationError(
+            "The verified GitHub runtime context is no longer valid."
+        )
     return record
