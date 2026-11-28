@@ -368,6 +368,9 @@ def test_all_missing_current_feature_fails_as_red(reference, tmp_path):
 
 def test_malformed_current_feature_fails_closed(reference, tmp_path):
     current = reference.copy()
+    # pandas 3.x refuses assigning a string into the inferred int64 dtype.
+    # Object dtype lets the monitor receive and reject the malformed value.
+    current["AGE"] = current["AGE"].astype(object)
     current.loc[current.index[0], "AGE"] = "not-a-number"
 
     with pytest.raises(ValueError, match="feature AGE contains non-numeric values"):
