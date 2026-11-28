@@ -598,7 +598,8 @@ def load_local_inputs(
     )
     require(
         train["feature_columns"] == list(train["X"].columns)
-        and val["feature_columns"] == list(val["X"].columns),
+        and val["feature_columns"] == list(val["X"].columns)
+        and train["feature_columns"] == val["feature_columns"],
         "Local train/validation feature schema order is inconsistent.",
     )
     require(
@@ -669,6 +670,10 @@ def load_local_inputs(
         require(
             model_manifest.get("model_name") == candidate,
             f"Local model manifest identity mismatch for {candidate}.",
+        )
+        require(
+            model_manifest.get("python_version") == runtime.get("python"),
+            f"Local {candidate} artifact Python version does not match the runtime.",
         )
         require(
             model_manifest.get("artifact_filename") == model_path.name
