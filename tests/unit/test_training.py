@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import joblib
@@ -165,6 +167,118 @@ class IndexRecordingTransformer(BaseEstimator, TransformerMixin):
 
     def transform(self, X: pd.DataFrame) -> np.ndarray:
         return X.to_numpy(dtype=float)
+
+
+def test_xgboost_portable_artifact_loads_in_clean_process_without_development_import(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("xgboost")
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.pipeline import Pipeline
+
+    from development.train import GroupAwareXGBClassifier, _portable_inference_estimator
+
+    feature_names = [
+        "LIMIT_BAL", "EDUCATION", "AGE",
+        "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6",
+        "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+        "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+    ]
+    values, target = make_classification(
+        n_samples=120,
+        n_features=21,
+        n_informative=10,
+        n_redundant=0,
+        random_state=42,
+    )
+    values = np.repeat(values, 2, axis=0)
+    target = np.repeat(target, 2)
+    groups = np.repeat(np.arange(120), 2)
+    index = pd.Index(np.arange(9000, 9000 + len(target)), name="source_row")
+    X = pd.DataFrame(values, columns=feature_names, index=index)
+    y = pd.Series(target, index=index, name="target")
+    group_ids = pd.Series(groups, index=index, name="duplicate_group_id")
+
+    fitted = GroupAwareXGBClassifier(
+        preprocessor=StandardScaler(),
+        learning_rate=0.1,
+        max_depth=2,
+        n_estimators=12,
+        early_stopping_rounds=2,
+        inner_cv_folds=5,
+        random_seed=42,
+        n_jobs=1,
+    ).fit_final(X, y, group_ids)
+    portable = _portable_inference_estimator(fitted, "xgboost", feature_names)
+
+    assert isinstance(portable, Pipeline)
+    assert [name for name, _ in portable.steps] == ["preprocessor", "model"]
+    assert list(portable.feature_names_in_) == feature_names
+    assert callable(portable.predict_proba)
+
+    artifact_path = tmp_path / "portable-xgboost.joblib"
+    features_path = tmp_path / "validation-features.csv"
+    expected_path = tmp_path / "expected-probabilities.npy"
+    actual_path = tmp_path / "actual-probabilities.npy"
+    sample = X.iloc[:16]
+    joblib.dump(portable, artifact_path)
+    sample.to_csv(features_path, index=False)
+    np.save(expected_path, fitted.predict_proba(sample))
+
+    clean_process = r'''
+import importlib.abc
+import json
+import sys
+
+class BlockDevelopmentImports(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if (fullname == "development" or fullname.startswith("development.")
+                or fullname == "src.development" or fullname.startswith("src.development.")):
+            raise AssertionError("portable inference tried to import the development package")
+        return None
+
+sys.meta_path.insert(0, BlockDevelopmentImports())
+
+import joblib
+import numpy as np
+import pandas as pd
+
+artifact_path, features_path, feature_names_json, output_path = sys.argv[1:]
+model = joblib.load(artifact_path)
+assert model.__class__.__name__ == "Pipeline"
+assert callable(getattr(model, "predict_proba", None))
+assert list(model.feature_names_in_) == json.loads(feature_names_json)
+features = pd.read_csv(features_path)
+probabilities = model.predict_proba(features)
+assert probabilities.shape == (len(features), 2)
+assert not any(
+    name == "development" or name.startswith("development.")
+    or name == "src.development" or name.startswith("src.development.")
+    for name in sys.modules
+)
+np.save(output_path, probabilities)
+'''
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            clean_process,
+            str(artifact_path),
+            str(features_path),
+            json.dumps(feature_names),
+            str(actual_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    np.testing.assert_allclose(
+        np.load(actual_path),
+        np.load(expected_path),
+        rtol=1e-7,
+        atol=1e-8,
+    )
 
 
 def test_xgboost_early_stopping_is_group_isolated_and_final_refit_uses_all_training_rows():
@@ -370,6 +484,9 @@ def test_three_candidates_write_fitted_models_and_aligned_validation_predictions
         assert manifest["test_data_accessed"] is False
         assert manifest["validation_used_for_search"] is False
         loaded = joblib.load(fitted.artifact_path)
+        if name == "xgboost":
+            assert type(loaded).__name__ == "Pipeline"
+            assert list(loaded.feature_names_in_) == X_train.columns.tolist()
         expected = fitted.best_estimator.predict_proba(X_validation)[:, 1]
         actual = loaded.predict_proba(X_validation)[:, 1]
         assert np.allclose(expected, actual)

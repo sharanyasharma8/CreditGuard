@@ -696,6 +696,51 @@ def _get_preprocessor(estimator: BaseEstimator, model_name: str) -> BaseEstimato
     return estimator.named_steps["preprocessor"]
 
 
+def _portable_inference_estimator(
+    estimator: BaseEstimator,
+    model_name: str,
+    feature_names: list[str],
+) -> BaseEstimator:
+    """Export fitted inference components without the development-only XGBoost class.
+
+    The XGBoost search/refit wrapper is needed only during training. Its fitted
+    preprocessor and classifier are standard scikit-learn/XGBoost objects, so
+    placing those exact fitted components in a Pipeline preserves predictions
+    while removing the custom class from the serialized object graph.
+    """
+    if model_name != "xgboost":
+        return estimator
+    if not isinstance(estimator, GroupAwareXGBClassifier):
+        raise TypeError("XGBoost export requires a fitted GroupAwareXGBClassifier.")
+    if not hasattr(estimator, "preprocessor_") or not hasattr(estimator, "model_"):
+        raise ValueError("XGBoost export requires fitted preprocessing and model components.")
+    if not callable(getattr(estimator.model_, "predict_proba", None)):
+        raise TypeError("The fitted XGBoost estimator must expose predict_proba.")
+
+    ordered_names = [str(name) for name in feature_names]
+    if not ordered_names or len(set(ordered_names)) != len(ordered_names):
+        raise ValueError("Portable artifact feature names must be non-empty and unique.")
+    fitted_names = getattr(estimator, "feature_names_in_", None)
+    if fitted_names is None or [str(name) for name in fitted_names] != ordered_names:
+        raise ValueError("Fitted XGBoost feature order differs from the export schema.")
+    preprocessor_names = getattr(estimator.preprocessor_, "feature_names_in_", None)
+    if preprocessor_names is not None:
+        if [str(name) for name in preprocessor_names] != ordered_names:
+            raise ValueError("Fitted XGBoost preprocessor feature order differs from the export schema.")
+
+    portable = Pipeline(
+        steps=[
+            ("preprocessor", estimator.preprocessor_),
+            ("model", estimator.model_),
+        ]
+    )
+    # Pipeline is created from already-fitted components; preserve the raw
+    # input schema explicitly because Pipeline.fit is intentionally not called.
+    portable.n_features_in_ = len(ordered_names)
+    portable.feature_names_in_ = np.asarray(ordered_names, dtype=object)
+    return portable
+
+
 def train_models(
     X_train: pd.DataFrame,
     y_train: pd.Series,
@@ -809,6 +854,18 @@ def train_models(
 
             best_index, best_params = _best_search_result(search)
             metrics = _cv_metrics(search, best_index, cv_folds[name])
+            generalization_gap = None
+            if name == "random_forest":
+                generalization_gap = {
+                    "cv_log_loss_validation_minus_train": (
+                        metrics["cv_log_loss_mean"] - metrics["cv_train_log_loss_mean"]
+                    ),
+                    "cv_roc_auc_train_minus_validation": (
+                        metrics["cv_train_roc_auc_mean"] - metrics["cv_roc_auc_mean"]
+                    ),
+                    "interpretation": "diagnostic_only",
+                    "hyperparameters_changed_to_reduce_gap": False,
+                }
             with warnings.catch_warnings(record=True) as refit_warnings:
                 warnings.simplefilter("always", ConvergenceWarning)
                 estimator = _fit_final_estimator(
@@ -837,7 +894,12 @@ def train_models(
             )
             artifact_path = artifact_dir / f"{name}.joblib"
             manifest_path = artifact_dir / f"{name}.manifest.json"
-            joblib.dump(estimator, artifact_path)
+            artifact_estimator = _portable_inference_estimator(
+                estimator,
+                name,
+                [str(column) for column in X_train.columns],
+            )
+            joblib.dump(artifact_estimator, artifact_path)
             artifact_hash = _sha256_file(artifact_path)
 
             with mlflow.start_run(run_name=f"{name}-search", nested=True) as child_run:
@@ -856,6 +918,16 @@ def train_models(
                     "training_time_seconds": elapsed,
                     "artifact_filename": artifact_path.name,
                     "artifact_sha256": artifact_hash,
+                    "artifact_format": (
+                        f"{artifact_estimator.__class__.__module__}."
+                        f"{artifact_estimator.__class__.__qualname__}"
+                    ),
+                    "artifact_steps": (
+                        [step_name for step_name, _ in artifact_estimator.steps]
+                        if isinstance(artifact_estimator, Pipeline)
+                        else []
+                    ),
+                    "generalization_gap": generalization_gap,
                     "mlflow_experiment": EXPERIMENT_NAME,
                     "mlflow_run_id": run_id,
                 }
@@ -927,6 +999,12 @@ def train_models(
                 "cv_roc_auc_std": metrics["cv_roc_auc_std"],
                 "cv_train_log_loss_mean": metrics["cv_train_log_loss_mean"],
                 "cv_train_roc_auc_mean": metrics["cv_train_roc_auc_mean"],
+                "cv_log_loss_generalization_gap": (
+                    metrics["cv_log_loss_mean"] - metrics["cv_train_log_loss_mean"]
+                ),
+                "cv_roc_auc_generalization_gap": (
+                    metrics["cv_train_roc_auc_mean"] - metrics["cv_roc_auc_mean"]
+                ),
                 "best_params": json.dumps(_json_safe(best_params), sort_keys=True),
                 "training_time_seconds": elapsed,
                 "oob_score": oob_score,
