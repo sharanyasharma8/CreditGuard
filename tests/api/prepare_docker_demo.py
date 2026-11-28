@@ -14,11 +14,11 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+from conftest import valid_record
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from conftest import valid_record
 from serving.model_loader import sha256_file
 from serving.schemas import FEATURE_COLUMNS
 
