@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 import validation.sidecars as sidecars
 
-
 FEATURES = ("AGE", "LIMIT_BAL")
 EXPECTED_KEYS = ("uci-000001", "uci-000002", "uci-000003")
 HASHES = {
