@@ -15,8 +15,11 @@ on:
     branches: [release/creditguard-integrated]
     paths:
       - "src/validation/decision_diagnostics.py"
+      - "src/validation/fairness.py"
       - "scripts/run_model_decision_diagnostics.py"
       - "tests/validation/test_decision_diagnostics.py"
+      - "tests/validation/test_fairness.py"
+      - "reports/validation/fairness/README.md"
       - ".github/workflows/model-decision-diagnostics.yml"
 
 permissions:
