@@ -36,6 +36,7 @@ def run_synthetic_examples(
     noise = rng.normal(size=n_observations)
     sensitive = pd.DataFrame({
         "SEX": rng.choice([1, 2], size=n_observations),
+        "MARRIAGE": rng.choice([1, 2, 3], size=n_observations),
         "AGE": rng.integers(21, 70, size=n_observations),
     })
     true_probability = 1.0 / (1.0 + np.exp(-(0.9 * signal + 0.15 * noise - 0.4)))
