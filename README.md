@@ -1,37 +1,67 @@
 # CreditGuard
 
-Independent Credit-Risk Model Assessment and Monitoring Framework.
+CreditGuard is an educational credit-default modelling and assessment project using the UCI *Default of Credit Card Clients* dataset. The records describe credit-card customers in Taiwan during 2005.
 
-Status: data acquisition, exploratory analysis and the prepared-data interface are in place. The three candidate models have been trained on the frozen development split and their artifacts passed clean-environment load/prediction-parity verification on the model-development branch (open PR #5). The artifacts are approved for independent validation only; calibration, serving approval, independent validation, serving integration and monitoring remain in progress.
+The engineering focus is reproducible data preparation, leakage control, duplicate-feature groups, portable model artifacts, independent assessment and carefully governed scoring. The project is not a production lending system, regulatory validation or recommendation for real credit decisions.
 
-CreditGuard is an educational project using the UCI Default of Credit Card Clients dataset to develop Logistic Regression, Random Forest and XGBoost candidates, then independently assess model performance, calibration, explainability, subgroup disparities, sensitivity and monitoring requirements.
+## Current implementation
 
-This project does not use American Express customer data, represent an American Express model, constitute a regulatory validation, or support real credit decisions.
+The integrated release foundation provides source acquisition and audit, exploratory analysis, a canonical 21-feature preparation pipeline, deterministic duplicate-aware splits, row-keyed train/validation sidecars, DQ-01 evidence and a deterministic monitoring prototype.
 
-## Planned workflow
-1. Acquire and audit the public dataset.
-2. Prepare leakage-aware training, validation and test splits.
-3. Develop and calibrate candidate models.
-4. Independently challenge models using separate validation code.
-5. Document findings, limitations and a reasoned model-use verdict.
-6. Provide a versioned prediction API and simulated monitoring.
+This branch adds the three-candidate model-development implementation (Logistic Regression, Random Forest and XGBoost). Training uses group-aware cross-validation and fold-local preprocessing. The exported inference artifacts are standard scikit-learn pipelines containing the already-fitted preprocessor and estimator; the custom XGBoost training wrapper is not serialized. Each candidate manifest binds the model file to its checksum, feature order, model version and data provenance.
 
-Python 3.11 is the target runtime. Read docs/PROJECT_CONTEXT.md and docs/PROJECT_ARCHITECTURE.md before implementing a component. See docs/DATA_HANDOFF.md for measured source-data findings and docs/DATA_PIPELINE_HANDOFF.md for the prepared-data interface. See [docs/MODEL_ARTIFACT_PORTABILITY.md](docs/MODEL_ARTIFACT_PORTABILITY.md) for the portable model artifact format, checksums, clean-verifier evidence and the remaining serving-runtime version-alignment gate.
+The controlled real-data training run **46134589735** (artifact **15260620104**) completed, and paired clean-process verification **46135028121** confirmed that all three pipelines load without importing the development package and reproduce 6,000 validation predictions per candidate. This is artifact-portability evidence, not a champion selection or final-test result.
 
-Dataset source: UCI Machine Learning Repository, Default of Credit Card Clients. See data/README.md. Do not commit raw or processed data.
+Independent validation, signed calibration authorization and the model-backed FastAPI/Docker service remain separate components under integration review. Real calibration remains blocked until the owner-controlled trust root and signed training handoff are established. Serving remains fail-closed without explicit approval. Monitoring scenarios are simulations, not live telemetry.
 
-No performance results, findings, coverage figures or deployment claims are published until generated and verified.
+See [the model artifact contract](docs/MODEL_ARTIFACT_PORTABILITY.md), [architecture and integration boundaries](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md), [project standards](docs/PROJECT_STANDARDS.md), [local runbook](docs/LOCAL_DEMO_RUNBOOK.md) and [verified release scorecard](docs/RELEASE_READINESS_SCORECARD.md).
 
-## Development setup
+## Reproduce the data workflow
 
-Use Python 3.11. From the repository root, create and activate a virtual environment, then install the complete development requirements:
+Use Python 3.11 from the repository root:
 
 ```bash
 python -m venv .venv
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-python -m pip install --upgrade pip
+# macOS/Linux
+source .venv/bin/activate
+# Windows PowerShell
+# .venv\Scripts\Activate.ps1
+
 python -m pip install -r requirements-dev.txt
+python -m pip check
+ruff check .
+pytest -q
+python scripts/download_data.py
+python scripts/run_eda.py
+PYTHONPATH=src python scripts/export_validation_sidecars.py
 ```
 
-The development requirements include the model and serving dependencies (scikit-learn, XGBoost, joblib and pyarrow), data-preparation dependencies, MLflow, and test tools. Use this installation before running `pytest -q` or `python scripts/train_models.py`. MLflow run metadata is stored locally in `mlflow.db`; run artifacts are stored in `mlartifacts/`.
+The original workbook and generated evidence are written under `data/` and `reports/`; raw and processed data are not committed. The controlled model-training workflow is retained as frozen evidence and should not be rerun merely to reproduce this documentation or increase a metric.
+
+## Data safeguards
+
+The predictive matrix contains 21 features. `ID` is used only for row lineage; `SEX` and `MARRIAGE` are retained separately for subgroup assessment and are not model inputs. The source field `PAY_0` is explicitly mapped to `PAY_1`. Identical processed feature groups remain within one data partition, including groups with conflicting target labels.
+
+The source has no suitable timestamp for out-of-time validation. The stratified split construction uses target labels; test outcomes are not used for model fitting, tuning, calibration, candidate selection or performance reporting. No final-test evaluation is authorised or claimed.
+
+## Dataset
+
+Yeh and Lien's *Default of Credit Card Clients* dataset is available from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients), DOI [10.24432/C55S3H](https://doi.org/10.24432/C55S3H). Findings from this historical dataset should not be assumed to generalise to current applicants, other markets or other financial institutions.
+
+## Project structure
+
+| Location | Purpose |
+|---|---|
+| `src/common/` | Shared schemas, configuration, source-data checks and utilities |
+| `src/development/` | Data preparation, feature processing, candidate training and calibration interfaces |
+| `src/validation/` | Independent assessment routines |
+| `src/serving/` | API schemas, model loading and prediction logging |
+| `src/monitoring/` | Governed-batch checks and simulated monitoring |
+| `scripts/` | Acquisition, EDA, sidecar export and training entry points |
+| `notebooks/` | Exploratory analysis and model-development entry point |
+| `docs/` | Architecture, data contracts, decisions and operating guidance |
+| `reports/` | Evidence, limitations and review outputs |
+
+## Scope
+
+CreditGuard is an educational project. It is not affiliated with, endorsed by or sponsored by American Express; it does not use American Express customer data. No production deployment, lending decision, regulatory approval or institution-specific suitability is claimed.
