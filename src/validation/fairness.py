@@ -356,6 +356,7 @@ def subgroup_probability_metrics(
             "negative_count": "non_default_count",
             "roc_auc_ci_95_lower": "roc_auc_ci_lower",
             "roc_auc_ci_95_upper": "roc_auc_ci_upper",
+            "roc_auc_ci_valid_resamples": "roc_auc_valid_bootstrap_resamples",
             "observed_default_rate_ci_95_lower": "observed_default_rate_ci_lower",
             "observed_default_rate_ci_95_upper": "observed_default_rate_ci_upper",
             "brier_ci_95_lower": "brier_ci_lower",
@@ -519,12 +520,13 @@ def bootstrap_disparity_intervals(
                     )
                 )
         for metric, values_list in samples.items():
-            lower, upper, valid, stable = _percentile_interval(
+            lower, upper, valid, _ = _percentile_interval(
                 values_list,
                 n_resamples=n_resamples,
                 confidence=confidence,
-                minimum_valid_fraction=0.95,
+                minimum_valid_fraction=0.50,
             )
+            stable = valid >= int(np.ceil(0.95 * n_resamples))
             rows.append(
                 {
                     "grouping": grouping_name,
