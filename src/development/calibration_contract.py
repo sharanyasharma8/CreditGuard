@@ -15,7 +15,6 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from development.calibration_security import (
-    TRUST_STORE_SHA256_PIN,
     _authorize_calibration_runtime,
     verify_github_actions_runtime,
 )
