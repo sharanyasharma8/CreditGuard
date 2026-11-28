@@ -1,4 +1,7 @@
-"""Unit tests for registered candidate disposition and clustered fairness sweeps."""
+"""Unit tests for registered candidate disposition and clustered fairness sweeps.
+
+Keep this directory without __init__.py: a test package named validation can shadow src/validation.
+"""
 from __future__ import annotations
 
 import numpy as np
