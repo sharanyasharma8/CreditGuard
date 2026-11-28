@@ -1,10 +1,13 @@
 """Synthetic tests for the protected calibration security boundary."""
 from __future__ import annotations
+
 import hashlib
 import time
+
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+
 import development.calibration_security as security
 import development.calibration_contract as calibration_contract
 
@@ -12,56 +15,72 @@ import development.calibration_contract as calibration_contract
 def _signed_oidc_token(private_key, **overrides):
     now = int(time.time())
     claims = {
-        "iss": security.OIDC_ISSUER, "aud": security.OIDC_AUDIENCE,
+        "iss": security.OIDC_ISSUER,
+        "aud": security.OIDC_AUDIENCE,
         "sub": security.EXPECTED_SUBJECT,
         "repository": security.EXPECTED_REPOSITORY,
         "repository_id": security.EXPECTED_REPOSITORY_ID,
-        "ref": security.EXPECTED_REF, "ref_type": "branch",
-        "ref_protected": "true", "event_name": "workflow_dispatch",
+        "ref": security.EXPECTED_REF,
+        "ref_type": "branch",
+        "ref_protected": "true",
+        "event_name": "workflow_dispatch",
         "environment": security.EXPECTED_ENVIRONMENT,
         "workflow_ref": security.EXPECTED_WORKFLOW_REF,
         "runner_environment": "github-hosted",
-        "iat": now - 1, "nbf": now - 1, "exp": now + 120,
+        "iat": now - 1,
+        "nbf": now - 1,
+        "exp": now + 120,
     }
     claims.update(overrides)
-    return jwt.encode(claims, private_key, algorithm="RS256",
-                      headers={"kid": "synthetic-test-key"})
+    return jwt.encode(
+        claims, private_key, algorithm="RS256", headers={"kid": "synthetic-test-key"}
+    )
 
 
 def _stub_jwks(monkeypatch, public_key):
     class SigningKey:
         key = public_key
+
     class JwksClient:
         def __init__(self, _url):
             pass
+
         def get_signing_key_from_jwt(self, _token):
             return SigningKey()
+
     monkeypatch.setattr(security.jwt, "PyJWKClient", JwksClient)
 
 
-def test_valid_synthetic_github_oidc_context_is_registered(monkeypatch):
+def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     _stub_jwks(monkeypatch, private_key.public_key())
     token = _signed_oidc_token(private_key)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setattr(security, "_request_github_oidc_token", lambda: token)
-    context = security.verify_github_actions_runtime()
-    assert context in security._VERIFIED_RUNTIME_CONTEXTS
-    capability = security._issue_calibration_authorization(context, "a" * 64, "b" * 64)
+    verified_token = security.verify_github_actions_runtime()
+    capability = security._issue_calibration_authorization(
+        verified_token, "a" * 64, "b" * 64
+    )
     assert security.require_calibration_authorization(capability)["handoff_sha256"] == "a" * 64
 
 
-@pytest.mark.parametrize("claim", [
-    {"repository": "attacker/Other"},
-    {"repository_id": "1"},
-    {"ref": "refs/heads/feature"},
-    {"ref_protected": "false"},
-    {"event_name": "pull_request"},
-    {"environment": "unprotected"},
-    {"workflow_ref": "attacker/Other/.github/workflows/calibration-production.yml@refs/heads/main"},
-    {"runner_environment": "self-hosted"},
-    {"sub": "repo:attacker/Other:environment:calibration-production"},
-])
+@pytest.mark.parametrize(
+    "claim",
+    [
+        {"repository": "attacker/Other"},
+        {"repository_id": "1"},
+        {"ref": "refs/heads/feature"},
+        {"ref_protected": "false"},
+        {"event_name": "pull_request"},
+        {"environment": "unprotected"},
+        {
+            "workflow_ref":
+                "attacker/Other/.github/workflows/calibration-production.yml@refs/heads/main"
+        },
+        {"runner_environment": "self-hosted"},
+        {"sub": "repo:attacker/Other:environment:calibration-production"},
+    ],
+)
 def test_untrusted_repository_or_workflow_claim_is_rejected(monkeypatch, claim):
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     _stub_jwks(monkeypatch, private_key.public_key())
@@ -77,8 +96,9 @@ def test_invalid_oidc_signature_is_rejected(monkeypatch):
     attacker = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     _stub_jwks(monkeypatch, trusted.public_key())
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    monkeypatch.setattr(security, "_request_github_oidc_token",
-                        lambda: _signed_oidc_token(attacker))
+    monkeypatch.setattr(
+        security, "_request_github_oidc_token", lambda: _signed_oidc_token(attacker)
+    )
     with pytest.raises(security.CalibrationAuthorizationError, match="signature"):
         security.verify_github_actions_runtime()
 
@@ -100,11 +120,13 @@ def test_local_runtime_without_oidc_is_rejected(monkeypatch):
         security.verify_github_actions_runtime()
 
 
-def test_callers_cannot_construct_or_forge_authorization():
+def test_callers_cannot_construct_or_forge_authorization(monkeypatch):
     with pytest.raises(TypeError, match="verifier-created"):
         security.CalibrationAuthorization()
     with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
         security.require_calibration_authorization(object())
+    with pytest.raises(security.CalibrationAuthorizationError, match="signature"):
+        security._issue_calibration_authorization("not-a-jwt", "a" * 64, "b" * 64)
 
 
 def test_public_loader_does_not_accept_caller_selected_trust_root_or_paths():
