@@ -1,6 +1,7 @@
 """Protected GitHub Actions identity and signed-handoff authorization."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import urllib.parse
@@ -198,12 +199,15 @@ def _build_authorization_api():
             for name, metadata in verified["model_metadata"].items()
         }
         capability = object.__new__(CalibrationAuthorization)
+        verified_snapshot = copy.deepcopy(verified)
         issued[capability] = {
             "claims": claims,
             "handoff_sha256": handoff_sha256,
             "trust_store_sha256": trust_store_sha256,
             "artifact_hashes": artifact_hashes,
             "model_hashes": model_hashes,
+            "verified_handoff": verified_snapshot,
+            "project_root": PROJECT_ROOT.resolve(),
         }
         verified["authorization"] = capability
         verified["project_root"] = PROJECT_ROOT.resolve()
