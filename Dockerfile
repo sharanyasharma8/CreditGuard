@@ -29,7 +29,6 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=creditguard:creditguard src/serving/ /app/src/serving/
-COPY --chown=creditguard:creditguard models/ /app/models/
 
 USER creditguard
 
