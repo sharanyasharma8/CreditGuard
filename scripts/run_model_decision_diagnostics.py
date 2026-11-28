@@ -701,9 +701,9 @@ def build_report(
         )
     profile_lines = [
         "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC "
-        "| AUC 95% CI | Mean predicted | Predicted 95% CI | Observed | "
-        "Observed 95% CI | Flagged |",
-        "|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---|---|",
+        "| AUC 95% CI | Brier | Brier 95% CI | Mean predicted | Predicted 95% CI "
+        "| Observed | Observed 95% CI | Flagged |",
+        "|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---|---:|---|---|",
     ]
     for row in profiles.sort_values(["model", "grouping", "subgroup"]).to_dict(orient="records"):
         profile_lines.append(
@@ -712,6 +712,9 @@ def build_report(
             f"{format_number(row['roc_auc'])} | "
             f"[{format_number(row['roc_auc_ci_95_lower'])}, "
             f"{format_number(row['roc_auc_ci_95_upper'])}] | "
+            f"{row['brier_score']:.4f} | "
+            f"[{format_number(row['brier_ci_95_lower'])}, "
+            f"{format_number(row['brier_ci_95_upper'])}] | "
             f"{row['mean_predicted_default_rate']:.4f} | "
             f"[{format_number(row['mean_predicted_default_rate_ci_95_lower'])}, "
             f"{format_number(row['mean_predicted_default_rate_ci_95_upper'])}] | "
