@@ -23,6 +23,23 @@ from serving.model_loader import sha256_file
 from serving.schemas import FEATURE_COLUMNS
 
 
+def valid_record(seed: int) -> dict[str, int | float]:
+    """Build one schema-valid synthetic record without importing pytest fixtures."""
+    rng = np.random.default_rng(seed)
+    record: dict[str, int | float] = {
+        "LIMIT_BAL": float(80_000 + (seed % 250) * 1_000),
+        "EDUCATION": int(seed % 4) + 1,
+        "AGE": int(21 + seed % 55),
+    }
+    for name in ("PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"):
+        record[name] = int(rng.integers(-2, 10))
+    for name in (
+        "BILL_AMT1", "BILL_AMT2", "BILL_AMT3", "BILL_AMT4", "BILL_AMT5", "BILL_AMT6",
+        "PAY_AMT1", "PAY_AMT2", "PAY_AMT3", "PAY_AMT4", "PAY_AMT5", "PAY_AMT6",
+    ):
+        record[name] = float(rng.normal(20_000, 35_000))
+    return record
+
 def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
     model_name = "logistic_regression"
     model_version = "docker-synthetic-demo-v1"
