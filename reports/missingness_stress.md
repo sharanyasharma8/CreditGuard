@@ -1,6 +1,7 @@
 # CreditGuard Missingness and Input-Quality Stress Assessment
 
 **Assessment version:** 1.0  
+**Release base synchronized:** `5e8c69714494d7c993c218d655e57fd73326553d` (normal two-parent merge)  
 **Seed:** 42  
 **Synthetic rows:** 600  
 **Required model features:** 21  
