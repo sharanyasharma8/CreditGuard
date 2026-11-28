@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 45/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 46/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -238,4 +238,4 @@ rm -rf models/calibrated .artifacts
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 45/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 46/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
