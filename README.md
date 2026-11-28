@@ -102,7 +102,7 @@ source .venv/bin/activate
 # .venv/Scripts/Activate.ps1
 
 python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
 ruff check .
 pytest -q
 python scripts/download_data.py
@@ -110,7 +110,7 @@ python scripts/run_eda.py
 jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
 ~~~
 
-requirements-dev.txt on main is not a fully locked environment. The later workstreams use branch-specific dependency files and, for controlled workflows, recorded/pinned environments. The commands above do **not** train models, perform real calibration, run the full independent assessment, or start a scoring-ready API on main.
+Main CI installs the scaffold/EDA dependencies directly rather than installing requirements-dev.txt. That shared requirements file is not a fully locked environment. The later workstreams use branch-specific dependency files and, for controlled workflows, recorded/pinned environments. The commands above do **not** train models, perform real calibration, run the full independent assessment, or start a scoring-ready API on main.
 
 For the exact branch checkout and reproducible component commands, including the Docker liveness demo, see [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md). For current architecture, boundaries and integration state, see [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md).
 
