@@ -174,13 +174,14 @@ def signed_handoff(
         "config/trusted_supervisor_keys.json",
         json.dumps(trust_store, indent=2).encode(),
     )
+    first_model_name = next(iter(model_paths), None)
     return (
         handoff,
         handoff_path,
         trust_path,
         artifact_paths,
-        model_paths["logistic_regression"],
-        manifest_paths["logistic_regression"],
+        model_paths.get(first_model_name),
+        manifest_paths.get(first_model_name),
     )
 
 
