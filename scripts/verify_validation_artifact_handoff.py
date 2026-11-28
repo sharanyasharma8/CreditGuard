@@ -26,7 +26,9 @@ TRAINING_DATA_BRANCH_REVISION = "28c066294de346c32a53f8ac425fa7f2159f3d7d"
 DATA_RUN_ID = 46147611839
 DATA_ARTIFACT_ID = 15264840781
 DATA_SOURCE_REVISION = "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
-DATA_ARTIFACT_SHA256 = "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
+DATA_ARTIFACT_SHA256 = (
+    "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
+)
 TRAINING_ARTIFACT_SHA256 = "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
 EXPECTED_DATASET_SHA256 = "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2"
 EXPECTED_TRAINING_SPLIT_SHA256 = "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb669110fb61d5b8"
@@ -174,7 +176,11 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         split_indices_path,
         usecols=["source_row_index", "row_key", "split", "duplicate_group_id"],
     )
-    if len(indices) != 30000 or indices["row_key"].duplicated().any() or indices["source_row_index"].duplicated().any():
+    if (
+        len(indices) != 30000
+        or indices["row_key"].duplicated().any()
+        or indices["source_row_index"].duplicated().any()
+    ):
         raise ValueError("Split index row membership is incomplete or duplicated")
     if set(indices["split"].astype(str)) != {"train", "validation", "test"}:
         raise ValueError("Split index does not contain the three expected partitions")
@@ -194,9 +200,15 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         raise ValueError("Validation feature sidecar does not match the canonical 21-feature schema")
     if training_features.columns.tolist() != ["row_key", *FEATURES]:
         raise ValueError("Training feature sidecar does not match the canonical 21-feature schema")
-    if any(column in validation_features.columns for column in ("SEX", "MARRIAGE", "target", "ID")):
+    if any(
+        column in validation_features.columns
+        for column in ("SEX", "MARRIAGE", "target", "ID")
+    ):
         raise ValueError("Sensitive/target/ID columns leaked into validation predictors")
-    if any(column in training_features.columns for column in ("SEX", "MARRIAGE", "target", "ID")):
+    if any(
+        column in training_features.columns
+        for column in ("SEX", "MARRIAGE", "target", "ID")
+    ):
         raise ValueError("Sensitive/target/ID columns leaked into training predictors")
     for frame, name, rows in (
         (validation_features, "validation features", 6000),
@@ -208,20 +220,35 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         (training_sensitive, "training sensitive attributes", 18000),
         (training_groups, "training duplicate groups", 18000),
     ):
-        if len(frame) != rows or frame["row_key"].isna().any() or frame["row_key"].duplicated().any():
+        if (
+            len(frame) != rows
+            or frame["row_key"].isna().any()
+            or frame["row_key"].duplicated().any()
+        ):
             raise ValueError(f"{name} keys or row count are invalid")
     if validation_sensitive.columns.tolist() != ["row_key", "SEX", "MARRIAGE"]:
         raise ValueError("Validation sensitive attributes are not persisted separately")
     if training_sensitive.columns.tolist() != ["row_key", "SEX", "MARRIAGE"]:
         raise ValueError("Training sensitive attributes are not persisted separately")
-    if validation_labels.columns.tolist() != ["row_key", "target"] or training_labels.columns.tolist() != ["row_key", "target"]:
+    if (
+        validation_labels.columns.tolist() != ["row_key", "target"]
+        or training_labels.columns.tolist() != ["row_key", "target"]
+    ):
         raise ValueError("Train/validation label sidecar schemas are invalid")
     for partition_name, frames in (
-        ("train", (training_features, training_labels, training_sensitive, training_groups)),
-        ("validation", (validation_features, validation_labels, validation_sensitive, validation_groups)),
+        (
+            "train",
+            (training_features, training_labels, training_sensitive, training_groups),
+        ),
+        (
+            "validation",
+            (validation_features, validation_labels, validation_sensitive, validation_groups),
+        ),
     ):
         key_sequences = [frame["row_key"].astype(str).tolist() for frame in frames]
-        if any(keys != key_sequences[0] for keys in key_sequences[1:]):
+        if any(
+            keys != key_sequences[0] for keys in key_sequences[1:]
+        ):
             raise ValueError(f"{partition_name} sidecar row-key ordering is not aligned")
 
     validation_keys = validation_labels["row_key"].astype(str).tolist()
@@ -236,7 +263,10 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         raise ValueError("Validation duplicate-group sidecar differs from split indices")
     if set(training_features.row_key.astype(str)) & set(validation_features.row_key.astype(str)):
         raise ValueError("Training/validation feature row keys overlap")
-    if set(training_groups.duplicate_group_id.astype(str)) & set(validation_groups.duplicate_group_id.astype(str)):
+    if (
+        set(training_groups.duplicate_group_id.astype(str))
+        & set(validation_groups.duplicate_group_id.astype(str))
+    ):
         raise ValueError("Training/validation duplicate-group IDs overlap")
 
     file_hashes = {}
@@ -295,40 +325,72 @@ def run_clean_process(
     }
 
 
-def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> dict[str, Any]:
+def verify_handoff(
+    training_root: Path, data_root: Path, output_path: Path
+) -> dict[str, Any]:
     versions = verify_versions()
     provenance_path = training_root / "reports/training_run_provenance.json"
     provenance = read_json(provenance_path, "training provenance")
-    if provenance.get("status") != "completed" or provenance.get("test_data_accessed") is not False:
+    if (
+        provenance.get("status") != "completed"
+        or provenance.get("test_data_accessed") is not False
+    ):
         raise ValueError("Training provenance is incomplete or reports test-data access")
-    if provenance.get("integration", {}).get("model_branch_sha") != TRAINING_SOURCE_REVISION:
+    if (
+        provenance.get("integration", {}).get("model_branch_sha")
+        != TRAINING_SOURCE_REVISION
+    ):
         raise ValueError("Training provenance model source revision mismatch")
     if provenance.get("integration", {}).get("model_branch") != "phase1/model-development":
         raise ValueError("Unexpected training model branch")
-    if provenance.get("integration", {}).get("local_integration_commit") != TRAINING_INTEGRATION_REVISION:
+    if (
+        provenance.get("integration", {}).get("local_integration_commit")
+        != TRAINING_INTEGRATION_REVISION
+    ):
         raise ValueError("Training integration commit mismatch")
-    if provenance.get("integration", {}).get("data_branch_sha") != TRAINING_DATA_BRANCH_REVISION:
+    if (
+        provenance.get("integration", {}).get("data_branch_sha")
+        != TRAINING_DATA_BRANCH_REVISION
+    ):
         raise ValueError("Training's recorded data branch revision mismatch")
-    if provenance.get("validation_export", {}).get("calibration_performed") is not False:
+    if (
+        provenance.get("validation_export", {}).get("calibration_performed")
+        is not False
+    ):
         raise ValueError("Training provenance does not attest raw uncalibrated probabilities")
-    if provenance.get("validation_export", {}).get("selection_or_champion_declared") is not False:
+    if (
+        provenance.get("validation_export", {}).get("selection_or_champion_declared")
+        is not False
+    ):
         raise ValueError("Training provenance unexpectedly claims champion selection")
 
     dataset_manifest_path = training_root / "data/raw/dataset_manifest.json"
     split_manifest_path = training_root / "data/processed/split_manifest.json"
     predictions_path = training_root / "data/processed/validation_predictions.parquet"
-    predictions_hash = require_hash(predictions_path, EXPECTED_PREDICTIONS_SHA256, "validation prediction Parquet")
+    predictions_hash = require_hash(
+        predictions_path, EXPECTED_PREDICTIONS_SHA256, "validation prediction Parquet"
+    )
     require_hash(split_manifest_path, EXPECTED_SPLIT_MANIFEST_SHA256, "training split manifest")
-    require_hash(dataset_manifest_path, provenance["output_sha256"]["data/raw/dataset_manifest.json"], "training dataset manifest")
+    require_hash(
+        dataset_manifest_path,
+        provenance["output_sha256"]["data/raw/dataset_manifest.json"],
+        "training dataset manifest",
+    )
 
     dataset_manifest = read_json(dataset_manifest_path, "training dataset manifest")
     if dataset_manifest.get("dataset_sha256") != provenance["dataset"]["raw_file_sha256"]:
         raise ValueError("Training dataset manifest and provenance raw-file hash differ")
     if provenance["dataset"]["source_dataframe_sha256"] != EXPECTED_DATASET_SHA256:
         raise ValueError("Training prepared-data hash mismatch")
-    if provenance["split_hashes"]["train"]["membership_sha256"] != EXPECTED_TRAINING_SPLIT_SHA256:
+    if (
+        provenance["split_hashes"]["train"]["membership_sha256"]
+        != EXPECTED_TRAINING_SPLIT_SHA256
+    ):
         raise ValueError("Training split membership hash mismatch")
-    if provenance["split_hashes"]["validation"]["membership_sha256"] != EXPECTED_VALIDATION_SPLIT_SHA256:
+    if (
+        provenance["split_hashes"]["validation"]["membership_sha256"]
+        != EXPECTED_VALIDATION_SPLIT_SHA256
+    ):
         raise ValueError("Validation split membership hash mismatch")
     split_manifest = read_json(split_manifest_path, "training split manifest")
     if split_manifest.get("source_dataframe_sha256") != EXPECTED_DATASET_SHA256:
@@ -355,14 +417,21 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
         record = model_records[model_name]
         artifact_path = training_root / record["artifact_path"]
         manifest_path = training_root / record["manifest_path"]
-        artifact_hash = require_hash(artifact_path, record["artifact_sha256"], f"{model_name} estimator")
-        manifest_hash = require_hash(manifest_path, record["manifest_sha256"], f"{model_name} manifest")
+        artifact_hash = require_hash(
+            artifact_path, record["artifact_sha256"], f"{model_name} estimator"
+        )
+        manifest_hash = require_hash(
+            manifest_path, record["manifest_sha256"], f"{model_name} manifest"
+        )
         model_manifest = read_json(manifest_path, f"{model_name} model manifest")
         if model_manifest.get("artifact_sha256") != artifact_hash:
             raise ValueError(f"{model_name} estimator hash differs from its manifest")
         if model_manifest.get("source_git_commit") != TRAINING_INTEGRATION_REVISION:
             raise ValueError(f"{model_name} model manifest source commit mismatch")
-        if model_manifest.get("test_data_accessed") is not False or model_manifest.get("validation_used_for_search") is not False:
+        if (
+            model_manifest.get("test_data_accessed") is not False
+            or model_manifest.get("validation_used_for_search") is not False
+        ):
             raise ValueError(f"{model_name} manifest violates the test/validation boundary")
         if model_manifest.get("feature_names_and_order") != FEATURES:
             raise ValueError(f"{model_name} manifest feature contract mismatch")
@@ -380,10 +449,18 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
             raise ValueError(f"{model_name} prediction row keys/order differ from validation labels")
         if saved["validation_position"].tolist() != list(range(6000)):
             raise ValueError(f"{model_name} validation positions are not consecutive")
-        if not np.array_equal(saved["target_label"].to_numpy(), labels_by_key.reindex(expected_keys).to_numpy()):
-            raise ValueError(f"{model_name} embedded prediction labels differ from canonical validation labels")
+        if not np.array_equal(
+            saved["target_label"].to_numpy(),
+            labels_by_key.reindex(expected_keys).to_numpy(),
+        ):
+            raise ValueError(
+                f"{model_name} embedded prediction labels differ from canonical validation labels"
+            )
         saved_probabilities = saved["raw_probability"].to_numpy(dtype=float)
-        if not np.isfinite(saved_probabilities).all() or ((saved_probabilities < 0) | (saved_probabilities > 1)).any():
+        if (
+            not np.isfinite(saved_probabilities).all()
+            or ((saved_probabilities < 0) | (saved_probabilities > 1)).any()
+        ):
             raise ValueError(f"{model_name} saved raw probabilities are invalid")
 
         clean_path = output_path.parent / f"{model_name}_clean_probabilities.npy"
@@ -393,8 +470,12 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
             clean_path,
         )
         reproduced = clean["probabilities"]
-        if reproduced.shape != (6000,) or not np.allclose(reproduced, saved_probabilities, rtol=0, atol=1e-12):
-            raise ValueError(f"{model_name} clean-process predictions do not reproduce the frozen validation export")
+        if reproduced.shape != (6000,) or not np.allclose(
+            reproduced, saved_probabilities, rtol=0, atol=1e-12
+        ):
+            raise ValueError(
+                f"{model_name} clean-process predictions do not reproduce the frozen validation export"
+            )
         model_results.append({
             "model_name": model_name,
             "artifact_sha256": artifact_hash,
@@ -402,9 +483,13 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
             "mlflow_run_id": record["mlflow_run_id"],
             "clean_process_rows": int(len(reproduced)),
             "prediction_parity_rows": int(len(reproduced)),
-            "max_absolute_probability_difference": float(np.max(np.abs(reproduced - saved_probabilities))),
+            "max_absolute_probability_difference": float(
+                np.max(np.abs(reproduced - saved_probabilities))
+            ),
             "development_import_blocked": clean["process_result"]["development_import_blocked"],
-            "feature_names_and_order_verified": clean["process_result"]["feature_names_and_order_verified"],
+            "feature_names_and_order_verified": clean["process_result"][
+                "feature_names_and_order_verified"
+            ],
             "artifact_format": model_manifest["artifact_format"],
             "artifact_steps": model_manifest["artifact_steps"],
             "generalization_gap": model_manifest.get("generalization_gap"),
@@ -442,7 +527,9 @@ def verify_handoff(training_root: Path, data_root: Path, output_path: Path) -> d
         "development_package_imported_during_scoring": False,
         "development_package_imported": False,
         "all_validation_predictions_reproduced": True,
-        "max_absolute_prediction_difference": max(item["max_absolute_probability_difference"] for item in model_results),
+        "max_absolute_prediction_difference": max(
+            item["max_absolute_probability_difference"] for item in model_results
+        ),
         "test_labels_features_predictions_or_metrics_read": False,
         "test_labels_or_metrics_accessed": False,
         "calibration_performed": False,
