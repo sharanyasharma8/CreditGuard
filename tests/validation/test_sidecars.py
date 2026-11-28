@@ -1,6 +1,8 @@
 """Synthetic tests for the independent row-keyed sidecar contract."""
 from __future__ import annotations
 
+import hashlib
+
 import pandas as pd
 import pytest
 import validation.sidecars as sidecars
@@ -116,8 +118,6 @@ def test_sidecar_provenance_must_match_all_frozen_hashes():
 
 
 def test_sidecar_artifact_hashes_are_checked_before_parsing(tmp_path):
-    import hashlib
-
     records = {}
     for name in ("features", "labels", "sensitive", "duplicate_groups"):
         path = tmp_path / f"{name}.csv"
@@ -127,7 +127,7 @@ def test_sidecar_artifact_hashes_are_checked_before_parsing(tmp_path):
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
 
-    verified = verify_sidecar_artifact_hashes(tmp_path, records)
+    verified = sidecars.sidecars.verify_sidecar_artifact_hashes(tmp_path, records)
     assert set(verified) == {"features", "labels", "sensitive", "duplicate_groups"}
     assert all(path.is_file() for path in verified.values())
 
@@ -138,8 +138,8 @@ def test_sidecar_artifact_hash_and_path_escape_are_rejected(tmp_path):
         path = tmp_path / f"{name}.csv"
         path.write_text("fixture", encoding="utf-8")
         records[name] = {"path": path.name, "sha256": "0" * 64}
-    with pytest.raises(SidecarValidationError, match="SHA256 mismatch"):
-        verify_sidecar_artifact_hashes(tmp_path, records)
+    with pytest.raises(sidecars.SidecarValidationError, match="SHA256 mismatch"):
+        sidecars.verify_sidecar_artifact_hashes(tmp_path, records)
 
     records = {}
     for name in ("features", "labels", "sensitive", "duplicate_groups"):
@@ -149,12 +149,12 @@ def test_sidecar_artifact_hash_and_path_escape_are_rejected(tmp_path):
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
     records["features"]["path"] = "../outside.csv"
-    with pytest.raises(SidecarValidationError, match="escapes"):
-        verify_sidecar_artifact_hashes(tmp_path, records)
+    with pytest.raises(sidecars.SidecarValidationError, match="escapes"):
+        sidecars.verify_sidecar_artifact_hashes(tmp_path, records)
 
 
 def test_sidecar_artifact_manifest_requires_all_four_categories(tmp_path):
-    with pytest.raises(SidecarValidationError, match="exactly features"):
+    with pytest.raises(sidecars.SidecarValidationError, match="exactly features"):
         verify_sidecar_artifact_hashes(tmp_path, {"features": {"path": "x", "sha256": "0" * 64}})
 
 
