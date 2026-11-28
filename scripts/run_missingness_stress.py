@@ -389,12 +389,17 @@ def _markdown(report: dict[str, Any]) -> str:
             "## Serving API contract cross-check (release-integrated; read-only)",
             "",
             f"- Serving branch head tested: {report['serving_contract_review']['branch_head']}.",
-            f"- PR #10 merged into the release in commit `{report['serving_contract_review']['release_merge_commit']}`.",
-            f"- Serving API validation workflow: {report['serving_contract_review']['workflow_url']} (all three jobs passed on the exact serving head).",
-            "- The Pydantic request schema requires the canonical 21 input features and forbids unexpected fields.",
-            "- EDUCATION, AGE and repayment-status fields use strict integer/domain checks; amount features accept only finite JSON numbers.",
+            f"- PR #10 merged into the release in commit "
+            f"`{report['serving_contract_review']['release_merge_commit']}`.",
+            f"- Serving API validation workflow: {report['serving_contract_review']['workflow_url']} "
+            "(all three jobs passed on the exact serving head).",
+            "- The Pydantic request schema requires the canonical 21 input features "
+            "and forbids unexpected fields.",
+            "- EDUCATION, AGE and repayment-status fields use strict integer/domain checks; "
+            "amount features accept only finite JSON numbers.",
             "- Invalid request payloads return HTTP 422 with error code validation_error.",
-            "- This is cross-component evidence from the integrated serving branch, not a serving test run on this missingness PR.",
+            "- This is cross-component evidence from the integrated serving branch, "
+            "not a serving test run on this missingness PR.",
             "- No serving code was modified.",
             "",
             "## Limitations",
@@ -460,8 +465,15 @@ def run_assessment(*, rows: int = 600, seed: int = SEED) -> dict[str, Any]:
             "workflow_run_id": SERVING_RUN,
             "workflow_url": SERVING_RUN_URL,
             "release_merge_commit": SERVING_RELEASE_MERGE,
-            "response_behavior": "HTTP 422 with error code validation_error for invalid request payloads",
-            "verification_scope": "Full Serving API validation on the exact serving branch head, including API tests, canonical trained-artifact parity and Docker/Compose; this branch head is included in the release merge commit.",
+            "response_behavior": (
+                "HTTP 422 with error code validation_error "
+                "for invalid request payloads"
+            ),
+            "verification_scope": (
+                "Full Serving API validation on the exact serving branch head, "
+                "including API tests, canonical trained-artifact parity and "
+                "Docker/Compose; this branch head is included in the release merge commit."
+            ),
             "serving_branch_modified": False,
         },
         "dq01": {
