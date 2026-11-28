@@ -306,9 +306,6 @@ def test_producer_shaped_artifacts_round_trip_through_calibration_reader(
     monkeypatch.setattr(
         calibration_security, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
     )
-    monkeypatch.setattr(
-        calibration_contract, "TRUST_STORE_SHA256_PIN", sha256_file(trust_store_path)
-    )
     monkeypatch.setattr(calibration_module, "PROJECT_ROOT", tmp_path)
 
     outputs = run_calibration_from_artifacts(n_splits=5)
