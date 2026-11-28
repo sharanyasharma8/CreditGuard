@@ -120,6 +120,15 @@ def _validate_training_provenance(
             or any(character not in "0123456789abcdef" for character in value)
         ):
             raise ValueError(f"Training provenance has an invalid {name}.")
+    required_packages = ("numpy", "pandas", "scikit-learn", "joblib", "xgboost")
+    recorded_versions = provenance["environment"]["dependencies"]
+    for package in required_packages:
+        installed = importlib.metadata.version(package)
+        if installed != recorded_versions.get(package):
+            raise RuntimeError(
+                f"Environment mismatch for {package}: expected "
+                f"{recorded_versions.get(package)}, found {installed}."
+            )
     return provenance, expected
 
 
@@ -248,6 +257,8 @@ def _validate_predictions(
     predictions = pd.read_parquet(path)
     if predictions.columns.tolist() != PREDICTION_COLUMNS:
         raise ValueError("Validation prediction Parquet schema does not match the frozen contract.")
+    if set(predictions["model_name"].astype(str)) != set(EXPECTED_MODELS):
+        raise ValueError("Prediction Parquet must contain exactly the three trained candidates.")
     labels = validation["y"]
     row_keys = validation["row_keys"]
     labels_by_key = pd.Series(labels.to_numpy(), index=labels.index.astype(str))
