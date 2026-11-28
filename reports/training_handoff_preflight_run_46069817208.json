@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "status": "preflight_unsigned",
+  "training_commit_sha": "b0d55431132db1c44df850b09fd6191943c5d370",
+  "hashes": {
+    "dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+    "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+  },
+  "artifacts": {
+    "predictions": {
+      "path": "data/processed/validation_predictions.parquet",
+      "sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+    },
+    "validation_labels": {
+      "path": "data/processed/validation_labels.csv",
+      "sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+    },
+    "split_manifest": {
+      "path": "data/processed/split_manifest.json",
+      "sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
+    },
+    "split_indices": {
+      "path": "data/processed/split_indices.csv",
+      "sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
+    },
+    "cv_metrics": {
+      "path": "reports/tables/model_cv_comparison.csv",
+      "sha256": "48168ae0546330190e0ba873e1085da800b7469fd72f13fdbe27db1245972051"
+    }
+  },
+  "candidates": {
+    "logistic_regression": {
+      "training_model_identifier": "fe9a184d9daa4bb6a97cd52fb02c3126",
+      "model_artifact": {
+        "path": "models/logistic_regression.joblib",
+        "sha256": "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd"
+      },
+      "model_manifest": {
+        "path": "models/logistic_regression.manifest.json",
+        "sha256": "8a29f7536f61da6dd9844342b709fbb364ffc68e02b842d23db071f18647f3bc"
+      }
+    },
+    "random_forest": {
+      "training_model_identifier": "c741e3bfe46f4cb998ff9abd61399ba3",
+      "model_artifact": {
+        "path": "models/random_forest.joblib",
+        "sha256": "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82"
+      },
+      "model_manifest": {
+        "path": "models/random_forest.manifest.json",
+        "sha256": "7c65aa70b43c9852a9116b68576519bcebfdb9b6621a457af141bbb5e0fce73f"
+      }
+    },
+    "xgboost": {
+      "training_model_identifier": "24a8e0af1f9b4a1aaf35adcf2ad6ef3b",
+      "model_artifact": {
+        "path": "models/xgboost.joblib",
+        "sha256": "f2ce49fa8e3902fe1f18a23a6629ea88c9bae80f25da153cde7ad2d2e0ec4691"
+      },
+      "model_manifest": {
+        "path": "models/xgboost.manifest.json",
+        "sha256": "12ef405682d370b05b30e9682f55b8d99b0ba714723df04a594e7a43636f283b"
+      }
+    }
+  },
+  "preflight": {
+    "workflow_run_id": 46069817208,
+    "workflow_run_url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46069817208",
+    "workflow_artifact_id": 15234114129,
+    "workflow_artifact_sha256": "395380f430ec865c05d88d0f3a9c164dbfe6f255ba71f308883378dce72be8b0",
+    "training_branch_sha": "913de830bd61a97b65bc306c532fe51441e0ec80",
+    "data_engineering_branch_sha": "c84f779246088d40124eba9603e298635a4e6e1e",
+    "local_integration_commit": "b0d55431132db1c44df850b09fd6191943c5d370",
+    "raw_dataset_file_sha256": "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933",
+    "validation_rows_per_candidate": 6000,
+    "prediction_rows_total": 18000,
+    "prediction_parquet_columns": [
+      "model_name",
+      "row_key",
+      "target_label",
+      "validation_position",
+      "raw_probability",
+      "dataset_sha256",
+      "training_split_sha256",
+      "validation_split_sha256"
+    ],
+    "validation_labels_columns": [
+      "row_key",
+      "target"
+    ],
+    "comparison_csv_columns": [
+      "model_name",
+      "status",
+      "cv_folds",
+      "cv_log_loss_mean",
+      "cv_log_loss_std",
+      "cv_roc_auc_mean",
+      "cv_roc_auc_std",
+      "cv_train_log_loss_mean",
+      "cv_train_roc_auc_mean",
+      "best_params",
+      "training_time_seconds",
+      "oob_score",
+      "artifact_path",
+      "manifest_path",
+      "mlflow_run_id"
+    ],
+    "checks": {
+      "candidate_artifact_and_manifest_hashes_verified": true,
+      "candidate_manifests_use_test_data_accessed_false": true,
+      "prediction_row_keys_and_labels_checked_by_successful_training_workflow": true,
+      "validation_label_sha256_matches_split_manifest": true,
+      "split_membership_hashes_checked": true,
+      "duplicate_groups_isolated": true,
+      "test_outcomes_read": false,
+      "calibration_performed": false,
+      "champion_selected": false,
+      "serving_approved": false
+    },
+    "training_cv_metrics": {
+      "logistic_regression": {
+        "cv_log_loss_mean": 0.4651801970427713,
+        "cv_roc_auc_mean": 0.7247579352098342
+      },
+      "random_forest": {
+        "cv_log_loss_mean": 0.4265547051969397,
+        "cv_roc_auc_mean": 0.7845228548013187
+      },
+      "xgboost": {
+        "cv_log_loss_mean": 0.4253697395324707,
+        "cv_roc_auc_mean": 0.7864969173329805
+      }
+    }
+  }
+}
