@@ -14,7 +14,7 @@ Record repository-visible progress, exact revisions and test evidence. An open P
 | 2026-11-28 | Serving and Docker | FastAPI routes, integrity loader, Docker definition and serving-to-monitoring contract test on PR #10 | Historical smoke 46147158469; latest Ruff/API failures before tests | Release app is placeholder; latest PR #10 has no completed green check; integration/Docker jobs not proven |
 | 2026-11-28 | CI/reproducibility | Shared requirements, pip check, environment capture, required data-sidecar outputs on PR #16 | Current PR #16 head 8931d8e passed 46151521047 | PR #16 open; final CI after integration still needed |
 | 2026-11-28 | Training artifact review | Corrected run, clean-process parity, MLflow limitation, approval status | PR #14 report check 46151526236 passed | PR #14 remains open; report does not approve calibration/serving |
-| 2026-11-28 | Documentation and solo-project presentation | README, architecture, runbook, scorecard, neutral standards and provenance audit | PR #17 check 46151699873 passed before newest architecture/runbook/scorecard edits | PR #17 open to main; current weighted score 43/100 |
+| 2026-11-28 | Documentation and solo-project presentation | README, architecture, runbook, scorecard, neutral standards and provenance audit | PR #17 check 46151699873 passed before newest architecture/runbook/scorecard edits | PR #17 open to main; current weighted score 44/100 |
 
 ## Recording format
 
