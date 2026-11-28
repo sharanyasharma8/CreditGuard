@@ -1,8 +1,8 @@
 name: Group-aware validation uncertainty
 
 on:
-  push:
-    branches: [phase2/validation-foundation]
+  pull_request:
+    branches: [release/creditguard-integrated]
     paths:
       - ".github/workflows/group-bootstrap-review.yml"
       - "scripts/run_group_bootstrap_review.py"
