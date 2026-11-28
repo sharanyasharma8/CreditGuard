@@ -1,13 +1,17 @@
 {
   "schema_version": 1,
-  "report_date": "2026-11-28",
+  "report_date": "2026-11-29",
   "status": "completed_with_limitations",
-  "implementation_tested_head": "6614c55ecd982255e151eaafdb6d366f6b7919a1",
+  "implementation_tested_head": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
   "pull_request": {
     "number": 11,
     "state": "open",
     "merged": false,
-    "base": "release/creditguard-integrated"
+    "base": "release/creditguard-integrated",
+    "base_sha": "2f4046ae4a5311d0ffed22b84870469a9c8db11b",
+    "head_branch": "phase2/validation-foundation",
+    "head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+    "mergeable": true
   },
   "upstream_artifacts": {
     "training": {
@@ -30,30 +34,38 @@
   },
   "workflow_results": {
     "repository_ci": {
-      "run_id": 46157816049,
+      "run_id": 46159379563,
       "conclusion": "success",
+      "head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
       "ruff": "passed",
-      "pytest_passed": 200,
+      "pytest_passed": 334,
       "pytest_warnings": 3
     },
     "synthetic_validation": {
-      "run_id": 46157816063,
+      "run_id": 46159379555,
       "conclusion": "success",
+      "head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
       "ruff": "passed",
       "pytest_passed": 96,
       "pytest_warnings": 3
     },
     "sidecar_assessment": {
-      "run_id": 46157816079,
-      "artifact_id": 15268636088,
-      "archive_sha256": "4b9cba8c7d090f033ff258ee4ad5d72c82c623e291f9b8ee50ba7b4a393ba1b6",
-      "conclusion": "success"
+      "run_id": 46159379571,
+      "conclusion": "success",
+      "head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "artifact_id": 15268697904,
+      "artifact_name": "creditguard-independent-validation-extension-46134589735",
+      "archive_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
+      "artifact_expired": false
     },
     "group_bootstrap": {
-      "run_id": 46157816114,
-      "artifact_id": 15268790752,
-      "archive_sha256": "9d125ee080dbea7d25744db164879388674e76464ac03d5d8f46f055086e2c45",
-      "conclusion": "success"
+      "run_id": 46159379686,
+      "conclusion": "success",
+      "head_sha": "fec48fe6149de2f5f2bd3437bcc345802b4562f4",
+      "artifact_id": 15268583012,
+      "artifact_name": "creditguard-validation-group-bootstrap-46134589735",
+      "archive_sha256": "1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b",
+      "artifact_expired": false
     }
   },
   "frozen_prediction_evidence": {
@@ -163,11 +175,59 @@
     "serving_approval": false
   },
   "remaining_blockers": [
-    "Serving-runtime dependency compatibility needs verification against the exact deployment pins.",
-    "Serving missing-value policy is unresolved; missingness stress remains blocked.",
-    "Calibration PR #4 remains open and unmergeable; final calibrator/frozen champion and signed-handoff contract remain external dependencies.",
-    "Serving PR #10 remains open and unmergeable.",
-    "Final-test gate remains closed pending registered non-null criteria, frozen champion/calibrator artifacts, and supervisor-signed authorization.",
-    "This validation workstream did not merge PR #11."
-  ]
+    "Serving-owned missing-value policy is unresolved; missingness stress remains blocked.",
+    "Calibration fitting/assessment, threshold-dependent fairness metrics and threshold selection remain not run pending owner-controlled artifacts and policy.",
+    "Champion selection and serving approval remain owner-controlled and have not been granted.",
+    "Final-test gate remains closed pending registered non-null criteria, frozen champion/calibrator artifacts and supervisor-signed authorization.",
+    "DQ-01 repeated-group profile representativeness and historical/no-out-of-time data limitations remain visible; practical impact is not established.",
+    "PR #11 remains open and unmerged; integration decision belongs to Account 1."
+  ],
+  "historical_performance": {
+    "source_workflow_run_id": 46069817208,
+    "source_artifact_id": 15234114129,
+    "calculation_repeated": false,
+    "validation_rows": 6000,
+    "defaults": 1327,
+    "default_rate": 0.2211666667,
+    "metrics": {
+      "logistic_regression": {
+        "roc_auc": 0.7161714484,
+        "pr_auc": 0.4975671593,
+        "ks": 0.3862569869,
+        "brier_score": 0.1456854933
+      },
+      "random_forest": {
+        "roc_auc": 0.7835756114,
+        "pr_auc": 0.5503868305,
+        "ks": 0.4393844225,
+        "brier_score": 0.1344602312
+      },
+      "xgboost": {
+        "roc_auc": 0.7884165493,
+        "pr_auc": 0.5566830189,
+        "ks": 0.4444743497,
+        "brier_score": 0.1332431156
+      }
+    },
+    "continuity": "Frozen validation prediction, label, split-manifest and split-index hashes match the corrected controlled input package; historic calculations were not relabelled or recalculated."
+  },
+  "calibration_disposition": {
+    "raw_probabilities": true,
+    "calibration_fit": false,
+    "calibration_slope_intercept": false,
+    "reliability_assessment": false,
+    "threshold_sweep": false,
+    "threshold_selection": false,
+    "threshold_dependent_fairness": false,
+    "interpretation": "Historical Brier scores are retained; they do not establish calibration approval."
+  },
+  "historical_dataset_and_dq01": {
+    "source": "Historical UCI Default of Credit Card Clients",
+    "out_of_time_split_available": false,
+    "dq01_status": "open_accepted_medium_limitation",
+    "larger_duplicate_groups_in_training_only": 17,
+    "rows_in_larger_groups": 55,
+    "validation_and_test_repeated_groups": "size-two only",
+    "cause_of_random_forest_gap_established": false
+  }
 }
