@@ -20,7 +20,7 @@ CreditGuard is an educational credit-default modelling and assessment framework.
 | CI and reproducibility | `.github/workflows/ci.yml`, `requirements-dev.txt` | `ci/release-readiness-audit`, [#16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | [CI 46147347838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147347838) | General CI changes are in an open PR |
 | Release documentation | README, this file, local runbook, scorecard | `docs/reproducible-project-guide`, [#17](https://github.com/sharanyasharma8/CreditGuard/pull/17) | [Prior docs CI 46147596682](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147596682) | Documentation changes remain unmerged |
 
-PR #18 was closed without merging. Its neutral project-standards document and document-presence test are incorporated into PR #17. Its stale README text is not carried forward. See [the solo-project presentation audit](SOLO_PROJECT_AUDIT.md).
+The architecture and execution guidance is maintained in this document and the [local runbook](LOCAL_DEMO_RUNBOOK.md).
 
 ## Logical workflow
 
@@ -128,7 +128,7 @@ The checked-in workflow generates six deterministic scenarios: `stable`, `mild_s
 
 The release-engineering PR #16 standardizes general development CI on `requirements-dev.txt`, includes `pip check`, captures the resolved environment and keeps expensive real-data training opt-in and serialized. Specialist workflows remain separately scoped. Until PR #16 merges, the default branch still has the older ad-hoc scaffold CI installation.
 
-The PR #17 [local runbook](LOCAL_DEMO_RUNBOOK.md) gives branch-specific instructions. The [release scorecard](RELEASE_READINESS_SCORECARD.md) lists exact runs and the weighted score; it records 60/100, below the required 90%. The [solo-project audit](SOLO_PROJECT_AUDIT.md) documents removal of account/AI task fiction from the current tree without rewriting history.
+The [local runbook](LOCAL_DEMO_RUNBOOK.md) gives reproducible setup and execution steps. The [release scorecard](RELEASE_READINESS_SCORECARD.md) records the weighted engineering status, verification evidence and remaining blockers.
 
 ## Short technical-interview summary
 
