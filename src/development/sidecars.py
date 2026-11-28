@@ -17,7 +17,6 @@ import pandas as pd
 from common.data_schemas import (
     MODEL_FEATURE_COLUMNS,
     SENSITIVE_COLUMNS,
-    TARGET_COLUMN,
     validate_model_input,
     validate_sensitive_attributes,
     validate_target,
@@ -57,6 +56,8 @@ def _membership_hash(keys: pd.Series) -> str:
 def _source_revision(value: str | None) -> str:
     if value:
         return value
+    if os.environ.get("CREDITGUARD_SOURCE_REVISION"):
+        return os.environ["CREDITGUARD_SOURCE_REVISION"]
     if os.environ.get("GITHUB_SHA"):
         return os.environ["GITHUB_SHA"]
     try:

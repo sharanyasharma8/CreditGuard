@@ -17,7 +17,9 @@ from common.data_schemas import (
 )
 
 
-def _require_training_alignment(splits: Any) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.Series]:
+def _require_training_alignment(
+    splits: Any,
+) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.Series]:
     """Read and validate training objects only; this function has no test access."""
     features = splits.X_train
     labels = splits.y_train
