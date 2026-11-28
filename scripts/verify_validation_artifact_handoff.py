@@ -29,7 +29,9 @@ DATA_SOURCE_REVISION = "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
 DATA_ARTIFACT_SHA256 = (
     "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
 )
-TRAINING_ARTIFACT_SHA256 = "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
+TRAINING_ARTIFACT_SHA256 = (
+    "358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729"
+)
 EXPECTED_DATASET_SHA256 = "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2"
 EXPECTED_TRAINING_SPLIT_SHA256 = "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8"
 EXPECTED_VALIDATION_SPLIT_SHA256 = "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
@@ -174,11 +176,17 @@ def verify_sidecars(data_root: Path, training: dict[str, Any]) -> dict[str, Any]
         raise ValueError("Unexpected raw UCI workbook SHA256")
     if split_manifest.get("source_dataframe_sha256") != EXPECTED_DATASET_SHA256:
         raise ValueError("Split manifest source-data SHA256 mismatch")
-    if split_manifest.get("split_overlap") is not False or split_manifest.get("all_rows_assigned_once") is not True:
+    if (
+        split_manifest.get("split_overlap") is not False
+        or split_manifest.get("all_rows_assigned_once") is not True
+    ):
         raise ValueError("Split manifest does not attest complete non-overlapping row allocation")
     if split_manifest.get("feature_group_overlap") is not False:
         raise ValueError("Split manifest reports cross-split duplicate-group overlap")
-    if sidecar_manifest.get("security_boundary", {}).get("test_data_exported") is not False:
+    if (
+        sidecar_manifest.get("security_boundary", {}).get("test_data_exported")
+        is not False
+    ):
         raise ValueError("Data sidecar security boundary does not attest that test data was excluded")
 
     indices = pd.read_csv(
@@ -486,7 +494,9 @@ def verify_handoff(
         saved["row_key"] = saved["row_key"].astype(str)
         saved = saved.sort_values("validation_position", kind="stable")
         if saved["row_key"].tolist() != expected_keys:
-            raise ValueError(f"{model_name} prediction row keys/order differ from validation labels")
+            raise ValueError(
+                f"{model_name} prediction row keys/order differ from validation labels"
+            )
         if saved["validation_position"].tolist() != list(range(6000)):
             raise ValueError(f"{model_name} validation positions are not consecutive")
         if not np.array_equal(
@@ -514,7 +524,10 @@ def verify_handoff(
             reproduced, saved_probabilities, rtol=0, atol=1e-12
         ):
             raise ValueError(
-                f"{model_name} clean-process predictions do not reproduce the frozen validation export"
+                (
+                    f"{model_name} clean-process predictions do not reproduce "
+                    "the frozen validation export"
+                )
             )
         model_results.append({
             "model_name": model_name,
