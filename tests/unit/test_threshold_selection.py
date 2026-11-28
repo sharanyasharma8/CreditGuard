@@ -126,7 +126,9 @@ def test_draft_criteria_block_candidate_ranking(monkeypatch):
 
 def test_simplest_eligible_development_candidate_is_preferred(monkeypatch):
     authorization = synthetic_authorization(monkeypatch)
-    winner, ranking = select_champion(candidate_rows(), registered_criteria(), authorization=authorization)
+    winner, ranking = select_champion(
+        candidate_rows(), registered_criteria(), authorization=authorization
+    )
     assert winner == "random_forest"
     outcome = ranking.loc[
         ranking.model_name == "random_forest", "selection_outcome"
@@ -136,7 +138,11 @@ def test_simplest_eligible_development_candidate_is_preferred(monkeypatch):
 
 def test_no_candidate_is_preferred_when_calibration_slope_is_outside_range(monkeypatch):
     authorization = synthetic_authorization(monkeypatch)
-    winner, ranking = select_champion(candidate_rows(slope=1.2), registered_criteria(), authorization=authorization)
+    winner, ranking = select_champion(
+        candidate_rows(slope=1.2),
+        registered_criteria(),
+        authorization=authorization,
+    )
     assert winner is None
     assert not ranking.eligible.any()
     assert ranking.selection_outcome.eq("No eligible development candidate").all()
