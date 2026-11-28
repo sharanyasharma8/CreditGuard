@@ -591,6 +591,7 @@ def persist_calibrator(
     false_positive_cost: float,
     random_seed: int = 42,
     source_commit: str = "",
+    training_source_revision: str = "",
 ) -> tuple[Path, Path]:
     """Export the serving JSON mapping and keep review/provenance in its manifest."""
     if not original_model_path.is_file():
@@ -694,6 +695,8 @@ def persist_calibrator(
         "calibrator_artifact": str(artifact_path),
         "calibrator_sha256": artifact_hash,
         **hash_values,
+        "source_git_commit": source_commit,
+        "training_source_revision": training_source_revision,
         "training_model_identifier": training_model_identifier,
         "feature_names_and_order": list(feature_names_and_order),
         "selected_threshold": float(threshold),
@@ -1023,6 +1026,7 @@ def run_calibration_workflow(
             false_positive_cost=false_positive_cost,
             random_seed=random_state,
             source_commit=str(meta.get("source_git_commit", "")),
+            training_source_revision=str(meta.get("training_source_revision", "")),
         )
         written[f"{model_name}_calibrator"] = artifact_path
         written[f"{model_name}_manifest"] = manifest_path
