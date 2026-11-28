@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-
 AGE_BAND_LABELS = ("under_30", "30_39", "40_49", "50_plus")
 REGISTERED_GROUPINGS = ("SEX", "AGE_BAND", "MARRIAGE")
 
