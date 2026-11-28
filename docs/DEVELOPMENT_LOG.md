@@ -19,3 +19,16 @@ Tests/commands executed:
 Actual result:
 Outstanding issues:
 Next step:
+
+| 2026-11-28 | Phase 1 / Account 2 | Close calibration authorization bypass; add protected OIDC trust boundary, signed-handoff capability, artifact-bound worker/persistence, synthetic security coverage and serving-contract integration | `src/development/calibration_security.py`, `src/development/calibration_contract.py`, `src/development/calibrate.py`, `scripts/run_calibration.py`, `.github/workflows/calibration-production.yml`, calibration unit/integration tests, `docs/CALIBRATION_HANDOFF.md`, owner checklist and calibration notebook | Previous CI run 46154770370 targeted an earlier pre-hardening head and failed at Ruff, so pytest was skipped. The latest app-authored branch head has no corresponding GitHub Actions run; the associated Claude check suite is not a lint or pytest result. No current-head CI or pytest pass is claimed. | Empty supervisor trust store, unsigned real handoff, owner-controlled `calibration-production` Environment reviewers/branch restrictions, and current-head CI execution remain prerequisites. | Run full CI on the final synced PR head; then complete independent trust-root review and supervisor-signed handoff before any real calibration |
+
+## Entry template
+
+Date:
+Phase:
+Task:
+Files created/modified:
+Tests/commands executed:
+Actual result:
+Outstanding issues:
+Next step:
