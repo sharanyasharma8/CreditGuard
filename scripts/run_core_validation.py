@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 import sys
 import tempfile
 import zipfile
@@ -28,16 +27,19 @@ from sklearn.metrics import log_loss, roc_curve
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from common.data_schemas import MODEL_FEATURE_COLUMNS
-from validation.calibration import calibration_metrics, reliability_table, score_decile_table
-from validation.data_checks import (
-    DataValidationError,
+from common.data_schemas import MODEL_FEATURE_COLUMNS  # noqa: E402
+from validation.calibration import (  # noqa: E402
+    calibration_metrics,
+    reliability_table,
+    score_decile_table,
+)
+from validation.data_checks import (  # noqa: E402
     validate_artifact_integrity,
     validate_model_inputs,
     validate_sidecar_directory,
     validate_split_indices_file,
 )
-from validation.performance import (
+from validation.performance import (  # noqa: E402
     bootstrap_confidence_intervals,
     bootstrap_group_confidence_intervals,
     calculate_performance,
@@ -180,8 +182,11 @@ def verify_artifacts(training_zip: Path, sidecar_zip: Path, work: Path) -> dict[
             raise ValueError(f"{name} model manifest does not attest test isolation.")
         if model_manifest.get("validation_used_for_search") is not False:
             raise ValueError(f"{name} model manifest attests validation was used for search.")
-        for key in ("training_split_sha256", "validation_split_sha256"):
-            expected = provenance["split_hashes"][key.removesuffix("_sha256")]["membership_sha256"]
+        for key, split_name in (
+            ("training_split_sha256", "train"),
+            ("validation_split_sha256", "validation"),
+        ):
+            expected = provenance["split_hashes"][split_name]["membership_sha256"]
             if model_manifest.get(key) != expected:
                 raise ValueError(f"{name} artifact {key} mismatch.")
         model_hashes[name] = verified["artifact_sha256"]
@@ -300,6 +305,9 @@ def verify_stored_predictions(verified: dict[str, Any], sidecars: dict[str, Any]
             raise ValueError(f"{name} stored target labels differ from the pinned validation labels.")
         if frame["validation_position"].isna().any() or frame["raw_probability"].isna().any():
             raise ValueError(f"{name} prediction positions/probabilities contain missing values.")
+        positions = frame["validation_position"].to_numpy(dtype=int)
+        if len(np.unique(positions)) != len(expected_keys) or set(positions) != set(range(len(expected_keys))):
+            raise ValueError(f"{name} validation positions are not a complete 0..n-1 sequence.")
         probability = frame["raw_probability"].to_numpy(dtype=float)
         if not np.isfinite(probability).all() or np.any((probability < 0) | (probability > 1)):
             raise ValueError(f"{name} stored probabilities are invalid.")
