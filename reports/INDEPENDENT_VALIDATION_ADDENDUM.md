@@ -193,3 +193,19 @@ The selected current inputs are training run **46134589735** / artifact **152606
 The current real-data assessment path has been changed so it does not fit the independent Logistic Regression challenger. Existing challenger CV/metric tables in this document belong to the earlier, explicitly separate baseline experiment and are not results from the current no-refit refresh. The current run may load the three already-fitted candidates for validation prediction parity and diagnostics only. No new fitting or retraining, hyperparameter search, calibration, threshold selection, champion selection, or final-test evaluation is authorized or performed in this refresh.
 
 Test sidecars are absent from the current data artifact; the data manifest records `test_data_exported: false`, and the frozen training provenance records `test_data_accessed: false`. Split membership metadata remains available for provenance checks, but no test feature, label, sensitive-attribute, prediction or performance values are exported or used.
+
+
+## PR #11 exact-head closeout — 29 November 2026
+
+The current PR head is **fec48fe6149de2f5f2bd3437bcc345802b4562f4** on `phase2/validation-foundation`, targeting `release/creditguard-integrated` at `2f4046ae4a5311d0ffed22b84870469a9c8db11b`. PR #11 is open, unmerged, non-draft and mergeable. The exact-head verification table, current controlled input provenance, preserved historical metric interpretation, DQ-01 and historical-dataset limitations, and owner-controlled blockers are consolidated in [current_artifact_validation_refresh.md](current_artifact_validation_refresh.md) and its machine-readable companion [current_artifact_validation_refresh.json](current_artifact_validation_refresh.json).
+
+| Exact-head workflow | Run | Result |
+|---|---:|---|
+| [CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563) | 46159379563 | **Success** — Ruff; 334 passed, 3 warnings; data/EDA/sidecar/DQ-01 and notebook steps passed |
+| [Independent validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555) | 46159379555 | **Success** — Ruff; 96 passed, 3 warnings; synthetic example passed |
+| [Independent sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) | 46159379571 | **Success** — artifact 15268697904, SHA256 `0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016` |
+| [Group-aware validation uncertainty](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686) | 46159379686 | **Success** — artifact 15268583012, SHA256 `1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b` |
+
+Both specialist output artifacts are bound by GitHub metadata to the exact head above and were unexpired at verification. The sidecar workflow verifies controlled training run 46134589735/artifact 15260620104 and Data Engineering run 46147611839/artifact 15264840781 before downloading; excluded duplicate training run 46135031900/artifact 15260665457 is not used. No raw validation calculations were repeated, no model was fitted or refitted in this no-refit pass, and no calibration, threshold selection, champion selection, serving approval or final-test evaluation was performed. The independent Logistic Regression challenger results elsewhere in this addendum are explicitly historical and not current-refresh evidence.
+
+**Final disposition: PASS WITH LIMITATIONS.** Missingness stress, approved calibration/threshold work and the final-test gate remain blocked or not run as described above. This is not production approval or fairness certification; Account 1 retains the integration decision.
