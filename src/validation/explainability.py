@@ -261,3 +261,297 @@ def shap_summary(
             plt.close()
             created.append(str(path))
     return created
+
+
+def permutation_importance_table(
+    estimator: Any,
+    X: pd.DataFrame,
+    y: Sequence[int],
+    *,
+    n_repeats: int = 10,
+    random_seed: int = 42,
+) -> pd.DataFrame:
+    """Return row-wise single-feature permutation importance on the supplied holdout.
+
+    Correlated features can share predictive information, so individual importance
+    is not additive and must be read beside grouped permutation results.
+    """
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a non-empty DataFrame with unique columns.")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be positive.")
+    target = _binary_target(y, len(X))
+    if isinstance(y, pd.Series) and not X.index.equals(y.index):
+        raise ValueError("Permutation importance features and labels must align by index.")
+    if X.isna().any().any():
+        raise ValueError("Permutation importance requires complete features.")
+    numeric = X.select_dtypes(include=np.number)
+    if not np.isfinite(numeric.to_numpy(dtype=float)).all():
+        raise ValueError("Permutation importance features must be finite.")
+
+    baseline = float(roc_auc_score(target, estimator.predict_proba(X)[:, 1]))
+    rng = np.random.default_rng(random_seed)
+    rows = []
+    for feature in X.columns:
+        drops = []
+        for _ in range(n_repeats):
+            shuffled = X.copy(deep=True)
+            order = rng.permutation(len(X))
+            shuffled[feature] = X.iloc[order][feature].to_numpy()
+            score = roc_auc_score(target, estimator.predict_proba(shuffled)[:, 1])
+            drops.append(float(baseline - score))
+        rows.append(
+            {
+                "feature": str(feature),
+                "baseline_auc": baseline,
+                "importance_mean": float(np.mean(drops)),
+                "importance_std": float(np.std(drops, ddof=1)) if n_repeats > 1 else 0.0,
+                "importance_min": float(np.min(drops)),
+                "importance_max": float(np.max(drops)),
+                "repeats": int(n_repeats),
+                "random_seed": int(random_seed),
+            }
+        )
+    return pd.DataFrame(rows).sort_values("importance_mean", ascending=False).reset_index(drop=True)
+
+
+def partial_dependence_ice_table(
+    estimator: Any,
+    X: pd.DataFrame,
+    features: Sequence[str],
+    *,
+    grid_size: int = 20,
+    max_ice_rows: int = 200,
+    random_seed: int = 42,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Produce average partial-dependence and sampled ICE tables.
+
+    The grid is restricted to observed validation support: unique codes for PAY_1
+    and empirical quantiles for continuous features. ICE row identifiers are
+    positional indices only; no customer identifiers are exported.
+    """
+    if not isinstance(X, pd.DataFrame) or X.empty or not X.columns.is_unique:
+        raise ValueError("X must be a non-empty DataFrame with unique columns.")
+    if grid_size < 2 or max_ice_rows < 1:
+        raise ValueError("grid_size must be at least 2 and max_ice_rows must be positive.")
+    if X.isna().any().any():
+        raise ValueError("Partial dependence requires complete features.")
+    numeric = X.select_dtypes(include=np.number)
+    if not np.isfinite(numeric.to_numpy(dtype=float)).all():
+        raise ValueError("Partial-dependence features must be finite.")
+
+    rng = np.random.default_rng(random_seed)
+    ice_positions = np.sort(
+        rng.choice(len(X), size=min(max_ice_rows, len(X)), replace=False)
+    )
+    pdp_rows: list[dict[str, Any]] = []
+    ice_rows: list[dict[str, Any]] = []
+    for feature in features:
+        if feature not in X:
+            raise ValueError(f"Feature not found: {feature}")
+        observed = pd.to_numeric(X[feature], errors="coerce").dropna()
+        if observed.empty or not np.isfinite(observed.to_numpy(dtype=float)).all():
+            raise ValueError(f"Feature {feature} has no finite numeric observations.")
+        if feature == "PAY_1" or pd.api.types.is_integer_dtype(observed.dtype):
+            grid = np.sort(observed.unique())
+            if len(grid) > grid_size:
+                grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
+        else:
+            grid = np.unique(np.quantile(observed, np.linspace(0, 1, grid_size)))
+
+        ice_X = X.iloc[ice_positions].copy(deep=True)
+        for grid_position, value in enumerate(grid):
+            full_frame = X.copy(deep=True)
+            full_frame[feature] = value
+            full_probability = np.asarray(estimator.predict_proba(full_frame)[:, 1], dtype=float)
+            pdp_rows.append(
+                {
+                    "feature": str(feature),
+                    "feature_value": float(value),
+                    "mean_predicted_probability": float(np.mean(full_probability)),
+                    "prediction_p05": float(np.quantile(full_probability, 0.05)),
+                    "prediction_p95": float(np.quantile(full_probability, 0.95)),
+                    "validation_rows": int(len(X)),
+                    "grid_position": int(grid_position),
+                    "grid_support_min": float(observed.min()),
+                    "grid_support_max": float(observed.max()),
+                }
+            )
+            stressed_ice = ice_X.copy(deep=True)
+            stressed_ice[feature] = value
+            ice_probability = np.asarray(
+                estimator.predict_proba(stressed_ice)[:, 1], dtype=float
+            )
+            for sample_position, probability in zip(
+                ice_positions, ice_probability, strict=True
+            ):
+                ice_rows.append(
+                    {
+                        "feature": str(feature),
+                        "feature_value": float(value),
+                        "ice_sample_index": int(sample_position),
+                        "predicted_probability": float(probability),
+                        "grid_position": int(grid_position),
+                    }
+                )
+    return pd.DataFrame(pdp_rows), pd.DataFrame(ice_rows)
+
+
+def repayment_delay_monotonicity(
+    estimator: Any,
+    X: pd.DataFrame,
+    repayment_columns: Sequence[str] | None = None,
+    *,
+    tolerance: float = 1e-12,
+) -> pd.DataFrame:
+    """Test adjacent documented positive delay codes 1..9 for non-decreasing risk.
+
+    The UCI dictionary does not define -2 or 0. Those codes are deliberately
+    excluded from the ordered-delay test and must be audited separately.
+    """
+    columns = list(
+        repayment_columns
+        or [name for name in X.columns if name.startswith("PAY_")]
+    )
+    rows: list[dict[str, Any]] = []
+    for column in columns:
+        if column not in X:
+            raise ValueError(f"Repayment feature not found: {column}")
+        values = pd.to_numeric(X[column], errors="raise")
+        if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
+            raise ValueError(f"Repayment feature {column} must be complete and finite.")
+        levels = np.sort(values.loc[values >= 1].unique())
+        mean_risk: dict[float, float] = {}
+        for level in levels:
+            scenario = X.copy(deep=True)
+            scenario[column] = level
+            mean_risk[float(level)] = float(
+                np.mean(estimator.predict_proba(scenario)[:, 1])
+            )
+        for lower, upper in zip(levels[:-1], levels[1:], strict=True):
+            lower_risk = mean_risk[float(lower)]
+            higher_risk = mean_risk[float(upper)]
+            delta = higher_risk - lower_risk
+            rows.append(
+                {
+                    "feature": str(column),
+                    "lower_delay_code": int(lower),
+                    "higher_delay_code": int(upper),
+                    "mean_risk_lower": lower_risk,
+                    "mean_risk_higher": higher_risk,
+                    "risk_change": float(delta),
+                    "directional_violation": bool(delta < -tolerance),
+                    "validation_rows": int(len(X)),
+                    "tested_code_domain": "documented positive delay codes only",
+                    "excluded_codes": "-2;0 (semantics undocumented by UCI additional information)",
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def shap_attribution_tables(
+    estimator: Any,
+    X: pd.DataFrame | np.ndarray,
+    *,
+    feature_names: Sequence[str],
+    model_name: str,
+    output_dir: str | Path,
+    max_rows: int = 500,
+    random_seed: int = 42,
+    dependence_features: Sequence[str] = ("PAY_1", "LIMIT_BAL", "AGE"),
+) -> dict[str, Any]:
+    """Create model-output SHAP summary/dependence tables and simple figures.
+
+    SHAP values are model attributions, not causal effects. The caller supplies
+    the already-transformed model matrix and its corresponding feature names.
+    """
+    import matplotlib.pyplot as plt
+    import shap
+
+    matrix = np.asarray(X, dtype=float)
+    names = [str(name) for name in feature_names]
+    if matrix.ndim != 2 or matrix.shape[1] != len(names) or not len(matrix):
+        raise ValueError("SHAP matrix and feature_names must be aligned 2D inputs.")
+    if not np.isfinite(matrix).all():
+        raise ValueError("SHAP matrix must be finite.")
+    rng = np.random.default_rng(random_seed)
+    positions = np.sort(rng.choice(len(matrix), size=min(max_rows, len(matrix)), replace=False))
+    sample = matrix[positions]
+    explainer = shap.TreeExplainer(estimator)
+    values = explainer.shap_values(sample, check_additivity=False)
+    if isinstance(values, list):
+        values = values[-1]
+    values = np.asarray(values, dtype=float)
+    if values.ndim == 3:
+        values = values[:, :, -1]
+    if values.shape != sample.shape or not np.isfinite(values).all():
+        raise ValueError(
+            f"Unsupported SHAP value shape {values.shape}; expected {sample.shape}."
+        )
+
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    summary = pd.DataFrame(
+        {
+            "feature": names,
+            "mean_abs_shap_value": np.mean(np.abs(values), axis=0),
+            "mean_shap_value": np.mean(values, axis=0),
+            "median_abs_shap_value": np.median(np.abs(values), axis=0),
+            "sample_rows": int(len(sample)),
+            "model_output_space": str(getattr(explainer, "model_output", "raw")),
+        }
+    ).sort_values("mean_abs_shap_value", ascending=False).reset_index(drop=True)
+
+    name_to_position = {name: position for position, name in enumerate(names)}
+    dependence_rows = []
+    for feature in dependence_features:
+        if feature not in name_to_position:
+            continue
+        position = name_to_position[feature]
+        for row_position, original_position in enumerate(positions):
+            dependence_rows.append(
+                {
+                    "feature": feature,
+                    "sample_index": int(original_position),
+                    "feature_value": float(sample[row_position, position]),
+                    "shap_value": float(values[row_position, position]),
+                }
+            )
+    dependence = pd.DataFrame(dependence_rows)
+
+    summary_path = destination / f"shap_summary_{model_name}.png"
+    plot_data = summary.sort_values("mean_abs_shap_value", ascending=True)
+    fig, axis = plt.subplots(figsize=(9, max(5, 0.28 * len(plot_data))))
+    axis.barh(plot_data["feature"], plot_data["mean_abs_shap_value"])
+    axis.set_xlabel("Mean absolute SHAP value (model output units)")
+    axis.set_title(f"{model_name}: SHAP summary")
+    fig.tight_layout()
+    fig.savefig(summary_path, dpi=160)
+    plt.close(fig)
+
+    dependence_paths = []
+    for feature in dependence_features:
+        subset = dependence.loc[dependence["feature"] == feature]
+        if subset.empty:
+            continue
+        path = destination / f"shap_dependence_{model_name}_{feature}.png"
+        fig, axis = plt.subplots(figsize=(7, 5))
+        axis.scatter(subset["feature_value"], subset["shap_value"], alpha=0.35, s=12)
+        axis.set_xlabel(feature)
+        axis.set_ylabel("SHAP value (model output units)")
+        axis.set_title(f"{model_name}: SHAP dependence for {feature}")
+        fig.tight_layout()
+        fig.savefig(path, dpi=160)
+        plt.close(fig)
+        dependence_paths.append(str(path))
+
+    return {
+        "summary": summary,
+        "dependence": dependence,
+        "summary_plot": str(summary_path),
+        "dependence_plots": dependence_paths,
+        "sample_rows": int(len(sample)),
+        "feature_names": names,
+        "model_output_space": str(getattr(explainer, "model_output", "raw")),
+    }
+
