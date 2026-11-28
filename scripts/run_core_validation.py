@@ -132,7 +132,10 @@ def verify_artifacts(training_zip: Path, sidecar_zip: Path, work: Path) -> dict[
         raise ValueError("Pinned training run is not marked completed.")
     if provenance.get("test_data_accessed") is not False:
         raise ValueError("Pinned training provenance does not attest test isolation.")
-    if provenance.get("validation_export", {}).get("probabilities_are_raw_and_uncalibrated") is not True:
+    if (
+        provenance.get("validation_export", {}).get("probabilities_are_raw_and_uncalibrated")
+        is not True
+    ):
         raise ValueError("Training export is not attested as raw, uncalibrated probabilities.")
     if set(provenance.get("validation_export", {}).get("candidate_models", [])) != set(MODEL_NAMES):
         raise ValueError("Pinned training provenance does not contain exactly three candidates.")
@@ -159,7 +162,9 @@ def verify_artifacts(training_zip: Path, sidecar_zip: Path, work: Path) -> dict[
 
     model_records = {item["model_name"]: item for item in provenance.get("models", [])}
     if set(model_records) != set(MODEL_NAMES):
-        raise ValueError("Training provenance model inventory is not exactly the frozen candidates.")
+        raise ValueError(
+            "Training provenance model inventory is not exactly the frozen candidates."
+        )
     if sorted(path.name for path in models_dir.glob("*.joblib")) != sorted(
         f"{name}.joblib" for name in MODEL_NAMES
     ):
@@ -236,21 +241,52 @@ def load_and_verify_sidecars(verified: dict[str, Any]) -> dict[str, Any]:
     split_result = validate_split_indices_file(
         manifest_path, indices_path, expected_source_sha256=dataset_hash
     )
-    if split_result["membership_sha256"]["train"] != sidecar_result["partitions"]["train"]["source_index_membership_sha256"]:
+    training_labels_path = train_root / "data/processed/validation_labels.csv"
+    split_manifest = verified["split_manifest"]
+    expected_label_hash = split_manifest["validation_label_evidence"]["sha256"]
+    if sha256_file(training_labels_path) != expected_label_hash:
+        raise ValueError("Training artifact validation-label SHA256 differs from split manifest.")
+    if (
+        split_result["membership_sha256"]["train"]
+        != sidecar_result["partitions"]["train"]["source_index_membership_sha256"]
+    ):
         raise ValueError("Training sidecar source-index membership differs from split manifest.")
-    if split_result["membership_sha256"]["validation"] != sidecar_result["partitions"]["validation"]["source_index_membership_sha256"]:
+    if (
+        split_result["membership_sha256"]["validation"]
+        != sidecar_result["partitions"]["validation"]["source_index_membership_sha256"]
+    ):
         raise ValueError("Validation sidecar source-index membership differs from split manifest.")
 
     index_frame = pd.read_csv(indices_path, usecols=["row_key", "split"])
     if set(index_frame.columns) != {"row_key", "split"}:
-        raise ValueError("Split membership evidence does not contain the required metadata columns.")
+        raise ValueError(
+            "Split membership evidence does not contain the required metadata columns."
+        )
     for split in ("train", "validation"):
         expected_keys = set(
-            pd.read_csv(sidecar_root / f"{split}_features.csv", usecols=["row_key"])["row_key"].astype(str)
+            pd.read_csv(
+                sidecar_root / f"{split}_features.csv",
+                usecols=["row_key"],
+            )["row_key"].astype(str)
         )
-        actual_keys = set(index_frame.loc[index_frame["split"] == split, "row_key"].astype(str))
+        actual_keys = set(
+            index_frame.loc[index_frame["split"] == split, "row_key"].astype(str)
+        )
         if expected_keys != actual_keys:
-            raise ValueError(f"{split} row keys differ between split-index and sidecar artifacts.")
+            raise ValueError(
+                f"{split} row keys differ between split-index and sidecar artifacts."
+            )
+
+    training_labels = pd.read_csv(training_labels_path)
+    sidecar_labels = pd.read_csv(sidecar_root / "validation_labels.csv")
+    if training_labels.columns.tolist() != ["row_key", "target"]:
+        raise ValueError("Training artifact validation labels have an unexpected schema.")
+    training_labels["row_key"] = training_labels["row_key"].astype(str)
+    sidecar_labels["row_key"] = sidecar_labels["row_key"].astype(str)
+    training_labels = training_labels.sort_values("row_key").reset_index(drop=True)
+    sidecar_labels = sidecar_labels.sort_values("row_key").reset_index(drop=True)
+    if not training_labels.equals(sidecar_labels):
+        raise ValueError("Training artifact and sidecar validation labels are not identical.")
 
     frames: dict[str, dict[str, pd.DataFrame]] = {}
     for split in ("train", "validation"):
@@ -300,7 +336,9 @@ def verify_stored_predictions(verified: dict[str, Any], sidecars: dict[str, Any]
         "raw_probability", "dataset_sha256", "training_split_sha256", "validation_split_sha256",
     }
     if not required.issubset(predictions.columns):
-        raise ValueError(f"Prediction export is missing columns: {sorted(required - set(predictions.columns))}.")
+        raise ValueError(
+            f"Prediction export is missing columns: {sorted(required - set(predictions.columns))}."
+        )
     expected_keys = set(sidecars["validation_keys"])
     y = sidecars["y_validation"]
     model_score_records = []
@@ -315,11 +353,16 @@ def verify_stored_predictions(verified: dict[str, Any], sidecars: dict[str, Any]
         if frame["target_label"].isna().any():
             raise ValueError(f"{name} prediction labels do not align by row key.")
         if not np.array_equal(frame["target_label"].to_numpy(dtype=int), y.to_numpy(dtype=int)):
-            raise ValueError(f"{name} stored target labels differ from the pinned validation labels.")
+            raise ValueError(
+                f"{name} stored target labels differ from the pinned validation labels."
+            )
         if frame["validation_position"].isna().any() or frame["raw_probability"].isna().any():
             raise ValueError(f"{name} prediction positions/probabilities contain missing values.")
         positions = frame["validation_position"].to_numpy(dtype=int)
-        if len(np.unique(positions)) != len(expected_keys) or set(positions) != set(range(len(expected_keys))):
+        if (
+            len(np.unique(positions)) != len(expected_keys)
+            or set(positions) != set(range(len(expected_keys)))
+        ):
             raise ValueError(f"{name} validation positions are not a complete 0..n-1 sequence.")
         probability = frame["raw_probability"].to_numpy(dtype=float)
         if not np.isfinite(probability).all() or np.any((probability < 0) | (probability > 1)):
@@ -357,7 +400,9 @@ def model_probability(model: Any, features: pd.DataFrame) -> np.ndarray:
     return result
 
 
-def feature_quality_tables(frames: dict[str, dict[str, pd.DataFrame]]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def feature_quality_tables(
+    frames: dict[str, dict[str, pd.DataFrame]]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     quality_rows, code_rows = [], []
     for split in ("train", "validation"):
         X = frames[split]["features"].loc[:, EXPECTED_FEATURES]
@@ -375,18 +420,26 @@ def feature_quality_tables(frames: dict[str, dict[str, pd.DataFrame]]) -> tuple[
                 notes = "Must be positive."
             elif feature == "EDUCATION":
                 invalid_domain = int((~numeric.isin([1, 2, 3, 4])).sum())
-                notes = "Prepared model domain is integer codes 1-4; source recodings are in dataset manifest."
+                notes = (
+                    "Prepared model domain is integer codes 1-4; source recodings "
+                    "are in dataset manifest."
+                )
             elif feature == "AGE":
                 invalid_domain = int((~numeric.between(18, 100) | (numeric.mod(1) != 0)).sum())
                 notes = "Integer age in the registered 18-100 range."
             elif feature.startswith("PAY_"):
                 invalid_domain = int((~numeric.between(-2, 9) | (numeric.mod(1) != 0)).sum())
-                notes = "Integer repayment-status code -2 to 9; semantic meaning of -2 and 0 is undocumented."
+                notes = (
+                    "Integer repayment-status code -2 to 9; semantic meaning of -2 "
+                    "and 0 is undocumented."
+                )
             quality_rows.append({
                 "split": split, "feature": feature, "rows": len(values),
                 "missing": missing, "non_numeric": non_numeric, "non_finite": non_finite,
                 "domain_violations": invalid_domain,
-                "coverage_percent": float((len(values) - missing - non_numeric - non_finite) / len(values) * 100),
+                "coverage_percent": float(
+                    (len(values) - missing - non_numeric - non_finite) / len(values) * 100
+                ),
                 "notes": notes,
             })
             if feature.startswith("PAY_"):
@@ -395,7 +448,10 @@ def feature_quality_tables(frames: dict[str, dict[str, pd.DataFrame]]) -> tuple[
                     code_rows.append({
                         "split": split, "feature": feature, "code": str(code),
                         "observations": int(count),
-                        "semantic_status": "undocumented source code" if code in (-2, 0) else "registered ordinal code",
+                        "semantic_status": (
+                            "undocumented source code"
+                            if code in (-2, 0) else "registered ordinal code"
+                        ),
                     })
     return pd.DataFrame(quality_rows), pd.DataFrame(code_rows)
 
@@ -497,45 +553,96 @@ def build_findings(metrics: pd.DataFrame, calibration: pd.DataFrame,
         {
             "finding_id": "CORE-DATA-01", "severity": "informational",
             "title": "Model-feature coverage and input-quality checks passed",
-            "observation": "All 21 registered features are present in train and validation; cell-level missing, nonnumeric, nonfinite and registered-domain violations are counted in data_quality.csv.",
+            "observation": (
+                "All 21 registered features are present in train and validation; "
+                "cell-level missing, nonnumeric, nonfinite and registered-domain "
+                "violations are counted in data_quality.csv."
+            ),
             "evidence": "data_quality.csv; provenance.json:sidecar_verification",
             "impact": "No input-quality rejection was observed in the pinned model sidecars.",
-            "recommendation": "Retain fail-closed schema and code-domain checks; continue monitoring feature coverage.",
+            "recommendation": (
+                "Retain fail-closed schema and code-domain checks; continue "
+                "monitoring feature coverage."
+            ),
         },
         {
             "finding_id": "CORE-DATA-02", "severity": "medium",
             "title": "Repayment codes -2 and 0 retain undocumented semantics",
-            "observation": "The source documentation does not define the meanings of PAY status codes -2 and 0; their frequencies are recorded separately without assigning month-count meanings.",
+            "observation": (
+                "The source documentation does not define the meanings of PAY status "
+                "codes -2 and 0; their frequencies are recorded separately without "
+                "assigning month-count meanings."
+            ),
             "evidence": "repayment_code_frequencies.csv; dataset_manifest.json:checksum_note",
-            "impact": "Ordinal model inputs can learn associations with source codes whose business interpretation is not fully documented.",
-            "recommendation": "Keep the mapping explicit and obtain authoritative domain definitions before assigning semantic labels.",
+            "impact": (
+                "Ordinal model inputs can learn associations with source codes whose "
+                "business interpretation is not fully documented."
+            ),
+            "recommendation": (
+                "Keep the mapping explicit and obtain authoritative domain definitions "
+                "before assigning semantic labels."
+            ),
         },
         {
             "finding_id": "CORE-CAL-01", "severity": "review",
             "title": "Calibration diagnostics are raw and do not fit a calibrator",
-            "observation": "Brier, log loss, ECE, calibration intercept/slope and ten-bin reliability curves are reported from the frozen raw probabilities.",
-            "evidence": "calibration_metrics.csv; calibration_reliability_*.csv; plots/calibration_reliability.png",
-            "impact": "Diagnostics describe observed reliability only; no post-hoc adjustment or threshold selection is implied.",
-            "recommendation": "Account 3 should consume the raw diagnostics and separately obtain owner approval before any calibration workflow.",
+            "observation": (
+                "Brier, log loss, ECE, calibration intercept/slope and ten-bin "
+                "reliability curves are reported from the frozen raw probabilities."
+            ),
+            "evidence": (
+                "calibration_metrics.csv; calibration_reliability_*.csv; "
+                "plots/calibration_reliability.png"
+            ),
+            "impact": (
+                "Diagnostics describe observed reliability only; no post-hoc "
+                "adjustment or threshold selection is implied."
+            ),
+            "recommendation": (
+                "Account 3 should consume the raw diagnostics and separately obtain "
+                "owner approval before any calibration workflow."
+            ),
         },
         {
             "finding_id": "CORE-GATE-01", "severity": "high",
             "title": "Test acceptance thresholds remain unresolved",
-            "observation": "The registered minimum test AUC, maximum train-test AUC gap and maximum subgroup TPR gap remain null in config/validation_criteria.yaml.",
+            "observation": (
+                "The registered minimum test AUC, maximum train-test AUC gap and "
+                "maximum subgroup TPR gap remain null in config/validation_criteria.yaml."
+            ),
             "evidence": "config/validation_criteria.yaml; summary.json:gate_recommendations",
-            "impact": "The core validation evidence does not constitute a final-test gate or model approval.",
-            "recommendation": "Submit proposed thresholds to the accountable model-risk owner; retain null values until formally approved.",
+            "impact": (
+                "The core validation evidence does not constitute a final-test gate "
+                "or model approval."
+            ),
+            "recommendation": (
+                "Submit proposed thresholds to the accountable model-risk owner; "
+                "retain null values until formally approved."
+            ),
         },
     ]
     rf = cv.loc[cv["model"] == "random_forest"]
     if not rf.empty and float(rf.iloc[0]["cv_train_minus_cv_validation_auc"]) > 0.05:
         records.append({
             "finding_id": "CORE-PERF-01", "severity": "medium",
-            "title": "Random Forest shows a material training-CV to CV-validation discrimination gap",
-            "observation": f"Training-CV mean ROC-AUC exceeds internal CV-validation mean by {float(rf.iloc[0]['cv_train_minus_cv_validation_auc']):.4f}; the independent holdout is reported separately.",
+            "title": (
+                "Random Forest shows a material training-CV to CV-validation "
+                "discrimination gap"
+            ),
+            "observation": (
+                "Training-CV mean ROC-AUC exceeds internal CV-validation mean by "
+                f"{float(rf.iloc[0]['cv_train_minus_cv_validation_auc']):.4f}; "
+                "the independent holdout is reported separately."
+            ),
             "evidence": "cv_vs_validation.csv:random_forest",
-            "impact": "The gap is a model-complexity/overfit signal within training CV, not evidence of test performance.",
-            "recommendation": "Retain the gap as an independent challenge item; any model changes belong to development and require a new frozen artifact.",
+            "impact": (
+                "The gap is a model-complexity/overfit signal within training CV, "
+                "not evidence of test performance."
+            ),
+            "recommendation": (
+                "Retain the gap as an independent challenge item; any model changes "
+                "belong to development and require a new frozen artifact."
+            ),
         })
     return pd.DataFrame(records)
 
@@ -575,7 +682,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 X.index.astype(str)
             )["raw_probability"].to_numpy(dtype=float)
             if not np.allclose(raw, saved, rtol=1e-7, atol=1e-8):
-                raise ValueError(f"{name} frozen model does not reproduce the pinned prediction parquet.")
+                raise ValueError(
+                    f"{name} frozen model does not reproduce the pinned prediction parquet."
+                )
             probabilities[name] = raw
             prediction_rows[name] = raw
 
@@ -627,7 +736,10 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                     metric["log_loss"] - cv_metrics["cv_log_loss_mean"]
                 ),
                 "cv_folds": model_records[name]["cv_folds"],
-                "source": "training-only group-aware CV in pinned training provenance; not independent validation",
+                "source": (
+                    "training-only group-aware CV in pinned training provenance; "
+                    "not independent validation"
+                ),
             })
 
         performance = pd.DataFrame(performance_rows)
@@ -670,7 +782,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
         baselines.to_csv(output / "baseline_comparison.csv", index=False)
         prediction_rows.to_csv(output / "validation_predictions.csv", index=False)
 
-        plots = make_plots(output, y, probabilities, gains_tables, reliability_tables, decile_tables)
+        plots = make_plots(
+            output, y, probabilities, gains_tables, reliability_tables, decile_tables
+        )
         findings = build_findings(performance, calibration, quality, cv_comparison)
         findings.to_csv(output / "findings.csv", index=False)
 
@@ -686,21 +800,56 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
         recommendations = {
             "minimum_test_roc_auc": {
                 "proposed_value": 0.70,
-                "recommendation": "Consider a 0.70 lower floor for owner review, not an approved or tested criterion.",
-                "rationale": "AUC 0.5 is no-discrimination; the observed validation candidates are above 0.71, so 0.70 is a conservative provisional minimum while preserving separation between discrimination and decision utility.",
-                "trade_off": "A stricter floor could reject useful but modestly discriminating models; a lower floor admits weak rank ordering. Confirm materiality and uncertainty before registering.",
+                "recommendation": (
+                    "Consider a 0.70 lower floor for owner review, not an approved "
+                    "or tested criterion."
+                ),
+                "rationale": (
+                    "AUC 0.5 is no-discrimination; the observed validation candidates "
+                    "are above 0.71, so 0.70 is a conservative provisional minimum "
+                    "while preserving separation between discrimination and decision utility."
+                ),
+                "trade_off": (
+                    "A stricter floor could reject useful but modestly discriminating "
+                    "models; a lower floor admits weak rank ordering. Confirm "
+                    "materiality and uncertainty before registering."
+                ),
             },
             "maximum_train_test_auc_gap": {
                 "proposed_value": 0.05,
-                "recommendation": "Consider 0.05 as a provisional overfit trigger after the authorised final test is run.",
-                "rationale": "Training-CV versus CV-validation AUC gaps are model-dependent; the Random Forest gap is material and exceeds 0.05, while Logistic Regression and XGBoost gaps are smaller. This supports a 0.05 investigation trigger, not a test-set conclusion.",
-                "trade_off": "A tight gap can flag variance and sample noise; a loose gap can hide unstable generalisation. Use paired/uncertainty-aware comparison and define the exact train-side metric.",
+                "recommendation": (
+                    "Consider 0.05 as a provisional overfit trigger after the "
+                    "authorised final test is run."
+                ),
+                "rationale": (
+                    "Training-CV versus CV-validation AUC gaps are model-dependent; "
+                    "the Random Forest gap is material and exceeds 0.05, while "
+                    "Logistic Regression and XGBoost gaps are smaller. This supports "
+                    "a 0.05 investigation trigger, not a test-set conclusion."
+                ),
+                "trade_off": (
+                    "A tight gap can flag variance and sample noise; a loose gap can "
+                    "hide unstable generalisation. Use paired/uncertainty-aware "
+                    "comparison and define the exact train-side metric."
+                ),
             },
             "maximum_subgroup_tpr_gap": {
                 "proposed_value": 0.10,
-                "recommendation": "Use 0.10 only as a provisional review trigger, pending Account 3 subgroup estimates and owner/policy review.",
-                "rationale": "This run deliberately does not calculate subgroup TPR; an overall model score cannot validate a fairness tolerance. The value is a proposed materiality trigger, not an empirically established acceptable disparity.",
-                "trade_off": "A tighter bound may overreact to small subgroup samples; a looser bound may mask disparities. Require subgroup counts, uncertainty intervals, intersecting groups and documented policy rationale.",
+                "recommendation": (
+                    "Use 0.10 only as a provisional review trigger, pending Account 3 "
+                    "subgroup estimates and owner/policy review."
+                ),
+                "rationale": (
+                    "This run deliberately does not calculate subgroup TPR; an overall "
+                    "model score cannot validate a fairness tolerance. The value is a "
+                    "proposed materiality trigger, not an empirically established "
+                    "acceptable disparity."
+                ),
+                "trade_off": (
+                    "A tighter bound may overreact to small subgroup samples; a looser "
+                    "bound may mask disparities. Require subgroup counts, uncertainty "
+                    "intervals, intersecting groups and documented policy rationale."
+                ),
             },
         }
         summary = {
@@ -711,7 +860,11 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
             "validation_defaults": int(y.sum()),
             "validation_default_rate": float(y.mean()),
             "classification_threshold": CLASSIFICATION_THRESHOLD,
-            "classification_threshold_status": "descriptive reporting convention only; not selected or approved",
+            "classification_threshold_status": (
+                "descriptive reporting convention only; not selected or approved"
+            ),
+            "candidate_selection_performed": False,
+            "champion_declared": False,
             "bootstrap": {
                 "resamples": BOOTSTRAP_RESAMPLES,
                 "confidence_level": 0.95,
@@ -740,8 +893,13 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 ),
                 "all_registered_features_available": True,
                 "negative_bill_amounts_preserved": True,
-                "repayment_code_semantics": "PAY -2 and 0 meanings not defined in source documentation",
-                "out_of_time_validation": "not possible from this dataset; no suitable observation timestamp is present",
+                "repayment_code_semantics": (
+                    "PAY -2 and 0 meanings not defined in source documentation"
+                ),
+                "out_of_time_validation": (
+                    "not possible from this dataset; no suitable observation "
+                    "timestamp is present"
+                ),
             },
             "gate_configuration_status": {
                 "registered_status": gate_config.get("status"),
@@ -781,7 +939,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 ),
                 "raw_workbook_bytes_in_artifact": False,
                 "raw_workbook_digest_note": (
-                    "The raw workbook itself is not in the pinned training ZIP; its recorded digest is cross-checked against the acquisition manifest but cannot be recomputed from this artifact."
+                    "The raw workbook itself is not in the pinned training ZIP; its "
+                    "recorded digest is cross-checked against the acquisition manifest "
+                    "but cannot be recomputed from this artifact."
                 ),
             },
             "validation_sidecar_artifact": {
@@ -792,7 +952,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
             },
             "model_artifact_sha256": verified["artifact_hashes"]["model_sha256"],
             "model_manifest_sha256": verified["artifact_hashes"]["model_manifest_sha256"],
-            "verified_training_output_sha256": verified["artifact_hashes"]["training_run_output_sha256"],
+            "verified_training_output_sha256": (
+                verified["artifact_hashes"]["training_run_output_sha256"]
+            ),
             "source_dataframe_sha256": (
                 verified["training_provenance"]["dataset"]["source_dataframe_sha256"]
             ),
@@ -806,10 +968,14 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
             },
             "models": {
                 name: {
-                    "cross_validation_source": "training-only group-aware CV; development reference only",
-                    "cv_metrics": verified["training_provenance"]["models"][
-                        [item["model_name"] for item in verified["training_provenance"]["models"]].index(name)
-                    ]["cross_validation_metrics"],
+                    "cross_validation_source": (
+                        "training-only group-aware CV; development reference only"
+                    ),
+                    "cv_metrics": next(
+                        item["cross_validation_metrics"]
+                        for item in verified["training_provenance"]["models"]
+                        if item["model_name"] == name
+                    ),
                 }
                 for name in MODEL_NAMES
             },
@@ -824,7 +990,9 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 "train_features_labels_sensitive_groups_read": True,
                 "validation_features_labels_sensitive_groups_read": True,
                 "test_membership_and_group_ids_only": True,
-                "test_features_labels_sensitive_attributes_scores_predictions_or_metrics_read": False,
+                "test_features_labels_sensitive_attributes_scores_predictions_or_metrics_read": (
+                    False
+                ),
                 "development_metrics_treated_as_validation_evidence": False,
             },
         }
