@@ -40,23 +40,19 @@ from validation.sidecars import (  # noqa: E402
 )
 
 LOGGER = logging.getLogger(__name__)
-TRAINING_RUN_ID = 46134589735
-TRAINING_ARTIFACT_ID = 15260620104
-TRAINING_SOURCE_REVISION = "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
+TRAINING_RUN_ID = 46135031900
+TRAINING_ARTIFACT_ID = 15260665457
+TRAINING_SOURCE_REVISION = "9fbed7d25619ce6848b02a4dbf5a3d5a59fa1d78"
 DATA_RUN_ID = 46147611839
 DATA_ARTIFACT_ID = 15264840781
 EXPECTED_DATA_REVISION = "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
-EXPECTED_TRAINING_INTEGRATION_REVISION = "c79791388979f8f40d2722ea1ceb697cca012278"
+EXPECTED_TRAINING_INTEGRATION_REVISION = "2cd303d0be340ae64650af4bb81b42653547b0cc"
 EXPECTED_SPLIT_MANIFEST_SHA256 = "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
 EXPECTED_SPLIT_INDICES_SHA256 = "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
 EXPECTED_VALIDATION_LABELS_SHA256 = (
     "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
 )
 EXPECTED_PREDICTIONS_SHA256 = "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
-VERIFICATION_RUN_ID = 46135028121
-VERIFICATION_ARTIFACT_ID = 15260038480
-VERIFICATION_ARCHIVE_SHA256 = "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e"
-VERIFICATION_JSON_SHA256 = "114932edc72c17dfad21bf6269e4eeb90e9bc2b487b7ee889752d7dd68824255"
 EXPECTED_MODELS = ("logistic_regression", "random_forest", "xgboost")
 PREDICTION_COLUMNS = [
     "model_name",
@@ -148,14 +144,10 @@ def _validate_clean_environment_verification(
     training_provenance: dict[str, Any],
     expected_provenance: dict[str, str],
 ) -> dict[str, Any]:
-    """Bind the corrected model run to its separately executed clean-load audit."""
+    """Bind diagnostics to a same-run fresh-process verification of the newest artifact."""
     verification_path = (
         verification_artifact_dir / "clean_environment_artifact_verification.json"
     )
-    if not verification_path.is_file():
-        raise FileNotFoundError("Clean-environment verification JSON is missing.")
-    if sha256_file(verification_path) != VERIFICATION_JSON_SHA256:
-        raise ValueError("Clean-environment verification JSON SHA256 mismatch.")
     evidence = _read_json(verification_path, "clean-environment verification")
     expected_fields = {
         "status": "verified",
@@ -208,13 +200,12 @@ def _validate_clean_environment_verification(
 
     return {
         "status": "verified",
-        "workflow_run_id": VERIFICATION_RUN_ID,
-        "artifact_id": VERIFICATION_ARTIFACT_ID,
-        "archive_sha256": VERIFICATION_ARCHIVE_SHA256,
-        "verification_json_sha256": VERIFICATION_JSON_SHA256,
+        "workflow_run_id": evidence.get("workflow_run_id"),
+        "verification_json_sha256": sha256_file(verification_path),
         "training_run_id": TRAINING_RUN_ID,
         "training_artifact_id": TRAINING_ARTIFACT_ID,
         "training_source_revision": TRAINING_SOURCE_REVISION,
+        "training_artifact_sha256": evidence.get("training_artifact_sha256"),
         "all_artifacts_loaded_in_clean_processes": True,
         "all_validation_predictions_reproduced": True,
         "no_development_import_during_scoring": True,
