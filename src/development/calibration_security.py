@@ -269,7 +269,7 @@ def _build_authorization_api():
             raise CalibrationAuthorizationError(
                 "A persistence metadata record requires a signed candidate name."
             )
-        return record
+        return copy.deepcopy(record)
 
     return authorize, require
 
