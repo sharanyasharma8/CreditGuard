@@ -46,7 +46,7 @@ The score is a weighted engineering-evidence score, not a statement that 60% of 
 | Monitoring | PR #12, `8c0b8840ef0b4bd70d49d2e2e527d4c8046fbe61` | [Six-scenario simulation 46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807); [CI 46147289808](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289808) | Focused tests and six explicitly simulated scenarios passed; not live monitoring |
 | General CI | PR #16, updated head recorded on the PR | [CI 46147347838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147347838) | Shared manifest install, `pip check`, resolved dependency capture, lint, tests, UCI, EDA, notebook and required uploads passed on that run's then-current PR head |
 | Documentation | PR #17 | [CI 46147596682](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147596682) | Previous docs revision passed scaffold/EDA CI; report-integrity run [46147661079](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147661079) checked the prior PR #14 report revision. New commits require fresh checks |
-| Solo standards | PR #18 | [Final CI 46148354909](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148354909) | Commit `f48baa419225b8b3cbe8b69c9c46bdfa299bda57` passed; PR #18 is closed without merge and its neutral standards/test changes are being incorporated into PR #17 |
+
 
 ## Owner-controlled approvals — separate from score
 
