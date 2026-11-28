@@ -77,6 +77,8 @@ def generate_synthetic_reference(rows: int = 6000, seed: int = 42) -> pd.DataFra
     now = datetime.now(timezone.utc)
     result = features.copy()
     result["predicted_probability"] = scores
+    result["model_version"] = "synthetic-monitor-fixture-v1"
+    result["scored_at_utc"] = now.isoformat()
     result["y_true"] = labels
     result["label_available_at"] = (now - timedelta(days=31)).isoformat()
     result["simulation_source"] = "synthetic_fixture"
@@ -94,12 +96,17 @@ def load_reference(path: Path | str) -> pd.DataFrame:
         raise ValueError("Reference input must be a Parquet or CSV file.")
     if "probability" in frame.columns and "predicted_probability" not in frame.columns:
         frame = frame.rename(columns={"probability": "predicted_probability"})
-    required = set(FEATURE_COLUMNS) | {"predicted_probability"}
+    required = set(FEATURE_COLUMNS) | {
+        "predicted_probability",
+        "model_version",
+        "scored_at_utc",
+    }
     missing = required - set(frame.columns)
     if missing:
         raise ValueError(
-            "Held-out reference must contain all 21 features and actual offline model "
-            f"scores; missing={sorted(missing)}. Do not substitute synthetic scores."
+            "Held-out reference must contain all 21 features, actual offline model "
+            "scores, model_version and scored_at_utc; "
+            f"missing={sorted(missing)}. Do not substitute synthetic scores."
         )
     if frame.empty:
         raise ValueError("Held-out reference file is empty.")
