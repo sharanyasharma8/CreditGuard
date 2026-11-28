@@ -5,7 +5,7 @@
 - Dataset: Default of Credit Card Clients (UCI dataset 350).
 - Dataset page: https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients
 - UCI download archive: https://archive.ics.uci.edu/static/public/350/default%2Bof%2Bcredit%2Bcard%2Bclients.zip
-- UCI metadata: 30,000 instances, 23 explanatory features, classification task, integer/real feature types, and no missing values reported by the repository metadata. These metadata claims must still be checked against the downloaded workbook.
+- UCI metadata reports 30,000 instances and no missing values. The initial local audit confirmed 30,000 rows, 25 columns including ID and target, and no missing values. See [the measured data audit](../docs/data_audit.md).
 - Context: customers' default payments in Taiwan; the source variable description covers April–September 2005.
 
 ## Original paper and required attribution

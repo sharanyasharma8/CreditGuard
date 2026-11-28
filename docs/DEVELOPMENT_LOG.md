@@ -1,20 +1,20 @@
-# CreditGuard Development Log
+# Development log
 
-Record factual progress only. A task is complete only when files exist and the described checks have actually run.
+This log records project changes and their verification evidence.
 
-| Date | Phase | Task | Files | Commands/tests | Actual result | Outstanding issues | Next step |
-|---|---|---|---|---|---|---|---|
-| 2026-11-27 | Phase 0 | Initial repository scaffold and shared documentation | Initial scaffold; see commit | GitHub Actions runs 46030873279 and 46030869409 | Scaffold lint and tests passed; 10 tests passed in the first verified run | YAML/TOML and broader integration checks remain part of later phases | Phase 1 data acquisition |
+## 27 November 2026 — Repository foundation
 
-## Entry template
-Date:
-Phase:
-Task:
-Files created/modified:
-Tests/commands executed:
-Actual result:
-Outstanding issues:
-Next step:
+Created the initial Python project structure, configuration, documentation and CI checks.
 
+- GitHub Actions: [run 46030873279](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46030873279) and [run 46030869409](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46030869409).
+- Verification: lint and 10 tests passed in the first recorded run.
+- Remaining: data acquisition, model development, validation and integrated runtime checks.
 
-| 2026-11-27 | Phase 1 / Account 1 | Official UCI acquisition and end-to-end EDA | `scripts/download_data.py`, `scripts/run_eda.py`, `src/common/data_audit.py`, `notebooks/01_eda.ipynb`, Account 1 tests, dependency/CI docs | GitHub Actions run 46032285854; `ruff check .`; `pytest -q`; official downloader; `python scripts/run_eda.py`; notebook execution with nbconvert | CI passed; 12 tests passed; official XLS downloaded and checksum recorded; 30,000 x 25 workbook; 10 CSV tables and 16 figures generated; notebook executed successfully | Raw workbook remains untracked by design; duplicate handling and undocumented code treatment require development decisions | Hand off measured data findings to Account 2 |
+## 27 November 2026 — UCI data acquisition and EDA
+
+Added the official dataset downloader, checksum manifest, reusable data audit, EDA command and notebook.
+
+- GitHub Actions: [run 46032285854](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46032285854).
+- Verification: Ruff passed; 12 tests passed; official workbook acquisition and checksum recording passed; EDA command completed; the EDA notebook executed successfully.
+- Output: 30,000 rows and 25 columns, zero missing values, 10 audit tables and 16 figures.
+- Open work: agree the duplicate-group split policy and document the treatment of source codes that UCI does not define.

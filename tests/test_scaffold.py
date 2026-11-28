@@ -1,4 +1,4 @@
-"""Sanity checks for the initial repository scaffold."""
+"""Sanity checks for the repository structure."""
 
 from pathlib import Path
 
@@ -6,10 +6,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_required_project_documents_exist() -> None:
-    """Project standards and architecture documents are present."""
+    """Core project documentation is present."""
     required = [
         ROOT / "README.md",
-        ROOT / "docs" / "PROJECT_STANDARDS.md",
+        ROOT / "docs" / "data_audit.md",
         ROOT / "docs" / "PROJECT_ARCHITECTURE.md",
         ROOT / "docs" / "DEVELOPMENT_LOG.md",
         ROOT / "docs" / "DECISIONS.md",
@@ -18,6 +18,6 @@ def test_required_project_documents_exist() -> None:
 
 
 def test_expected_source_packages_exist() -> None:
-    """Each planned source package has an initial package marker."""
+    """Each source package has an importable package marker."""
     package_names = ["common", "development", "validation", "serving", "monitoring"]
     assert all((ROOT / "src" / name / "__init__.py").is_file() for name in package_names)
