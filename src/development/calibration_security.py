@@ -24,7 +24,10 @@ EXPECTED_WORKFLOW_REF = (
     "sharanyasharma8/CreditGuard/.github/workflows/"
     "calibration-production.yml@refs/heads/main"
 )
-EXPECTED_SUBJECT = "repo:sharanyasharma8/CreditGuard:environment:calibration-production"
+EXPECTED_SUBJECT = (
+    "repo:sharanyasharma8@148067297/CreditGuard@1474575693:"
+    "environment:calibration-production"
+)
 
 # The source pin is reviewed together with owner-approved trust-store updates.
 TRUST_STORE_SHA256_PIN = (
