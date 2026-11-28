@@ -29,19 +29,10 @@ def fixture_values():
     return labels, probs
 
 
-def synthetic_authorization(
-    monkeypatch,
-    model_artifact_sha256: str,
-    model_manifest_sha256: str,
-):
+def synthetic_authorization(monkeypatch, model_metadata_record: dict):
     verified = {
         "hashes": {"dataset_sha256": "c" * 64},
-        "model_metadata": {
-            "logistic_regression": {
-                "artifact_sha256": model_artifact_sha256,
-                "model_manifest_sha256": model_manifest_sha256,
-            }
-        },
+        "model_metadata": {"logistic_regression": model_metadata_record},
     }
     monkeypatch.setattr(
         calibration_security,
@@ -56,12 +47,24 @@ def synthetic_authorization(
     return calibration_security._authorize_calibration_runtime(
         "synthetic-portable-test-token"
     )["authorization"]
+
+
 def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method, monkeypatch):
     labels, raw_probability = fixture_values()
     model_path = tmp_path / "candidate.joblib"
     model_path.write_bytes(b"synthetic-model-fixture")
+    model_manifest_path = tmp_path / "candidate.manifest.json"
+    model_manifest = {
+        "model_name": "logistic_regression",
+        "artifact_sha256": sha256_file(model_path),
+        "model_version": "fixture-1",
+    }
+    model_manifest_path.write_text(
+        json.dumps(model_manifest, sort_keys=True),
+        encoding="utf-8",
+    )
     hashes = {
-        "model_manifest_sha256": "a" * 64,
+        "model_manifest_sha256": sha256_file(model_manifest_path),
         "dataset_sha256": "b" * 64,
         "training_split_sha256": "c" * 64,
         "validation_split_sha256": "d" * 64,
@@ -69,11 +72,20 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
         "split_manifest_sha256": "f" * 64,
         "validation_predictions_sha256": "1" * 64,
     }
-    authorization = synthetic_authorization(
-        monkeypatch,
-        sha256_file(model_path),
-        hashes["model_manifest_sha256"],
-    )
+    model_metadata_record = {
+        "artifact_path": model_path,
+        "artifact_sha256": sha256_file(model_path),
+        "manifest_path": model_manifest_path,
+        "model_manifest_sha256": hashes["model_manifest_sha256"],
+        "model_manifest": model_manifest,
+        "model_version": "fixture-1",
+        "feature_names_and_order": ["feature_a", "feature_b"],
+        "training_model_identifier": "synthetic-run",
+        "source_git_commit": "a" * 40,
+        "training_source_revision": "",
+        "integration_provenance": {},
+    }
+    authorization = synthetic_authorization(monkeypatch, model_metadata_record)
     calibrator = (
         PlattCalibrator().fit(raw_probability, labels, authorization=authorization)
         if method == "platt"
@@ -87,6 +99,7 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
         model_version="fixture-1",
         original_model_path=model_path,
         original_model_sha256=sha256_file(model_path),
+        model_metadata_record=model_metadata_record,
         training_model_identifier="synthetic-run",
         feature_names_and_order=["feature_a", "feature_b"],
         oof_metrics={
