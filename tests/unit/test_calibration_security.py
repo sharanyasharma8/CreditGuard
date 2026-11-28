@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 import development.calibration_security as security
 import development.calibration_contract as calibration_contract
+from development.calibrate import PlattCalibrator, calibration_metrics, threshold_cost_table
 
 
 def _signed_oidc_token(private_key, **overrides):
@@ -127,6 +128,17 @@ def test_callers_cannot_construct_or_forge_authorization(monkeypatch):
         security.require_calibration_authorization(object())
     with pytest.raises(security.CalibrationAuthorizationError, match="signature"):
         security._issue_calibration_authorization("not-a-jwt", "a" * 64, "b" * 64)
+
+
+def test_public_statistical_helpers_reject_raw_inputs_without_capability():
+    labels = [0, 1, 0, 1]
+    probabilities = [0.1, 0.8, 0.3, 0.7]
+    with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
+        PlattCalibrator().fit(probabilities, labels)
+    with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
+        calibration_metrics(labels, probabilities)
+    with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
+        threshold_cost_table(labels, probabilities)
 
 
 def test_public_loader_does_not_accept_caller_selected_trust_root_or_paths():
