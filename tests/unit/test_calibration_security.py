@@ -52,6 +52,13 @@ def _stub_jwks(monkeypatch, public_key):
     monkeypatch.setattr(security.jwt, "PyJWKClient", JwksClient)
 
 
+def test_expected_subject_uses_repository_immutable_ids():
+    assert security.EXPECTED_SUBJECT == (
+        "repo:sharanyasharma8@148067297/CreditGuard@1474575693:"
+        "environment:calibration-production"
+    )
+
+
 def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     _stub_jwks(monkeypatch, private_key.public_key())
