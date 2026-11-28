@@ -23,3 +23,5 @@ src/development/
 src/validation/
 src/monitoring/
 docs/
+
+.artifacts/
