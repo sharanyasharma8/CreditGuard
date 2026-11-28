@@ -102,8 +102,10 @@ def test_rate_limits_are_isolated_per_authenticated_client(test_bundle) -> None:
     )
     with TestClient(app, client=("198.51.100.10", 41001)) as client_a:
         headers = {"X-API-Key": "per-client-key"}
-        assert client_a.post("/v1/predict", json=valid_record(31), headers=headers).status_code == 200
-        assert client_a.post("/v1/predict", json=valid_record(32), headers=headers).status_code == 200
+        first = client_a.post("/v1/predict", json=valid_record(31), headers=headers)
+        second = client_a.post("/v1/predict", json=valid_record(32), headers=headers)
+        assert first.status_code == 200
+        assert second.status_code == 200
         limited = client_a.post("/v1/predict", json=valid_record(33), headers=headers)
         assert limited.status_code == 429
         assert limited.json()["error"]["code"] == "rate_limit_exceeded"
@@ -178,7 +180,8 @@ def test_concurrent_prediction_log_remains_metadata_only(tmp_path: Path, test_bu
     assert len(rows) == len(references)
     assert len({row[0] for row in rows}) == len(references)
     assert all(row[1] and len(row[1]) == 64 for row in rows)
-    stored_bytes = b"".join(path.read_bytes() for path in tmp_path.glob("concurrent-predictions.sqlite3*"))
+    database_files = tmp_path.glob("concurrent-predictions.sqlite3*")
+    stored_bytes = b"".join(path.read_bytes() for path in database_files)
     assert all(reference.encode("utf-8") not in stored_bytes for reference in references)
 
 
