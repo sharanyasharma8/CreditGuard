@@ -36,3 +36,29 @@ def test_psi_rejects_invalid_configuration() -> None:
         population_stability_index([1, 2], [1, 2], bins=1)
     with pytest.raises(ValueError):
         population_stability_index([1, 2], [1, 2], epsilon=0)
+
+
+
+def test_psi_excludes_missing_and_infinite_observations() -> None:
+    reference = np.asarray([1.0, 2.0, 3.0, 4.0])
+    current = np.asarray([1.0, 2.0, 3.0, 4.0, np.nan, np.inf, -np.inf])
+    assert population_stability_index(reference, current) == pytest.approx(
+        0.0, abs=1e-12
+    )
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        [np.nan, np.inf, -np.inf],
+        [],
+    ],
+)
+def test_psi_rejects_distributions_without_finite_values(values) -> None:
+    with pytest.raises(ValueError, match="no finite observations"):
+        population_stability_index(values, [1.0, 2.0, 3.0])
+
+
+def test_psi_rejects_malformed_non_numeric_values() -> None:
+    with pytest.raises(ValueError, match="could not convert string to float"):
+        population_stability_index([1.0, 2.0, 3.0], [1.0, "broken", 3.0])
