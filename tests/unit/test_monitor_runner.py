@@ -366,19 +366,18 @@ def test_all_missing_current_feature_fails_as_red(reference, tmp_path):
     assert _alert(result, "missing_or_out_of_range_input_share")["status"] == "red"
 
 
-def test_malformed_current_feature_fails_as_red(reference, tmp_path):
+def test_malformed_current_feature_fails_closed(reference, tmp_path):
     current = reference.copy()
     current.loc[current.index[0], "AGE"] = "not-a-number"
 
-    result = monitor_module.run_monitor(
-        reference,
-        current,
-        output_dir=tmp_path / "malformed-feature",
-        as_of=datetime.now(timezone.utc),
-    )
+    with pytest.raises(ValueError, match="feature AGE contains non-numeric values"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "malformed-feature",
+        )
 
-    assert _alert(result, "feature_psi:AGE")["status"] == "red"
-    assert _alert(result, "missing_or_out_of_range_input_share")["value"] > 0
+    assert not (tmp_path / "malformed-feature").exists()
 
 
 def test_non_binary_optional_labels_fail_closed(reference, tmp_path):
