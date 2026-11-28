@@ -21,7 +21,7 @@ matplotlib>=3.8
 nbconvert>=7.16
 ipykernel>=6.29
 
-# Direct test dependencies used across CI and local development
+# Direct test dependencies used by the shared test suite
 pytest
 pytest-cov
 hypothesis
