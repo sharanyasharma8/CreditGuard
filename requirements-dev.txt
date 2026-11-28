@@ -1,22 +1,34 @@
-# Development dependencies extend serving dependencies.
+# Development dependencies extend the artifact-pinned serving/runtime dependencies.
 -r requirements-serve.txt
+
+# Scientific computing and model assessment
 scipy
 statsmodels
 shap
 fairlearn
 evidently
 pandera
+PyYAML>=6.0
+
+# Experiment tracking and data versioning
 mlflow
 dvc
+
+# Notebook and source-data tooling
 jupyter
-ipykernel
-pytest
-pytest-cov
-hypothesis
-ruff
-mypy
-pre-commit
+# pandas is intentionally inherited from requirements-serve.txt (3.1.1), matching the serialized model artifacts.
 xlrd>=2.0.1
 matplotlib>=3.8
 nbconvert>=7.16
 ipykernel>=6.29
+
+# Direct test dependencies used by the shared test suite
+pytest
+pytest-cov
+hypothesis
+httpx==0.27.2
+
+# Static analysis and developer tooling
+ruff
+mypy
+pre-commit
