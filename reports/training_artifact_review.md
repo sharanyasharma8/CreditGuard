@@ -472,3 +472,21 @@ The main-branch [release scorecard](https://github.com/sharanyasharma8/CreditGua
 The sidecar-validation workflow on PR #11 still pins excluded duplicate training run 46135031900/artifact 15260665457. This corrected serving evidence does not resolve that independent-validation blocker. PR #4 real calibration remains unsigned/blocked and no champion/final-test result exists.
 
 **Release recommendation remains HOLD. The 90% completion gate is not met.**
+
+
+---
+
+## Latest downstream PR status refresh — 28 November 2026
+
+The scorecard now records **50/100**. This update supersedes earlier PR #4/#5/#11 status snapshots above.
+
+- **PR #5 model development:** current head `c02c6b3882bbe0baabe21b3476a21f3c757f52cf`, base `release/creditguard-integrated`, remains open and non-mergeable. No current-head CI run is recorded. Its controlled artifact snapshot (run 46134589735) is verified standalone, but the release `src/development/train.py` remains a placeholder.
+- **PR #11 independent validation:** current head `980e42b14894cf2c2fa2092451f86cb4bbeea84d`, base release, remains open and non-mergeable with no current-head CI result. Its sidecar workflow still downloads excluded duplicate run **46135031900** / artifact **15260665457** rather than corrected run **46134589735** / artifact **15260620104**. Corrected-artifact independent validation therefore remains unverified.
+- **PR #4 calibration:** current head `c08c739bed82e15a416a77e425e7c4c68adb5232`, base release, remains open. CI [46156379208](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46156379208) failed at Ruff import-order checks before tests. The real-data handoff preflight remains `preflight_blocked`, unsigned, no trusted Ed25519 key, `real_calibration_authorized=false` and `serving_approved=false`.
+- **PR #10 serving:** current head `ebcacb998f437b54d093a2f120958e077f91be2a`, base release. General CI [46155570850](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850) and serving validation [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691) passed. The corrected training archive (artifact 15260620104, SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) was verified in the job; all three fitted model pipelines loaded through the serving loader and passed API/offline probability parity (3 tests, max absolute difference (10^{-9})) on newly generated synthetic request rows. API/unit tests: 71 passed, 3 skipped. The separate Docker Compose smoke passed using a disposable synthetic pipeline, including HTTP 503 after synthetic approval withdrawal.
+
+The PR #10 compatibility test uses an ephemeral identity calibration manifest for test purposes only; it is not the owner/supervisor-signed real calibrator. The Docker smoke uses a separate synthetic model fixture. These checks establish corrected model-file/API compatibility and synthetic container behavior, but do not constitute a real calibrated or approved deployment. The release branch still contains a placeholder `src/serving/app.py`.
+
+The [main-branch scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md) awards 7/15 for serving and records **50/100 overall**. Independent corrected-artifact validation, real calibration, champion selection, final-test evaluation and integrated serving-to-monitoring release tests remain incomplete.
+
+**Release recommendation remains HOLD. The 90% completion gate is not met.**
