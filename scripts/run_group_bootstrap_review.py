@@ -227,7 +227,15 @@ def run_group_bootstrap(
     group_values = groups.reindex(ordered_keys).to_numpy()
 
     row_intervals = pd.read_csv(row_bootstrap_path)
-    required_row_columns = {"candidate", "metric", "estimate", "lower", "upper", "confidence", "resamples"}
+    required_row_columns = {
+        "candidate",
+        "metric",
+        "estimate",
+        "lower",
+        "upper",
+        "confidence",
+        "resamples",
+    }
     if not required_row_columns.issubset(row_intervals.columns):
         raise ValueError("Existing row-bootstrap table lacks required columns.")
     if len(row_intervals) != len(EXPECTED_MODELS) * 4:
