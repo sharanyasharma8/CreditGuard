@@ -220,18 +220,28 @@ def test_non_validation_predictions_are_rejected():
 def synthetic_authorization(monkeypatch):
     import development.calibration_security as security
 
+    verified = {
+        "hashes": {"dataset_sha256": "c" * 64},
+        "model_metadata": {
+            "logistic_regression": {
+                "artifact_sha256": "d" * 64,
+                "model_manifest_sha256": "e" * 64,
+            }
+        },
+    }
     monkeypatch.setattr(
-        security, "_validate_github_oidc_token", lambda _token: {"test_only": True}
+        security,
+        "_validate_github_oidc_token",
+        lambda _token: {"test_only": True},
     )
-    return security._issue_calibration_authorization(
-        "synthetic-unit-test-token",
-        "a" * 64,
-        "b" * 64,
-        {"dataset_sha256": "c" * 64},
-        {"logistic_regression": {"artifact_sha256": "d" * 64, "model_manifest_sha256": "e" * 64}}
-)
-
-
+    monkeypatch.setattr(
+        security,
+        "_verify_fixed_handoff",
+        lambda: (verified, "a" * 64, "b" * 64),
+    )
+    return security._authorize_calibration_runtime(
+        "synthetic-unit-test-token"
+    )["authorization"]
 def test_platt_and_isotonic_emit_valid_probabilities(monkeypatch):
     authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, _, _, _ = make_data()
