@@ -5,7 +5,6 @@ import hashlib
 
 import pandas as pd
 import pytest
-
 import validation.sidecars as sidecars
 
 
@@ -95,7 +94,7 @@ def test_sidecar_rejects_unapproved_sensitive_or_identifier_columns():
 def test_sidecar_rejects_missing_or_blank_duplicate_group_ids():
     frames = list(sidecar_frames())
     frames[3].loc[0, "duplicate_group_id"] = " "
-    with pytest.raises(sidecars.SidecarValidationError, match="missing group IDs"):
+    with pytest.raises(sidecars.SidecarValidationError, match="must not be blank"):
         validate(frames)
 
 
