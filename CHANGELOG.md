@@ -1,15 +1,16 @@
 # Changelog
 
-## 2026-11-28 — component evidence and release documentation
+## 2026-11-28 — partial integration and evidence-led release documentation
 
-- Documented the public UCI Default of Credit Card Clients data source, its historical 2005 observation period, preparation rules and source limitations.
-- Recorded separate verified workstreams for data preparation, candidate training, independent train/validation assessment, calibration controls, serving and simulated monitoring.
-- Added a training-artifact review with the corrected controlled run, clean-process prediction-parity evidence, MLflow artifact-store limitation and current approval status.
-- Standardized general CI on the development dependency manifest, added dependency-consistency checks and resolved-environment evidence in the release-engineering branch.
-- Added an evidence-backed 60/100 release scorecard; the 90% gate is not met.
+- Data preparation, grouped train/validation sidecars and DQ-01 export, plus the monitoring prototype, are merged into `release/creditguard-integrated` (PRs #7, #12 and #13).
+- Training, calibration, independent validation and FastAPI serving still have placeholders on the partial release branch; complete implementations remain on specialist PRs.
+- PR #16 standardizes Python 3.11 development CI, direct dependencies, `pip check`, resolved environment capture, data-sidecar/DQ evidence and 30-day artifact retention. Its updated head passed run 46151521047.
+- Corrected controlled training run 46134589735 and clean-process verifier 46135028121 verify standalone model loading and validation prediction reproduction; full MLflow tracking-store replay remains unverified.
+- Updated training artifact review, README, architecture, local runbook, weighted completion scorecard and solo-project audit.
+- Current verified engineering score: **43/100**. The 90% gate is not met.
 
-These component implementations remain in separate open pull requests. This changelog records branch evidence and documentation, not a claim that the full system has been integrated into `main`.
+This is not a full release. No real calibration, champion selection, final-test result, serving approval or live monitoring is claimed.
 
 ## Historical baseline
 
-The initial repository began as a scaffold. The original 2026-11-27 scaffold status is retained in Git history and in the development log; it is no longer an accurate description of the work performed on separate implementation branches.
+The original repository began as an acquisition/EDA and scaffold baseline. The current engineering work is split between a partial integration branch and specialist PRs; historical commits remain in Git history.
