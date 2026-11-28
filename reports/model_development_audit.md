@@ -114,3 +114,42 @@ The full Production Build Specification referenced by `docs/AI_CONTEXT.md` was n
 ## Ownership boundary
 
 These findings are for the project supervisor and model-development owner. All recommendations are advisory. The audit made no changes to model-development code, configuration, training artifacts or the model-development branch.
+
+## Evidence refresh — 2026-11-28
+
+The findings above describe the older PR #5 source snapshot `91f4431d1409211604242a39ea602fcf98a489c4`. They are retained as historical audit evidence rather than silently rewritten. A read-only refresh against PR #5 head `e78a626915d3801b414eaef6b213e644cf31a0ad` and the controlled frozen artifacts changes the disposition as follows.
+
+### MDA-01 — portable XGBoost inference artifact
+
+**Current disposition: resolved for the controlled artifact; old finding superseded.**
+
+At the current PR #5 head, `src/development/train.py` has the same blob SHA as the source used for the controlled run. `_portable_inference_estimator` keeps `GroupAwareXGBClassifier` inside the training path, then packages its already-fitted preprocessor and XGBoost classifier into a standard sklearn `Pipeline` with steps `preprocessor` and `model`. The persistence path calls `joblib.dump(artifact_estimator, artifact_path)`, not `joblib.dump(estimator, artifact_path)`. The resulting serialized artifact no longer needs to import `development.train`.
+
+Evidence:
+- Controlled training workflow run **46134589735**, artifact **15260620104**, archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`; source revision `db0e12a2dc0d18d7a3befe2028992bbcc001ecd5`; local integration commit `c79791388979f8f40d2722ea1ceb697cca012278`.
+- Paired clean-environment verifier run **46135028121**, artifact **15260038480**, archive SHA256 `0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e`; workflow conclusion: success. Its isolated-load check blocks development-package imports and reports prediction parity for the three frozen estimators on the 6,000 validation rows per candidate.
+- The controlled model source and the latest inspected PR #5 head have the same `src/development/train.py` blob SHA. This source-level comparison does not substitute for a fresh CI run on the latest PR #5 head.
+
+This resolves the specific custom-class serialization defect for the controlled artifact. It does **not** establish compatibility with the distinct serving dependency pins; Account 4 must verify that exact runtime. PR #5 remains a separate open integration dependency.
+
+### MDA-02 — train/validation duplicate-group separation
+
+**Current disposition: artifact-level control verified for this handoff; training-interface limitation remains.**
+
+The current Data Engineering bundle supplies row-keyed train and validation duplicate-group sidecars as well as the split-index CSV and split manifest. The sidecar manifest binds the data, train-membership and validation-membership hashes. Independent validation recomputes the source and membership digests and checks group membership against the persisted split evidence. This verifies the supplied controlled handoff, but it does not change the historical observation that the training function's own argument list does not receive both train and validation group vectors.
+
+### MDA-03 — model manifest provenance
+
+**Current disposition: partially mitigated; residual gap remains.**
+
+The controlled artifact has separate model-artifact hashes, split hashes, validation-prediction hash, canonical validation-label hash and run-level provenance. The paired verifier checks prediction rows against the canonical validation labels and persisted split evidence. The model manifests still do not themselves provide a complete, self-contained record of every CV fold assignment and all validation-input content hashes. Keep the residual manifest/fold-provenance finding open until the producer contract carries those exact artifacts or the signed integration envelope binds them.
+
+### MDA-04 — canonical persisted validation labels
+
+**Current disposition: resolved for the controlled artifact handoff.**
+
+The current controlled training artifact contains `data/processed/validation_labels.csv` with canonical `row_key,target` fields. The independent verifier checks prediction row keys and embedded target labels against that separate validation-label file, and verifies ordered validation positions against split evidence. This addresses the earlier absence of persisted canonical row-level truth for the reviewed artifact. No test labels are included or used.
+
+### Scope and remaining cautions
+
+This refresh is a source/artifact audit only. It did not train or refit models, run hyperparameter search, calibrate probabilities, choose a threshold or champion, inspect final-test labels/outcomes, or calculate final-test metrics. The model branch's latest exact head still needs its own current-head CI and release review; a green controlled artifact run is not a claim that the separate PR is merged or release-approved. The full external production specification was still not available in the repository evidence inspected.
