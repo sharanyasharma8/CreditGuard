@@ -147,3 +147,7 @@ PR #12's governed feature-and-score batch contract and simulated monitoring scen
 Understandability comes before sophistication. Prefer the simplest correct and defensible implementation. Every module must have one clear responsibility, and every important method or engineering decision must have an understandable purpose and documented rationale. Review existing code before proposing additions or dependencies. Avoid speculative features and complexity added merely for appearance. Tests must demonstrate meaningful behaviour and edge cases. Do not sacrifice correctness or mandatory requirements for simplicity.
 
 Before finishing, ask: Can the project owner explain this confidently? Is there a simpler equivalent? Are responsibilities clear? Is the work interview-defensible?
+
+## CI scope
+
+This pull request changes only this Markdown assessment. Its report-integrity check validates the document structure and patch whitespace; model training, artifact provenance and clean-environment verification remain attached to implementation PR #5.
