@@ -180,9 +180,9 @@ def bootstrap_disparity_intervals(
         raise ValueError("Fairness inputs must be non-empty one-dimensional arrays.")
     if len(y) != len(p) or len(y) != len(sensitive):
         raise ValueError("Fairness inputs must align.")
-    if not {"SEX", "AGE"}.issubset(sensitive.columns):
-        raise ValueError("Sensitive attributes must include SEX and AGE.")
-    if sensitive[["SEX", "AGE"]].isna().any().any():
+    if not {"SEX", "MARRIAGE", "AGE"}.issubset(sensitive.columns):
+        raise ValueError("Sensitive attributes must include SEX, MARRIAGE and AGE.")
+    if sensitive[["SEX", "MARRIAGE", "AGE"]].isna().any().any():
         raise ValueError("Sensitive attributes must not contain missing values.")
     if pd.isna(y).any() or not set(np.unique(y)).issubset({0, 1}):
         raise ValueError("Targets must contain binary labels only.")
