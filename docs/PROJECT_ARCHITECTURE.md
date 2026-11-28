@@ -1,7 +1,7 @@
 # CreditGuard Architecture and Integration Status
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** [44/100 — the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)  
+**Verified engineering score:** [45/100 — the 90% gate is not met](RELEASE_READINESS_SCORECARD.md)  
 **Default branch:** `main`, still the acquisition/EDA foundation and original scaffold.  
 **Partial integration branch:** `release/creditguard-integrated`.
 
@@ -16,7 +16,7 @@ CreditGuard has a partial release branch, not a complete end-to-end application.
 | Candidate training | Release `src/development/train.py` is a placeholder; full implementation on PR #5 | PR #5 open/draft and non-mergeable. Controlled training [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), paired clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) |
 | Independent validation | Release `src/validation/performance.py` is a placeholder; full implementation on PR #11 | PR #11 open. Current CI 46152309313 and independent suite 46152309302 passed, but workflow still pins duplicate run 46135031900 / artifact 15260665457 rather than corrected 46134589735 / artifact 15260620104 |
 | Calibration | Release `src/development/calibrate.py` is a placeholder; gated implementation on PR #4 | PR #4 open; real-data preflight blocked/unsigned; latest CI [46151863621] failed Ruff due duplicate Ed25519 imports and test import-order errors |
-| Serving API and Docker | Release `src/serving/app.py` is a placeholder; full implementation on PR #10 | PR #10 open; current head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; API lint/unit and artifact-parity jobs passed in [46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387), but the artifact job still uses excluded duplicate artifact 15260665457. Docker job is queued; prior head's first synthetic runtime checks passed but post-restart readiness retry failed on a transient connection reset. The new workflow catches `OSError` and must complete before Docker can be marked verified. |
+| Serving API and Docker | Release `src/serving/app.py` is a placeholder; full implementation on PR #10 | PR #10 open; head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8`; [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387) passed all three jobs. API/unit tests: 66 passed, 3 skipped; compatibility: 3 passed but still against excluded duplicate artifact 15260665457; Docker synthetic build/Compose smoke passed, including post-restart fail-closed readiness. This verifies the disposable synthetic fixture and container path, not the corrected UCI bundle or real calibration. |
 | Monitoring | `src/monitoring/`, `scripts/simulate_drift.py` | Merged into partial release by PR #12; six synthetic scenarios passed [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) |
 | CI/reproducibility | `.github/workflows/ci.yml`, `requirements-dev.txt` | PR #16 targets release; head passed [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047); PR remains open |
 | Training artifact review | `reports/training_artifact_review.md` | PR #14 report-integrity check [46151526236](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151526236) passed on report head |
