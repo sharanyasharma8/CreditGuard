@@ -9,15 +9,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
 
+os.environ.setdefault("MPLBACKEND", "Agg")
+
 import joblib
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -619,7 +620,10 @@ def build_findings(metrics: pd.DataFrame, calibration: pd.DataFrame,
                 "The registered minimum test AUC, maximum train-test AUC gap and "
                 "maximum subgroup TPR gap remain null in config/validation_criteria.yaml."
             ),
-            "evidence": "config/validation_criteria.yaml; summary.json:gate_recommendations",
+            "evidence": (
+                "config/validation_criteria.yaml; "
+                "summary.json:gate_configuration_status.recommendations"
+            ),
             "impact": (
                 "The core validation evidence does not constitute a final-test gate "
                 "or model approval."
