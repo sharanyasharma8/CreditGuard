@@ -17,7 +17,7 @@ CreditGuard is a reproducible project for exploring credit-default modelling, in
 | Candidate model training | [PR #5](https://github.com/sharanyasharma8/CreditGuard/pull/5) | Implementation and corrected real-data artifacts exist on `phase1/model-development`; PR remains open and has not been integrated into release |
 | Calibration security and selection controls | [PR #4](https://github.com/sharanyasharma8/CreditGuard/pull/4) | Implementation remains on a separate branch; latest CI fails Ruff; real calibration remains blocked |
 | Independent validation | [PR #11](https://github.com/sharanyasharma8/CreditGuard/pull/11) | Implementation and addendum exist on a separate branch; the current sidecar workflow references the disallowed duplicate training run and must be corrected |
-| FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | API lint/unit tests pass on latest checked head; real-artifact test still uses excluded duplicate bundle; Docker smoke is in progress after a prior runtime startup failure |
+| FastAPI serving and Docker | [PR #10](https://github.com/sharanyasharma8/CreditGuard/pull/10) | API lint/unit tests and synthetic Docker Compose smoke pass on the latest checked head; artifact test still uses the excluded duplicate bundle |
 | Calibration-to-serving compatibility | [PR #15](https://github.com/sharanyasharma8/CreditGuard/pull/15) | Synthetic compatibility changes are included in the PR #10 branch; no real approved bundle exists |
 | Monitoring | [release branch / PR #12](https://github.com/sharanyasharma8/CreditGuard/pull/12) | Monitoring runner and six deterministic simulated scenarios are integrated in release; no live monitoring feed |
 | CI and reproducibility | [PR #16](https://github.com/sharanyasharma8/CreditGuard/pull/16) | Targets the partial release branch; includes resolved-environment capture and required data-sidecar artifacts. Latest completed check failed under pandas 3.1.1; a 2.2.3 compatibility pin is being re-tested |
@@ -29,7 +29,7 @@ See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md), the [lo
 
 ## Project standards and release evidence
 
-The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [environment and CI matrix](docs/ENVIRONMENT_AND_CI_MATRIX.md) documents dependency manifests, workflow triggers, test paths and artifact retention. The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 44/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
+The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [environment and CI matrix](docs/ENVIRONMENT_AND_CI_MATRIX.md) documents dependency manifests, workflow triggers, test paths and artifact retention. The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 45/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
 
 PR #18 was closed without merging. Its neutral standards approach has been incorporated into PR #17; its stale README was not adopted.
 
