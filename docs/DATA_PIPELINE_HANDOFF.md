@@ -246,13 +246,17 @@ Sensitive attributes are not part of the group identity and are retained separat
 
 ## 12. Latest verification
 
-GitHub Actions [run 46136914549](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136507192), for head \`0728232165373da9bef359ac447d7631fd5ed3fe\`, completed successfully:
+The latest full data-engineering workflow is [GitHub Actions run 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839), on branch `phase1/data-engineering` at head `43f4895873ca1b6ca95ab47284f4bdd6e82267a7`. It completed successfully on 28 November 2026:
 
 - Ruff: all checks passed.
 - Pytest: 49 passed.
-- Official UCI acquisition and EDA generation: passed.
-- Split preparation, existing split diagnostics, row-keyed train/validation sidecar export and training-only DQ-01 profiling: passed. The workflow prepares the splits once and reuses that `DataSplits` object for both diagnostics and exports.
-- Train/validation sidecar and training-only DQ-01 export: passed.
-- EDA notebook execution and CI artifact upload: passed.
+- Environment installation and `pip check`: passed.
+- Official UCI workbook acquisition and EDA table/figure generation: passed.
+- Real-data split preparation and seven-seed diagnostics: passed.
+- Row-keyed train/validation sidecar export and training-only DQ-01 group-profile export: passed.
+- EDA notebook execution: passed.
+- CI artifact upload: passed.
 
-The uploaded \`creditguard-data-eda\` artifact has SHA256 \`8622bf7b926043371ceb93f04690ba9ad6fb24e6f61719829cffdfb86981cd6a\`. The sidecar manifest contains the individual file hashes and membership hashes. The first export CI attempt exposed two lint-only issues; both were corrected before this successful run.
+The uploaded `creditguard-data-eda` artifact is [artifact 15264840781](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839/artifacts/15264840781), containing 44 files. Its ZIP SHA256 is `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`. The workflow log confirms that the DQ-01 group-profile CSV and JSON summary were generated and included by the sidecar-directory upload pattern.
+
+This run verifies the implementation and evidence-export code at the stated head. Subsequent updates to this handoff are documentation-only and do not change the verified allocator, sidecar or DQ-01 analysis implementation.
