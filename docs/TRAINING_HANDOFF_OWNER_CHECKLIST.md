@@ -1,6 +1,6 @@
 # Owner checklist — corrected training handoff and calibration authorization
 
-**Current status:** Corrected training run 46134589735 and paired clean verifier 46135028121 both completed successfully. The unsigned read-only preflight is recorded at reports/training_handoff_preflight_run_46134589735.json. Calibration is still blocked by the intentionally empty supervisor trust store, owner-confirmed protected-hash provisioning, and explicit supervisor reconciliation of the two source revisions.
+**Current status:** Corrected training run 46134589735 and paired clean verifier 46135028121 both completed successfully. The supervisor confirmed the producer contract and three-way revision mapping in PR #5 comment 7238756487. The unsigned read-only preflight is recorded at reports/training_handoff_preflight_run_46134589735.json. Calibration remains blocked by the intentionally empty supervisor trust store and owner verification/provisioning of the protected trust-store hash.
 
 ## 1. Confirm the exact corrected training evidence
 
@@ -66,12 +66,13 @@ Only after reviewing the new unsigned preflight should the supervisor create art
 - A timezone-aware UTC approved_at_utc and an approval reference to the reviewed GitHub PR/review.
 - training_commit_sha: the exact local integration commit c79791388979f8f40d2722ea1ceb697cca012278 used by the candidate manifests as source_git_commit.
 - training_source_revision: the original model-development branch revision db0e12a2dc0d18d7a3befe2028992bbcc001ecd5, recorded separately in training provenance and the clean verifier report.
+- integration_provenance: a signed object containing model_branch=phase1/model-development, model_branch_sha=db0e12a2dc0d18d7a3befe2028992bbcc001ecd5, data_branch=phase1/data-engineering, data_branch_sha=28c066294de346c32a53f8ac425fa7f2159f3d7d, local_integration_commit=c79791388979f8f40d2722ea1ceb697cca012278, training_workflow_run_id=46134589735, training_artifact_id=15260620104, training_archive_sha256=8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449, verification_workflow_run_id=46135028121, verification_artifact_id=15260038480, and verification_archive_sha256=0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e. The consumer verifies the two commit cross-links; all fields are covered by the supervisor signature.
 - Recomputed dataset, training-split and validation-split hashes.
 - Exactly the five artifact path/SHA256 records above.
 - Exactly the three candidate model identifiers plus model-artifact and model-manifest path/SHA256 records.
-- An Ed25519 signature over canonical UTF-8 JSON: sorted keys, compact separators, ensure_ascii=False, with the signature member excluded. The signature is base64-encoded.
+- An Ed25519 signature over canonical UTF-8 JSON: sorted keys, compact separators, ensure_ascii=False, with the signature member excluded. The signature is base64-encoded. The complete integration_provenance object is signed along with the existing envelope fields.
 
-The project supervisor signs locally with their private key. Do not commit or transmit the private key. The handoff's self-declared status is not evidence without the trusted public key and protected trust-store digest. The model-development owner/supervisor has been asked in PR #5 comment 7238619910 to confirm the two distinct source fields before signing; preserve both values and do not silently substitute one for the other.
+The project supervisor signs locally with their private key. Do not commit or transmit the private key. The handoff's self-declared status is not evidence without the trusted public key and protected trust-store digest. The supervisor confirmed the revision mapping and producer contract in PR #5 comment 7238756487. Preserve all three revision roles and the workflow/artifact identities; do not collapse or substitute them.
 
 ## 5. Explicit authorization and policy approval
 
