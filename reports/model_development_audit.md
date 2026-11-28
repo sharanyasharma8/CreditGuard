@@ -106,10 +106,10 @@ Coordinate with the data/calibration owners to persist a validation-only canonic
 - **Fold-local preprocessing:** supported by the pipeline and XGBoost fit structure.
 - **XGBoost early stopping:** inner holdout is group-isolated and separate from the outer validation fold.
 - **Validation alignment:** exact in-memory row/label/position checks are present; independent persisted label evidence is not.
-- **Artifact portability:** XGBoost has a confirmed development-class deserialization dependency and should not be considered serving-portable yet.
+- **Historical finding — artifact portability:** the original audit found a development-class deserialization dependency. This was corrected by the standard-pipeline export documented below; the earlier finding is retained here as an audit trail, not a current blocker.
 - **Manifest integrity:** model checksum and useful metadata exist, but fold/group/validation/prediction provenance is incomplete.
 
-The full Production Build Specification referenced by `docs/AI_CONTEXT.md` was not available in the repository evidence reviewed. Exact compliance with requirements contained only in that document remains unverified. No final test data or real model outputs were accessed.
+The full external Production Build Specification was not included in the repository evidence reviewed. Exact compliance with requirements contained only in that document remains unverified. No final-test data or real model outputs were accessed.
 
 ## Ownership boundary
 
@@ -130,7 +130,7 @@ Evidence:
 - Paired clean-environment verifier run **46135028121**, artifact **15260038480**, archive SHA256 `0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e`; workflow conclusion: success. Its isolated-load check blocks development-package imports and reports prediction parity for the three frozen estimators on the 6,000 validation rows per candidate.
 - The controlled model source and the latest inspected PR #5 head have the same `src/development/train.py` blob SHA. This source-level comparison does not substitute for a fresh CI run on the latest PR #5 head.
 
-This resolves the specific custom-class serialization defect for the controlled artifact. It does **not** establish compatibility with the distinct serving dependency pins; Account 4 must verify that exact runtime. PR #5 remains a separate open integration dependency.
+This resolves the specific custom-class serialization defect for the controlled artifact. Subsequent serving compatibility testing verified the same controlled archive under the pinned serving runtime: PR #10 workflow [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691) loaded artifact 15260620104 and passed all three real-artifact parity tests. Serving remains a separately integrated component until its implementation is merged into the release branch.
 
 ### MDA-02 — train/validation duplicate-group separation
 
@@ -152,4 +152,4 @@ The current controlled training artifact contains `data/processed/validation_lab
 
 ### Scope and remaining cautions
 
-This refresh is a source/artifact audit only. It did not train or refit models, run hyperparameter search, calibrate probabilities, choose a threshold or champion, inspect final-test labels/outcomes, or calculate final-test metrics. The model branch's latest exact head still needs its own current-head CI and release review; a green controlled artifact run is not a claim that the separate PR is merged or release-approved. The full external production specification was still not available in the repository evidence inspected.
+This refresh is a source/artifact audit only. It did not train or refit models, run hyperparameter search, calibrate probabilities, choose a threshold or champion, inspect final-test labels/outcomes, or calculate final-test metrics. The model-development implementation has since been merged into the integrated release branch and passed repository/model checks on its release-aware merge head. A controlled artifact run remains distinct from a champion decision or real serving approval. The full external production specification was still not available in the repository evidence inspected.
