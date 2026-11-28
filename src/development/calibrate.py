@@ -623,6 +623,7 @@ def _persist_calibrator_authorized(
     original_model_path: Path,
     original_model_sha256: str,
     model_manifest_sha256: str,
+    model_metadata_record: Mapping[str, Any],
     training_model_identifier: str,
     dataset_sha256: str,
     training_split_sha256: str,
@@ -647,7 +648,28 @@ def _persist_calibrator_authorized(
         model_name=model_name,
         model_artifact_sha256=original_model_sha256,
         model_manifest_sha256=model_manifest_sha256,
+        model_metadata_record=model_metadata_record,
     )
+    signed_metadata = model_metadata_record
+    expected_metadata_fields = {
+        "artifact_path": str(original_model_path),
+        "artifact_sha256": original_model_sha256,
+        "manifest_path": str(signed_metadata["manifest_path"]),
+        "model_manifest_sha256": model_manifest_sha256,
+        "model_version": model_version,
+        "training_model_identifier": training_model_identifier,
+        "feature_names_and_order": list(feature_names_and_order),
+        "source_git_commit": source_commit,
+        "training_source_revision": training_source_revision,
+        "integration_provenance": dict(integration_provenance or {}),
+    }
+    if any(
+        signed_metadata.get(name) != value
+        for name, value in expected_metadata_fields.items()
+    ):
+        raise CalibrationInputError(
+            "Portable calibrator metadata differs from the signed candidate handoff."
+        )
     if not original_model_path.is_file():
         raise FileNotFoundError(f"Original model artifact not found: {original_model_path}")
     actual_model_hash = sha256_file(original_model_path)
@@ -1142,6 +1164,7 @@ def _run_calibration_workflow_authorized(
             original_model_path=Path(meta["artifact_path"]),
             original_model_sha256=str(meta["artifact_sha256"]),
             model_manifest_sha256=str(meta["model_manifest_sha256"]),
+            model_metadata_record=meta,
             training_model_identifier=str(meta["training_model_identifier"]),
             dataset_sha256=str(expected_hashes["dataset_sha256"]),
             training_split_sha256=str(expected_hashes["training_split_sha256"]),
