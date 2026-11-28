@@ -873,45 +873,71 @@ def run_calibration_workflow(*args: Any, **kwargs: Any) -> dict[str, Path]:
 
 
 def _run_calibration_workflow_authorized(
-    predictions: pd.DataFrame,
     *,
     authorization: Any,
-    validation_labels: pd.DataFrame,
-    row_keys: Sequence[Any],
-    duplicate_group_ids: Sequence[Any],
-    expected_hashes: Mapping[str, str],
-    model_metadata: Mapping[str, Mapping[str, Any]],
-    cv_metrics: pd.DataFrame,
-    criteria: Mapping[str, Any],
-    output_dir: Path,
-    calibrated_artifact_dir: Path,
-    false_negative_cost: float = 5.0,
-    false_positive_cost: float = 1.0,
     n_splits: int = 5,
-    random_state: int = 42,
 ) -> dict[str, Path]:
-    """Process only the bundle authorized by the protected handoff loader."""
-    model_hashes = {
-        name: {
-            "artifact_sha256": metadata["artifact_sha256"],
-            "model_manifest_sha256": metadata["model_manifest_sha256"],
-        }
-        for name, metadata in model_metadata.items()
-    }
-    require_calibration_authorization(
-        authorization,
-        artifact_hashes=expected_hashes,
-        model_hashes=model_hashes,
-    )
-    import matplotlib.pyplot as plt
+    """Calculate only from the immutable bundle carried by verifier-issued authorization."""
+    import yaml
 
+    authorization_record = require_calibration_authorization(authorization)
+    verified = authorization_record["verified_handoff"]
+    root = Path(authorization_record["project_root"])
+    artifacts = verified["artifacts"]
+    expected_hashes = verified["hashes"]
+    artifact_hashes = verified["artifact_hashes"]
+    model_metadata = verified["model_metadata"]
+
+    # Recheck every producer file and candidate file immediately before parsing.
+    for artifact_name, artifact_path in artifacts.items():
+        if sha256_file(artifact_path) != artifact_hashes[artifact_name]:
+            raise CalibrationInputError(
+                f"Signed handoff artifact changed after authorization: {artifact_name}."
+            )
+    for model_name, metadata in model_metadata.items():
+        if sha256_file(Path(metadata["artifact_path"])) != metadata["artifact_sha256"]:
+            raise CalibrationInputError(
+                f"Signed candidate model changed after authorization: {model_name}."
+            )
+        if sha256_file(Path(metadata["manifest_path"])) != metadata["model_manifest_sha256"]:
+            raise CalibrationInputError(
+                f"Signed candidate manifest changed after authorization: {model_name}."
+            )
+
+    with (root / "params.yaml").open("r", encoding="utf-8") as handle:
+        params = yaml.safe_load(handle) or {}
+    split_manifest = json.loads(
+        artifacts["split_manifest"].read_text(encoding="utf-8")
+    )
+    split_indices = pd.read_csv(artifacts["split_indices"])
+    row_keys, duplicate_group_ids = validate_split_evidence(
+        split_manifest,
+        split_indices,
+        expected_hashes,
+    )
+    validation_labels = pd.read_csv(artifacts["validation_labels"])
+    validate_validation_label_evidence(validation_labels, row_keys)
+    if len(duplicate_group_ids) != len(validation_labels):
+        raise CalibrationInputError(
+            "Duplicate-group evidence does not align with canonical labels."
+        )
+
+    predictions = pd.read_parquet(artifacts["predictions"])
+    cv_metrics = validate_cv_metrics_artifact(
+        pd.read_csv(artifacts["cv_metrics"]),
+        tuple(model_metadata),
+    )
+    criteria_path = root / "config/validation_criteria.yaml"
+    if not criteria_path.is_file():
+        raise FileNotFoundError(f"Validation criteria file not found: {criteria_path}")
+    with criteria_path.open("r", encoding="utf-8") as handle:
+        criteria = yaml.safe_load(handle) or {}
+
+    threshold_config = params.get("threshold_selection", {})
+    false_negative_cost = float(threshold_config.get("false_negative_cost", -1))
+    false_positive_cost = float(threshold_config.get("false_positive_cost", -1))
     if false_negative_cost != 5.0 or false_positive_cost != 1.0:
-        raise CalibrationInputError("Registered threshold costs must remain FN=5 and FP=1.")
-    candidate_names = list(model_metadata)
-    if not candidate_names:
-        raise CalibrationInputError("No supervisor-verified candidate manifests were supplied.")
-    if set(candidate_names) - set(MODELS):
-        raise CalibrationInputError("A candidate model is not in the registered model list.")
+        raise CalibrationInputError("params.yaml must retain FN=5 and FP=1.")
 
     data = validate_prediction_artifact(
         predictions,
@@ -921,6 +947,15 @@ def _run_calibration_workflow_authorized(
         expected_hashes,
         model_metadata,
     )
+    output_dir = root / "reports"
+    calibrated_artifact_dir = root / "models/calibrated"
+    random_state = int(params.get("reproducibility", {}).get("random_seed", 42))
+    candidate_names = list(model_metadata)
+    if not candidate_names:
+        raise CalibrationInputError("No supervisor-verified candidate manifests were supplied.")
+    if set(candidate_names) - set(MODELS):
+        raise CalibrationInputError("A candidate model is not in the registered model list.")
+    import matplotlib.pyplot as plt
 
     tables_dir = output_dir / "tables"
     figures_dir = output_dir / "figures"
@@ -1226,57 +1261,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_calibration_from_artifacts(*, n_splits: int = 5) -> dict[str, Path]:
-    """Run only the fixed protected handoff route; disable path/trust overrides."""
-    import yaml
-
+    """Authorize the fixed signed handoff, then let the worker read only that bundle."""
     verified = load_verified_training_handoff()
-    authorization = verified["authorization"]
-    root = PROJECT_ROOT.resolve()
-    artifacts = verified["artifacts"]
-    hashes = verified["hashes"]
-    model_metadata = verified["model_metadata"]
-
-    # Signature, source-pinned trust root, five required artifact hashes and
-    # candidate model/manifest checksums are verified before labels/predictions open.
-    with (root / "params.yaml").open("r", encoding="utf-8") as handle:
-        params = yaml.safe_load(handle) or {}
-    split_manifest = json.loads(artifacts["split_manifest"].read_text(encoding="utf-8"))
-    split_indices = pd.read_csv(artifacts["split_indices"])
-    row_keys, duplicate_groups = validate_split_evidence(split_manifest, split_indices, hashes)
-    labels = pd.read_csv(artifacts["validation_labels"])
-    validate_validation_label_evidence(labels, row_keys)
-    if len(duplicate_groups) != len(labels):
-        raise CalibrationInputError(
-            "Duplicate-group evidence does not align with canonical labels."
-        )
-    predictions = pd.read_parquet(artifacts["predictions"])
-    cv_table = validate_cv_metrics_artifact(
-        pd.read_csv(artifacts["cv_metrics"]), tuple(model_metadata)
-    )
-    criteria_path = root / "config/validation_criteria.yaml"
-    if not criteria_path.is_file():
-        raise FileNotFoundError(f"Validation criteria file not found: {criteria_path}")
-    with criteria_path.open("r", encoding="utf-8") as handle:
-        criteria = yaml.safe_load(handle) or {}
-    threshold_config = params.get("threshold_selection", {})
-    fn_cost = float(threshold_config.get("false_negative_cost", -1))
-    fp_cost = float(threshold_config.get("false_positive_cost", -1))
-    if fn_cost != 5.0 or fp_cost != 1.0:
-        raise CalibrationInputError("params.yaml must retain FN=5 and FP=1.")
     return _run_calibration_workflow_authorized(
-        predictions,
-        authorization=authorization,
-        validation_labels=labels,
-        row_keys=row_keys,
-        duplicate_group_ids=duplicate_groups,
-        expected_hashes=hashes,
-        model_metadata=model_metadata,
-        cv_metrics=cv_table,
-        criteria=criteria,
-        output_dir=root / "reports",
-        calibrated_artifact_dir=root / "models/calibrated",
-        false_negative_cost=fn_cost,
-        false_positive_cost=fp_cost,
+        authorization=verified["authorization"],
         n_splits=n_splits,
-        random_state=int(params.get("reproducibility", {}).get("random_seed", 42)),
     )
