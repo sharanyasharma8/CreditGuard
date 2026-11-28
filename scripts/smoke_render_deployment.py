@@ -8,6 +8,7 @@ import os
 import sys
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -39,10 +40,17 @@ def smoke_render_deployment(
     *,
     api_key: str | None = None,
     require_ready: bool = False,
+    allow_insecure_local: bool = False,
 ) -> dict[str, Any]:
     """Verify liveness, OpenAPI docs and fail-closed model readiness."""
     base = base_url.strip().rstrip("/")
-    if not base.startswith("https://"):
+    parsed = urlsplit(base)
+    local_http = (
+        allow_insecure_local
+        and parsed.scheme == "http"
+        and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    )
+    if parsed.scheme != "https" and not local_http:
         raise DeploymentSmokeError("RENDER_API_URL must use HTTPS.")
 
     health_status, health_body = _get(f"{base}/health")
