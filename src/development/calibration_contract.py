@@ -432,6 +432,9 @@ def _load_verified_training_handoff(
     return {
         "handoff": handoff,
         "hashes": verified_hashes,
+        "artifact_hashes": {
+            name: artifact_entries[name]["sha256"] for name in HANDOFF_ARTIFACTS
+        },
         "artifacts": artifact_paths,
         "model_metadata": model_records,
     }
