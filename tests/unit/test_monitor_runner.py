@@ -188,7 +188,7 @@ def test_invalid_scoring_timestamp_fails_closed(reference, tmp_path):
     current = reference.copy()
     current.loc[0, "scored_at_utc"] = "not-a-timestamp"
 
-    with pytest.raises(ValueError, match="valid UTC timestamps"):
+    with pytest.raises(ValueError, match="valid timezone-aware UTC timestamps"):
         monitor_module.run_monitor(
             reference,
             current,
@@ -207,6 +207,38 @@ def test_labels_without_availability_timestamps_are_not_treated_as_outcomes(
         reference,
         current,
         output_dir=tmp_path / "labels-without-availability",
+        as_of=datetime.now(timezone.utc),
+    )
+    metric_names = {item["metric"] for item in _payload(result)["alerts"]}
+
+    assert "labelled_prevalence_calibration_gap" not in metric_names
+    assert "labelled_calibration_slope" not in metric_names
+    assert "labelled_roc_auc_drop" not in metric_names
+
+
+def test_naive_scoring_timestamp_fails_closed(reference, tmp_path):
+    current = reference.copy()
+    current.loc[0, "scored_at_utc"] = "2026-11-28T10:00:00"
+
+    with pytest.raises(ValueError, match="valid timezone-aware UTC timestamps"):
+        monitor_module.run_monitor(
+            reference,
+            current,
+            output_dir=tmp_path / "naive-timestamp",
+        )
+
+
+def test_naive_label_availability_timestamp_is_not_treated_as_available(
+    reference,
+    tmp_path,
+):
+    current = create_scenario(reference, "prior_shift", seed=85)
+    current["label_available_at"] = "2026-11-01T00:00:00"
+
+    result = monitor_module.run_monitor(
+        reference,
+        current,
+        output_dir=tmp_path / "naive-label-time",
         as_of=datetime.now(timezone.utc),
     )
     metric_names = {item["metric"] for item in _payload(result)["alerts"]}
