@@ -41,7 +41,10 @@ def test_score_deciles_are_descending_risk_and_cover_all_rows():
     y, p = sample()
     table = score_decile_table(y, p, n_bins=10)
     assert len(table) == 10
-    assert table.iloc[0]["mean_predicted_default_rate"] >= table.iloc[-1]["mean_predicted_default_rate"]
+    assert (
+        table.iloc[0]["mean_predicted_default_rate"]
+        >= table.iloc[-1]["mean_predicted_default_rate"]
+    )
     assert table["observations"].sum() == len(y)
 
 
