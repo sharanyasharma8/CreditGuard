@@ -69,9 +69,19 @@ def test_signed_synthetic_oidc_token_mints_capability(monkeypatch):
             "model_manifest_sha256": "f" * 64,
         }
     }
-    capability = security._issue_calibration_authorization(
-        verified_token, "a" * 64, "b" * 64, artifacts, models
+    verified = {
+        "hashes": artifacts,
+        "model_metadata": {
+            "candidate": {
+                "artifact_sha256": "e" * 64,
+                "model_manifest_sha256": "f" * 64,
+            }
+        },
+    }
+    monkeypatch.setattr(
+        security, "_verify_fixed_handoff", lambda: (verified, "a" * 64, "b" * 64)
     )
+    capability = security._authorize_calibration_runtime(verified_token)["authorization"]
     record = security.require_calibration_authorization(
         capability, artifact_hashes=artifacts, model_hashes=models
     )
@@ -164,13 +174,7 @@ def test_callers_cannot_construct_or_forge_authorization(monkeypatch):
     with pytest.raises(security.CalibrationAuthorizationError, match="verifier-issued"):
         security.require_calibration_authorization(object())
     with pytest.raises(security.CalibrationAuthorizationError, match="signature"):
-        security._issue_calibration_authorization(
-            "not-a-jwt",
-            "a" * 64,
-            "b" * 64,
-            {"dataset_sha256": "c" * 64},
-            {"candidate": {"artifact_sha256": "d" * 64}},
-        )
+        security._authorize_calibration_runtime("not-a-jwt")
 
 
 def test_public_statistical_helpers_reject_raw_inputs_without_capability():
