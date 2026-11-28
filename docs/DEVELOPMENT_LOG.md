@@ -19,3 +19,5 @@ Record repository-visible progress, exact revisions and test evidence. An open P
 ## Recording format
 
 For new entries, record date, changed files, exact SHA, workflow/command, result and remaining dependency. Technical areas are component boundaries, not contributors. Do not claim integrated behavior from separate branches.
+
+| 2026-11-28 | Final release documentation reconciliation | PR #23 added the final checklist, corrected merged-PR status, updated 47/100 scorecard and expanded documentation-presence test; merged to main at `fc52b6a` | Post-merge main CI [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027): Ruff passed, 12 tests passed, required CI artifact uploaded | 90% gate remains unmet; model/calibration/validation/real serving dependencies remain open |
