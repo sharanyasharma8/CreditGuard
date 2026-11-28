@@ -332,6 +332,7 @@ def subgroup_probability_metrics(
         confidence=confidence,
         small_group_n=minimum_group_size,
     )
+    profiles["group"] = profiles["subgroup"]
     return profiles.rename(
         columns={
             "positive_count": "default_count",
@@ -361,6 +362,10 @@ def subgroup_metrics(
     pred = np.asarray(decision, dtype=int)
     if pred.ndim != 1 or len(pred) != len(y) or not set(np.unique(pred)).issubset({0, 1}):
         raise ValueError("Decisions must be aligned binary labels.")
+    if not 0 < threshold < 1:
+        raise ValueError("threshold must be in (0, 1).")
+    if small_group_size < 1:
+        raise ValueError("small_group_size must be positive.")
     if not np.array_equal(pred, (p >= threshold).astype(int)):
         raise ValueError("Decisions must match the supplied probability threshold.")
     groups = registered_groupings(sensitive, sensitive["AGE"])
@@ -395,6 +400,13 @@ def subgroup_metrics(
                     "tpr": tpr,
                     "fpr": fpr,
                     "precision": precision,
+                    "roc_auc": (
+                        float(roc_auc_score(group_y, p[mask]))
+                        if positive > 0 and negative > 0
+                        else float("nan")
+                    ),
+                    "mean_predicted_default_rate": float(p[mask].mean()),
+                    "observed_default_rate": float(group_y.mean()),
                     "small_sample_flag": bool(len(group_y) < small_group_size),
                     "small_sample_warning": bool(len(group_y) < small_group_size),
                     "threshold": float(threshold),
