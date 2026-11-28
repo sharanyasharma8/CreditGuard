@@ -69,15 +69,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: 46147611839
-      - name: Export Ruff-normalized source for import-order closeout
-        run: ruff check --select I --fix src/validation/fairness.py
-      - name: Upload Ruff-normalized fairness source
-        uses: actions/upload-artifact@v4
-        with:
-          name: fairness-ruff-normalized-source
-          path: src/validation/fairness.py
-          if-no-files-found: error
-          retention-days: 1
       - name: Lint specialist implementation and tests
         run: ruff check src/validation/decision_diagnostics.py src/validation/fairness.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py tests/validation/test_fairness.py
       - name: Run specialist unit tests
@@ -87,6 +78,7 @@ jobs:
       - name: Reproduce controlled candidate and fairness evidence
         env:
           PYTHONPATH: src
+          CREDITGUARD_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python scripts/run_model_decision_diagnostics.py \
             --training-dir artifacts/training \
@@ -111,17 +103,23 @@ jobs:
           test -s reports/validation/fairness/findings.json
           test -s reports/validation/fairness/MODEL_DECISION_AND_FAIRNESS_REPORT.md
           test -s reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
-      - name: Validate no test access and diagnostic-only restrictions
+      - name: Validate provenance, coverage and diagnostic-only restrictions
+        env:
+          CREDITGUARD_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
+          import pandas as pd
+
           root = Path("reports/validation/fairness")
           provenance = json.loads((root / "provenance_manifest.json").read_text())
           candidate = json.loads((root / "candidate_comparison.json").read_text())
           fairness = json.loads((root / "threshold_fairness_validation.json").read_text())
           age = json.loads((root / "age_ablation_comparison.json").read_text())
           assert provenance["test_rows_or_outcomes_read"] is False
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
           assert provenance["calibration_fitted"] is False
           assert provenance["operating_threshold_selected_or_recommended"] is False
           assert provenance["production_champion_declared"] is False
@@ -132,7 +130,27 @@ jobs:
           assert fairness["metadata"]["fairness_certification"] is False
           assert age["scope"] == "validation_only"
           assert age["fit_data"] == "training_partition_only"
+          assert set(age["age_excluded_refits"]) == {
+              "logistic_regression", "random_forest", "xgboost"
+          }
+          assert all(item["age_feature_excluded"] is True for item in age["age_excluded_refits"].values())
           assert all(item["test_accessed"] is False for item in age["age_excluded_refits"].values())
+          metadata = fairness["metadata"]
+          assert len(metadata["thresholds"]) == 17
+          assert len(metadata["models"]) == 6
+          assert set(metadata["sensitive_groupings"]["AGE_BAND"]) == {
+              "under_30", "30_39", "40_49", "50_plus"
+          }
+          assert metadata["sensitive_groupings"]["SEX"]
+          assert metadata["sensitive_groupings"]["MARRIAGE"]
+          assert len(fairness["subgroup_metrics"]) == 3672
+          assert len(fairness["maximum_subgroup_gaps"]) == 1836
+          profiles = json.loads((root / "subgroup_risk_profiles.json").read_text())
+          assert len(profiles["subgroup_risk_profiles"]) == 54
+          gap_comparison = pd.read_csv(root / "age_ablation_gap_comparison.csv")
+          assert len(gap_comparison) == 918
+          assert candidate["selected_development_candidate"] is not None
+          assert candidate["development_disposition"] == "development_candidate_selected"
           PY
       - name: Upload reproducible diagnostic outputs
         uses: actions/upload-artifact@v4
