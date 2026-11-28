@@ -53,7 +53,7 @@ The monitor accepts governed reference/current batch files rather than raw API p
 | `notebooks/` | Exploratory work that calls reusable package code |
 | `docs/` | Architecture, data contracts, decisions and limitations |
 
-See [the architecture overview](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md) and [recorded decisions](docs/DECISIONS.md) for implementation detail.
+See [the architecture overview](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md), [verified completion scorecard](docs/RELEASE_READINESS_SCORECARD.md) and [recorded decisions](docs/DECISIONS.md) for implementation detail.
 
 ## Scope
 
