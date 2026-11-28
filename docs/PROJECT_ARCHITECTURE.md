@@ -1,6 +1,6 @@
 # CreditGuard Project Architecture
 
-Status: planned architecture. The repository is currently a scaffold; components below are not yet implemented.
+Status: data acquisition, EDA and the development data/feature foundation are implemented. Candidate training, independent validation, serving and monitoring remain planned.
 
 ## System objective
 Demonstrate reproducible credit-default model development and a separately implemented independent assessment workflow using a public historical dataset.

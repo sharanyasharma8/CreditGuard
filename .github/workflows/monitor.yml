@@ -1,12 +1,169 @@
-# Placeholder only. Implement after simulated monitoring and tests exist.
-name: CreditGuard Monitoring (not implemented)
+name: CreditGuard monitoring simulations
+
 on:
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/monitor.yml"
+      - "src/monitoring/**"
+      - "scripts/simulate_drift.py"
+      - "tests/unit/test_monitor_runner.py"
+      - "tests/unit/test_operational_psi.py"
+      - "tests/unit/test_simulation_scenarios.py"
+      - "config/monitoring_thresholds.yaml"
+      - "requirements-serve.txt"
+      - "requirements-dev.txt"
+
 permissions:
   contents: read
+
+concurrency:
+  group: creditguard-monitoring
+  cancel-in-progress: false
+
 jobs:
-  placeholder:
+  monitoring:
+    name: Monitoring tests and six simulated scenarios
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
     steps:
-      - name: Explain status
-        run: echo "Monitoring is intentionally not implemented in Phase 0."
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install monitoring dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            numpy==1.26.4 pandas==2.2.3 scikit-learn==1.5.2 \
+            PyYAML==6.0.2 pyarrow==18.1.0 evidently==0.4.40 \
+            pytest ruff
+
+      - name: Lint monitoring code and tests
+        run: |
+          ruff check \
+            src/monitoring scripts/simulate_drift.py \
+            tests/unit/test_monitor_runner.py \
+            tests/unit/test_operational_psi.py \
+            tests/unit/test_simulation_scenarios.py
+
+      - name: Run focused monitoring tests
+        run: |
+          pytest -q \
+            tests/unit/test_operational_psi.py \
+            tests/unit/test_simulation_scenarios.py \
+            tests/unit/test_monitor_runner.py
+
+      - name: Generate deterministic simulation batches
+        run: |
+          python scripts/simulate_drift.py \
+            --output-dir .artifacts/simulations \
+            --scenario all \
+            --rows 3000 \
+            --seed 42
+
+      - name: Run monitoring across all six scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/monitoring
+          for scenario in stable mild_shift strong_shift prior_shift pipeline_break delayed_labels; do
+            echo "Running explicitly simulated scenario: ${scenario}"
+            set +e
+            python -m monitoring.run_monitor \
+              --reference .artifacts/simulations/reference.parquet \
+              --current ".artifacts/simulations/${scenario}/current.parquet" \
+              --output-dir ".artifacts/monitoring/${scenario}" \
+              --thresholds config/monitoring_thresholds.yaml \
+              --scenario "${scenario}" \
+              --simulated
+            result=$?
+            set -e
+            if [ "${result}" -ne 0 ] && [ "${result}" -ne 2 ]; then
+              echo "Monitor failed unexpectedly for ${scenario}: ${result}"
+              exit "${result}"
+            fi
+          done
+
+      - name: Verify outcomes and write one reproducible summary
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path(".artifacts/monitoring")
+          expected = (
+              "stable", "mild_shift", "strong_shift",
+              "prior_shift", "pipeline_break", "delayed_labels",
+          )
+          rows = []
+          for scenario in expected:
+              folder = root / scenario
+              alerts_path = folder / "alerts.json"
+              summary_path = folder / "summary.json"
+              report_path = folder / "evidently_report.html"
+              for path in (alerts_path, summary_path, report_path):
+                  assert path.is_file(), f"{scenario}: missing {path.name}"
+              payload = json.loads(alerts_path.read_text(encoding="utf-8"))
+              summary = json.loads(summary_path.read_text(encoding="utf-8"))
+              assert payload["simulated"] is True, f"{scenario}: alerts not marked simulated"
+              assert summary["simulated"] is True, f"{scenario}: summary not marked simulated"
+              assert "SIMULATED MONITORING RESULT" in report_path.read_text(encoding="utf-8")
+              alerts = {item["metric"]: item for item in payload["alerts"]}
+              red_metrics = sorted(
+                  item["metric"] for item in payload["alerts"] if item["status"] == "red"
+              )
+              if scenario == "stable":
+                  assert summary["amber"] == summary["red"] == 0, red_metrics
+              elif scenario == "mild_shift":
+                  assert alerts["feature_psi:LIMIT_BAL"]["status"] == "amber"
+                  assert summary["red"] == 0, red_metrics
+              elif scenario == "strong_shift":
+                  assert alerts["feature_psi:PAY_1"]["status"] == "red"
+                  assert alerts["score_psi"]["status"] == "red"
+              elif scenario == "prior_shift":
+                  assert alerts["labelled_prevalence_calibration_gap"]["status"] in {"amber", "red"}
+              elif scenario == "pipeline_break":
+                  assert alerts["missing_or_out_of_range_input_share"]["status"] == "red"
+              elif scenario == "delayed_labels":
+                  assert "labelled_prevalence_calibration_gap" not in alerts
+                  assert "labelled_calibration_slope" not in alerts
+              rows.append(
+                  f"| {scenario} | yes | {summary['amber']} | {summary['red']} | "
+                  f"{', '.join(red_metrics) or '—'} |"
+              )
+
+          summary_text = (
+              "# Simulated monitoring scenario summary\n\n"
+              "All inputs and resulting alerts in this run are simulated. "
+              "This is not production monitoring or evidence of live customer drift.\n\n"
+              "| Scenario | Simulated | Amber | Red | Red metrics |\n"
+              "|---|---:|---:|---:|---|\n"
+              + "\n".join(rows)
+              + "\n"
+          )
+          output = root / "scenario_summary.md"
+          output.write_text(summary_text, encoding="utf-8")
+          print(summary_text)
+          PY
+
+      - name: Upload simulated reports, alerts, inputs and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-simulated-monitoring-${{ github.run_id }}
+          path: .artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
