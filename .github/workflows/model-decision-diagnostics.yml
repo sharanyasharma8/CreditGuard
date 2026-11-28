@@ -69,6 +69,15 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: 46147611839
+      - name: Export Ruff-normalized source for import-order closeout
+        run: ruff check --select I --fix src/validation/fairness.py
+      - name: Upload Ruff-normalized fairness source
+        uses: actions/upload-artifact@v4
+        with:
+          name: fairness-ruff-normalized-source
+          path: src/validation/fairness.py
+          if-no-files-found: error
+          retention-days: 1
       - name: Lint specialist implementation and tests
         run: ruff check src/validation/decision_diagnostics.py src/validation/fairness.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py tests/validation/test_fairness.py
       - name: Run specialist unit tests
