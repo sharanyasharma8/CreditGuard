@@ -8,9 +8,11 @@ docs/SERVING_HANDOFF.md before a real model bundle can become ready.
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import hmac
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -18,9 +20,13 @@ from typing import Any, Mapping, Sequence
 import joblib
 import numpy as np
 
+from serving.calibration import (
+    CALIBRATION_SCHEMA,
+    PortableCalibrationError,
+    apply_portable_calibrator,
+)
 from serving.schemas import FEATURE_COLUMNS
 
-CALIBRATION_SCHEMA = "creditguard.calibration.v1"
 SUPPORTED_MODELS = ("logistic_regression", "random_forest", "xgboost")
 REQUIRED_MODEL_FIELDS = {
     "model_name",
@@ -31,6 +37,10 @@ REQUIRED_MODEL_FIELDS = {
     "excluded_columns",
     "sensitive_attributes_excluded",
     "test_data_accessed",
+    "algorithm",
+    "artifact_format",
+    "dependency_versions",
+    "python_version",
 }
 REQUIRED_CALIBRATION_FIELDS = {
     "model_name",
@@ -52,7 +62,7 @@ class ArtifactIntegrityError(RuntimeError):
 
 @dataclass(frozen=True)
 class CalibrationMapping:
-    """Portable identity, Platt or isotonic probability mapping."""
+    """Validated portable calibration artifact delegated to the shared mapping."""
 
     method: str
     clip: float
@@ -62,39 +72,27 @@ class CalibrationMapping:
     y_thresholds: tuple[float, ...] = ()
 
     def transform(self, raw_probability: Sequence[float] | np.ndarray) -> np.ndarray:
-        """Apply the mapping and return finite probabilities in [0, 1]."""
-        values = np.asarray(raw_probability, dtype=float)
-        if values.ndim != 1 or not np.isfinite(values).all():
-            raise ValueError("Model returned non-finite or non-vector probabilities.")
-        if ((values < 0.0) | (values > 1.0)).any():
-            raise ValueError("Model returned probabilities outside [0, 1].")
-
-        clipped = np.clip(values, self.clip, 1.0 - self.clip)
-        if self.method == "none":
-            result = clipped
-        elif self.method == "platt":
+        """Apply the single serving-side portable calibration implementation."""
+        parameters: dict[str, Any] = {}
+        if self.method == "platt":
             if self.intercept is None or self.slope is None:
                 raise ArtifactIntegrityError("Platt mapping parameters are incomplete.")
-            logits = np.log(clipped / (1.0 - clipped))
-            linear = self.intercept + self.slope * logits
-            result = 1.0 / (1.0 + np.exp(-np.clip(linear, -700.0, 700.0)))
+            parameters = {"intercept": self.intercept, "slope": self.slope}
         elif self.method == "isotonic":
-            result = np.interp(
-                clipped,
-                np.asarray(self.x_thresholds, dtype=float),
-                np.asarray(self.y_thresholds, dtype=float),
-                left=self.y_thresholds[0],
-                right=self.y_thresholds[-1],
-            )
-        else:
-            raise ArtifactIntegrityError(
-                f"Unsupported calibration method: {self.method!r}."
-            )
-
-        calibrated = np.asarray(result, dtype=float)
-        if not np.isfinite(calibrated).all():
-            raise ValueError("Calibration returned non-finite probabilities.")
-        return np.clip(calibrated, 0.0, 1.0)
+            parameters = {
+                "x_thresholds": list(self.x_thresholds),
+                "y_thresholds": list(self.y_thresholds),
+            }
+        artifact = {
+            "schema_version": CALIBRATION_SCHEMA,
+            "method": self.method,
+            "clip": self.clip,
+            "parameters": parameters,
+        }
+        try:
+            return apply_portable_calibrator(raw_probability, artifact)
+        except PortableCalibrationError as error:
+            raise ValueError(f"Portable calibration failed: {error}") from error
 
 
 @dataclass(frozen=True)
@@ -121,10 +119,43 @@ class ModelBundle:
 
         if not feature_rows:
             raise ValueError("At least one feature row is required.")
-        frame = pd.DataFrame(
-            [[row[name] for name in FEATURE_COLUMNS] for row in feature_rows],
-            columns=list(FEATURE_COLUMNS),
-        )
+        required = set(FEATURE_COLUMNS)
+        ordered_rows = []
+        integer_features = {"EDUCATION", "AGE", *{f"PAY_{month}" for month in range(1, 7)}}
+        for row_number, row in enumerate(feature_rows):
+            if not isinstance(row, Mapping):
+                raise ValueError(f"Feature row {row_number} must be a mapping.")
+            actual = set(row)
+            if actual != required:
+                raise ValueError(
+                    f"Feature row {row_number} must contain exactly the canonical 21 features; "
+                    f"missing={sorted(required - actual)}, unexpected={sorted(actual - required)}."
+                )
+            ordered = []
+            for name in FEATURE_COLUMNS:
+                value = row[name]
+                if isinstance(value, bool) or not isinstance(
+                    value, (int, float, np.integer, np.floating)
+                ) or not np.isfinite(float(value)):
+                    raise ValueError(
+                        f"Feature {name} in row {row_number} must be a finite numeric value."
+                    )
+                if name in integer_features and not float(value).is_integer():
+                    raise ValueError(
+                        f"Feature {name} in row {row_number} must be an integer."
+                    )
+                numeric = float(value)
+                if name == "LIMIT_BAL" and numeric <= 0:
+                    raise ValueError("Feature LIMIT_BAL must be positive.")
+                if name == "EDUCATION" and numeric not in (1, 2, 3, 4):
+                    raise ValueError("Feature EDUCATION must be in [1, 4].")
+                if name == "AGE" and not 18 <= numeric <= 100:
+                    raise ValueError("Feature AGE must be in [18, 100].")
+                if name.startswith("PAY_") and name[4:].isdigit() and not -2 <= numeric <= 9:
+                    raise ValueError(f"Feature {name} must be in [-2, 9].")
+                ordered.append(numeric)
+            ordered_rows.append(ordered)
+        frame = pd.DataFrame(ordered_rows, columns=list(FEATURE_COLUMNS))
         raw = np.asarray(self.pipeline.predict_proba(frame), dtype=float)
         classes = np.asarray(getattr(self.pipeline, "classes_", ()))
         positive_class = np.flatnonzero(classes == 1)
@@ -211,7 +242,7 @@ def parse_calibration_mapping(
     artifact: Mapping[str, Any],
     manifest: Mapping[str, Any],
 ) -> CalibrationMapping:
-    """Validate the portable calibration JSON contract."""
+    """Validate the portable schema via Account 2's shared serving implementation."""
     if artifact.get("schema_version") != CALIBRATION_SCHEMA:
         raise ArtifactIntegrityError(
             f"Calibration artifact must use schema_version {CALIBRATION_SCHEMA!r}."
@@ -221,62 +252,82 @@ def parse_calibration_mapping(
         raise ArtifactIntegrityError(
             "Calibration method differs between artifact and manifest."
         )
-    clip_value = artifact.get("clip", 1e-6)
-    if isinstance(clip_value, bool) or not isinstance(clip_value, (int, float)):
-        raise ArtifactIntegrityError("Calibration clip must be numeric.")
-    clip = float(clip_value)
-    if not np.isfinite(clip) or not 0.0 < clip < 0.5:
-        raise ArtifactIntegrityError("Calibration clip must be between 0 and 0.5.")
+    try:
+        # Exercise all boundaries during load so malformed parameters fail before
+        # model deserialization or readiness, not on the first prediction.
+        apply_portable_calibrator(
+            np.asarray([0.0, 0.25, 0.5, 0.75, 1.0], dtype=float),
+            artifact,
+        )
+    except PortableCalibrationError as error:
+        raise ArtifactIntegrityError(f"Invalid portable calibration artifact: {error}") from error
+
     parameters = artifact.get("parameters", {})
-    if not isinstance(parameters, dict):
-        raise ArtifactIntegrityError("Calibration parameters must be a JSON object.")
-
+    clip = float(artifact.get("clip", 1e-6))
     if method == "none":
-        if parameters:
-            raise ArtifactIntegrityError(
-                "Identity calibration must have an empty parameters object."
-            )
         return CalibrationMapping(method=method, clip=clip)
-
     if method == "platt":
-        try:
-            intercept = float(parameters["intercept"])
-            slope = float(parameters["slope"])
-        except (KeyError, TypeError, ValueError) as error:
-            raise ArtifactIntegrityError("Platt parameters are incomplete.") from error
-        if not np.isfinite([intercept, slope]).all():
-            raise ArtifactIntegrityError("Platt parameters must be finite.")
         return CalibrationMapping(
             method=method,
             clip=clip,
-            intercept=intercept,
-            slope=slope,
+            intercept=float(parameters["intercept"]),
+            slope=float(parameters["slope"]),
         )
-
     if method == "isotonic":
-        try:
-            x_values = tuple(float(value) for value in parameters["x_thresholds"])
-            y_values = tuple(float(value) for value in parameters["y_thresholds"])
-        except (KeyError, TypeError, ValueError) as error:
-            raise ArtifactIntegrityError("Isotonic thresholds are incomplete.") from error
-        valid = (
-            len(x_values) >= 2
-            and len(x_values) == len(y_values)
-            and np.isfinite(x_values + y_values).all()
-            and all(0.0 <= value <= 1.0 for value in x_values + y_values)
-            and all(right > left for left, right in zip(x_values, x_values[1:]))
-            and all(right >= left for left, right in zip(y_values, y_values[1:]))
-        )
-        if not valid:
-            raise ArtifactIntegrityError("Isotonic thresholds are malformed.")
         return CalibrationMapping(
             method=method,
             clip=clip,
-            x_thresholds=x_values,
-            y_thresholds=y_values,
+            x_thresholds=tuple(float(value) for value in parameters["x_thresholds"]),
+            y_thresholds=tuple(float(value) for value in parameters["y_thresholds"]),
         )
-
     raise ArtifactIntegrityError(f"Unsupported calibration method: {method!r}.")
+
+
+ALGORITHM_BY_MODEL = {
+    "logistic_regression": "LogisticRegression",
+    "random_forest": "RandomForestClassifier",
+    "xgboost": "XGBClassifier",
+}
+RUNTIME_DEPENDENCIES = ("joblib", "numpy", "pandas", "scikit-learn")
+
+
+def _verify_runtime_compatibility(manifest: Mapping[str, Any], model_name: str) -> None:
+    """Require the exact serialization runtime recorded by the training manifest."""
+    dependency_versions = manifest.get("dependency_versions")
+    if not isinstance(dependency_versions, Mapping):
+        raise ArtifactIntegrityError("Model manifest dependency_versions must be an object.")
+    packages = list(RUNTIME_DEPENDENCIES)
+    if model_name == "xgboost":
+        packages.append("xgboost")
+    missing = [package for package in packages if not dependency_versions.get(package)]
+    if missing:
+        raise ArtifactIntegrityError(
+            f"Model manifest is missing runtime dependency versions: {missing}."
+        )
+    mismatches = []
+    for package in packages:
+        try:
+            actual = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError as error:
+            raise ArtifactIntegrityError(
+                f"Required model runtime dependency {package!r} is not installed."
+            ) from error
+        expected = str(dependency_versions[package])
+        if actual != expected:
+            mismatches.append(f"{package}: artifact={expected}, serving={actual}")
+    saved_python = str(manifest.get("python_version", ""))
+    running_python = f"{sys.version_info.major}.{sys.version_info.minor}"
+    saved_python_minor = ".".join(saved_python.split(".")[:2])
+    if saved_python_minor != running_python:
+        mismatches.append(
+            f"python: artifact={saved_python or 'missing'}, serving={running_python}"
+        )
+    if mismatches:
+        raise ArtifactIntegrityError(
+            "Serving runtime does not match the model serialization environment: "
+            + "; ".join(mismatches)
+            + ". Install the pinned requirements-serve.txt for this artifact."
+        )
 
 
 def load_model_bundle(
@@ -318,6 +369,16 @@ def load_model_bundle(
     model_version = str(model_manifest["model_version"])
     if model_name not in SUPPORTED_MODELS or not model_version:
         raise ArtifactIntegrityError("Model identity/version is invalid.")
+    expected_algorithm = ALGORITHM_BY_MODEL[model_name]
+    if model_manifest["algorithm"] != expected_algorithm:
+        raise ArtifactIntegrityError(
+            f"Model manifest algorithm must be {expected_algorithm!r} for {model_name!r}."
+        )
+    if model_manifest["artifact_format"] != "sklearn.pipeline.Pipeline":
+        raise ArtifactIntegrityError(
+            "Only fitted sklearn.pipeline.Pipeline artifacts are supported."
+        )
+    _verify_runtime_compatibility(model_manifest, model_name)
     if model_manifest["artifact_filename"] != model_path.name:
         raise ArtifactIntegrityError("Model artifact filename differs from its manifest.")
     if model_manifest["feature_names_and_order"] != list(FEATURE_COLUMNS):
@@ -436,9 +497,38 @@ def load_model_bundle(
             "The fitted model could not be loaded. The serving image does not "
             "import src/development; export a portable sklearn inference pipeline."
         ) from error
+    if type(pipeline).__module__ != "sklearn.pipeline" or type(pipeline).__name__ != "Pipeline":
+        raise ArtifactIntegrityError(
+            "Model artifact must be a standard sklearn.pipeline.Pipeline."
+        )
+    if type(pipeline).__module__.startswith("development"):
+        raise ArtifactIntegrityError(
+            "Development-only estimator classes are not supported in serving."
+        )
     if not callable(getattr(pipeline, "predict_proba", None)):
         raise ArtifactIntegrityError(
             "Fitted pipeline must expose predict_proba."
+        )
+    if getattr(pipeline, "n_features_in_", None) != len(FEATURE_COLUMNS):
+        raise ArtifactIntegrityError(
+            "Fitted pipeline feature count does not match the 21-feature serving schema."
+        )
+    pipeline_features = getattr(pipeline, "feature_names_in_", None)
+    if pipeline_features is not None and list(pipeline_features) != list(FEATURE_COLUMNS):
+        raise ArtifactIntegrityError(
+            "Fitted pipeline feature names/order do not match the serving schema."
+        )
+    if not getattr(pipeline, "steps", None):
+        raise ArtifactIntegrityError("Fitted pipeline has no estimator step.")
+    final_estimator = pipeline.steps[-1][1]
+    if type(final_estimator).__name__ != expected_algorithm:
+        raise ArtifactIntegrityError(
+            f"Fitted pipeline estimator must be {expected_algorithm!r}; "
+            f"observed {type(final_estimator).__name__!r}."
+        )
+    if type(final_estimator).__module__.startswith("development"):
+        raise ArtifactIntegrityError(
+            "Development-only estimator classes are not supported in serving."
         )
     classes = np.asarray(getattr(pipeline, "classes_", ()))
     if classes.ndim != 1 or not np.array_equal(np.sort(classes), np.asarray([0, 1])):
