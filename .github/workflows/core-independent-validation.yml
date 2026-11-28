@@ -1,0 +1,83 @@
+name: Core independent validation
+
+on:
+  push:
+    branches:
+      - feature/core-independent-validation
+    paths:
+      - "src/validation/**"
+      - "scripts/run_core_validation.py"
+      - "tests/validation/**"
+      - ".github/workflows/core-independent-validation.yml"
+      - "config/validation_criteria.yaml"
+      - "requirements-serve.txt"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  core-independent-validation:
+    name: Pinned artifacts, tests and independent metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out validation branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+
+      - name: Install artifact-compatible runtime and validation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-serve.txt
+          python -m pip install "pandera==0.36.0" "pyarrow==26.0.1" "statsmodels" "matplotlib>=3.8" "PyYAML>=6.0" "pytest" "ruff"
+          python -m pip check
+
+      - name: Download only the two pinned validation artifacts
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p artifacts
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer \${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "\${GITHUB_API_URL}/repos/\${GITHUB_REPOSITORY}/actions/artifacts/15260620104/zip" \
+            --output artifacts/creditguard-training-artifact.zip
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer \${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "\${GITHUB_API_URL}/repos/\${GITHUB_REPOSITORY}/actions/artifacts/15264840781/zip" \
+            --output artifacts/creditguard-validation-sidecar.zip
+          echo "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449  artifacts/creditguard-training-artifact.zip" | sha256sum --check
+          echo "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca  artifacts/creditguard-validation-sidecar.zip" | sha256sum --check
+
+      - name: Lint owned independent-validation code
+        run: |
+          ruff check src/validation/data_checks.py src/validation/performance.py src/validation/calibration.py scripts/run_core_validation.py tests/validation
+
+      - name: Run independent validation unit tests
+        run: pytest -q tests/validation
+
+      - name: Reproduce controlled core validation
+        run: |
+          python scripts/run_core_validation.py \
+            --training-artifact artifacts/creditguard-training-artifact.zip \
+            --sidecar-artifact artifacts/creditguard-validation-sidecar.zip \
+            --output-dir reports/validation/core
+
+      - name: Upload reproducible core-validation outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-core-validation-\${{ github.run_id }}
+          path: reports/validation/core/
+          if-no-files-found: error
+          retention-days: 90
