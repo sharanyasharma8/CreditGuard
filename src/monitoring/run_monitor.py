@@ -1,7 +1,7 @@
 """Operational monitoring runner for governed batches and simulated scenarios.
 
 This package is independent of src/development and src/validation. It consumes
-feature-and-score frames; metadata-only SQLite logs are rejected.
+feature-and-score frames from the governed CSV/Parquet contract only.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ OPTIONAL_BATCH_COLUMNS = {
     "MARRIAGE",
     "age_band",
     "subgroup",
+    "decision",
     "simulation_source",
     "simulation_scenario",
 }
@@ -63,15 +64,22 @@ def _validate_batch_schema(frame: pd.DataFrame, label: str) -> None:
 
 def _validate_optional_labels(frame: pd.DataFrame, label: str) -> None:
     """Reject malformed non-null labels instead of silently excluding them."""
-    if "y_true" not in frame:
-        return
-    raw_labels = frame["y_true"]
-    labels = pd.to_numeric(raw_labels, errors="coerce")
-    invalid = raw_labels.notna() & (labels.isna() | ~labels.isin([0, 1]))
-    if invalid.any():
-        raise ValueError(
-            f"{label} batch y_true values must be binary 0/1 or null."
-        )
+    if "y_true" in frame:
+        raw_labels = frame["y_true"]
+        labels = pd.to_numeric(raw_labels, errors="coerce")
+        invalid = raw_labels.notna() & (labels.isna() | ~labels.isin([0, 1]))
+        if invalid.any():
+            raise ValueError(
+                f"{label} batch y_true values must be binary 0/1 or null."
+            )
+        frame["y_true"] = labels
+    if "decision" in frame:
+        decisions = frame["decision"].astype("string").str.strip().str.lower()
+        if decisions.isna().any() or not decisions.isin(["flag", "no_flag"]).all():
+            raise ValueError(
+                f"{label} batch decision values must be 'flag' or 'no_flag'."
+            )
+        frame["decision"] = decisions
 
 
 def read_prediction_log(path: Path | str) -> pd.DataFrame:
@@ -81,6 +89,7 @@ def read_prediction_log(path: Path | str) -> pd.DataFrame:
         "they contain input_features_json. Supply separate governed reference and "
         "current CSV/Parquet batches matching docs/monitoring_input_contract.md."
     )
+
 
 def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
     config_path = Path(path) if path else PROJECT_ROOT / "config/monitoring_thresholds.yaml"
@@ -301,6 +310,8 @@ def run_monitor(
             f"reference missing={sorted(missing_reference)}, "
             f"current missing={sorted(missing_current)}."
         )
+    reference = reference.copy()
+    current = current.copy()
     if reference.empty or current.empty:
         raise ValueError("Reference and current monitoring frames must not be empty.")
     score_column = "predicted_probability"
@@ -312,6 +323,17 @@ def run_monitor(
         raise ValueError(
             "Reference and current batches must include actual model score probabilities."
         )
+
+    for label, frame in (("Reference", reference), ("Current", current)):
+        for feature in FEATURE_COLUMNS:
+            raw_values = frame[feature]
+            numeric_values = pd.to_numeric(raw_values, errors="coerce")
+            malformed = raw_values.notna() & numeric_values.isna()
+            if malformed.any():
+                raise ValueError(
+                    f"{label} batch feature {feature} contains non-numeric values."
+                )
+            frame[feature] = numeric_values
 
     reference_version = _validate_batch_metadata(reference, "Reference")
     current_version = _validate_batch_metadata(current, "Current")
@@ -331,6 +353,7 @@ def run_monitor(
             raise ValueError(
                 f"{label} batch scores must be finite probabilities within [0, 1]."
             )
+        frame[score_column] = scores.astype(float)
 
     _validate_optional_labels(reference, "Reference")
     _validate_optional_labels(current, "Current")
