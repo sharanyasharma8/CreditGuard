@@ -1,7 +1,7 @@
-"""Operational monitoring runner for prediction logs and simulated batches.
+"""Operational monitoring runner for governed batches and simulated scenarios.
 
 This package is independent of src/development and src/validation. It consumes
-feature frames and the documented SQLite prediction-log schema only.
+feature-and-score frames; metadata-only SQLite logs are rejected.
 """
 
 from __future__ import annotations
