@@ -45,7 +45,7 @@ jobs:
           run-id: 46134589735
           github-token: ${{ github.token }}
           path: /tmp/creditguard-training-artifact
-      - name: Download verified labels and split evidence from data run 46137103698
+      - name: Download verified labels and split evidence from data run 46147611839
         uses: actions/download-artifact@v4
         with:
           name: creditguard-data-eda
