@@ -107,30 +107,118 @@ Calibration implementation remains on PR #4. Real execution requires an independ
 
 The current preflight is unsigned and `preflight_blocked`; the trust store is empty; `real_calibration_authorized=false` and `serving_approved=false`. No real calibrator, threshold or champion exists. Do not create a test key, edit approval markers or sign on behalf of a supervisor.
 
-## 7. Docker demo — latest serving branch is not currently verified
+## 7. Local Docker demo — disposable synthetic fixture
 
-The FastAPI/Docker implementation remains on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. On PR #10 head `5ff8e62b66af876454c136e037d316992f0f1d34`, API lint/unit tests passed and the artifact-parity job passed only against excluded duplicate artifact 15260665457. Docker validation [46152637186](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152637186) is still running. The preceding head's container reset `/health` after a successful image build (616 MiB); the updated workflow now prints Compose logs on failure. Do not call the Docker demo verified until the new run is green. Historical run [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) only passed liveness and expected HTTP 503 readiness.
+The FastAPI/Docker implementation is on PR #10, not the partial release branch; the partial release still has a placeholder `src/serving/app.py`. The Docker demo uses a **disposable synthetic pipeline** created by `tests/api/prepare_docker_demo.py`. It tests the HTTP/container contract; it is not a trained CreditGuard candidate, real calibration or owner approval.
 
-The configured synthetic Docker demo commands are below. They are not current-head verification while run 46152637186 is pending; the run must finish all HTTP health/readiness/authenticated prediction and container checks:
+Use a fresh clone or disposable worktree of the serving branch. The helper writes these exact paths under `models/` and will overwrite existing files with the same names, so do not run it in a working tree containing real model artifacts:
+
+- `models/logistic_regression.joblib`
+- `models/logistic_regression.manifest.json`
+- `models/calibrated/logistic_regression_calibrator.json`
+- `models/calibrated/logistic_regression_calibration_manifest.json`
+
+Create the serving environment and synthetic request/model bundle:
 
 ```bash
 git fetch origin
 git switch --track origin/phase2/serving-api
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -r requirements-serve.txt
-cp .env.example .env
+python -m pip install httpx==0.27.2
+mkdir -p .artifacts
+python tests/api/prepare_docker_demo.py \
+  --models-dir models \
+  --env-file .env \
+  --request-file .artifacts/docker-request.json
 ```
 
-Set a throwaway local API key and `PORT=8080` in `.env`. Leave model name, artifact/calibration paths and risk-band cut-offs empty. Then:
+The fixture trains a small temporary Logistic Regression pipeline on generated data, writes manifests with `synthetic_demo_only=true`, and creates a disposable calibration manifest whose `serving_approved=true` exists only so the demo can exercise the successful HTTP prediction path. It writes a fake local API key and HMAC salt into `.env`; neither is a real credential. Do not copy any of these files into a real model/artifact directory or use this synthetic marker to authorize a real candidate.
+
+Validate Compose and build/run the container:
 
 ```bash
-docker compose up --build -d
-curl -i http://localhost:8080/health
-curl -i http://localhost:8080/ready
-docker compose logs api
-docker compose down
+docker compose config --quiet
+docker compose build --pull
+docker compose up -d
+docker compose ps
+curl --fail --silent --show-error http://localhost:18081/health
+curl --fail --silent --show-error http://localhost:18081/ready
+curl --fail --silent --show-error \
+  -H "X-API-Key: creditguard-docker-smoke-only" \
+  http://localhost:18081/v1/model/info
 ```
 
-Expected *safe-state* response after the container starts: `/health` HTTP 200; `/ready` HTTP 503 because no approved, integrity-verified model/calibrator bundle is configured. This is not scoring and does not constitute serving approval.
+Exercise authentication and a prediction using the generated synthetic request:
+
+```bash
+# Missing key must be rejected with HTTP 401.
+curl -i -H "Content-Type: application/json" \
+  --data-binary @.artifacts/docker-request.json \
+  http://localhost:18081/v1/predict
+
+# The disposable synthetic fixture should return a prediction.
+curl --fail --silent --show-error \
+  -H "X-API-Key: creditguard-docker-smoke-only" \
+  -H "Content-Type: application/json" \
+  --data-binary @.artifacts/docker-request.json \
+  http://localhost:18081/v1/predict
+```
+
+The workflow then submits 40 additional synthetic requests, verifies the SQLite prediction table contains metadata only (including no raw customer reference or input-feature JSON), and checks that the container runs as non-root UID 10001.
+
+Finally, verify the security gate fails closed after withdrawing the *synthetic fixture's* approval. Do not change a real handoff or manifest:
+
+```bash
+python - <<'PY'
+import json
+from pathlib import Path
+
+manifest = Path("models/calibrated/logistic_regression_calibration_manifest.json")
+payload = json.loads(manifest.read_text(encoding="utf-8"))
+payload["serving_approved"] = False
+manifest.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+docker compose restart api
+python - <<'PY'
+import time
+import urllib.request
+from urllib.error import HTTPError
+
+health = "http://localhost:18081/health"
+ready = "http://localhost:18081/ready"
+for _ in range(45):
+    try:
+        with urllib.request.urlopen(health, timeout=2) as response:
+            assert response.status == 200
+        try:
+            urllib.request.urlopen(ready, timeout=2)
+        except HTTPError as error:
+            if error.code == 503:
+                print("Readiness failed closed with HTTP 503.")
+                break
+            raise
+    except OSError:
+        # A transient connection reset can occur while the app restarts.
+        pass
+    time.sleep(1)
+else:
+    raise SystemExit("Readiness did not fail closed after approval withdrawal.")
+PY
+```
+
+Clean all demo files and the container:
+
+```bash
+docker compose down -v --remove-orphans
+rm -f .env
+rm -f models/logistic_regression.joblib models/logistic_regression.manifest.json
+rm -rf models/calibrated .artifacts
+```
+
+**Latest evidence at this runbook revision:** PR #10 head `c1e49e6ce6856e86a35a4b72b40efd01c14137a8` has current API lint/unit tests passed in [serving validation 46153102387](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46153102387); the corrected restart-probe retry now catches `OSError`. Its artifact-parity job is still in progress and the workflow's source pin remains duplicate artifact 15260665457. The preceding Docker run 46152637186 passed container startup, health, readiness, authenticated synthetic prediction, 40 requests, non-root UID and metadata-only log checks, then failed during post-restart readiness polling because the helper did not catch `ConnectionResetError`. Run 46153102387 must complete its Docker job successfully before treating this branch's complete Docker demonstration as verified. Even a passing run validates only the synthetic fixture, not the corrected UCI model artifact or real serving approval.
 
 ## 8. Feature/test matrix
 
