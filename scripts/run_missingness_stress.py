@@ -391,7 +391,8 @@ def _markdown(report: dict[str, Any]) -> str:
             f"- Serving branch head tested: {report['serving_contract_review']['branch_head']}.",
             f"- PR #10 merged into the release in commit "
             f"`{report['serving_contract_review']['release_merge_commit']}`.",
-            f"- Serving API validation workflow: {report['serving_contract_review']['workflow_url']} "
+            "- Serving API validation workflow: "
+            f"{report['serving_contract_review']['workflow_url']} "
             "(all three jobs passed on the exact serving head).",
             "- The Pydantic request schema requires the canonical 21 input features "
             "and forbids unexpected fields.",
