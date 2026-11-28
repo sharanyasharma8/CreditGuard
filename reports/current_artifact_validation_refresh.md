@@ -126,3 +126,5 @@ The group-bootstrap run uploaded artifact **15268790752** (archive SHA256 `9d125
 - Missingness stress cannot be run until the serving missing-value policy is defined.
 - Calibration, threshold-dependent fairness, threshold selection, champion selection, final-test evaluation and serving approval remain **not run**. The final-test gate remains closed.
 - PR #11 remains open and unmerged. No merge, retraining, model tuning or test evaluation was performed by this workstream.
+
+Companion machine-readable evidence summary: [current_artifact_validation_refresh.json](current_artifact_validation_refresh.json).
