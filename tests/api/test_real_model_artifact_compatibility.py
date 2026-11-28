@@ -5,6 +5,8 @@ verified model-training workflow artifact. No validation/test feature rows,
 labels, predictions, or split files are opened by this test.
 """
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 import json
