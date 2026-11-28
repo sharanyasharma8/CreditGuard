@@ -20,6 +20,7 @@ from development.calibrate import (
 )
 from development.calibration_contract import (
     CalibrationInputError,
+    UnverifiedTrainingHandoffError,
     validate_prediction_artifact,
 )
 
@@ -326,50 +327,21 @@ def test_threshold_ties_prefer_nearest_half_then_higher():
     assert select_cost_minimizing_threshold(table) == 0.6
 
 
-def test_run_workflow_writes_reports_and_blocks_draft_criteria(tmp_path):
+def test_public_raw_dataframe_workflow_is_blocked(tmp_path):
     frame, labels, groups, row_keys, metadata, hashes = prediction_fixture()
-    model_metadata = {}
-    cv_rows = []
-    for name in ("logistic_regression", "random_forest"):
-        model_path = tmp_path / f"{name}.joblib"
-        joblib.dump({"candidate": name}, model_path)
-        model_metadata[name] = {
-            **metadata[name],
-            "artifact_path": model_path,
-            "artifact_sha256": sha256_file(model_path),
-        }
-        cv_rows.append(
-            {
-                "model_name": name,
-                "status": "trained",
-                "cv_log_loss_mean": 0.4,
-                "cv_roc_auc_mean": 0.7,
-            }
+    with pytest.raises(
+        UnverifiedTrainingHandoffError,
+        match="Direct raw-data calibration is disabled",
+    ):
+        run_calibration_workflow(
+            frame,
+            validation_labels=labels,
+            row_keys=row_keys,
+            duplicate_group_ids=groups,
+            expected_hashes=hashes,
+            model_metadata=metadata,
+            cv_metrics=pd.DataFrame(),
+            criteria={"status": "registered"},
+            output_dir=tmp_path / "reports",
+            calibrated_artifact_dir=tmp_path / "models/calibrated",
         )
-
-    written = run_calibration_workflow(
-        frame,
-        validation_labels=labels,
-        row_keys=row_keys,
-        duplicate_group_ids=groups,
-        expected_hashes=hashes,
-        model_metadata=model_metadata,
-        cv_metrics=pd.DataFrame(cv_rows),
-        criteria={"status": "draft"},
-        output_dir=tmp_path / "reports",
-        calibrated_artifact_dir=tmp_path / "models" / "calibrated",
-        n_splits=5,
-        random_state=42,
-    )
-    assert written["calibration_comparison"].is_file()
-    assert written["calibration_reliability_bins"].is_file()
-    assert written["calibration_oof_predictions"].is_file()
-    assert written["selected_calibration_methods"].is_file()
-    assert written["threshold_cost_comparison"].is_file()
-    assert written["threshold_decision_comparison"].is_file()
-    costs = pd.read_csv(written["threshold_cost_comparison"])
-    assert set(costs["calibration_method"]) == {"raw", "platt", "isotonic"}
-    assert set(np.round(costs["threshold"], 2)) == set(np.round(np.arange(0.1, 1.0, 0.1), 2))
-    assert {"tn", "fp", "fn", "tp", "precision", "recall"}.issubset(costs.columns)
-    selection = pd.read_csv(written["development_candidate_selection"])
-    assert selection["selection_status"].eq("blocked").all()
