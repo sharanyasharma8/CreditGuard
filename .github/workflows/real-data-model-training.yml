@@ -1,18 +1,8 @@
 name: Real-data model training
 
+# Full real-data training is intentionally opt-in. Pull requests use the
+# fast lint/unit workflow; dispatch this only when a frozen training artifact is needed.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "params.yaml"
-      - "requirements-dev.txt"
-      - "requirements-serve.txt"
-      - "src/common/**"
-      - "src/development/**"
-      - "scripts/download_data.py"
-      - "scripts/train_models.py"
-      - "tests/unit/test_training.py"
-      - "tests/unit/test_experiment_tracking.py"
   workflow_dispatch:
 
 permissions:
