@@ -72,7 +72,9 @@ def _training_fixture(root: Path) -> None:
     )
     _write_file(root / "params.yaml", b"reproducibility:\n  random_seed: 42\n")
     _write_file(root / "data/processed/validation_predictions.parquet", b"synthetic-predictions")
-    _write_file(root / "reports/tables/model_cv_comparison.csv", b"model_name,score\nsynthetic,0.5\n")
+    _write_file(
+        root / "reports/tables/model_cv_comparison.csv", b"model_name,score\nsynthetic,0.5\n"
+    )
 
     for model_name in MODEL_NAMES:
         artifact_hash = _write_file(
