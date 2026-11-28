@@ -17,18 +17,28 @@ from src.development.calibrate import (
 def synthetic_authorization(monkeypatch):
     import development.calibration_security as security
 
+    verified = {
+        "hashes": {"dataset_sha256": "c" * 64},
+        "model_metadata": {
+            "logistic_regression": {
+                "artifact_sha256": "d" * 64,
+                "model_manifest_sha256": "e" * 64,
+            }
+        },
+    }
     monkeypatch.setattr(
-        security, "_validate_github_oidc_token", lambda _token: {"test_only": True}
+        security,
+        "_validate_github_oidc_token",
+        lambda _token: {"test_only": True},
     )
-    return security._issue_calibration_authorization(
-        "synthetic-unit-test-token",
-        "a" * 64,
-        "b" * 64,
-        {"dataset_sha256": "c" * 64},
-        {"logistic_regression": {"artifact_sha256": "d" * 64, "model_manifest_sha256": "e" * 64}}
-)
-
-
+    monkeypatch.setattr(
+        security,
+        "_verify_fixed_handoff",
+        lambda: (verified, "a" * 64, "b" * 64),
+    )
+    return security._authorize_calibration_runtime(
+        "synthetic-unit-test-token"
+    )["authorization"]
 def test_expected_cost_uses_configured_fn_fp_ratio(monkeypatch):
     labels = np.array([1, 1, 0, 0])
     probs = np.array([0.2, 0.8, 0.7, 0.1])
