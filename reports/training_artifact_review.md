@@ -287,3 +287,50 @@ An earlier run 46147158469 passed liveness and the intentionally blocked HTTP 50
 The linked [release scorecard](https://github.com/sharanyasharma8/CreditGuard/blob/docs/reproducible-project-guide/docs/RELEASE_READINESS_SCORECARD.md) records **44/100**, below the hard 90% gate. This recognizes partial integration of data/monitoring, the corrected standalone model artifact evidence, passing PR #16 CI and branch-level diagnostics, while withholding credit for wrong-run validation evidence, blocked calibration, non-current serving checks, Docker failure, incomplete MLflow replay and missing full release integration.
 
 **Final status remains HOLD.** There is no champion, real calibration, final-test result, real serving approval or live monitoring. Do not treat the partial release branch or any successful specialist workflow as proof of a completed end-to-end release.
+
+
+---
+
+## Release engineer status refresh — 28 November 2026 (latest workflow heads)
+
+This refresh supersedes the earlier status addendum where newer branch heads/runs are listed. The corrected training artifact identity and hash evidence remain unchanged.
+
+### PR #11 — independent validation
+
+Current PR #11 head: `21091f807c27ca218ef6cca04c95f32d846c4bb6`.
+
+- [General CI 46152309313](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309313): passed.
+- [Independent validation checks 46152309302](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152309302): passed.
+- The current workflow definition still explicitly checks/downloads training run **46135031900** and artifact **15260665457**. This is the excluded duplicate run, not the corrected controlled training evidence. Therefore the current passing synthetic suite does not certify corrected-artifact validation or the producer/consumer handoff.
+
+Designated evidence remains training run **46134589735**, artifact **15260620104**, archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`, plus clean-load verifier **46135028121**, artifact **15260038480**. PR #11 must replace the duplicate run pin and verify sidecar split/source hashes before its real-artifact assessment can receive credit.
+
+### PR #4 — calibration
+
+Current PR #4 head `1decca6b4c94a28f241a3b5dcb9619ac2cae018c` failed [CI 46151863621](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151863621). Ruff reports duplicate imports/redefinitions for `InvalidSignature` and `Ed25519PublicKey`, plus import-order errors in two test modules. The real-data preflight remains unsigned and blocked with an empty trusted-key list, `real_calibration_authorized=false` and `serving_approved=false`. Fixing code quality must not alter the owner-controlled authorization requirements.
+
+### PR #10 — API, artifact compatibility and Docker
+
+Current PR #10 head is `5ff8e62b66af876454c136e037d316992f0f1d34`.
+
+- General CI [46152637136](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152637136): in progress at this refresh.
+- Serving validation [46152637186](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152637186): API lint/unit job passed; real-artifact compatibility job passed, but its configured artifact ID remains **15260665457** from duplicate run 46135031900. It is not corrected-run compatibility.
+- Docker build/Compose job was still running at this refresh. The prior serving head `f3fce7553196e2e7d3d5884719813ad41b678a97` built a 616 MiB image and started the container, but the `/health` probe received `ConnectionResetError`; container logs were not captured on that run, so the startup cause was unknown.
+- The current workflow has been improved to catch `OSError`, print Compose status and capture `docker compose logs api` on health failure. The Docker job must complete successfully on the current head before a local/runtime demo is described as verified.
+
+An earlier serving API suite passed 66 tests with 3 skipped on SHA `64f81acd...`; the API suite contains the synthetic serving-to-monitoring contract test. This is synthetic, older-SHA evidence, not a real governed feed or integrated release test.
+
+### PR #16 — reproducibility CI
+
+Current PR #16 head `8931d8ec9d787c1335eaa8dbb19224d7e1364f41`; [CI 46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) passed. This workflow ran the manifest install, `pip check`, resolved environment capture, Ruff, applicable pytest suite, UCI acquisition, EDA, split/sidecar/DQ export, notebook and required evidence uploads. PR #16 remains open and has not been merged into the partial release branch; a post-merge branch run remains required.
+
+### PR #14 and #17 — documentation evidence
+
+- PR #14 current report head `274d9c1b665191f3e13c75fb966852fb27a73a6b`; [report integrity 46152331305](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152331305) passed.
+- PR #17 latest docs head after scorecard/architecture/runbook updates: `8beb827e34d0d687fd4923779c93eb044d2c507c`; docs CI [46152726473](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152726473) was in progress at this refresh. Earlier head `ce47a294...` had passed [46152299993](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46152299993); this does not substitute for the newest commit's result.
+
+### Weighted completion score
+
+The latest scorecard reports **44/100**, below the 90% threshold. Credit is partial for the model evidence, independent-validation code, gated calibration implementation, serving code and Docker definition; withheld for the wrong training artifact pin, blocked real calibration, current Docker runtime uncertainty, placeholder release modules and lack of a one-checkout full-path test.
+
+**Release remains HOLD.** No champion, real calibration, final-test result, approved real serving bundle or live monitoring is claimed.
