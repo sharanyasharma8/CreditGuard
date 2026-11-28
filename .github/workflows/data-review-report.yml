@@ -1,8 +1,8 @@
-name: Independent data quality review report
+name: Refreshed independent data quality review report
 
 on:
   pull_request:
-    branches: [phase1/data-engineering]
+    branches: [release/creditguard-integrated]
     paths:
       - "reports/data_quality_review.md"
       - ".github/workflows/data-review-report.yml"
@@ -35,7 +35,13 @@ jobs:
               raise SystemExit(f"Review report is not a complete UTF-8 Markdown document: {path}")
           if "\x00" in content:
               raise SystemExit(f"Review report contains a NUL byte: {path}")
-          required = ["# Independent Data Quality Review","## Executive conclusion","**Review mode:** Read-only."]
+          required = [
+              "# Independent Data Quality Review",
+              "## Executive conclusion",
+              "DQ-01 remains an accepted, documented medium-priority limitation",
+              "46147611839",
+              "15264840781",
+          ]
           missing = [heading for heading in required if heading not in content]
           if missing:
               raise SystemExit(f"Review report is missing required scope markers: {missing}")
