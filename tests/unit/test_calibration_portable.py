@@ -6,14 +6,13 @@ import json
 import numpy as np
 import pytest
 
+import development.calibration_security as calibration_security
 from development.calibrate import (
     IsotonicCalibrator,
     PlattCalibrator,
     _persist_calibrator_authorized,
     sha256_file,
 )
-import development.calibration_security as calibration_security
-
 from serving.calibration import (
     PortableCalibrationError,
     apply_portable_calibrator,
