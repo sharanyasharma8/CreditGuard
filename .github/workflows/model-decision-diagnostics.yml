@@ -63,6 +63,20 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: 46147611839
+      - name: Format specialist implementation and tests
+        run: |
+          ruff check --select I --fix src/validation/decision_diagnostics.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py
+          ruff format src/validation/decision_diagnostics.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py
+      - name: Export formatter output for source closeout
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-decision-diagnostics-formatted-source
+          path: |
+            src/validation/decision_diagnostics.py
+            scripts/run_model_decision_diagnostics.py
+            tests/validation/test_decision_diagnostics.py
+          if-no-files-found: error
+          retention-days: 1
       - name: Lint specialist implementation and tests
         run: ruff check src/validation/decision_diagnostics.py scripts/run_model_decision_diagnostics.py tests/validation/test_decision_diagnostics.py
       - name: Run specialist unit tests
