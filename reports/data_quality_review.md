@@ -3,8 +3,8 @@
 **Review date:** 28 November 2026  
 **Repository:** `sharanyasharma8/CreditGuard`  
 **Scope:** Data acquisition, exploratory data analysis, preprocessing, duplicate-aware splitting and persisted split evidence in PR [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7).  
-**Reviewed implementation revision:** `28c066294de346c32a53f8ac425fa7f2159f3d7d` (two documentation-only commits after the previously reviewed implementation; no data-preparation code changed)  
-**Verification run:** [GitHub Actions run 46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152), completed successfully on the reviewed revision.  
+**Reviewed implementation revision:** `43f4895873ca1b6ca95ab47284f4bdd6e82267a7` (latest PR #7 source revision; includes the training-only DQ-01 profile and row-keyed train/validation sidecar exporter)  
+**Verification run:** [GitHub Actions run 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839), completed successfully on the reviewed revision and uploaded artifact 15264840781.  
 **Review mode:** Read-only. No data-pipeline implementation or tests were changed for this review.
 
 ## Executive conclusion
@@ -17,7 +17,7 @@ The central issue is not leakage: **no processed-feature duplicate group crosses
 
 ## 1. Evidence reviewed
 
-The review covered the current PR #7 revision and the successful workflow artifact `creditguard-data-eda` (artifact ID `15228509621`).
+The review covers the current PR #7 source revision and the successful workflow artifact `creditguard-data-eda` (run 46147611839; artifact ID `15264840781`; archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`).
 
 Code and documentation reviewed:
 
@@ -145,13 +145,27 @@ The review favours a compact, understandable pipeline with clearly separated res
 
 ## Addendum — current data-engineering handoff review (28 November 2026)
 
-The data-engineering branch now points to `28c066294de346c32a53f8ac425fa7f2159f3d7d`. Comparison with the implementation revision previously reviewed (`03a81507efeb03c2085c9adcbf411de204e997c9`) shows exactly two commits affecting only `docs/DATA_PIPELINE_HANDOFF.md`; the data-preparation implementation and tests were not changed. The updated handoff was reviewed and now documents the observed profile of all 17 larger repeated groups (13 size-three and four size-four groups, 55 rows total, 38 non-default and 17 default outcomes), the seven-seed aggregate stability, and the fact that seed-specific row-membership hashes differ.
+The data-engineering implementation now points to `43f4895873ca1b6ca95ab47284f4bdd6e82267a7`. Comparing the previously reviewed handoff revision `28c066294de346c32a53f8ac425fa7f2159f3d7d` with this revision shows ten commits, including the training-only DQ-01 profiler (`src/development/dq01.py`), the row-keyed train/validation sidecar exporter (`src/development/sidecars.py`, `scripts/export_validation_sidecars.py`), their tests, and handoff documentation. This is not a docs-only delta. The allocator itself was retained; no change to model behavior or split policy is claimed.
 
 The updated document also makes the intermediate `PreparedDataset` versus downstream `DataSplits` boundary explicit, records that the current greedy allocator has no repeated-group size quota, and clarifies that aggregate test-stratification counts remain in split metadata even though row-level test labels are not exported and `DataSplits` does not expose `y_test`. These clarifications are consistent with the source interface and do not alter the earlier finding.
 
-The latest PR #7 CI on the updated branch, [run 46134112503](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134112503), completed successfully. The earlier full official-data evidence in [run 46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152) remains the referenced real-data split/EDA artifact; because the intervening changes were documentation-only, no new allocator or transformation behaviour is being inferred from them.
+The latest full official-data CI on this source revision is [run 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839), completed successfully on `43f4895873ca1b6ca95ab47284f4bdd6e82267a7`. Ruff, the unit suite, official UCI acquisition, EDA generation, split preparation, train/validation sidecar and DQ-01 export, notebook execution, and artifact upload all passed. Artifact `creditguard-data-eda` (ID `15264840781`) is unexpired through 28 December 2026. This run is the current implementation evidence; earlier workflow runs are retained as historical evidence only.
 
 **DQ-01 remains an accepted, documented medium-priority limitation, not a resolved model-performance issue.** Retain the existing allocator. The next useful evidence is a focused analysis of the 17 larger groups using training-only/development diagnostics and, where relevant, validation-only sidecar inputs. Do not use test labels or aggregate test outcomes to tune, select, calibrate or threshold models. Any change to the group allocator requires demonstrated correctness or representativeness need, an explicit decision, and tests proving row integrity, complete group assignment, reproducibility and the test-data boundary.
+
+
+
+## Addendum — latest implementation and DQ-01 artifact verification (28 November 2026)
+
+**Current evidence:** Data Engineering workflow run [46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839), branch revision `43f4895873ca1b6ca95ab47284f4bdd6e82267a7`, artifact `creditguard-data-eda` / ID `15264840781`, retained for 30 days. All steps in the job completed successfully, including lint, tests, official UCI workbook acquisition, EDA, split generation, sidecar/DQ-01 export, notebook execution and artifact upload.
+
+The artifact's current evidence hashes are: prepared dataset `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`; split manifest `da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e`; split-index membership `c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103`; canonical validation labels `94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552`. The manifest and split index report complete row assignment, no split overlap, and no processed-feature duplicate group crossing partitions.
+
+The artifact also contains the training-only DQ-01 profile and summary: `dq01_large_training_groups.csv` SHA256 `0b4ff7c2c5a244940d46bc93af4a4ac7d7c95ab7fb6ceb4deb9ab0d91ce3f1c7`; `dq01_training_group_summary.json` SHA256 `6cd150ae1643e672909afa00e1e6982d360e0eccd0cca7dc7d8db96db6b8d046`. It profiles only `X_train`, `y_train`, training sensitive attributes, row keys and duplicate-group IDs; its metadata explicitly records `test_data_used: false`. The result matches the prior observed DQ-01 counts: 13 size-three and four size-four groups, 55 training rows, 38 non-default and 17 default labels, 13 mixed-label groups. These 55 rows are 0.306% of the 18,000-row training set; their default rate is 30.91% versus 22.12% in training (+8.79 percentage points). This is a descriptive concentration signal, not a measured model-performance or fairness effect.
+
+The refreshed sidecar manifest identifies source revision `43f4895873ca1b6ca95ab47284f4bdd6e82267a7`, the same prepared-data hash and 21-feature schema, and eight separate train/validation files (features, labels, SEX/MARRIAGE sensitive attributes, duplicate-group IDs). No test rows, features, labels, sensitive attributes or group sidecars were exported. Sensitive fields remain separate from model predictors. This adds an explicit downstream evidence interface; it does not change the split allocator or authorize model use.
+
+**Disposition remains unchanged:** retain the current largest-first grouped allocator. DQ-01 is an accepted, documented medium-priority representativeness limitation, not a correctness defect and not a proven model-impact finding. Do not add quotas without evidence of a real allocation defect. The review does not use test labels or aggregate test outcomes for model tuning, selection, calibration or threshold decisions.
 
 ## CI scope
 
