@@ -573,7 +573,9 @@ def threshold_fairness_sweep(
             "max(subgroup metric) - min(subgroup metric); "
             "unavailable if any subgroup metric is undefined"
         ),
-        "demographic_parity_definition": "max subgroup selection rate minus min subgroup selection rate",
+        "demographic_parity_definition": (
+            "max subgroup selection rate minus min subgroup selection rate"
+        ),
         "equalized_odds_definition": "maximum of the subgroup TPR range and subgroup FPR range",
         "fairness_certification": False,
         "threshold_selection_performed": False,
