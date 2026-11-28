@@ -26,9 +26,13 @@ class DecisionDiagnosticsError(ValueError):
 def _as_binary_labels(values: Sequence[Any]) -> np.ndarray:
     labels = np.asarray(values)
     if labels.ndim != 1 or labels.size == 0:
-        raise DecisionDiagnosticsError("Validation labels must be a non-empty one-dimensional array.")
+        raise DecisionDiagnosticsError(
+            "Validation labels must be a non-empty one-dimensional array."
+        )
     if not np.isin(labels, [0, 1]).all() or set(np.unique(labels).tolist()) != {0, 1}:
-        raise DecisionDiagnosticsError("Validation labels must contain both binary classes 0 and 1.")
+        raise DecisionDiagnosticsError(
+            "Validation labels must contain both binary classes 0 and 1."
+        )
     return labels.astype(np.int8, copy=False)
 
 
@@ -36,7 +40,11 @@ def _as_probabilities(values: Sequence[Any], *, expected_size: int) -> np.ndarra
     probabilities = np.asarray(values, dtype=float)
     if probabilities.ndim != 1 or probabilities.size != expected_size:
         raise DecisionDiagnosticsError("Each probability vector must align to validation labels.")
-    if not np.isfinite(probabilities).all() or (probabilities < 0).any() or (probabilities > 1).any():
+    if (
+        not np.isfinite(probabilities).all()
+        or (probabilities < 0).any()
+        or (probabilities > 1).any()
+    ):
         raise DecisionDiagnosticsError("Probabilities must be finite and between zero and one.")
     return probabilities
 
@@ -79,22 +87,36 @@ def compare_candidates(
         raise DecisionDiagnosticsError("Registered validation criteria lack a selection mapping.")
     rule = criteria["selection"]
     if rule.get("primary_cv_metric") != "neg_log_loss" or rule.get("secondary_metric") != "roc_auc":
-        raise DecisionDiagnosticsError("Registered CV metric definitions are not the expected rule.")
+        raise DecisionDiagnosticsError(
+            "Registered CV metric definitions are not the expected rule."
+        )
     tolerance = float(rule.get("roc_auc_tolerance"))
     order = tuple(rule.get("simplicity_order", ()))
     slope_rule = rule.get("calibration_slope", {})
     minimum_slope = float(slope_rule.get("minimum"))
     maximum_slope = float(slope_rule.get("maximum"))
     if slope_rule.get("data_split") != "validation":
-        raise DecisionDiagnosticsError("Registered calibration-slope diagnostic must use validation data.")
+        raise DecisionDiagnosticsError(
+            "Registered calibration-slope diagnostic must use validation data."
+        )
     if not np.isfinite(tolerance) or tolerance < 0:
-        raise DecisionDiagnosticsError("Registered ROC-AUC tolerance must be finite and non-negative.")
-    if not np.isfinite(minimum_slope) or not np.isfinite(maximum_slope) or minimum_slope > maximum_slope:
+        raise DecisionDiagnosticsError(
+            "Registered ROC-AUC tolerance must be finite and non-negative."
+        )
+    if (
+        not np.isfinite(minimum_slope)
+        or not np.isfinite(maximum_slope)
+        or minimum_slope > maximum_slope
+    ):
         raise DecisionDiagnosticsError("Registered calibration-slope bounds are invalid.")
     if set(order) != set(CANDIDATES) or len(order) != len(CANDIDATES):
-        raise DecisionDiagnosticsError("Simplicity order must contain the three registered candidates exactly once.")
+        raise DecisionDiagnosticsError(
+            "Simplicity order must contain the three registered candidates exactly once."
+        )
     if set(cv_metrics) != set(CANDIDATES) or set(validation_metrics) != set(CANDIDATES):
-        raise DecisionDiagnosticsError("CV and validation metrics must cover all three candidates exactly.")
+        raise DecisionDiagnosticsError(
+            "CV and validation metrics must cover all three candidates exactly."
+        )
 
     raw: dict[str, dict[str, Any]] = {}
     for candidate in CANDIDATES:
@@ -105,7 +127,10 @@ def compare_candidates(
         validation_auc = float(validation["validation_roc_auc"])
         slope = float(validation["calibration_slope"])
         intercept = float(validation["calibration_intercept"])
-        if not all(np.isfinite(value) for value in (cv_loss, cv_auc, validation_auc, slope, intercept)):
+        if not all(
+            np.isfinite(value)
+            for value in (cv_loss, cv_auc, validation_auc, slope, intercept)
+        ):
             raise DecisionDiagnosticsError(f"Non-finite candidate metrics for {candidate}.")
         raw[candidate] = {
             "candidate": candidate,
@@ -185,11 +210,20 @@ def build_sensitive_groupings(
     sensitive: pd.DataFrame, age: Sequence[Any]
 ) -> dict[str, pd.Series]:
     """Create registered SEX, MARRIAGE and AGE-band validation group labels."""
-    if not isinstance(sensitive, pd.DataFrame) or not {"SEX", "MARRIAGE"}.issubset(sensitive.columns):
+    if (
+        not isinstance(sensitive, pd.DataFrame)
+        or not {"SEX", "MARRIAGE"}.issubset(sensitive.columns)
+    ):
         raise DecisionDiagnosticsError("Sensitive sidecar must include SEX and MARRIAGE columns.")
     age_values = np.asarray(age, dtype=float)
-    if age_values.ndim != 1 or len(age_values) != len(sensitive) or not np.isfinite(age_values).all():
-        raise DecisionDiagnosticsError("AGE values must be finite and aligned to sensitive sidecar rows.")
+    if (
+        age_values.ndim != 1
+        or len(age_values) != len(sensitive)
+        or not np.isfinite(age_values).all()
+    ):
+        raise DecisionDiagnosticsError(
+            "AGE values must be finite and aligned to sensitive sidecar rows."
+        )
     if sensitive[["SEX", "MARRIAGE"]].isna().any().any():
         raise DecisionDiagnosticsError("Sensitive grouping fields must not contain missing values.")
     age_band = pd.cut(
@@ -252,11 +286,15 @@ def threshold_fairness_sweep(
     y = _as_binary_labels(labels)
     n = len(y)
     if set(probabilities) != set(CANDIDATES):
-        raise DecisionDiagnosticsError("Probability mapping must contain all three candidates exactly.")
+        raise DecisionDiagnosticsError(
+            "Probability mapping must contain all three candidates exactly."
+        )
     if not groupings:
         raise DecisionDiagnosticsError("At least one sensitive grouping is required.")
     if bootstrap_resamples < 50:
-        raise DecisionDiagnosticsError("At least 50 bootstrap resamples are required for percentile intervals.")
+        raise DecisionDiagnosticsError(
+            "At least 50 bootstrap resamples are required for percentile intervals."
+        )
     if small_group_n < 1 or small_class_n < 1:
         raise DecisionDiagnosticsError("Small-sample thresholds must be positive integers.")
     threshold_values = np.asarray(thresholds, dtype=float)
@@ -268,7 +306,9 @@ def threshold_fairness_sweep(
         or (threshold_values >= 1).any()
         or (np.diff(threshold_values) <= 0).any()
     ):
-        raise DecisionDiagnosticsError("Thresholds must be strictly increasing and between zero and one.")
+        raise DecisionDiagnosticsError(
+            "Thresholds must be strictly increasing and between zero and one."
+        )
     probability_arrays = {
         name: _as_probabilities(values, expected_size=n) for name, values in probabilities.items()
     }
@@ -276,12 +316,16 @@ def threshold_fairness_sweep(
     for name, values in groupings.items():
         series = pd.Series(values).reset_index(drop=True)
         if len(series) != n or series.isna().any():
-            raise DecisionDiagnosticsError(f"Grouping {name} must be non-missing and aligned to validation rows.")
+            raise DecisionDiagnosticsError(
+                f"Grouping {name} must be non-missing and aligned to validation rows."
+            )
         group_values[str(name)] = series.astype(str).to_numpy()
 
     group_ids = pd.Series(duplicate_group_ids).reset_index(drop=True)
     if len(group_ids) != n or group_ids.isna().any():
-        raise DecisionDiagnosticsError("Duplicate-group IDs must be non-missing and aligned to validation rows.")
+        raise DecisionDiagnosticsError(
+            "Duplicate-group IDs must be non-missing and aligned to validation rows."
+        )
     group_codes, unique_group_values = pd.factorize(group_ids.astype(str), sort=True)
     group_count = len(unique_group_values)
     if group_count < 2:
@@ -318,7 +362,9 @@ def threshold_fairness_sweep(
                     )
                     for condition in cell_conditions:
                         cell_columns.append(
-                            np.bincount(group_codes[condition], minlength=group_count).astype(np.float64)
+                            np.bincount(
+                                group_codes[condition], minlength=group_count
+                            ).astype(np.float64)
                         )
                 cluster_cell_counts = np.column_stack(cell_columns)
                 bootstrap_cell_counts = (bootstrap_weights @ cluster_cell_counts).reshape(
@@ -440,7 +486,10 @@ def threshold_fairness_sweep(
         "small_group_n_threshold": int(small_group_n),
         "small_class_count_threshold": int(small_class_n),
         "precision_undefined_when_no_positive_predictions": True,
-        "maximum_gap_definition": "max(subgroup metric) - min(subgroup metric); unavailable if any subgroup metric is undefined",
+        "maximum_gap_definition": (
+            "max(subgroup metric) - min(subgroup metric); "
+            "unavailable if any subgroup metric is undefined"
+        ),
         "fairness_certification": False,
         "threshold_selection_performed": False,
     }
