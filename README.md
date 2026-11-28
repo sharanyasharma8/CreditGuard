@@ -29,7 +29,7 @@ See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md), the [lo
 
 ## Project standards and release evidence
 
-The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 43/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
+The neutral development rules are in [project standards](docs/PROJECT_STANDARDS.md). The [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records 44/100, below the 90% gate. The [solo-project audit](docs/SOLO_PROJECT_AUDIT.md) records current-tree presentation cleanup and historical provenance.
 
 PR #18 was closed without merging. Its neutral standards approach has been incorporated into PR #17; its stale README was not adopted.
 
