@@ -9,10 +9,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-
-import development.calibration_contract as calibration_contract
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+import development.calibration_contract as calibration_contract
 
 from development.calibration_contract import (
     CalibrationInputError,
@@ -808,3 +808,38 @@ def test_candidate_manifest_replacement_after_hash_is_not_parsed(tmp_path, monke
     )
     assert verified["model_metadata"]["logistic_regression"]["model_version"] == "0.1"
     assert not replaced
+
+
+
+@pytest.mark.parametrize(
+    "malformed_store",
+    [
+        b"{not-json",
+        b"[]",
+        b'{"schema_version":1,"trusted_supervisor_keys":[null]}',
+    ],
+)
+def test_malformed_trust_store_is_rejected_even_when_its_pin_matches(
+    tmp_path,
+    malformed_store,
+):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    trust_path.write_bytes(malformed_store)
+
+    with pytest.raises(UnverifiedTrainingHandoffError):
+        _verify_supervisor_signature_with_pin(
+            handoff,
+            trust_path,
+            hashlib.sha256(malformed_store).hexdigest(),
+        )
+
+
+def test_mismatched_trust_store_pin_is_rejected(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+
+    with pytest.raises(UnverifiedTrainingHandoffError, match="protected SHA256 pin"):
+        _verify_supervisor_signature_with_pin(
+            handoff,
+            trust_path,
+            "0" * 64,
+        )
