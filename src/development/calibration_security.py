@@ -208,7 +208,8 @@ def _build_authorization_api():
             record = issued[authorization]  # type: ignore[index]
         except (KeyError, TypeError):
             raise CalibrationAuthorizationError(
-                "Calibration requires verifier-issued authorization from the protected artifact runner."
+                "Calibration requires verifier-issued authorization from the "
+                "protected artifact runner."
             ) from None
 
         if artifact_hashes is not None:
