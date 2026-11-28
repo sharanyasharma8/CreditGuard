@@ -5,7 +5,6 @@ import hashlib
 
 import pandas as pd
 import pytest
-
 import validation.sidecars as sidecars
 
 
