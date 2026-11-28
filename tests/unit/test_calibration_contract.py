@@ -13,7 +13,6 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import development.calibration_contract as calibration_contract
-
 from development.calibration_contract import (
     CalibrationInputError,
     UnverifiedTrainingHandoffError,
