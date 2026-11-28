@@ -264,6 +264,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import math
           import os
           import statistics
           import time
@@ -290,7 +291,7 @@ jobs:
               if index >= 5:
                   samples.append(elapsed)
           ordered = sorted(samples)
-          p95 = ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))]
+          p95 = ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
           result = {
               "environment": "GitHub Actions ubuntu-latest, Docker Compose, Python 3.11",
               "synthetic_requests": len(samples),
@@ -332,10 +333,6 @@ jobs:
           assert "input_features_json" not in columns
           print(f"Verified metadata-only predictions table, {rows} rows, no feature payload.")
           PY
-          if grep -a -q 'synthetic-docker-demo-reference' .artifacts/does-not-exist 2>/dev/null; then
-            echo "Unexpected reference in runner workspace." >&2
-            exit 1
-          fi
           docker compose exec -T api python - <<'PY'
           import os
           from pathlib import Path
