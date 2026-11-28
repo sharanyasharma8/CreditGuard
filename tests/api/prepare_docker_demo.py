@@ -62,6 +62,10 @@ def prepare(models_dir: Path, env_file: Path, request_file: Path) -> None:
         raise FileExistsError(
             f"Refusing to overwrite existing environment file: {env_file}"
         )
+    if request_file.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing request file: {request_file}"
+        )
     if models_dir.exists() and (
         not models_dir.is_dir() or any(models_dir.iterdir())
     ):
