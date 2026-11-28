@@ -275,15 +275,19 @@
   },
   "training_revision_reconciliation": {
     "training_commit_sha": "c79791388979f8f40d2722ea1ceb697cca012278",
-    "training_commit_sha_meaning": "local integration commit recorded in each candidate model manifest as source_git_commit",
+    "training_commit_sha_meaning": "local integration commit recorded in all three candidate manifests as source_git_commit",
     "training_source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
-    "training_source_revision_meaning": "original phase1/model-development source revision recorded in training provenance and clean verifier report",
+    "training_source_revision_meaning": "original phase1/model-development source revision retained separately",
+    "data_branch_sha": "28c066294de346c32a53f8ac425fa7f2159f3d7d",
+    "data_branch_sha_meaning": "phase1/data-engineering source revision retained separately in signed integration_provenance",
     "signed_handoff_requires": [
       "training_commit_sha",
-      "training_source_revision"
+      "training_source_revision",
+      "integration_provenance"
     ],
-    "owner_supervisor_confirmation": "requested in PR #5 comment 7238619910; response had not arrived at preflight preparation time",
-    "status": "separate provenance values retained; explicit confirmation and supervisor signature remain pending"
+    "owner_supervisor_confirmation": "confirmed in PR #5 comment 7238756487; exact three-way revision mapping and the unchanged five-artifact producer contract approved for independent-validation handoff",
+    "scope_of_confirmation": "frozen model evidence may be used for independent validation only; no calibration, threshold, champion or serving approval",
+    "status": "three revision roles and producer contract confirmed; signed handoff and trust-root approval remain pending"
   },
   "checksum_findings": {
     "training_archive_sha256_recomputed": true,
@@ -352,11 +356,11 @@
     "serving_approval_granted": false
   },
   "next_required_actions": [
-    "Project supervisor confirms training_commit_sha=c79791388979f8f40d2722ea1ceb697cca012278 and training_source_revision=db0e12a2dc0d18d7a3befe2028992bbcc001ecd5.",
-    "Supervisor adds the approved Ed25519 public key through an independently reviewed trust-store change; the private key remains with the supervisor.",
-    "Owner provisions CREDITGUARD_TRUST_STORE_SHA256 in the protected calibration GitHub Environment using the exact post-review trust-store hash and confirms Environment protection.",
-    "Supervisor reviews this unsigned preflight and signs the exact five-artifact handoff plus three candidate model and manifest records.",
-    "Only after explicit authorization and approval of the calibration method policy may real calibration be run."
+    "The project supervisor signs the exact five-artifact handoff and three candidate model/manifest bindings, including integration_provenance as recorded in this preflight. The approval is for independent validation only.",
+    "An independently reviewed approved Ed25519 public key is added to config/trusted_supervisor_keys.json; the private key remains exclusively with the supervisor.",
+    "The owner provisions CREDITGUARD_TRUST_STORE_SHA256 in the protected calibration GitHub Environment using the exact post-review trust-store hash and confirms Environment protection.",
+    "The exact supervisor-signed handoff is verified against the trusted key and protected trust-store pin, with every artifact/model/manifest checksum rechecked.",
+    "Only after a separate explicit calibration authorization and calibration-method policy decision may a real-data calibration workflow be run."
   ],
   "archive_member_checksums": {
     "models/logistic_regression.manifest.json": {
@@ -431,5 +435,18 @@
       "size_bytes": 1073152,
       "sha256": "1cd6df2d58fa6f7dd95c6ffcc1f6c3a3a5c3f7b4b0dbd0ca27d4dfc1f7fbe892"
     }
+  },
+  "integration_provenance": {
+    "model_branch": "phase1/model-development",
+    "model_branch_sha": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+    "data_branch": "phase1/data-engineering",
+    "data_branch_sha": "28c066294de346c32a53f8ac425fa7f2159f3d7d",
+    "local_integration_commit": "c79791388979f8f40d2722ea1ceb697cca012278",
+    "training_workflow_run_id": 46134589735,
+    "training_artifact_id": 15260620104,
+    "training_archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+    "verification_workflow_run_id": 46135028121,
+    "verification_artifact_id": 15260038480,
+    "verification_archive_sha256": "0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e"
   }
 }
