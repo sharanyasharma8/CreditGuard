@@ -19,3 +19,12 @@ Tests/commands executed:
 Actual result:
 Outstanding issues:
 Next step:
+
+
+## Model development and portability — 28 November 2026
+
+The candidate-training implementation and portable inference export are present in this branch. The controlled real-data training workflow **46134589735** (artifact **15260620104**, archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) completed for Logistic Regression, Random Forest and XGBoost. The source model revision was `db0e12a2dc0d18d7a3befe2028992bbcc001ecd5`; the local model/data integration revision recorded in the candidate manifests was `c79791388979f8f40d2722ea1ceb697cca012278`.
+
+The paired clean-environment verifier **46135028121** (artifact **15260038480**) loaded all three fitted pipelines in fresh scoring processes with development-package imports blocked and reproduced 6,000 validation predictions per candidate. The serialized XGBoost inference artifact is a standard two-step scikit-learn pipeline containing the already-fitted preprocessor and model; the training-only custom wrapper is not serialized. These checks establish standalone artifact portability and prediction parity in the recorded environment.
+
+No new training run was started during this integration. No test outcomes were used for fitting, search, calibration, candidate selection or performance reporting. Calibration, champion selection, final-test evaluation and serving approval remain separate gates. Full MLflow tracking-store replay remains unverified because the frozen tracking database references runner-local artifact paths that are not included in the model archive. See [MODEL_ARTIFACT_PORTABILITY.md](MODEL_ARTIFACT_PORTABILITY.md) and [the training artifact review](../reports/training_artifact_review.md).
