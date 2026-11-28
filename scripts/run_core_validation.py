@@ -474,8 +474,8 @@ def feature_quality_tables(
             elif feature == "EDUCATION":
                 invalid_domain = int((~numeric.isin([1, 2, 3, 4])).sum())
                 notes = (
-                    "Prepared model domain is integer codes 1-4; source recodings "
-                    "are in dataset manifest."
+                    "Prepared model input contract requires integer EDUCATION "
+                    "codes 1-4; broader raw-source categories are not model inputs."
                 )
             elif feature == "AGE":
                 invalid_domain = int((~numeric.between(18, 100) | (numeric.mod(1) != 0)).sum())
@@ -869,9 +869,11 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                     "or tested criterion."
                 ),
                 "rationale": (
-                    "AUC 0.5 is no-discrimination; the observed validation candidates "
-                    "are above 0.71, so 0.70 is a conservative provisional minimum "
-                    "while preserving separation between discrimination and decision utility."
+                    "AUC 0.5 is no-discrimination. The independent-validation point "
+                    "estimates exceed 0.71; the lowest 95% row-bootstrap lower bound "
+                    "is 0.698 for Logistic Regression (the other two are above 0.768). "
+                    "A 0.70 floor is therefore a conservative candidate for owner "
+                    "review, not an approved or tested criterion."
                 ),
                 "trade_off": (
                     "A stricter floor could reject useful but modestly discriminating "
@@ -898,21 +900,25 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
                 ),
             },
             "maximum_subgroup_tpr_gap": {
-                "proposed_value": 0.10,
+                "proposed_value": None,
+                "candidate_sensitivity_values": [0.05, 0.10, 0.15],
                 "recommendation": (
-                    "Use 0.10 only as a provisional review trigger, pending Account 3 "
-                    "subgroup estimates and owner/policy review."
+                    "Retain null until Account 3 supplies subgroup TPR estimates, "
+                    "group counts and uncertainty intervals and the model-risk owner "
+                    "approves a policy-based tolerance. Use the listed values only "
+                    "for sensitivity review, not as acceptance cutoffs."
                 ),
                 "rationale": (
-                    "This run deliberately does not calculate subgroup TPR; an overall "
-                    "model score cannot validate a fairness tolerance. The value is a "
-                    "proposed materiality trigger, not an empirically established "
-                    "acceptable disparity."
+                    "This core run does not calculate subgroup TPR, and overall "
+                    "discrimination/calibration metrics cannot support a numeric "
+                    "fairness tolerance. There is no empirical basis here to select "
+                    "one value from the candidate range."
                 ),
                 "trade_off": (
-                    "A tighter bound may overreact to small subgroup samples; a looser "
-                    "bound may mask disparities. Require subgroup counts, uncertainty "
-                    "intervals, intersecting groups and documented policy rationale."
+                    "A 0.05 bound is more protective but can be unstable for small "
+                    "groups; 0.15 is less sensitive and could mask material gaps; "
+                    "0.10 is an intermediate sensitivity point, not an endorsed "
+                    "threshold. Require sample-size and uncertainty review."
                 ),
             },
         }
