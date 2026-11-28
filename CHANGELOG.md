@@ -1,6 +1,6 @@
 # Changelog
 
-## 28 November 2026 — Integrated release branch
+## 28 November 2026 — Release-branch baseline
 
 - Integrated the reproducible data-preparation pipeline, including the canonical 21-feature contract, duplicate-feature group handling, persisted split evidence and separate sensitive-attribute/validation sidecars.
 - Added the DQ-01 training-only assessment of larger repeated-feature groups. The report records a representativeness limitation; it does not claim measured model impact.
