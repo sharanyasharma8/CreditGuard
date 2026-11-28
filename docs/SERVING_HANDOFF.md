@@ -111,58 +111,57 @@ For a local container:
 docker compose up --build
 ~~~
 
-Docker Compose expects .env and a models/ directory containing the approved model and calibration files. The image runs as a non-root user and excludes data, notebooks, MLflow files, reports, tests, scripts, development, validation and monitoring code.
+Docker Compose reads `.env` by default (or the path selected by `SERVING_ENV_FILE`) and mounts the model/calibration artifact directory selected by `MODEL_ARTIFACTS_DIR` (default `./models`) read-only at `/app/models`. Model binaries and calibration files are not copied into the container image; they are supplied at runtime through this mount. The image runs as a non-root user and excludes data, notebooks, MLflow files, reports, tests, scripts, development, validation and monitoring code.
 
 ## Reproducible synthetic Docker demonstration
 
-This demonstration creates a disposable sklearn Logistic Regression bundle and one synthetic request. It does not use any real candidate, project data split, validation/test rows or labels. The helper writes a local `.env`, temporary `models/logistic_regression*` files, `models/calibrated/*` files and a synthetic request; remove these after the demonstration. Its temporary `serving_approved: true` is only a test fixture, never an owner approval for a real candidate.
+This demonstration creates a disposable sklearn Logistic Regression bundle and one synthetic request. It does not use any real candidate, project data split, validation/test rows or labels. The helper writes only under `.artifacts/docker-demo/`: a dedicated model staging directory, a temporary Compose environment file and a synthetic request. It refuses to overwrite an existing environment file, request file or non-empty model staging directory, and does not modify `.env` or the project `models/` directory. Its temporary `serving_approved: true` is only a test fixture, never an owner approval for a real candidate.
 
 From the repository root with Docker Engine/Compose and Python 3.11:
 
 ~~~bash
 python -m pip install -r requirements-serve.txt
 python tests/api/prepare_docker_demo.py \
-  --models-dir models \
-  --env-file .env \
-  --request-file .artifacts/docker-request.json
+  --models-dir .artifacts/docker-demo/models \
+  --env-file .artifacts/docker-demo/demo.env \
+  --request-file .artifacts/docker-demo/request.json
 
-docker compose config --quiet
-docker compose build --pull
-docker compose up -d
+docker compose --env-file .artifacts/docker-demo/demo.env config --quiet
+docker compose --env-file .artifacts/docker-demo/demo.env build --pull
+docker compose --env-file .artifacts/docker-demo/demo.env up -d
 
 # Liveness and synthetic readiness
-curl --fail http://127.0.0.1:8080/health
-curl --fail http://127.0.0.1:8080/ready
+curl --fail http://127.0.0.1:18081/health
+curl --fail http://127.0.0.1:18081/ready
 
 # Authenticated metadata and one synthetic prediction
 curl --fail -H "X-API-Key: creditguard-docker-smoke-only" \
-  http://127.0.0.1:8080/v1/model/info
+  http://127.0.0.1:18081/v1/model/info
 curl --fail -H "X-API-Key: creditguard-docker-smoke-only" \
   -H "Content-Type: application/json" \
-  --data-binary @.artifacts/docker-request.json \
-  http://127.0.0.1:8080/v1/predict
+  --data-binary @.artifacts/docker-demo/request.json \
+  http://127.0.0.1:18081/v1/predict
 
 # Prove approval is fail-closed even while liveness remains healthy
 python - <<'PY'
 import json
 from pathlib import Path
 
-path = Path("models/calibrated/logistic_regression_calibration_manifest.json")
+path = Path(".artifacts/docker-demo/models/calibrated/logistic_regression_calibration_manifest.json")
 payload = json.loads(path.read_text(encoding="utf-8"))
 payload["serving_approved"] = False
 path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 PY
-docker compose restart api
-curl --fail http://127.0.0.1:8080/health
+docker compose --env-file .artifacts/docker-demo/demo.env restart api
+curl --fail http://127.0.0.1:18081/health
 test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
-  http://127.0.0.1:8080/ready)" = "503"
+  http://127.0.0.1:18081/ready)" = "503"
 
-docker compose down -v --remove-orphans
-rm -f .env models/logistic_regression.joblib models/logistic_regression.manifest.json
-rm -rf models/calibrated .artifacts
+docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orphans
+rm -rf .artifacts/docker-demo
 ~~~
 
-The workflow uses the same throwaway bundle and exercises these checks plus image size, startup, repeated synthetic API latency, non-root UID and SQLite privacy verification. Its recorded environment and benchmark values, when available, are in the workflow run summary. Do not copy this demo's synthetic approval flag or credentials into a real deployment.
+The workflow uses the same isolated staging directory and temporary Compose environment file. It additionally asserts the image contains no model files, and exercises image size, startup, repeated synthetic API latency, non-root UID and SQLite privacy verification. Do not copy this demo's synthetic approval flag or credentials into a real deployment.
 
 ## Verification and release boundary
 
