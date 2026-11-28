@@ -313,7 +313,9 @@
       "clean_environment_loaded_all_model_artifacts": true,
       "test_outcomes_not_accessed": true,
       "calibration_and_champion_not_performed": true
-    }
+    },
+    "training_archive_member_count": 18,
+    "all_training_archive_members_have_sha256": true
   },
   "trust_gate": {
     "trust_store_path": "config/trusted_supervisor_keys.json",
@@ -350,5 +352,79 @@
     "Owner provisions CREDITGUARD_TRUST_STORE_SHA256 in the protected calibration GitHub Environment using the exact post-review trust-store hash and confirms Environment protection.",
     "Supervisor reviews this unsigned preflight and signs the exact five-artifact handoff plus three candidate model and manifest records.",
     "Only after explicit authorization and approval of the calibration method policy may real calibration be run."
-  ]
+  ],
+  "archive_member_checksums": {
+    "models/logistic_regression.manifest.json": {
+      "size_bytes": 3614,
+      "sha256": "f08e8af804b1b5b7750f69dabe8a81eaa645c99f71e49a9332d4526affbf2538"
+    },
+    "models/logistic_regression.joblib": {
+      "size_bytes": 4273,
+      "sha256": "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd"
+    },
+    "models/random_forest.manifest.json": {
+      "size_bytes": 4148,
+      "sha256": "38f465197395fd74ea65bc96fc11062eda90175a9ca1c1efff92c35f961912f8"
+    },
+    "models/random_forest.joblib": {
+      "size_bytes": 40921439,
+      "sha256": "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82"
+    },
+    "models/xgboost.manifest.json": {
+      "size_bytes": 4193,
+      "sha256": "79437d2c3be214879b28454f599b2a142c109aec02dd539cde38fa24d533d0dc"
+    },
+    "models/xgboost.joblib": {
+      "size_bytes": 274049,
+      "sha256": "448033486bc968cd60498acad9002e3db6be9ba30c6efa771734fed65f3e0b7e"
+    },
+    "reports/tables/model_cv_comparison.csv": {
+      "size_bytes": 1756,
+      "sha256": "b0954b575e480cf1b0b2f4102698f151a330fb859837c7019cbba139525cb28d"
+    },
+    "reports/model-training.log": {
+      "size_bytes": 6488,
+      "sha256": "3e5838aac6942a72b51333d22fc4f9d92672e29722703bc5dfe28161d2793ad3"
+    },
+    "reports/local-integration.patch": {
+      "size_bytes": 130777,
+      "sha256": "27bb843664dba164cf127c05b96961e37bd1b014e6d45a3a56a4df86ebaf38be"
+    },
+    "reports/local-integration-revisions.txt": {
+      "size_bytes": 158,
+      "sha256": "b57a4b7548d7be80c2d547de8ffdf5f4dbbcdbb124466d63ede4a5f5edd1b1dc"
+    },
+    "reports/pip-freeze.txt": {
+      "size_bytes": 5209,
+      "sha256": "ba6247c60042e2ff6f3f3a4fb6b1d6648cb84c6c22b72468a9aabf75fc4115c9"
+    },
+    "reports/training_run_provenance.json": {
+      "size_bytes": 9485,
+      "sha256": "b53c446175b5d61b550e55f2e97c51384fac512223251d045e2f4d106577d7d2"
+    },
+    "data/raw/dataset_manifest.json": {
+      "size_bytes": 1182,
+      "sha256": "e49914720c4de9e3aa62bbcea61abeb3ab0fc9b25a5693b640c6ed3a2118b08c"
+    },
+    "data/processed/split_manifest.json": {
+      "size_bytes": 1077643,
+      "sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e"
+    },
+    "data/processed/split_indices.csv": {
+      "size_bytes": 2622940,
+      "sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103"
+    },
+    "data/processed/validation_labels.csv": {
+      "size_bytes": 72015,
+      "sha256": "94ee8fb84cf206e60328a52b206863ad4146d4736b4ea05adeff0ef2a5dd5552"
+    },
+    "data/processed/validation_predictions.parquet": {
+      "size_bytes": 289164,
+      "sha256": "793af16d422e81891cfd3ac7ec9c85a12f26bb9a2b6cfd36f170fb7857a0c1d8"
+    },
+    "mlflow.db": {
+      "size_bytes": 1073152,
+      "sha256": "1cd6df2d58fa6f7dd95c6ffcc1f6c3a3a5c3f7b4b0dbd0ca27d4dfc1f7fbe892"
+    }
+  }
 }
