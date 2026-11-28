@@ -29,6 +29,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
           python -m pip check
+      - name: Record resolved dependency versions
+        run: |
+          mkdir -p reports/ci
+          python -m pip freeze --all > reports/ci/requirements-resolved.txt
       - name: Lint
         run: ruff check .
       - name: Test
@@ -52,3 +56,12 @@ jobs:
             data/raw/dataset_manifest.json
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload resolved dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-ci-dependencies-${{ github.run_id }}
+          path: reports/ci/requirements-resolved.txt
+          if-no-files-found: warn
+          retention-days: 30
