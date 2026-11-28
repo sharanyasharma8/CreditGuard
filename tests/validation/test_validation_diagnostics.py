@@ -31,7 +31,12 @@ from validation.explainability import (
     partial_dependence_table,
     repayment_direction_checks,
 )
-from validation.fairness import age_band, bootstrap_disparity_intervals, subgroup_metrics
+from validation.fairness import (
+    age_band,
+    bootstrap_disparity_intervals,
+    subgroup_metrics,
+    subgroup_probability_metrics,
+)
 from validation.performance import (
     PerformanceInputError,
     compare_split_performance,
@@ -203,7 +208,7 @@ def test_fairness_metrics_report_sex_and_age_bands_with_expected_gaps(fairness_f
     metrics, gaps = subgroup_metrics(
         y, probability, decision, sensitive, threshold=0.5, small_group_size=5
     )
-    assert set(metrics["grouping"]) == {"SEX", "AGE_BAND"}
+    assert set(metrics["grouping"]) == {"SEX", "MARRIAGE", "AGE_BAND"}
     assert set(metrics.loc[metrics["grouping"] == "AGE_BAND", "group"]) == {
         "under_30", "30_39", "40_49", "50_plus"
     }
@@ -225,6 +230,28 @@ def test_fairness_metrics_report_sex_and_age_bands_with_expected_gaps(fairness_f
     assert not metrics.loc[metrics["grouping"] == "SEX", "small_sample_warning"].any()
 
 
+def test_subgroup_probability_metrics_include_all_attributes_and_minimum_counts(
+    fairness_fixture,
+) -> None:
+    y, probability, _, sensitive = fairness_fixture
+    metrics = subgroup_probability_metrics(
+        y, probability, sensitive, minimum_group_size=5
+    )
+    assert set(metrics["grouping"]) == {"SEX", "MARRIAGE", "AGE_BAND"}
+    age_groups = metrics.loc[metrics["grouping"] == "AGE_BAND"]
+    assert set(age_groups["group"]) == {"under_30", "30_39", "40_49", "50_plus"}
+    assert age_groups["sample_size"].eq(4).all()
+    assert age_groups["small_sample_warning"].all()
+    assert metrics.loc[metrics["grouping"] == "SEX", "sample_size"].eq(8).all()
+    assert not metrics.loc[metrics["grouping"] == "SEX", "small_sample_warning"].any()
+    assert metrics.loc[metrics["grouping"] == "MARRIAGE", "sample_size"].eq(8).all()
+
+    at_boundary = subgroup_probability_metrics(
+        y, probability, sensitive, minimum_group_size=4
+    )
+    assert not at_boundary["small_sample_warning"].any()
+
+
 def test_age_bands_use_documented_boundaries_and_reject_missing_age() -> None:
     assert age_band([29, 30, 39, 40, 49, 50]).tolist() == [
         "under_30", "30_39", "30_39", "40_49", "40_49", "50_plus"
@@ -244,7 +271,7 @@ def test_fairness_bootstrap_is_reproducible_and_returns_group_gap_intervals(
         y, probability, sensitive, threshold=0.5, n_resamples=80, random_seed=11
     )
     pd.testing.assert_frame_equal(first, second)
-    assert set(first["grouping"]) == {"SEX", "AGE_BAND"}
+    assert set(first["grouping"]) == {"SEX", "MARRIAGE", "AGE_BAND"}
     assert set(first["metric"]) == {
         "demographic_parity_difference", "equalized_odds_difference"
     }
