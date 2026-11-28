@@ -278,9 +278,10 @@ def bounded_monetary_noise_sensitivity(
             factors = rng.uniform(
                 1 - level, 1 + level, size=(len(X), len(columns))
             )
-            stressed.loc[:, columns] = (
-                stressed.loc[:, columns].to_numpy(dtype=float) * factors
-            )
+            for position, column in enumerate(columns):
+                stressed[column] = (
+                    stressed[column].to_numpy(dtype=float) * factors[:, position]
+                )
             stressed_probability = _probability(estimator, stressed, target)
             auc_values.append(float(roc_auc_score(target, stressed_probability)))
         rows.append(
