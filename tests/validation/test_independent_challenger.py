@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("sklearn")
+
 from validation.challenge import fit_independent_logistic_challenger
 
 

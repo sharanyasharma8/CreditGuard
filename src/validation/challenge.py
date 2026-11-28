@@ -12,15 +12,12 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-
-from validation.explainability import independent_logistic_regression
 
 
 def _binary_target(values: Sequence[int], rows: int, name: str) -> np.ndarray:
@@ -224,6 +221,10 @@ def compare_logistic_predictions(
     development_probabilities: Sequence[float],
 ) -> dict[str, float]:
     """Compare independent statsmodels LR scores against frozen development scores."""
+    import statsmodels.api as sm
+
+    from validation.explainability import independent_logistic_regression
+
     fitted, _, _ = independent_logistic_regression(X_train, y_train)
 
     def encode(frame: pd.DataFrame) -> pd.DataFrame:
