@@ -11,6 +11,7 @@ on:
       - "tests/validation/test_fairness.py"
       - "tests/validation/test_model_decision_local_mode.py"
       - "reports/validation/fairness/README.md"
+      - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
       - ".github/workflows/model-decision-diagnostics.yml"
   pull_request:
     branches: [release/creditguard-integrated]
@@ -22,6 +23,7 @@ on:
       - "tests/validation/test_fairness.py"
       - "tests/validation/test_model_decision_local_mode.py"
       - "reports/validation/fairness/README.md"
+      - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
       - ".github/workflows/model-decision-diagnostics.yml"
 
 permissions:
