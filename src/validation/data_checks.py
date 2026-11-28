@@ -302,3 +302,185 @@ def validate_split_indices_file(
         "source_dataframe_sha256": manifest_result.get("source_dataframe_sha256"),
         "indices_file_sha256": _file_sha256(path),
     }
+
+
+
+def _row_key_membership_sha256(row_keys: Sequence[Any]) -> str:
+    """Hash sorted, newline-separated row keys as declared by the sidecar manifest."""
+    values = [str(value) for value in row_keys]
+    if any(not value.strip() for value in values) or len(values) != len(set(values)):
+        raise DataValidationError("Row keys must be non-empty and unique.")
+    return hashlib.sha256("\n".join(sorted(values)).encode("utf-8")).hexdigest()
+
+
+def validate_sidecar_directory(
+    sidecar_dir: str | Path,
+    *,
+    expected_features: Sequence[str] = DEFAULT_MODEL_FEATURES,
+    expected_dataset_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Verify train/validation sidecar bytes, row-key alignment and feature integrity.
+
+    Only the eight train/validation sidecar CSVs are read. No final-test features,
+    labels, sensitive attributes or duplicate-group identifiers are loaded here.
+    """
+    root = Path(sidecar_dir)
+    manifest_path = root / "validation_sidecar_manifest.json"
+    if not manifest_path.is_file():
+        raise DataValidationError("Validation sidecar manifest is missing.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise DataValidationError("Validation sidecar manifest is not valid JSON.") from error
+
+    dataset_hash = manifest.get("source_dataset_sha256")
+    if not isinstance(dataset_hash, str) or len(dataset_hash) != 64:
+        raise DataValidationError("Sidecar source dataset SHA256 is missing or malformed.")
+    if expected_dataset_sha256 and dataset_hash != expected_dataset_sha256:
+        raise DataValidationError("Sidecar source dataset SHA256 does not match pinned provenance.")
+
+    feature_names = list(expected_features)
+    schema = manifest.get("feature_schema", {})
+    if schema.get("column_count") != len(feature_names):
+        raise DataValidationError("Sidecar feature count differs from the canonical model schema.")
+    if schema.get("columns_in_order") != feature_names:
+        raise DataValidationError("Sidecar feature order differs from the canonical model schema.")
+    if schema.get("sensitive_columns_excluded") != ["SEX", "MARRIAGE"]:
+        raise DataValidationError("Sidecar sensitive-column exclusion declaration is invalid.")
+
+    boundary = manifest.get("security_boundary", {})
+    required_boundary = {
+        "test_data_exported": False,
+        "test_rows_written": False,
+        "test_features_written": False,
+        "test_labels_written": False,
+        "test_sensitive_attributes_written": False,
+        "test_duplicate_group_ids_written": False,
+    }
+    for field, expected in required_boundary.items():
+        if boundary.get(field) is not expected:
+            raise DataValidationError(f"Sidecar boundary attestation {field} is not false.")
+    if set(boundary.get("exported_splits", [])) != {"train", "validation"}:
+        raise DataValidationError("Sidecar must export only train and validation partitions.")
+
+    expected_files = {
+        f"{split}_{suffix}.csv"
+        for split in ("train", "validation")
+        for suffix in ("features", "labels", "sensitive_attributes", "duplicate_groups")
+    }
+    file_records = manifest.get("files", {})
+    if set(file_records) != expected_files:
+        raise DataValidationError("Sidecar manifest file inventory is incomplete or unexpected.")
+    loaded: dict[str, dict[str, pd.DataFrame]] = {}
+    checksums: dict[str, str] = {}
+
+    for split in ("train", "validation"):
+        loaded[split] = {}
+        partition = manifest.get("partitions", {}).get(split, {})
+        if not isinstance(partition, dict):
+            raise DataValidationError(f"Sidecar partition metadata is missing for {split}.")
+        expected_count = int(partition.get("row_count", -1))
+        if expected_count <= 0 or int(partition.get("unique_row_key_count", -1)) != expected_count:
+            raise DataValidationError(f"Sidecar row counts are invalid for {split}.")
+
+        expected_columns = {
+            "features": ["row_key", *feature_names],
+            "labels": ["row_key", "target"],
+            "sensitive_attributes": ["row_key", "SEX", "MARRIAGE"],
+            "duplicate_groups": ["row_key", "duplicate_group_id"],
+        }
+        key_sets: dict[str, set[str]] = {}
+        for suffix, columns in expected_columns.items():
+            name = f"{split}_{suffix}.csv"
+            path = root / name
+            record = file_records[name]
+            if record.get("path") != name:
+                raise DataValidationError(f"Sidecar manifest path mismatch for {name}.")
+            if not path.is_file():
+                raise DataValidationError(f"Sidecar file is missing: {name}.")
+            actual_hash = _file_sha256(path)
+            if actual_hash != record.get("sha256"):
+                raise DataValidationError(f"Sidecar SHA256 mismatch for {name}.")
+            try:
+                frame = pd.read_csv(path)
+            except (OSError, pd.errors.ParserError, UnicodeDecodeError) as error:
+                raise DataValidationError(f"Sidecar CSV cannot be read: {name}.") from error
+            if frame.columns.tolist() != columns or record.get("columns") != columns:
+                raise DataValidationError(f"Sidecar columns/order mismatch for {name}.")
+            if len(frame) != expected_count or int(record.get("row_count", -1)) != expected_count:
+                raise DataValidationError(f"Sidecar row count mismatch for {name}.")
+            if frame["row_key"].isna().any() or frame["row_key"].duplicated().any():
+                raise DataValidationError(f"Sidecar row keys are missing or duplicated in {name}.")
+            keys = frame["row_key"].astype(str)
+            if not record.get("unique_row_keys"):
+                raise DataValidationError(f"Sidecar manifest does not attest unique keys in {name}.")
+            key_sets[suffix] = set(keys)
+            loaded[split][suffix] = frame
+            checksums[name] = actual_hash
+
+        reference_keys = key_sets["features"]
+        if any(values != reference_keys for values in key_sets.values()):
+            raise DataValidationError(f"Sidecar row keys are not aligned within {split}.")
+        key_hash = _row_key_membership_sha256(key_sets["features"])
+        if key_hash != partition.get("row_key_membership_sha256"):
+            raise DataValidationError(f"{split} sidecar row-key membership SHA256 mismatch.")
+        if partition.get("feature_columns") != feature_names:
+            raise DataValidationError(f"{split} partition feature declaration is invalid.")
+        if partition.get("sensitive_columns") != ["SEX", "MARRIAGE"]:
+            raise DataValidationError(f"{split} partition sensitive-column declaration is invalid.")
+        if partition.get("duplicate_group_ids_aligned_by_row_key") is not True:
+            raise DataValidationError(f"{split} duplicate-group alignment is not attested.")
+        if key_hash != manifest.get("partitions", {}).get(split, {}).get("row_key_membership_sha256"):
+            raise DataValidationError(f"{split} row-key membership evidence mismatch.")
+
+        feature_frame = loaded[split]["features"].set_index("row_key")
+        label_series = loaded[split]["labels"].set_index("row_key")["target"]
+        sensitive_frame = loaded[split]["sensitive_attributes"].set_index("row_key")
+        validate_model_inputs(
+            feature_frame,
+            label_series,
+            sensitive_frame,
+            required_features=feature_names,
+            target_name="",
+        )
+        groups = loaded[split]["duplicate_groups"]
+        if groups["duplicate_group_id"].isna().any() or groups["duplicate_group_id"].astype(str).str.strip().eq("").any():
+            raise DataValidationError(f"{split} duplicate-group identifiers are missing.")
+
+    train_keys = set(loaded["train"]["features"]["row_key"].astype(str))
+    validation_keys = set(loaded["validation"]["features"]["row_key"].astype(str))
+    if train_keys.intersection(validation_keys):
+        raise DataValidationError("Train and validation row keys overlap.")
+    train_groups = set(loaded["train"]["duplicate_groups"]["duplicate_group_id"].astype(str))
+    validation_groups = set(loaded["validation"]["duplicate_groups"]["duplicate_group_id"].astype(str))
+    if train_groups.intersection(validation_groups):
+        raise DataValidationError("A duplicate feature group crosses train and validation.")
+
+    alignment = manifest.get("alignment_checks", {})
+    for field in (
+        "features_labels_sensitive_attributes_groups_aligned_by_row_key",
+        "row_keys_unique_within_each_partition",
+        "duplicate_group_ids_aligned_by_row_key",
+    ):
+        if alignment.get(field) is not True:
+            raise DataValidationError(f"Sidecar alignment attestation {field} is not true.")
+
+    return {
+        "source_dataset_sha256": dataset_hash,
+        "source_revision": manifest.get("source_revision"),
+        "feature_names": feature_names,
+        "partitions": {
+            split: {
+                "rows": len(loaded[split]["features"]),
+                "unique_row_keys": len(loaded[split]["features"]),
+                "row_key_membership_sha256": manifest["partitions"][split]["row_key_membership_sha256"],
+                "source_index_membership_sha256": manifest["partitions"][split]["source_index_membership_sha256"],
+                "duplicate_group_count": int(loaded[split]["duplicate_groups"]["duplicate_group_id"].nunique()),
+            }
+            for split in ("train", "validation")
+        },
+        "files": checksums,
+        "train_validation_row_overlap": False,
+        "train_validation_duplicate_group_overlap": False,
+        "final_test_rows_loaded": False,
+    }
