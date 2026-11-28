@@ -63,7 +63,7 @@ train:
 	$(DVC) repro train
 
 preflight:
-	PYTHONPATH=src $(PYTHON) scripts/run_validation.py
+	@PYTHONPATH=src $(PYTHON) scripts/run_validation.py
 
 validate:
 	@echo "BLOCKED: no owner-approved independent-validation command is integrated."

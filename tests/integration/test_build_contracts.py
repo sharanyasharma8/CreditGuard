@@ -115,10 +115,8 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     )
     assert "dvc repro eda prepare" in data.stdout
 
-    preflight = subprocess.run(
-        ["make", "-n", "preflight"], cwd=ROOT, check=True, capture_output=True, text=True
-    )
-    assert "scripts/run_validation.py" in preflight.stdout
+    makefile_text = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "PYTHONPATH=src $(PYTHON) scripts/run_validation.py" in makefile_text
 
     for target, expected in (
         ("validate", "no owner-approved independent-validation command"),

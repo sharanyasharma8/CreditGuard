@@ -90,6 +90,7 @@ jobs:
             reports/eda/figures/*.png
             reports/ci/requirements-resolved.txt
             reports/ci/environment.json
+            dvc.lock
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
             data/processed/split_indices.csv
