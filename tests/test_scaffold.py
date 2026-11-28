@@ -1,4 +1,4 @@
-"""Sanity checks for the initial repository scaffold."""
+"""Sanity checks for required CreditGuard project documentation and packages."""
 
 from pathlib import Path
 
@@ -6,10 +6,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_required_project_documents_exist() -> None:
-    """Shared project instructions and architecture documents are present."""
+    """Neutral project standards and current architecture documents are present."""
     required = [
         ROOT / "README.md",
-        ROOT / "docs" / "AI_CONTEXT.md",
+        ROOT / "docs" / "PROJECT_STANDARDS.md",
         ROOT / "docs" / "PROJECT_ARCHITECTURE.md",
         ROOT / "docs" / "DEVELOPMENT_LOG.md",
         ROOT / "docs" / "DECISIONS.md",
@@ -18,6 +18,6 @@ def test_required_project_documents_exist() -> None:
 
 
 def test_expected_source_packages_exist() -> None:
-    """Each planned source package has an initial package marker."""
+    """Each project component package has a package marker."""
     package_names = ["common", "development", "validation", "serving", "monitoring"]
     assert all((ROOT / "src" / name / "__init__.py").is_file() for name in package_names)
