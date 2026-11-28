@@ -219,23 +219,36 @@ def test_non_validation_predictions_are_rejected():
         validate_prediction_artifact(frame, labels, row_keys, groups, hashes, metadata)
 
 
-def test_platt_and_isotonic_emit_valid_probabilities():
+def synthetic_authorization(monkeypatch):
+    import development.calibration_security as security
+
+    monkeypatch.setattr(
+        security, "_validate_github_oidc_token", lambda _token: {"test_only": True}
+    )
+    return security._issue_calibration_authorization(
+        "synthetic-unit-test-token", "a" * 64, "b" * 64
+)
+
+
+def test_platt_and_isotonic_emit_valid_probabilities(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, _, _, _ = make_data()
     for method in ("platt", "isotonic"):
         model = (
-            PlattCalibrator().fit(probabilities, labels)
+            PlattCalibrator().fit(probabilities, labels, authorization=authorization)
             if method == "platt"
-            else IsotonicCalibrator().fit(probabilities, labels)
+            else IsotonicCalibrator().fit(probabilities, labels, authorization=authorization)
         )
         output = model.predict(np.array([0.0, 0.2, 0.7, 1.0]))
         assert np.all((output >= 0) & (output <= 1))
         assert len(output) == 4
 
 
-def test_calibration_metrics_include_required_diagnostics():
+def test_calibration_metrics_include_required_diagnostics(monkeypatch):
     labels = np.array([0, 0, 1, 1])
     probabilities = np.array([0.1, 0.4, 0.6, 0.9])
-    result = calibration_metrics(labels, probabilities)
+    authorization = synthetic_authorization(monkeypatch)
+    result = calibration_metrics(labels, probabilities, authorization=authorization)
     assert result["log_loss"] == pytest.approx(
         -np.mean(np.log([0.9, 0.6, 0.6, 0.9]))
     )
@@ -246,7 +259,8 @@ def test_calibration_metrics_include_required_diagnostics():
     assert "expected_calibration_error" in result
 
 
-def test_group_crossfit_keeps_each_duplicate_group_in_one_fold():
+def test_group_crossfit_keeps_each_duplicate_group_in_one_fold(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, groups, row_keys, _ = make_data()
     oof, metrics, final_models, diagnostics = cross_fit_calibration(
         labels,
@@ -255,6 +269,7 @@ def test_group_crossfit_keeps_each_duplicate_group_in_one_fold():
         row_keys=row_keys,
         n_splits=5,
         random_state=42,
+        authorization=authorization,
     )
     assert oof["fold"].between(1, 5).all()
     assert oof.groupby("duplicate_group_id")["fold"].nunique().eq(1).all()
@@ -270,30 +285,33 @@ def test_group_crossfit_keeps_each_duplicate_group_in_one_fold():
     assert set(final_models) == {"platt", "isotonic"}
 
 
-def test_group_crossfit_is_reproducible():
+def test_group_crossfit_is_reproducible(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, groups, row_keys, _ = make_data()
-    first = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys)
-    second = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys)
+    first = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
+    second = cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
     pd.testing.assert_frame_equal(first[0], second[0])
     pd.testing.assert_frame_equal(first[1], second[1])
 
 
-def test_group_with_inconsistent_labels_is_rejected():
+def test_group_with_inconsistent_labels_is_rejected(monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     labels, probabilities, groups, row_keys, _ = make_data()
     labels[1] = 1 - labels[1]
     with pytest.raises(CalibrationInputError, match="inconsistent target labels"):
-        cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys)
+        cross_fit_calibration(labels, probabilities, groups, row_keys=row_keys, authorization=authorization)
 
 
-def test_group_folds_require_enough_independent_groups_per_class():
+def test_group_folds_require_enough_independent_groups_per_class(monkeypatch):
     labels = np.array([0, 0, 1, 1, 0, 0, 1, 1])
     probabilities = np.array([0.1, 0.2, 0.8, 0.9, 0.1, 0.2, 0.8, 0.9])
     groups = np.array(["a", "a", "b", "b", "c", "c", "d", "d"])
+    authorization = synthetic_authorization(monkeypatch)
     with pytest.raises(CalibrationInputError, match="at least n_splits"):
-        cross_fit_calibration(labels, probabilities, groups, n_splits=3)
+        cross_fit_calibration(labels, probabilities, groups, n_splits=3, authorization=authorization)
 
 
-def test_calibration_method_disagreement_requires_review():
+def test_calibration_method_disagreement_requires_review(monkeypatch):
     metrics = pd.DataFrame(
         {
             "method": ["raw", "platt", "isotonic"],
@@ -301,30 +319,33 @@ def test_calibration_method_disagreement_requires_review():
             "brier_score": [0.2, 0.25, 0.1],
         }
     )
+    authorization = synthetic_authorization(monkeypatch)
     with pytest.raises(CalibrationTradeoffError):
-        choose_calibration_method(metrics)
+        choose_calibration_method(metrics, authorization=authorization)
 
 
-def test_threshold_sweep_uses_registered_range_and_costs():
+def test_threshold_sweep_uses_registered_range_and_costs(monkeypatch):
     labels = np.array([1, 1, 0, 0])
     probabilities = np.array([0.2, 0.8, 0.7, 0.1])
-    table = threshold_cost_table(labels, probabilities)
+    authorization = synthetic_authorization(monkeypatch)
+    table = threshold_cost_table(labels, probabilities, authorization=authorization)
     assert set(np.round(table["threshold"], 2)) == set(np.round(np.arange(0.1, 1.0, 0.1), 2))
     at_half = table.loc[np.isclose(table["threshold"], 0.5)].iloc[0]
     assert (at_half.fn, at_half.fp) == (1, 1)
     assert at_half.total_expected_cost == 6
     assert at_half.average_expected_cost == 1.5
-    assert select_cost_minimizing_threshold(table) in np.round(np.arange(0.1, 1.0, 0.1), 2)
+    assert select_cost_minimizing_threshold(table, authorization=authorization) in np.round(np.arange(0.1, 1.0, 0.1), 2)
 
 
-def test_threshold_ties_prefer_nearest_half_then_higher():
+def test_threshold_ties_prefer_nearest_half_then_higher(monkeypatch):
     table = pd.DataFrame(
         {
             "threshold": [0.2, 0.4, 0.6, 0.8],
             "average_expected_cost": [2, 1, 1, 2],
         }
     )
-    assert select_cost_minimizing_threshold(table) == 0.6
+    authorization = synthetic_authorization(monkeypatch)
+    assert select_cost_minimizing_threshold(table, authorization=authorization) == 0.6
 
 
 def test_public_raw_dataframe_workflow_is_blocked(tmp_path):
