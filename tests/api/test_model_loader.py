@@ -71,6 +71,38 @@ def test_readiness_is_503_when_model_checksum_is_incorrect(artifact_set) -> None
     assert response.json()["error"]["code"] == "not_ready"
 
 
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "calibrator_file_missing",
+        "calibration_manifest_missing",
+        "unapproved_manifest",
+        "calibrator_checksum_mismatch",
+    ],
+)
+def test_readiness_is_503_when_calibrator_is_missing_or_invalid(
+    artifact_set,
+    failure,
+) -> None:
+    if failure == "calibrator_file_missing":
+        artifact_set["calibration_path"].unlink()
+    elif failure == "calibration_manifest_missing":
+        artifact_set["calibration_manifest_path"].unlink()
+    else:
+        path = artifact_set["calibration_manifest_path"]
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        if failure == "unapproved_manifest":
+            manifest["serving_approved"] = False
+        else:
+            manifest["calibrator_sha256"] = "0" * 64
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    response = _ready_response(artifact_set)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "not_ready"
+
+
 def test_missing_model_artifact_fails_integrity_check(artifact_set) -> None:
     artifact_set["model_path"].unlink()
     with pytest.raises(ArtifactIntegrityError, match="Model artifact is missing"):
