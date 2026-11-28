@@ -9,14 +9,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
-
-os.environ.setdefault("MPLBACKEND", "Agg")
 
 import joblib
 import matplotlib.pyplot as plt
@@ -24,6 +21,8 @@ import numpy as np
 import pandas as pd
 import yaml
 from sklearn.metrics import log_loss, roc_curve
+
+plt.switch_backend("Agg")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
