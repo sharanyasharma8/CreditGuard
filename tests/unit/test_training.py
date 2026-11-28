@@ -173,8 +173,8 @@ def test_xgboost_portable_artifact_loads_in_clean_process_without_development_im
     tmp_path: Path,
 ) -> None:
     pytest.importorskip("xgboost")
-    from sklearn.preprocessing import StandardScaler
     from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
 
     from development.train import GroupAwareXGBClassifier, _portable_inference_estimator
 

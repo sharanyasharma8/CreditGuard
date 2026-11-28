@@ -726,7 +726,9 @@ def _portable_inference_estimator(
     preprocessor_names = getattr(estimator.preprocessor_, "feature_names_in_", None)
     if preprocessor_names is not None:
         if [str(name) for name in preprocessor_names] != ordered_names:
-            raise ValueError("Fitted XGBoost preprocessor feature order differs from the export schema.")
+            raise ValueError(
+                "Fitted XGBoost preprocessor feature order differs from the export schema."
+            )
 
     portable = Pipeline(
         steps=[
