@@ -22,33 +22,43 @@ git fetch origin
 
 ## 2. Reproduce the currently available main-branch foundation
 
-The current main branch contains source acquisition, EDA and scaffold tests. It does not contain the later data split interface, candidate training script, serving API implementation or monitoring runner.
+The current `main` branch contains source acquisition, EDA and scaffold checks. It does not contain the later grouped preparation interface, candidate training, independent-validation implementation, serving API or monitoring runner.
 
-From the repository root, create a virtual environment and install the development requirements:
+From the repository root, create a Python 3.11 environment and install the shared development manifest:
 
-~~~bash
+```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
-~~~
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pip check
+```
 
 Windows PowerShell activation:
 
-~~~powershell
+```powershell
 .venv/Scripts/Activate.ps1
-~~~
+```
 
-Run the main-branch checks and source-data workflow:
+Run lint, tests, official source acquisition and EDA:
 
-~~~bash
+```bash
 ruff check .
 pytest -q
 python scripts/download_data.py
 python scripts/run_eda.py
 jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
-~~~
+```
 
-Expected outputs include the untouched source workbook under data/raw, a dataset manifest with locally computed checksums, EDA CSV tables under reports/tables, and figures under reports/figures. Do not commit the raw workbook or generated data. The main CI installs the scaffold/EDA dependencies directly rather than installing requirements-dev.txt. The shared requirements file is not fully locked; use the branch-specific environments below for reproducibility of later workstreams.
+**Single-command baseline verification** (after dependencies are installed):
+
+```bash
+python -m pip check && ruff check . && pytest -q && python scripts/download_data.py && python scripts/run_eda.py && jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
+```
+
+This checks only the current checkout. It is not an integrated release test. Expected outputs are the unmodified source workbook under `data/raw`, a checksum manifest, EDA CSV tables under `reports/tables` and figures under `reports/figures`. Do not commit the raw workbook or generated data.
+
+PR #16 standardizes general CI on `requirements-dev.txt`, runs `pip check`, and uploads resolved package, Python and platform metadata. Until PR #16 merges, the default branch still uses its earlier explicit scaffold dependency install. The manifest is not a fully hash-locked environment; use the CI dependency artifact to identify the versions resolved in a particular workflow run.
 
 ## 3. Generate preparation splits and validation sidecars
 
@@ -73,7 +83,7 @@ The sidecar export calls the actual preparation interface and writes the configu
 
 Do not interpret the output as “no test information was ever touched”: the full target column is used in split stratification, test features/sensitive attributes are present in the in-memory split object, and aggregate test class counts are recorded as split evidence. The intended boundary is that the model training and independent validation workflows do not use test outcomes for fitting, tuning, calibration, selection or performance evaluation.
 
-The data branch's CI run [46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698) passed lint, tests, source acquisition, EDA, split/sidecar export and notebook execution.
+The sidecar evidence artifact was produced by [run 46137103698](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46137103698) (artifact 15260436543, pinned to its recorded source revision). The current data branch head also passed [CI 46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839), including lint, tests, acquisition, EDA, grouped split/sidecar export and notebook execution.
 
 ## 4. Reproduce candidate training evidence
 
@@ -121,7 +131,7 @@ PYTHONPATH=src python scripts/run_validation_sidecar_assessment.py --training-ar
 
 The runner checks the pinned training run, source revisions, artifact/manifest checksums, prediction Parquet hash, clean-environment verification, sidecar manifest, row-key alignment and feature order. It reproduces frozen validation predictions before running the added challenger, subgroup and feature diagnostics. It does not repeat the original raw validation performance review, calibrate, select a champion or open test outcomes.
 
-The report that summarises the completed work and blocked/not-run items is [INDEPENDENT_VALIDATION_ADDENDUM.md](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md).
+The report that summarises completed work and blocked/not-run items is [INDEPENDENT_VALIDATION_ADDENDUM.md](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md). Current validation CI and the independent-validation test suite passed in [46148097026](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097026) and [46148097078](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078), respectively. These are branch checks, not a release-level end-to-end test.
 
 For clarity, the separate command below is only a checksum/lineage preflight:
 
@@ -206,7 +216,7 @@ To also delete the local named prediction-log volume created by Compose (destruc
 docker compose down -v
 ~~~
 
-The serving workflow [46136649428](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46136649428) passed API tests, Docker build, image measurement, liveness and an expected HTTP 503 readiness check.
+The latest serving/Docker workflow [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) passed API and artifact-integrity tests, Docker build, image measurement, liveness and the expected HTTP 503 readiness check. This is a runtime smoke of the safe not-ready state, not model scoring.
 
 ### Synthetic serving compatibility tests
 
@@ -287,7 +297,7 @@ Expected fixture outcomes:
 | pipeline_break | Input-quality alert red |
 | delayed_labels | Outcome metrics withheld until label-availability timestamps have elapsed |
 
-The workflow verifies that each scenario writes alerts.json, summary.json and an Evidently HTML report visibly marked simulated. Its provisional thresholds are documented in config/monitoring_thresholds.yaml and monitoring_plan.md. A red status is a simulated result, not a production incident.
+The six-scenario workflow [46147289807](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807) verifies that each scenario writes alerts.json, summary.json and an Evidently HTML report visibly marked simulated. Its provisional thresholds are documented in config/monitoring_thresholds.yaml and monitoring_plan.md. A red status is a simulated result, not a production incident.
 
 The serving SQLite log is intentionally metadata-only and does not include the 21 feature values. The monitor rejects it as a feature source. A real monitoring feed would need a separate access-controlled feature-and-score export, an approved outcome-label join for delayed performance measures, and a governed subgroup data contract.
 
@@ -304,3 +314,11 @@ The serving SQLite log is intentionally metadata-only and does not include the 2
 - The historical Taiwan dataset does not support conclusions about current portfolios, other jurisdictions or any specific financial institution.
 
 CreditGuard is not affiliated with American Express, uses no AmEx customer data and is not a production credit-decision system. Do not use it to make credit, lending or other customer-impacting decisions.
+
+
+## 10. Release evidence and current limitations
+
+The [weighted release scorecard](RELEASE_READINESS_SCORECARD.md) records the current verified engineering score and exact evidence for each area. It records 60/100, below the requested 90% gate. The [solo-project audit](SOLO_PROJECT_AUDIT.md) records the current-tree presentation cleanup and the historical workflow-authored report provenance.
+
+There is no single integrated checkout at present. Do not bypass the calibration or final-test gate by editing manifests, fabricating a trusted key, copying synthetic fixtures into a real artifact directory, or changing approval markers. The only Docker demo documented here is liveness plus fail-closed readiness.
+
