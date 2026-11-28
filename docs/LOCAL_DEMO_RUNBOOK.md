@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 43/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 44/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -97,7 +97,7 @@ The training implementation is still on PR #5, not in the partial release branch
 
 These verify standalone model files and validation prediction reproduction; they do not verify full MLflow tracking-store replay, calibration, champion selection or serving approval. See the [training artifact review](https://github.com/sharanyasharma8/CreditGuard/blob/review/training-artifact-assessment/reports/training_artifact_review.md).
 
-Independent validation remains on PR #11. Its current sidecar workflow incorrectly references duplicate run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104. Do not treat that workflow as corrected-artifact evidence until the pin and matching split hashes are fixed and a current-head assessment passes. Final-test evaluation is not authorized.
+Independent validation remains on PR #11. Its latest completed sidecar workflow [46151674514](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151674514) completed successfully but incorrectly references duplicate run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104. Its current general CI [46151678794](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151678794) failed. Do not treat the sidecar workflow as corrected-artifact evidence until the pin and matching split hashes are fixed and a current-head assessment passes. Final-test evaluation is not authorized.
 
 ## 6. Calibration gate — do not bypass
 
@@ -107,7 +107,7 @@ The current preflight is unsigned and `preflight_blocked`; the trust store is em
 
 ## 7. Docker demo — latest serving branch is not currently verified
 
-The FastAPI/Docker implementation remains on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. Current PR #10 checks have not produced a completed green run. Earlier Ruff failures prevented API tests, and skipped Docker/real-artifact jobs. Historical run [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) passed container liveness and expected HTTP 503 readiness on an older commit only.
+The FastAPI/Docker implementation remains on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. On an older PR #10 SHA, API tests passed 66 tests (3 skipped), including the synthetic serving-to-monitoring test; however, the separate artifact job used excluded duplicate artifact 15260665457. The Docker job failed before Compose smoke because `prepare_docker_demo.py` imports pytest inside the serving image, which does not install pytest. The latest PR #10 head has no completed green check. Historical run [46147158469](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469) only passed liveness and expected HTTP 503 readiness.
 
 The configured safe-state demo commands are below, but they must not be presented as current-head verification until PR #10 lint is repaired and Docker is rerun:
 
@@ -148,4 +148,4 @@ Expected *safe-state* response after the container starts: `/health` HTTP 200; `
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. The API branch's serving-to-monitoring test is not CI-verified. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 43/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 44/100. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
