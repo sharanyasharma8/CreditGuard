@@ -3,6 +3,7 @@
 scipy
 pyyaml
 cryptography>=42
+PyJWT[crypto]>=2.8,<3
 statsmodels
 shap
 fairlearn
