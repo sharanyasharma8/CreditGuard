@@ -258,6 +258,23 @@ def test_empty_trust_store_blocks_even_a_handoff_claiming_supervisor_verificatio
         _verify_supervisor_signature_with_pin(handoff, empty_store, sha256_file(empty_store))
 
 
+
+def test_unknown_supervisor_signer_is_rejected(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    handoff["supervisor_login"] = "untrusted-signer"
+    with pytest.raises(UnverifiedTrainingHandoffError, match="not present"):
+        _verify_supervisor_signature_with_pin(
+            handoff, trust_path, sha256_file(trust_path)
+        )
+
+
+def test_missing_trust_store_is_rejected(tmp_path):
+    handoff, _, trust_path, _, _, _ = signed_handoff(tmp_path)
+    trust_path.unlink()
+    with pytest.raises(UnverifiedTrainingHandoffError, match="No trusted-supervisor key store"):
+        _verify_supervisor_signature_with_pin(handoff, trust_path, "0" * 64)
+
+
 def test_modified_trust_store_is_rejected_before_signature_verification(tmp_path):
     handoff, _, _, _, _, _ = signed_handoff(tmp_path)
     trust_path = tmp_path / "config/trusted_supervisor_keys.json"
@@ -587,16 +604,15 @@ def test_canonical_label_file_rejects_unregistered_columns():
 
 
 
-def test_calibration_runner_requires_protected_trust_store_pin(tmp_path, monkeypatch):
-    params_path = write_file(tmp_path, "params.yaml", b"{}\n")
-    monkeypatch.delenv("CREDITGUARD_TRUST_STORE_SHA256", raising=False)
-    from development.calibrate import run_calibration_from_artifacts
+def test_calibration_runner_requires_protected_github_actions_runtime(monkeypatch):
+    from development.calibration_security import CalibrationAuthorizationError
+    from development.calibration_contract import load_verified_training_handoff
 
-    with pytest.raises(RuntimeError, match="protected CREDITGUARD_TRUST_STORE_SHA256"):
-        run_calibration_from_artifacts(
-            project_root=tmp_path,
-            params_path=params_path,
-        )
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", raising=False)
+    with pytest.raises(CalibrationAuthorizationError, match="outside the protected"):
+        load_verified_training_handoff()
 
 
 @pytest.mark.parametrize(
