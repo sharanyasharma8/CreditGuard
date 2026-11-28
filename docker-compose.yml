@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     image: creditguard-serving:local
     env_file:
-      - .env
+      - ${SERVING_ENV_FILE:-.env}
     environment:
       PORT: ${PORT:-8080}
       PROJECT_ROOT: /app
@@ -13,7 +13,7 @@ services:
     ports:
       - "${PORT:-8080}:${PORT:-8080}"
     volumes:
-      - ./models:/app/models:ro
+      - ${MODEL_ARTIFACTS_DIR:-./models}:/app/models:ro
       - prediction-logs:/app/data/prediction_log
     restart: unless-stopped
     healthcheck:
