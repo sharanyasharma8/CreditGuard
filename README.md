@@ -23,6 +23,14 @@ CreditGuard is a reproducible project for exploring credit-default modelling, in
 
 The training workflow locally integrates the model-development and data-engineering branches inside CI to execute training. It does not merge either branch or either pull request. There is not yet a single, merged, end-to-end implementation branch. See [architecture and integration status](docs/PROJECT_ARCHITECTURE.md) and the [local demo runbook](docs/LOCAL_DEMO_RUNBOOK.md) before running component-specific commands.
 
+
+
+## Project standards and release evidence
+
+The neutral development rules are in [docs/PROJECT_STANDARDS.md](docs/PROJECT_STANDARDS.md). The evidence-backed [release scorecard](docs/RELEASE_READINESS_SCORECARD.md) records **60/100**, below the 90% target. The [solo-project presentation audit](docs/SOLO_PROJECT_AUDIT.md) records the documentation cleanup and historical-provenance boundary.
+
+PR #18 was closed without merging. Its neutral standards document and document-presence test have been incorporated into this documentation PR; its outdated README was not adopted.
+
 ## Dataset
 
 The project uses the UCI Machine Learning Repository's [Default of Credit Card Clients dataset (dataset 350)](https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients). The records describe credit-card clients in Taiwan and repayment/billing observations from **April–September 2005**. The source is historical and does not represent current credit applicants or a modern financial institution's portfolio.
@@ -92,26 +100,36 @@ These are **simulations**, not live telemetry or production drift findings. The 
 
 ## Local setup and reproducibility
 
-Python **3.11** is the target runtime. On the current main branch, the following commands reproduce the available acquisition/EDA foundation and scaffold checks from the repository root:
+Python **3.11** is the target runtime. The commands below reproduce the acquisition/EDA foundation and all tests present in the checkout. They do not imply that the separate implementation PRs are integrated.
 
-~~~bash
+```bash
 python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
 # Windows PowerShell:
 # .venv/Scripts/Activate.ps1
 
-python -m pip install --upgrade pip ruff pytest pandas xlrd matplotlib nbconvert ipykernel
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pip check
 ruff check .
 pytest -q
 python scripts/download_data.py
 python scripts/run_eda.py
 jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
-~~~
+```
 
-Main CI installs the scaffold/EDA dependencies directly rather than installing requirements-dev.txt. That shared requirements file is not a fully locked environment. The later workstreams use branch-specific dependency files and, for controlled workflows, recorded/pinned environments. The commands above do **not** train models, perform real calibration, run the full independent assessment, or start a scoring-ready API on main.
+The same sequence in one shell command is:
 
-For the exact branch checkout and reproducible component commands, including the Docker liveness demo, see [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md). For current architecture, boundaries and integration state, see [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md).
+```bash
+python -m pip check && ruff check . && pytest -q && python scripts/download_data.py && python scripts/run_eda.py && jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
+```
+
+The development manifest is a dependency declaration, not a hash-locked environment. PR #16 adds `pip check` and uploads the resolved `pip freeze --all`, Python and platform metadata from CI. Until PR #16 merges, the current `main` CI workflow still installs its scaffold dependencies directly. For exact setup and reproduction of each open component branch, including the liveness-only Docker demo, follow [docs/LOCAL_DEMO_RUNBOOK.md](docs/LOCAL_DEMO_RUNBOOK.md).
+
+The command sequence above checks the current checkout only. It does **not** by itself perform controlled model training, real calibration, a final-test evaluation, a scoring-ready API demo or a serving-to-monitoring integration test.
+
+For architecture and integration boundaries, see [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md).
 
 ## Reports and handoffs
 
@@ -120,9 +138,12 @@ For the exact branch checkout and reproducible component commands, including the
 - [Controlled training run](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) and [clean-environment verification](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121)
 - [Calibration handoff and authorization controls](https://github.com/sharanyasharma8/CreditGuard/blob/phase1/calibration-selection/docs/CALIBRATION_HANDOFF.md)
 - [Independent validation addendum](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/validation-foundation/reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
+- [Refreshed training artifact review](https://github.com/sharanyasharma8/CreditGuard/blob/review/training-artifact-assessment/reports/training_artifact_review.md)
 - [Serving artifact and API contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/serving-api/docs/SERVING_HANDOFF.md)
 - [Calibration/serving compatibility evidence](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/calibration-serving-compat/docs/SERVING_CALIBRATION_COMPATIBILITY.md)
 - [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_plan.md) and [input contract](https://github.com/sharanyasharma8/CreditGuard/blob/phase2/monitoring-repair/docs/monitoring_input_contract.md)
+- [Weighted release scorecard](docs/RELEASE_READINESS_SCORECARD.md) and [solo-project presentation audit](docs/SOLO_PROJECT_AUDIT.md)
+- [Serving and Docker smoke](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147158469), [six monitoring simulations](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147289807), and [independent-validation suite](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46148097078)
 
 ## License and use
 
