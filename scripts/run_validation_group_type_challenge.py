@@ -295,7 +295,19 @@ def run_challenge(
             y, probability, group_ids, type_series,
             n_resamples=n_resamples, seed=seed,
         )
+        point_by_type = {
+            row["group_type"]: row
+            for row in group_rows
+            if row["candidate"] == model_name
+        }
         for metric, result in differences.items():
+            singleton_value = point_by_type.get("singleton", {}).get(metric)
+            pair_value = point_by_type.get("repeated_pair", {}).get(metric)
+            result["estimate_pair_minus_singleton"] = (
+                float(pair_value - singleton_value)
+                if singleton_value is not None and pair_value is not None
+                else None
+            )
             bootstrap_rows.append({
                 "candidate": model_name,
                 "metric": metric,
