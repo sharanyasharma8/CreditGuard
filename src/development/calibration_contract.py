@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from development.calibration_security import (
     TRUST_STORE_SHA256_PIN,
-    _issue_calibration_authorization,
+    _authorize_calibration_runtime,
     verify_github_actions_runtime,
 )
 
@@ -444,30 +444,9 @@ TRUSTED_KEYS_RELATIVE_PATH = Path("config/trusted_supervisor_keys.json")
 
 
 def load_verified_training_handoff() -> dict[str, Any]:
-    """Verify protected runtime and fixed signed handoff before returning paths."""
+    """Return a verifier-created context after OIDC and fixed signed-handoff checks."""
     oidc_token = verify_github_actions_runtime()
-    root = PROJECT_ROOT.resolve()
-    handoff_file = (root / HANDOFF_RELATIVE_PATH).resolve()
-    trust_file = (root / TRUSTED_KEYS_RELATIVE_PATH).resolve()
-    verified = _load_verified_training_handoff(
-        root, handoff_file, trust_file, TRUST_STORE_SHA256_PIN
-    )
-    model_hashes = {
-        name: {
-            "artifact_sha256": metadata["artifact_sha256"],
-            "model_manifest_sha256": metadata["model_manifest_sha256"],
-        }
-        for name, metadata in verified["model_metadata"].items()
-    }
-    verified["authorization"] = _issue_calibration_authorization(
-        oidc_token,
-        sha256_file(handoff_file),
-        sha256_file(trust_file),
-        verified["hashes"],
-        model_hashes,
-    )
-    verified["project_root"] = root
-    return verified
+    return _authorize_calibration_runtime(oidc_token)
 
 
 def validate_split_evidence(
