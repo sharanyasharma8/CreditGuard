@@ -13,6 +13,11 @@ def test_required_project_documents_exist() -> None:
         ROOT / "docs" / "PROJECT_ARCHITECTURE.md",
         ROOT / "docs" / "DEVELOPMENT_LOG.md",
         ROOT / "docs" / "DECISIONS.md",
+        ROOT / "docs" / "LOCAL_DEMO_RUNBOOK.md",
+        ROOT / "docs" / "RELEASE_CHECKLIST.md",
+        ROOT / "docs" / "RELEASE_READINESS_SCORECARD.md",
+        ROOT / "docs" / "ENVIRONMENT_AND_CI_MATRIX.md",
+        ROOT / "docs" / "SOLO_PROJECT_AUDIT.md",
     ]
     assert all(path.is_file() for path in required)
 
