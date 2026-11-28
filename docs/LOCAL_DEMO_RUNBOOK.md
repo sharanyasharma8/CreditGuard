@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 **Status date:** 28 November 2026  
-**Verified engineering score:** 47/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+**Verified engineering score:** 50/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -197,7 +197,7 @@ docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orpha
 rm -rf .artifacts/docker-demo
 ```
 
-**Current verified synthetic demo:** PR #10 head `7d459638b28521ddaf9f6d7cd888a82be6ca5802`; [general CI 46154900844](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900844) and [serving validation 46154900748](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154900748) passed. The API job reported **71 passed, 3 skipped**. The artifact-parity job passed 3 tests but still downloaded excluded duplicate artifact 15260665457/run 46135031900; this does not verify corrected artifact 15260620104. The Docker Compose smoke passed: health/readiness, authenticated synthetic prediction, 40 measured synthetic requests, container UID 10001, metadata-only SQLite logging (46 rows), and HTTP 503 after withdrawing synthetic approval. The image measured 616 MiB; latency over 40 measured requests was mean 3.34 ms, p50 3.25 ms and p95 4.11 ms in that GitHub Actions environment. These are synthetic demonstration measurements, not production latency or real-model performance.
+**Latest verified serving evidence:** PR #10 head `ebcacb998f437b54d093a2f120958e077f91be2a`; general CI [46155570850](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850), serving validation [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691). The API job reported **71 passed, 3 skipped**. The corrected-artifact job verified archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`, loaded all three real candidate pipelines and checked API/offline probability parity at 1e-9 using new synthetic requests (3 passed). The real-artifact test uses an ephemeral identity-calibration fixture, not a real approved calibrator. Docker Compose smoke passed separately on a disposable synthetic model: health/readiness, authenticated prediction, 40 measured synthetic requests, UID 10001, metadata-only SQLite logging (46 rows), and HTTP 503 after withdrawing synthetic approval. The image measured 616 MiB; that run's latency was mean 2.59 ms, p50 2.46 ms and p95 3.09 ms in GitHub Actions. These are synthetic demo measurements, not production latency or real-model performance.
 
 ## 8. Feature/test matrix
 
@@ -208,7 +208,7 @@ rm -rf .artifacts/docker-demo
 | Model training | No; placeholder | Controlled specialist run only |
 | Independent validation | No; placeholder | PR #11 has incorrect training run pin/current CI failure |
 | Calibration | No; placeholder | Unsigned blocked preflight |
-| FastAPI serving | No; placeholder in release branch | Separate PR #10 has passing API/unit and synthetic Docker smoke (46153102387); corrected UCI artifact serving is not verified |
+| FastAPI serving | No; placeholder in release branch | Separate PR #10 head ebcacb passed API tests, corrected real-pipeline API parity (3 passed) and synthetic Docker smoke in 46155570691; no integrated release app or real approved calibration |
 | Serving-to-monitoring integration | No real release integration | Synthetic contract test passes within PR #10 API suite; no real governed monitoring feed is connected |
 | Monitoring simulations | Yes | Specialist simulation run 46147289807; synthetic only |
 | Docker liveness/readiness | No serving app in release | Synthetic PR #10 Docker smoke passed in 46153102387; the release branch remains a serving placeholder and no real-model API is approved |
@@ -219,4 +219,4 @@ The item-by-item integration and approval state is maintained in the [final rele
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 47/100. The [final release checklist](RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 50/100. The [final release checklist](RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
