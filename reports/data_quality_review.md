@@ -3,7 +3,7 @@
 **Review date:** 28 November 2026  
 **Repository:** `sharanyasharma8/CreditGuard`  
 **Scope:** Data acquisition, exploratory data analysis, preprocessing, duplicate-aware splitting and persisted split evidence in PR [#7](https://github.com/sharanyasharma8/CreditGuard/pull/7).  
-**Reviewed source revision:** `03a81507efeb03c2085c9adcbf411de204e997c9`  
+**Reviewed implementation revision:** `28c066294de346c32a53f8ac425fa7f2159f3d7d` (two documentation-only commits after the previously reviewed implementation; no data-preparation code changed)  
 **Verification run:** [GitHub Actions run 46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152), completed successfully on the reviewed revision.  
 **Review mode:** Read-only. No data-pipeline implementation or tests were changed for this review.
 
@@ -141,3 +141,14 @@ The acquisition, preprocessing and split pipeline is **technically ready for int
 This is **not** an approval of the eventual model, validation results or real-world credit use. Before a final model-validation conclusion, the project owner should document an evidence-based disposition of DQ-01 and ensure the aggregate test information is not used to tune or select models.
 
 The review favours a compact, understandable pipeline with clearly separated responsibilities. Do not add a more elaborate allocator or refactor solely for appearance. Any added split logic must address a measured issue, be easy to explain, and be tested against meaningful edge cases. Simplicity must not compromise row integrity, group integrity or the test boundary.
+
+
+## Addendum — current data-engineering handoff review (28 November 2026)
+
+The data-engineering branch now points to `28c066294de346c32a53f8ac425fa7f2159f3d7d`. Comparison with the implementation revision previously reviewed (`03a81507efeb03c2085c9adcbf411de204e997c9`) shows exactly two commits affecting only `docs/DATA_PIPELINE_HANDOFF.md`; the data-preparation implementation and tests were not changed. The updated handoff was reviewed and now documents the observed profile of all 17 larger repeated groups (13 size-three and four size-four groups, 55 rows total, 38 non-default and 17 default outcomes), the seven-seed aggregate stability, and the fact that seed-specific row-membership hashes differ.
+
+The updated document also makes the intermediate `PreparedDataset` versus downstream `DataSplits` boundary explicit, records that the current greedy allocator has no repeated-group size quota, and clarifies that aggregate test-stratification counts remain in split metadata even though row-level test labels are not exported and `DataSplits` does not expose `y_test`. These clarifications are consistent with the source interface and do not alter the earlier finding.
+
+The latest PR #7 CI on the updated branch, [run 46134112503](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134112503), completed successfully. The earlier full official-data evidence in [run 46063133152](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46063133152) remains the referenced real-data split/EDA artifact; because the intervening changes were documentation-only, no new allocator or transformation behaviour is being inferred from them.
+
+**DQ-01 remains an accepted, documented medium-priority limitation, not a resolved model-performance issue.** Retain the existing allocator. The next useful evidence is a focused analysis of the 17 larger groups using training-only/development diagnostics and, where relevant, validation-only sidecar inputs. Do not use test labels or aggregate test outcomes to tune, select, calibrate or threshold models. Any change to the group allocator requires demonstrated correctness or representativeness need, an explicit decision, and tests proving row integrity, complete group assignment, reproducibility and the test-data boundary.
