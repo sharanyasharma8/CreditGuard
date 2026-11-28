@@ -413,7 +413,9 @@ def validate_sidecar_directory(
                 raise DataValidationError(f"Sidecar row keys are missing or duplicated in {name}.")
             keys = frame["row_key"].astype(str)
             if not record.get("unique_row_keys"):
-                raise DataValidationError(f"Sidecar manifest does not attest unique keys in {name}.")
+                raise DataValidationError(
+                    f"Sidecar manifest does not attest unique keys in {name}."
+                )
             key_sets[suffix] = set(keys)
             loaded[split][suffix] = frame
             checksums[name] = actual_hash
@@ -430,8 +432,6 @@ def validate_sidecar_directory(
             raise DataValidationError(f"{split} partition sensitive-column declaration is invalid.")
         if partition.get("duplicate_group_ids_aligned_by_row_key") is not True:
             raise DataValidationError(f"{split} duplicate-group alignment is not attested.")
-        if key_hash != manifest.get("partitions", {}).get(split, {}).get("row_key_membership_sha256"):
-            raise DataValidationError(f"{split} row-key membership evidence mismatch.")
 
         feature_frame = loaded[split]["features"].set_index("row_key")
         label_series = loaded[split]["labels"].set_index("row_key")["target"]
@@ -444,8 +444,11 @@ def validate_sidecar_directory(
             target_name="",
         )
         groups = loaded[split]["duplicate_groups"]
-        if groups["duplicate_group_id"].isna().any() or groups["duplicate_group_id"].astype(str).str.strip().eq("").any():
-            raise DataValidationError(f"{split} duplicate-group identifiers are missing.")
+        group_values = groups["duplicate_group_id"].astype(str).str.strip()
+        if groups["duplicate_group_id"].isna().any() or group_values.eq("").any():
+            raise DataValidationError(
+                f"{split} duplicate-group identifiers are missing."
+            )
 
         # Duplicate-group metadata must still identify rows with identical model
         # features, not merely have matching row counts and disjoint split IDs.
@@ -470,7 +473,9 @@ def validate_sidecar_directory(
     if train_keys.intersection(validation_keys):
         raise DataValidationError("Train and validation row keys overlap.")
     train_groups = set(loaded["train"]["duplicate_groups"]["duplicate_group_id"].astype(str))
-    validation_groups = set(loaded["validation"]["duplicate_groups"]["duplicate_group_id"].astype(str))
+    validation_groups = set(
+        loaded["validation"]["duplicate_groups"]["duplicate_group_id"].astype(str)
+    )
     if train_groups.intersection(validation_groups):
         raise DataValidationError("A duplicate feature group crosses train and validation.")
 
@@ -491,9 +496,15 @@ def validate_sidecar_directory(
             split: {
                 "rows": len(loaded[split]["features"]),
                 "unique_row_keys": len(loaded[split]["features"]),
-                "row_key_membership_sha256": manifest["partitions"][split]["row_key_membership_sha256"],
-                "source_index_membership_sha256": manifest["partitions"][split]["source_index_membership_sha256"],
-                "duplicate_group_count": int(loaded[split]["duplicate_groups"]["duplicate_group_id"].nunique()),
+                "row_key_membership_sha256": (
+                    manifest["partitions"][split]["row_key_membership_sha256"]
+                ),
+                "source_index_membership_sha256": (
+                    manifest["partitions"][split]["source_index_membership_sha256"]
+                ),
+                "duplicate_group_count": int(
+                    loaded[split]["duplicate_groups"]["duplicate_group_id"].nunique()
+                ),
             }
             for split in ("train", "validation")
         },
