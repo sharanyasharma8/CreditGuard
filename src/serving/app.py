@@ -38,6 +38,17 @@ from serving.schemas import (
 
 LOGGER = logging.getLogger(__name__)
 
+_METRIC_PATHS = frozenset(
+    {
+        "/health",
+        "/ready",
+        "/v1/predict",
+        "/v1/predict/batch",
+        "/v1/model/info",
+        "/metrics",
+    }
+)
+
 
 @dataclass(frozen=True)
 class AppSettings:
@@ -112,6 +123,7 @@ class RequestContextMiddleware:
         scope.setdefault("state", {})["request_id"] = request_id
         method = str(scope.get("method", "GET"))
         path = str(scope.get("path", "/"))
+        metric_path = path if path in _METRIC_PATHS else "unmatched"
         started = time.perf_counter()
         status_code = 500
         response_started = False
@@ -221,7 +233,7 @@ class RequestContextMiddleware:
         finally:
             elapsed = time.perf_counter() - started
             try:
-                record_request(method, path, status_code, elapsed)
+                record_request(method, metric_path, status_code, elapsed)
             except Exception:
                 LOGGER.exception("Could not record request metrics.")
             LOGGER.info(
@@ -264,9 +276,10 @@ def create_app(
     def rate_limit_key(request: Request) -> str:
         """Rate-limit by a one-way fingerprint, not plaintext API credentials."""
         api_key = request.headers.get("X-API-Key", "")
-        if api_key:
-            return hashlib.sha256(api_key.encode("utf-8")).hexdigest()
-        return request.client.host if request.client else "unknown"
+        client_host = request.client.host if request.client else "unknown"
+        key_fingerprint = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+        identity = f"{client_host}:{key_fingerprint}"
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
     limiter = Limiter(key_func=rate_limit_key)
 
@@ -315,6 +328,27 @@ def create_app(
         RequestContextMiddleware,
         max_body_bytes=config.max_body_bytes,
     )
+
+    # Keep model reload an internal control-plane operation. The old bundle is
+    # removed before loading so a failed reload cannot keep stale scoring live.
+    reload_lock = asyncio.Lock()
+
+    async def reload_model() -> bool:
+        async with reload_lock:
+            application.state.model_bundle = None
+            application.state.model_error = "model_reload_in_progress"
+            try:
+                new_bundle = await run_in_threadpool(model_loader)
+            except Exception as error:
+                application.state.model_error = str(error)
+                LOGGER.exception("Model reload failed; readiness remains false.")
+                return False
+            application.state.model_bundle = new_bundle
+            application.state.model_error = None
+            LOGGER.info("Verified model bundle reloaded.")
+            return True
+
+    application.state.reload_model = reload_model
 
     def require_api_key(request: Request) -> None:
         if not config.api_key:

@@ -178,3 +178,22 @@ No real calibration export is currently approved for serving: PR #4's actual exp
 ## Calibration-to-serving compatibility
 
 See [SERVING_CALIBRATION_COMPATIBILITY.md](SERVING_CALIBRATION_COMPATIBILITY.md) for the focused file-backed integration test, manifest-binding checks and the explicit `serving_approved` handoff gate. The test uses a temporary standard scikit-learn Logistic Regression pipeline and synthetic data only.
+
+
+## API stress, identity, failure recovery and metrics bounds
+
+The synthetic stress suite covers parallel authenticated single-record calls, distinct request IDs, mixed-record isolation, batch sizes from one through the 1,000-record maximum, empty/malformed/oversized batches, rejected missing/invalid bearer-style or expired-looking credentials, per-client rate-limit isolation, concurrent SQLite metadata logging, Prometheus error counters and bounded path labels, and recovery after transient inference and model-loader failures.
+
+The configured authentication contract is a single static `X-API-Key` secret. It is compared in constant time and never stored in plaintext, but this scheme has no per-key expiry metadata. JWT-shaped or expired-looking bearer values are not accepted as API keys; deployers must rotate the configured key through their secret-management process. No unverified `X-Forwarded-For` header is used for client identity: rate limits combine the one-way API-key fingerprint with the ASGI client's remote address. Deployments behind a proxy must configure the ASGI server's trusted-proxy handling explicitly.
+
+The model reload callable is kept on application state for an authenticated operator/control-plane integration to invoke from inside the process; it is not an HTTP route. A reload first removes the active bundle, then loads and verifies a new bundle. During reload, and after a failed reload, scoring and readiness fail closed with HTTP 503. A successful verified reload restores readiness. The reload hook does not approve a model or change calibration trust settings.
+
+Prometheus request metrics use a fixed allowlist of endpoint paths. Requests to arbitrary or unknown paths are collapsed to the single `unmatched` label, preventing user-supplied URL segments from growing metric cardinality. HTTP error responses (including 401, 413, 422, 429, 500 and 504 where exercised) increment the error counter.
+
+The repeatable bounded synthetic load job runs 160 requests with at most 8 concurrent workers in the CI process, and writes a JSON artifact with observed throughput, error rate, peak concurrency, and p50/p95/p99 latency. These in-process measurements are engineering diagnostics only; they are not a production capacity test, deployment benchmark, or SLO claim.
+
+Run the load check locally after installing serving dependencies:
+
+~~~bash
+PYTHONPATH=src python scripts/run_serving_load_test.py --requests 160 --concurrency 8 --output reports/serving-synthetic-load.json
+~~~

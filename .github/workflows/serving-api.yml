@@ -6,6 +6,7 @@ on:
     paths:
       - "src/serving/**"
       - "tests/api/**"
+      - "scripts/run_serving_load_test.py"
       - "requirements-serve.txt"
       - "requirements-dev.txt"
       - "Dockerfile"
@@ -52,10 +53,23 @@ jobs:
           python -m pip check
 
       - name: Lint serving implementation and tests
-        run: ruff check src/serving tests/api
+        run: ruff check src/serving tests/api scripts/run_serving_load_test.py
 
       - name: Run API and artifact-integrity tests
         run: pytest -q tests/api
+
+      - name: Run bounded synthetic concurrency and latency workload
+        run: |
+          mkdir -p .artifacts
+          python scripts/run_serving_load_test.py --requests 160 --concurrency 8 --output .artifacts/serving-synthetic-load.json
+          cat .artifacts/serving-synthetic-load.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload bounded synthetic load report
+        uses: actions/upload-artifact@v4
+        with:
+          name: serving-synthetic-load-${{ github.sha }}
+          path: .artifacts/serving-synthetic-load.json
+          if-no-files-found: error
 
   real-model-compatibility:
     name: Real trained-artifact load and API parity
