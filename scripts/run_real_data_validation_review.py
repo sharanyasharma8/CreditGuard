@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Independent review of a frozen validation-prediction export; never opens final-test rows."""
 from __future__ import annotations
 
