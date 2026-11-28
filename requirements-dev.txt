@@ -16,6 +16,7 @@ dvc
 
 # Notebook and source-data tooling
 jupyter
+pandas==2.2.3
 xlrd>=2.0.1
 matplotlib>=3.8
 nbconvert>=7.16
