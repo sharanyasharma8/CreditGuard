@@ -209,3 +209,20 @@ def test_request_body_limit_returns_413(test_bundle) -> None:
         )
     assert response.status_code == 413
     assert response.headers["X-Request-ID"]
+
+
+
+def test_configured_rate_limit_returns_429(test_bundle):
+    app = create_app(
+        model_bundle=test_bundle,
+        settings=AppSettings(api_key="rate-test-key", rate_limit="1/minute"),
+        prediction_logger=RecordingLogger(),
+    )
+    with TestClient(app) as client:
+        headers = {"X-API-Key": "rate-test-key"}
+        first = client.post("/v1/predict", json=valid_record(9901), headers=headers)
+        second = client.post("/v1/predict", json=valid_record(9902), headers=headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json()["error"]["code"] == "rate_limit_exceeded"
