@@ -199,3 +199,20 @@ def test_sidecar_rejects_duplicate_group_cross_partition(tmp_path):
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(DataValidationError, match="crosses train and validation"):
         validate_sidecar_directory(root)
+
+
+
+def test_sidecar_rejects_undocumented_education_code(tmp_path):
+    root = _build_sidecars(tmp_path / "sidecars")
+    features_path = root / "validation_features.csv"
+    features = pd.read_csv(features_path)
+    features.loc[0, "EDUCATION"] = 99
+    features.to_csv(features_path, index=False)
+    manifest_path = root / "validation_sidecar_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["files"]["validation_features.csv"]["sha256"] = hashlib.sha256(
+        features_path.read_bytes()
+    ).hexdigest()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(DataValidationError, match="EDUCATION"):
+        validate_sidecar_directory(root)
