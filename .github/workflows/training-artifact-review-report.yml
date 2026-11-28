@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check report encoding and structure
+      - name: Verify report encoding, structure and scope
         env:
           REPORT_PATH: "reports/training_artifact_review.md"
         run: |
@@ -31,24 +31,10 @@ jobs:
           if not path.is_file() or path.stat().st_size == 0:
               raise SystemExit(f"Required review report is missing or empty: {path}")
           content = path.read_text(encoding="utf-8")
-          if not content.startswith("# ") or not content.endswith("\\n"):
+          if not content.startswith("# ") or not content.endswith("\n"):
               raise SystemExit(f"Review report is not a complete UTF-8 Markdown document: {path}")
-          if "\\x00" in content:
+          if "\x00" in content:
               raise SystemExit(f"Review report contains a NUL byte: {path}")
-          print(f"Validated Markdown encoding and structure: {path}")
-          PY
-      - name: Verify report structure and scope
-        env:
-          REPORT_PATH: "reports/training_artifact_review.md"
-        run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-
-          path = Path(os.environ["REPORT_PATH"])
-          if not path.is_file() or path.stat().st_size == 0:
-              raise SystemExit(f"Required review report is missing or empty: {path}")
-          content = path.read_text(encoding="utf-8")
           required = ["# CreditGuard — Real-Data Training and Integration Supervisory Review","## Supervisory disposition","**HOLD"]
           missing = [heading for heading in required if heading not in content]
           if missing:
