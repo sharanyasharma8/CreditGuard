@@ -9,9 +9,11 @@ import pytest
 from development.calibrate import (
     IsotonicCalibrator,
     PlattCalibrator,
-    persist_calibrator,
+    _persist_calibrator_authorized,
     sha256_file,
 )
+import development.calibration_security as calibration_security
+
 from serving.calibration import (
     PortableCalibrationError,
     apply_portable_calibrator,
@@ -28,13 +30,25 @@ def fixture_values():
     return labels, probs
 
 
+def synthetic_authorization(monkeypatch):
+    monkeypatch.setattr(
+        calibration_security,
+        "_validate_github_oidc_token",
+        lambda _token: {"test_only": True},
+    )
+    return calibration_security._issue_calibration_authorization(
+        "synthetic-portable-test-token", "a" * 64, "b" * 64
+)
+
+
 @pytest.mark.parametrize("method", ["platt", "isotonic"])
-def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method):
+def test_portable_json_round_trip_matches_development_calibrator(tmp_path, method, monkeypatch):
+    authorization = synthetic_authorization(monkeypatch)
     labels, raw_probability = fixture_values()
     calibrator = (
-        PlattCalibrator().fit(raw_probability, labels)
+        PlattCalibrator().fit(raw_probability, labels, authorization=authorization)
         if method == "platt"
-        else IsotonicCalibrator().fit(raw_probability, labels)
+        else IsotonicCalibrator().fit(raw_probability, labels, authorization=authorization)
     )
     model_path = tmp_path / "candidate.joblib"
     model_path.write_bytes(b"synthetic-model-fixture")
@@ -47,8 +61,9 @@ def test_portable_json_round_trip_matches_development_calibrator(tmp_path, metho
         "split_manifest_sha256": "f" * 64,
         "validation_predictions_sha256": "1" * 64,
     }
-    artifact_path, manifest_path = persist_calibrator(
+    artifact_path, manifest_path = _persist_calibrator_authorized(
         calibrator,
+        authorization=authorization,
         output_dir=tmp_path / "calibrators",
         model_name="logistic_regression",
         model_version="fixture-1",
