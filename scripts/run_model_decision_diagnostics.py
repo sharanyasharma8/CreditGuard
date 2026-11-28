@@ -668,6 +668,37 @@ def build_report(
             f"{row['calibration_converged']} | "
             f"{row['within_validation_roc_auc_tolerance']} | {row['calibration_slope_pass']} |"
         )
+    threshold_table = frames["thresholds"]
+    threshold_summary = (
+        threshold_table.groupby(
+            ["model", "grouping", "subgroup", "metric"],
+            as_index=False,
+            sort=True,
+        )
+        .agg(
+            sample_size=("sample_size", "first"),
+            positive_count=("positive_count", "first"),
+            negative_count=("negative_count", "first"),
+            estimate_min=("estimate", "min"),
+            estimate_median=("estimate", "median"),
+            estimate_max=("estimate", "max"),
+            thresholds_reported=("threshold", "nunique"),
+            unstable_threshold_count=("unstable_estimate_flag", "sum"),
+        )
+    )
+    threshold_lines = [
+        "| Model variant | Grouping | Group | Metric | n | Defaults | Non-defaults "
+        "| Estimate min–max | Thresholds | Unstable |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in threshold_summary.to_dict(orient="records"):
+        threshold_lines.append(
+            f"| {row['model']} | {row['grouping']} | {row['subgroup']} | "
+            f"{row['metric']} | {row['sample_size']} | {row['positive_count']} | "
+            f"{row['negative_count']} | "
+            f"{format_number(row['estimate_min'])}–{format_number(row['estimate_max'])} | "
+            f"{row['thresholds_reported']} | {row['unstable_threshold_count']} |"
+        )
     profile_lines = [
         "| Model variant | Grouping | Group | n | Defaults | Non-defaults | AUC "
         "| AUC 95% CI | Mean predicted | Predicted 95% CI | Observed | "
@@ -802,6 +833,15 @@ def build_report(
             "- DP difference is the range of subgroup selection rates. EO difference is "
             "the maximum of the subgroup TPR range and FPR range. Both have "
             "threshold-specific cluster-bootstrap intervals.",
+            "",
+            "### Threshold-dependent subgroup metrics",
+            "",
+            "Each row summarizes the minimum-to-maximum estimate over the complete "
+            "17-cutoff diagnostic grid. The underlying CSV/JSON retains each individual "
+            "threshold estimate and its duplicate-group-bootstrap 95% interval; this "
+            "summary does not select a threshold.",
+            "",
+            *threshold_lines,
             "",
             "### Subgroup risk profiles",
             "",
