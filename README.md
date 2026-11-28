@@ -16,7 +16,7 @@ This project does not use American Express customer data, represent an American 
 5. Document findings, limitations and a reasoned model-use verdict.
 6. Provide a versioned prediction API and simulated monitoring.
 
-Python 3.11 is the target runtime. Read docs/AI_CONTEXT.md and docs/PROJECT_ARCHITECTURE.md before implementing a component. The current repository is a scaffold, not a completed pipeline.
+Python 3.11 is the target runtime. Read docs/PROJECT_STANDARDS.md and docs/PROJECT_ARCHITECTURE.md before implementing a component. The current main branch is a scaffold; component implementations are maintained on separate review branches until integrated.
 
 Dataset source: UCI Machine Learning Repository, Default of Credit Card Clients. See data/README.md. Do not commit raw or processed data.
 
