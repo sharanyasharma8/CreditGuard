@@ -7,7 +7,7 @@ The specialist GitHub Actions workflow generates this directory from the pinned 
 | `candidate_comparison.json`, `candidate_comparison.csv` | Registered CV negative log loss/AUC, validation ROC-AUC, raw calibration intercept/slope/convergence and final development disposition |
 | `threshold_fairness_validation.json`, `threshold_fairness_validation.csv` | Fixed 17-threshold subgroup selection rate, TPR, FPR and precision with class counts, flags and duplicate-group bootstrap intervals |
 | `threshold_fairness_gaps.csv` | Per-metric subgroup ranges plus demographic-parity and equalized-odds differences and cluster-bootstrap intervals |
-| `subgroup_risk_profiles.json`, `subgroup_risk_profiles.csv` | SEX, all four AGE_BAND groups, and MARRIAGE supplemental profiles: n, defaults/non-defaults, AUC, mean predicted default rate and observed default rate with cluster-bootstrap intervals |
+| `subgroup_risk_profiles.json`, `subgroup_risk_profiles.csv` | SEX, all four AGE_BAND groups, and MARRIAGE supplemental profiles: n, defaults/non-defaults, AUC, Brier score, mean predicted default rate and observed default rate with cluster-bootstrap intervals |
 | `age_ablation_comparison.json`, `age_ablation_comparison.csv` | Validation-only comparison of frozen AGE-included models and AGE-excluded refits trained on the training partition only |
 | `age_ablation_gap_comparison.csv` | Per-threshold subgroup gap comparison between AGE-included and AGE-excluded model predictions |
 | `bootstrap_metadata.json` | Resampling unit, duplicate-group counts, seed, confidence and fixed threshold grid |
