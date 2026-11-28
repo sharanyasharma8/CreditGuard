@@ -120,10 +120,17 @@ def _validate_github_oidc_token(token: str) -> dict[str, Any]:
         "workflow_ref": EXPECTED_WORKFLOW_REF,
         "runner_environment": "github-hosted",
     }
-    mismatches = [
-        name for name, value in expected.items()
-        if str(claims.get(name, "")) != value
-    ]
+    mismatches = []
+    for name, value in expected.items():
+        actual = claims.get(name, "")
+        if name == "ref_protected":
+            valid = actual is True or (
+                isinstance(actual, str) and actual.lower() == "true"
+            )
+        else:
+            valid = str(actual) == value
+        if not valid:
+            mismatches.append(name)
     if mismatches:
         raise CalibrationAuthorizationError(
             "GitHub OIDC identity is not from the protected CreditGuard calibration workflow: "
