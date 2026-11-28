@@ -1,6 +1,6 @@
 # Independent validation addendum
 
-**Status:** PASS WITH LIMITATIONS — latest frozen artifact compatibility, independent train/validation diagnostics and validation-only singleton/pair challenge completed; missingness stress and approval-dependent work remain blocked or not run.  
+**Status:** PASS WITH LIMITATIONS — controlled frozen-artifact compatibility, no-refit train/validation diagnostics, subgroup and feature challenges, and validation-only singleton/pair challenge completed. The separate challenger-fit baseline below is historical and was not repeated in the current no-refit pass; missingness stress and approval-dependent work remain blocked or not run.  
 **Branch:** `phase2/validation-foundation`  
 **Scope:** persisted training and validation partitions only. No test features, labels, predictions, or metrics were loaded or analysed.
 
@@ -42,7 +42,7 @@ Threshold-free diagnostics were calculated separately for SEX, MARRIAGE and AGE 
 
 MARRIAGE category 3 is flagged small-sample (n=91); its subgroup ROC-AUC intervals are wide (for example, 0.520–0.834 for Logistic Regression). These are subgroup performance descriptions, not a fairness pass/fail or causal disparity claim. No decision threshold was supplied, so selection-rate, TPR/FPR, demographic-parity and equalized-odds metrics were **not run**. Record-bootstrap subgroup intervals do not preserve duplicate clusters; they should be read alongside the cluster-bootstrap review and not as cluster-adjusted fairness intervals.
 
-## Independent challenger
+## Historical independent challenger baseline (not run in current no-refit refresh)
 
 An independent fixed Logistic Regression (C=1.0) was fitted from the 18,000 training rows only. Numeric preprocessing and EDUCATION one-hot encoding are fit inside each fold. Five-fold `StratifiedGroupKFold` used `duplicate_group_id`; no group crossed folds. No hyperparameter search was performed.
 
@@ -71,7 +71,7 @@ One-way partial-dependence tables were generated for LIMIT_BAL, AGE and PAY_1. C
 | Manifest-first sidecar ingestion and synthetic contract tests | **Completed** |
 | Group-aware bootstrap, 1,000 resamples | **Completed** |
 | SEX / MARRIAGE / AGE subgroup performance | **Completed**, descriptive and threshold-free |
-| Independent fixed Logistic Regression with group-aware CV | **Completed** |
+| Independent fixed Logistic Regression with group-aware CV (historical baseline) | **Completed earlier; not repeated in current no-refit pass** |
 | Monetary input perturbation | **Completed**, narrow stress only |
 | Grouped permutation, partial dependence and repayment-code probes | **Completed**, descriptive |
 | Missingness stress | **Blocked** — serving missing-value policy unavailable |
