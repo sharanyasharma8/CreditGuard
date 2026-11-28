@@ -5,7 +5,7 @@ on:
     - cron: "23 4 * * 1"
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, release/creditguard-integrated]
     paths:
       - ".github/workflows/monitor.yml"
       - "src/monitoring/**"
