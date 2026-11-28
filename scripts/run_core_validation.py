@@ -60,6 +60,9 @@ SIDECAR_ARTIFACT_ID = 15264840781
 SIDECAR_RUN_ID = 46147611839
 SIDECAR_SHA256 = "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
 MODEL_NAMES = ("logistic_regression", "random_forest", "xgboost")
+REPAYMENT_STATUS_FEATURES = {
+    "PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"
+}
 EXPECTED_FEATURES = list(MODEL_FEATURE_COLUMNS)
 RANDOM_SEED = 42
 BOOTSTRAP_RESAMPLES = 1000
@@ -477,7 +480,7 @@ def feature_quality_tables(
             elif feature == "AGE":
                 invalid_domain = int((~numeric.between(18, 100) | (numeric.mod(1) != 0)).sum())
                 notes = "Integer age in the registered 18-100 range."
-            elif feature.startswith("PAY_"):
+            elif feature in REPAYMENT_STATUS_FEATURES:
                 invalid_domain = int((~numeric.between(-2, 9) | (numeric.mod(1) != 0)).sum())
                 notes = (
                     "Integer repayment-status code -2 to 9; semantic meaning of -2 "
@@ -497,7 +500,7 @@ def feature_quality_tables(
                 ),
                 "notes": notes,
             })
-            if feature.startswith("PAY_"):
+            if feature in REPAYMENT_STATUS_FEATURES:
                 counts = numeric.value_counts(dropna=False).sort_index()
                 for code, count in counts.items():
                     code_rows.append({
@@ -628,7 +631,10 @@ def build_findings(metrics: pd.DataFrame, calibration: pd.DataFrame,
                 "codes -2 and 0; their frequencies are recorded separately without "
                 "assigning month-count meanings."
             ),
-            "evidence": "repayment_code_frequencies.csv; dataset_manifest.json:checksum_note",
+            "evidence": (
+                "repayment_code_frequencies.csv; "
+                "provenance.json:data_limitations.repayment_code_semantics"
+            ),
             "impact": (
                 "Ordinal model inputs can learn associations with source codes whose "
                 "business interpretation is not fully documented."
@@ -936,7 +942,7 @@ def run(training_zip: Path, sidecar_zip: Path, output: Path) -> dict[str, Any]:
             "bootstrap_confidence_intervals_row": row_cis.to_dict(orient="records"),
             "bootstrap_confidence_intervals_group": group_cis.to_dict(orient="records"),
             "calibration_raw_only": calibration.to_dict(orient="records"),
-            "baselines": baselines.to_dict(orient="records"),
+            "baselines": baseline_rows,
             "cv_comparison": cv_comparison.to_dict(orient="records"),
             "data_quality": {
                 "feature_count": len(EXPECTED_FEATURES),
