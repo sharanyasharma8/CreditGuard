@@ -215,6 +215,8 @@ rm -rf .artifacts/docker-demo
 
 ## 9. Limitations and release status
 
+The item-by-item integration and approval state is maintained in the [final release checklist](RELEASE_CHECKLIST.md).
+
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
 The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 47/100. The [final release checklist](RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
