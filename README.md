@@ -63,11 +63,11 @@ The diagram describes the intended assessment architecture, not a claim that eve
 |---|---|---|
 | Data acquisition, EDA and preparation | Integrated foundation includes source acquisition, audit, 21-feature preparation, grouped split and train/validation sidecar evidence | Historical dataset; no suitable timestamp for out-of-time validation |
 | Candidate model development | Logistic Regression, Random Forest and XGBoost development with group-aware CV and fold-local preprocessing; frozen artifact portability evidence | No production champion; raw scores are not approved calibrated probabilities |
-| Candidate comparison and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): verified diagnostic code head `7ad4dcd`, current documentation head `d74a87d`; specialist fairness, independent-validation and sidecar workflows passed; latest artifact `15308104630` | General CI passed Ruff and 519 tests (3 skipped) but failed during UCI acquisition with HTTP 502; docs-only reruns on d74a87d are in progress; latest report/provenance has been refreshed to artifact 15308104630 |
+| Candidate comparison and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): artifact `15308104630` from verified diagnostic head `7ad4dcd`; specialist fairness/validation/sidecar workflows passed | Full CI passed Ruff and 519 tests (3 skipped) but failed on UCI HTTP 502 during acquisition; follow-up reruns on docs head `d74a87d` are pending; neutral report/provenance now point to artifact `15308104630` |
 | Independent validation | [feature/core-independent-validation](https://github.com/sharanyasharma8/CreditGuard/tree/feature/core-independent-validation) | Core runner exists but exact-head workflow is unverified and it is pinned to archived artifacts; separate local manifest/runner handoff is not present on accessible branches |
 | Conceptual challenge | [phase2/conceptual-challenge](https://github.com/sharanyasharma8/CreditGuard/tree/phase2/conceptual-challenge) | Current code head `4b583c9`; runner/tests exist, but exact-head workflow and generated evidence remain unverified |
 | Governance reporting | Report builder and governance artifacts proposed in [PR #43](https://github.com/sharanyasharma8/CreditGuard/pull/43) | CI fails at lint; report/manifest are stale and builder implementation needs maintainability work |
-| Reproducibility | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42), latest head `f276ba5` | Model-training checks passed; CI is running. Its current `validate` stage wires candidate/fairness diagnostics, not the separate core independent-validation runner. Report generation remains blocked |
+| Reproducibility | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42), head `f276ba5` | Required CI [46257097517](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46257097517) passed Ruff, scoped mypy, tests/80% coverage, Docker, DVC data stages, preflight and EDA notebook. Optional clean-checkout training was skipped. Its validation stage is candidate/fairness diagnostics—not yet Account 2's separate core independent validation—and report generation remains blocked |
 | Serving and monitoring | Release has simulated monitoring; [PR #44](https://github.com/sharanyasharma8/CreditGuard/pull/44) has successful exact-head API/CI evidence | Serving work remains a separate unmerged component; no live telemetry or real deployment |
 
 See [INTEGRATION_REGISTER.md](INTEGRATION_REGISTER.md) for current SHAs, workflows, blockers and review decisions.
@@ -118,6 +118,10 @@ These commands reproduce the release data foundation. They do **not** execute th
 - [Serving handoff](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/SERVING_HANDOFF.md)
 - [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/monitoring_plan.md)
 - [Assumptions and limitations](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/assumptions_and_limitations.md)
+
+## Important integration boundary
+
+The reproducibility pipeline now verifies the data foundation, container build and preflight. Its DVC validation stage is wired to candidate/fairness diagnostics; it does not yet run the separate core independent-validation runner. Governance report generation is still blocked pending the current evidence contract and a reviewable report-builder interface. Do not interpret the green required CI as proof that the entire model-risk lifecycle runs end to end.
 
 ## Limitations and prohibited interpretation
 
