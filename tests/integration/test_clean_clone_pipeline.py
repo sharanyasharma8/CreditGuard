@@ -99,6 +99,52 @@ def test_clean_checkout_acquisition_training_and_preflight(tmp_path: Path) -> No
     assert preflight["mode"] == "preflight"
     assert preflight["test_data_loaded"] is False
 
+    _run(["make", "validate"])
+    core_dir = ROOT / "reports/validation/core/evidence"
+    core_summary = json.loads(
+        (core_dir / "validation_summary.json").read_text(encoding="utf-8")
+    )
+    core_checks = json.loads(
+        (core_dir / "validation_checks.json").read_text(encoding="utf-8")
+    )
+    assert core_summary["status"] == "completed"
+    assert core_summary["candidate_selection_performed"] is False
+    assert core_summary["production_champion_selected"] is False
+    assert core_summary["calibrator_fitted"] is False
+    assert core_summary["operating_threshold_changed"] is False
+    assert core_summary["test_data_loaded"] is False
+    assert core_checks["test_data_accessed"] is False
+
+    challenge_dir = ROOT / "reports/validation/conceptual_challenge"
+    challenge_summary = json.loads(
+        (challenge_dir / "summary.json").read_text(encoding="utf-8")
+    )
+    challenge_provenance = json.loads(
+        (challenge_dir / "provenance.json").read_text(encoding="utf-8")
+    )
+    assert challenge_summary["status"] == "completed_with_limitations"
+    assert challenge_summary["test_data_used"] is False
+    assert challenge_summary["development_code_imported"] is False
+    assert challenge_summary["fairness_or_candidate_selection_logic_run"] is False
+    assert challenge_provenance["execution_boundary"]["test_data_opened"] is False
+    assert challenge_provenance["execution_boundary"]["test_labels_opened"] is False
+
+    fairness_dir = ROOT / "reports/validation/fairness"
+    fairness_summary = json.loads(
+        (fairness_dir / "summary.json").read_text(encoding="utf-8")
+    )
+    fairness_provenance = json.loads(
+        (fairness_dir / "provenance.json").read_text(encoding="utf-8")
+    )
+    assert fairness_summary["final_test_accessed"] is False
+    assert fairness_summary["production_champion_declared"] is False
+    assert fairness_summary["fairness_certification"] is False
+    assert fairness_provenance["test_rows_or_outcomes_read"] is False
+    assert fairness_provenance["calibration_fitted"] is False
+    assert fairness_provenance["operating_threshold_selected_or_recommended"] is False
+    assert fairness_provenance["production_champion_declared"] is False
+    assert fairness_provenance["fairness_certification"] is False
+
     missingness_dir = tmp_path / "missingness"
     _run(
         [
