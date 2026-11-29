@@ -8,6 +8,7 @@ on:
       - "scripts/run_validation_sidecar_assessment.py"
       - "scripts/verify_validation_artifact_handoff.py"
       - "scripts/run_validation_group_type_challenge.py"
+      - "scripts/run_conceptual_challenge.py"
       - "src/validation/**"
       - "tests/validation/**"
   workflow_dispatch:
@@ -46,7 +47,9 @@ jobs:
             xgboost==3.2.0 \
             pyarrow==26.0.1 \
             statsmodels==0.15.0 \
-            fairlearn==0.15.0
+            fairlearn==0.15.0 \
+            matplotlib==3.10.8 \
+            shap==0.50.0
           python -m pip check
 
       - name: Verify exact selected upstream workflow runs and artifacts
@@ -110,6 +113,15 @@ jobs:
           github-token: ${{ github.token }}
           path: /tmp/creditguard-data-artifact
 
+      - name: Download pinned archive bytes and verify artifact digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/15260620104/zip" > /tmp/creditguard-training-archive.zip
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/15264840781/zip" > /tmp/creditguard-data-archive.zip
+          echo "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449  /tmp/creditguard-training-archive.zip" | sha256sum --check
+          echo "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca  /tmp/creditguard-data-archive.zip" | sha256sum --check
+
       - name: Verify provenance and portability in fresh isolated processes
         env:
           OMP_NUM_THREADS: "1"
@@ -142,6 +154,29 @@ jobs:
             --output-dir /tmp/creditguard-independent-validation-extension/group_type_challenge \
             --n-resamples 1000 \
             --seed 42
+
+      - name: Run conceptual-soundness and explainability challenge
+        env:
+          PYTHONPATH: src
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python scripts/run_conceptual_challenge.py \
+            --model-dir /tmp/creditguard-training-artifact \
+            --sidecar-dir /tmp/creditguard-data-artifact/data/processed/validation_sidecars \
+            --training-archive /tmp/creditguard-training-archive.zip \
+            --data-archive /tmp/creditguard-data-archive.zip \
+            --output-dir /tmp/creditguard-conceptual-challenge \
+            --seed 42
+
+      - name: Upload conceptual challenge evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-conceptual-challenge-${{ github.run_id }}
+          path: /tmp/creditguard-conceptual-challenge/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload provenance, clean-load and independent validation outputs
         uses: actions/upload-artifact@v4

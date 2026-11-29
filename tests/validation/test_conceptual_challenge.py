@@ -11,6 +11,13 @@ from sklearn.linear_model import LogisticRegression
 
 pytest.importorskip("statsmodels")
 
+from scripts.run_conceptual_challenge import (
+    DATASET_SHA,
+    FEATURES,
+    RAW_DATASET_SHA,
+    load_models,
+    load_sidecars,
+)
 from serving.schemas import PredictionRequest
 from validation.challenge import fit_statsmodels_logistic_challenger
 from validation.explainability import (
@@ -18,6 +25,7 @@ from validation.explainability import (
     partial_dependence_ice_table,
     permutation_importance_table,
     repayment_delay_monotonicity,
+    shap_attribution_tables,
 )
 from validation.sensitivity import (
     bounded_numeric_input_sensitivity,
@@ -216,3 +224,261 @@ def test_independent_challenger_contains_no_development_imports() -> None:
         elif isinstance(node, ast.ImportFrom):
             imported.append(node.module or "")
     assert not any(name == "development" or name.startswith("development.") for name in imported)
+
+
+
+def test_repayment_direction_detects_counter_directional_model_response() -> None:
+    class InverseProbe:
+        def predict_proba(self, frame: pd.DataFrame) -> np.ndarray:
+            risk = 1.0 / (1.0 + np.exp(frame["PAY_1"].to_numpy(dtype=float)))
+            return np.column_stack([1.0 - risk, risk])
+
+    X = pd.DataFrame({"PAY_1": [1, 2, 3, 4], "PAY_AMT1": [100, 200, 300, 400]})
+    result = repayment_delay_monotonicity(InverseProbe(), X)
+    assert len(result) == 3
+    assert result["directional_violation"].all()
+    assert (result["risk_change"] < 0).all()
+
+
+def test_grouped_permutation_rejects_empty_and_unknown_groups() -> None:
+    X, y = _synthetic_features(160, seed=15)
+    model = LogisticRegression(max_iter=1000).fit(X, y)
+    with pytest.raises(ValueError, match="Invalid feature group"):
+        grouped_permutation_importance(model, X, y, {"empty": []}, n_repeats=2)
+    with pytest.raises(ValueError, match="missing"):
+        grouped_permutation_importance(model, X, y, {"unknown": ["DOES_NOT_EXIST"]}, n_repeats=2)
+
+
+def test_shap_linear_explainer_creates_svg_assets(monkeypatch, tmp_path) -> None:
+    import sys
+    import types
+
+    class FakeExplainer:
+        model_output = "raw"
+
+        def __init__(self, estimator, background):
+            self.background = np.asarray(background)
+
+        def shap_values(self, sample):
+            return np.asarray(sample, dtype=float) * 0.1
+
+    monkeypatch.setitem(sys.modules, "shap", types.SimpleNamespace(
+        LinearExplainer=FakeExplainer,
+        TreeExplainer=FakeExplainer,
+    ))
+    matrix = np.arange(30, dtype=float).reshape(10, 3)
+    result = shap_attribution_tables(
+        object(), matrix,
+        feature_names=["PAY_1", "LIMIT_BAL", "AGE"],
+        model_name="linear_test",
+        output_dir=tmp_path,
+        max_rows=8,
+        explainer_kind="linear",
+    )
+    assert result["explainer_type"] == "linear"
+    assert result["model_output_space"] == "raw_log_odds"
+    assert Path(result["summary_plot"]).suffix == ".svg"
+    assert Path(result["summary_plot"]).read_text(encoding="utf-8").lstrip().startswith("<?xml")
+    assert all(Path(path).suffix == ".svg" for path in result["dependence_plots"])
+
+
+def _write_sidecar_fixture(directory: Path, *, unexpected: bool = False) -> Path:
+    import hashlib
+    import json
+
+    directory.mkdir(parents=True)
+    rng = np.random.default_rng(121)
+    sizes = {"train": 40, "validation": 24}
+    file_records = {}
+    for split, count in sizes.items():
+        frame = pd.DataFrame({
+            "row_key": [f"{split}-{i}" for i in range(count)],
+            "LIMIT_BAL": rng.integers(20_000, 300_000, count),
+            "EDUCATION": rng.integers(1, 5, count),
+            "AGE": rng.integers(21, 70, count),
+            **{f"PAY_{i}": rng.integers(-2, 6, count) for i in range(1, 7)},
+            **{f"BILL_AMT{i}": rng.normal(30_000, 5_000, count) for i in range(1, 7)},
+            **{f"PAY_AMT{i}": rng.normal(10_000, 2_000, count) for i in range(1, 7)},
+        })
+        labels = pd.DataFrame({
+            "row_key": frame["row_key"],
+            "target": np.tile([0, 1], count // 2),
+        })
+        sensitive = pd.DataFrame({
+            "row_key": frame["row_key"],
+            "SEX": rng.integers(1, 3, count),
+            "MARRIAGE": rng.integers(1, 4, count),
+        })
+        groups = pd.DataFrame({
+            "row_key": frame["row_key"],
+            "duplicate_group_id": [f"{split}-group-{i}" for i in range(count)],
+        })
+        tables = {
+            f"{split}_features.csv": frame,
+            f"{split}_labels.csv": labels,
+            f"{split}_sensitive_attributes.csv": sensitive,
+            f"{split}_duplicate_groups.csv": groups,
+        }
+        for filename, table in tables.items():
+            file_path = directory / filename
+            table.to_csv(file_path, index=False)
+            file_records[filename] = {
+                "sha256": hashlib.sha256(file_path.read_bytes()).hexdigest(),
+                "row_count": count,
+            }
+    schema = list(FEATURES)
+    manifest = {
+        "source_dataset_sha256": DATASET_SHA,
+        "feature_schema": {"columns_in_order": schema},
+        "partitions": {
+            split: {
+                "row_count": count,
+                "unique_row_key_count": count,
+                "feature_columns": schema,
+            }
+            for split, count in sizes.items()
+        },
+        "security_boundary": {
+            "exported_splits": ["train", "validation"],
+            "test_data_exported": False,
+            "test_rows_written": False,
+            "test_features_written": False,
+            "test_labels_written": False,
+            "test_sensitive_attributes_written": False,
+            "test_duplicate_group_ids_written": False,
+        },
+        "files": file_records,
+    }
+    (directory / "validation_sidecar_manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+    (directory / "dq01_large_training_groups.csv").write_text(
+        "group_id,count\n", encoding="utf-8"
+    )
+    (directory / "dq01_training_group_summary.json").write_text(
+        "{}", encoding="utf-8"
+    )
+    if unexpected:
+        (directory / "unapproved_test_labels.csv").write_text(
+            "target\n1\n", encoding="utf-8"
+        )
+    return directory
+
+
+def test_sidecar_loader_checks_train_validation_and_named_audit_extras(tmp_path) -> None:
+    sidecar_dir = _write_sidecar_fixture(tmp_path / "sidecars")
+    X_train, y_train, X_val, y_val, provenance = load_sidecars(sidecar_dir)
+    assert len(X_train) == 40 and len(X_val) == 24
+    assert set(np.unique(y_train)) == {0, 1}
+    assert set(np.unique(y_val)) == {0, 1}
+    assert set(provenance["_train_sensitive"].columns) == {"SEX", "MARRIAGE"}
+    assert set(provenance["_validation_sensitive"].columns) == {"SEX", "MARRIAGE"}
+
+
+def test_sidecar_loader_rejects_unapproved_files_and_tampering(tmp_path) -> None:
+    sidecar_dir = _write_sidecar_fixture(tmp_path / "sidecars", unexpected=True)
+    with pytest.raises(RuntimeError, match="Unexpected sidecar directory"):
+        load_sidecars(sidecar_dir)
+    (sidecar_dir / "unapproved_test_labels.csv").unlink()
+    with (sidecar_dir / "validation_features.csv").open("a", encoding="utf-8") as stream:
+        stream.write("\n")
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        load_sidecars(sidecar_dir)
+
+
+def test_nested_model_loader_does_not_open_prediction_archive_members(tmp_path) -> None:
+    import hashlib
+    import json
+    import joblib
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import Pipeline
+
+    root = tmp_path / "training"
+    model_dir = root / "models"
+    report_dir = root / "reports"
+    raw_dir = root / "data" / "raw"
+    model_dir.mkdir(parents=True)
+    report_dir.mkdir()
+    raw_dir.mkdir(parents=True)
+    X, y = _synthetic_features(180, seed=77)
+    model_records = []
+    for name in ("logistic_regression", "random_forest", "xgboost"):
+        estimator = LogisticRegression(max_iter=1000).fit(X, y)
+        fitted = Pipeline([
+            ("preprocessor", ColumnTransformer([
+                ("inputs", "passthrough", list(X.columns)),
+            ])),
+            ("model", estimator),
+        ]).fit(X, y)
+        model_path = model_dir / f"{name}.joblib"
+        joblib.dump(fitted, model_path)
+        artifact_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
+        (model_dir / f"{name}.manifest.json").write_text(json.dumps({
+            "artifact_sha256": artifact_hash,
+            "feature_names_and_order": FEATURES,
+        }), encoding="utf-8")
+        model_records.append({
+            "model_name": name,
+            "artifact_sha256": artifact_hash,
+        })
+    (report_dir / "training_run_provenance.json").write_text(json.dumps({
+        "dataset": {
+            "raw_file_sha256": RAW_DATASET_SHA,
+            "source_dataframe_sha256": DATASET_SHA,
+        },
+        "models": model_records,
+    }), encoding="utf-8")
+    (raw_dir / "dataset_manifest.json").write_text(
+        json.dumps({"dataset_sha256": RAW_DATASET_SHA}), encoding="utf-8"
+    )
+    # The loader must leave this malformed, unneeded prediction artifact unread.
+    (root / "validation_predictions.parquet").write_bytes(b"must not be opened")
+    models, metadata = load_models(root)
+    assert set(models) == {"logistic_regression", "random_forest", "xgboost"}
+    assert metadata["training"]["dataset"]["source_dataframe_sha256"] == DATASET_SHA
+
+
+def test_model_loader_rejects_mismatched_source_dataframe_hash(tmp_path) -> None:
+    import json
+
+    root = tmp_path / "training"
+    model_dir = root / "models"
+    report_dir = root / "reports"
+    raw_dir = root / "data" / "raw"
+    model_dir.mkdir(parents=True)
+    report_dir.mkdir()
+    raw_dir.mkdir(parents=True)
+    for name in ("logistic_regression", "random_forest", "xgboost"):
+        (model_dir / f"{name}.joblib").write_bytes(b"unread")
+        (model_dir / f"{name}.manifest.json").write_text("{}", encoding="utf-8")
+    (report_dir / "training_run_provenance.json").write_text(json.dumps({
+        "dataset": {
+            "raw_file_sha256": RAW_DATASET_SHA,
+            "source_dataframe_sha256": "incorrect",
+        },
+        "models": [],
+    }), encoding="utf-8")
+    (raw_dir / "dataset_manifest.json").write_text(
+        json.dumps({"dataset_sha256": RAW_DATASET_SHA}), encoding="utf-8"
+    )
+    with pytest.raises(RuntimeError, match="checksum"):
+        load_models(root)
+
+
+def test_archive_verification_does_not_crc_scan_unrelated_members(monkeypatch, tmp_path) -> None:
+    import hashlib
+    import zipfile
+
+    import scripts.run_conceptual_challenge as runner
+
+    archive_path = tmp_path / "artifact.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("models/approved.joblib", b"approved")
+        archive.writestr("predictions/opaque.parquet", b"not read by the challenge")
+    monkeypatch.setattr(
+        zipfile.ZipFile,
+        "testzip",
+        lambda self: (_ for _ in ()).throw(AssertionError("CRC scan should not run")),
+    )
+    expected = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+    assert runner.verify_archive(archive_path, expected, "test") == expected

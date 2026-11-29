@@ -458,6 +458,7 @@ def shap_attribution_tables(
     max_rows: int = 500,
     random_seed: int = 42,
     dependence_features: Sequence[str] = ("PAY_1", "LIMIT_BAL", "AGE"),
+    explainer_kind: str = "auto",
 ) -> dict[str, Any]:
     """Create model-output SHAP summary/dependence tables and simple figures.
 
@@ -476,8 +477,17 @@ def shap_attribution_tables(
     rng = np.random.default_rng(random_seed)
     positions = np.sort(rng.choice(len(matrix), size=min(max_rows, len(matrix)), replace=False))
     sample = matrix[positions]
-    explainer = shap.TreeExplainer(estimator)
-    values = explainer.shap_values(sample, check_additivity=False)
+    selected_explainer = explainer_kind
+    if selected_explainer == "auto":
+        selected_explainer = "linear" if hasattr(estimator, "coef_") else "tree"
+    if selected_explainer == "linear":
+        explainer = shap.LinearExplainer(estimator, sample)
+        values = explainer.shap_values(sample)
+    elif selected_explainer == "tree":
+        explainer = shap.TreeExplainer(estimator)
+        values = explainer.shap_values(sample, check_additivity=False)
+    else:
+        raise ValueError("explainer_kind must be 'auto', 'linear' or 'tree'.")
     if isinstance(values, list):
         values = values[-1]
     values = np.asarray(values, dtype=float)
@@ -497,7 +507,11 @@ def shap_attribution_tables(
             "mean_shap_value": np.mean(values, axis=0),
             "median_abs_shap_value": np.median(np.abs(values), axis=0),
             "sample_rows": int(len(sample)),
-            "model_output_space": str(getattr(explainer, "model_output", "raw")),
+            "model_output_space": (
+                "raw_log_odds" if selected_explainer == "linear"
+                else str(getattr(explainer, "model_output", "raw"))
+            ),
+            "explainer_type": selected_explainer,
         }
     ).sort_values("mean_abs_shap_value", ascending=False).reset_index(drop=True)
 
@@ -518,7 +532,7 @@ def shap_attribution_tables(
             )
     dependence = pd.DataFrame(dependence_rows)
 
-    summary_path = destination / f"shap_summary_{model_name}.png"
+    summary_path = destination / f"shap_summary_{model_name}.svg"
     plot_data = summary.sort_values("mean_abs_shap_value", ascending=True)
     fig, axis = plt.subplots(figsize=(9, max(5, 0.28 * len(plot_data))))
     axis.barh(plot_data["feature"], plot_data["mean_abs_shap_value"])
@@ -533,7 +547,7 @@ def shap_attribution_tables(
         subset = dependence.loc[dependence["feature"] == feature]
         if subset.empty:
             continue
-        path = destination / f"shap_dependence_{model_name}_{feature}.png"
+        path = destination / f"shap_dependence_{model_name}_{feature}.svg"
         fig, axis = plt.subplots(figsize=(7, 5))
         axis.scatter(subset["feature_value"], subset["shap_value"], alpha=0.35, s=12)
         axis.set_xlabel(feature)
@@ -551,6 +565,10 @@ def shap_attribution_tables(
         "dependence_plots": dependence_paths,
         "sample_rows": int(len(sample)),
         "feature_names": names,
-        "model_output_space": str(getattr(explainer, "model_output", "raw")),
+        "model_output_space": (
+            "raw_log_odds" if selected_explainer == "linear"
+            else str(getattr(explainer, "model_output", "raw"))
+        ),
+        "explainer_type": selected_explainer,
     }
 

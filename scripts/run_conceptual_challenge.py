@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import zipfile
 from pathlib import Path
@@ -64,6 +65,8 @@ GROUPS = {
 TRAIN_ARCHIVE_SHA = "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
 DATA_ARCHIVE_SHA = "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
 DATASET_SHA = "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2"
+RAW_DATASET_SHA = "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933"
+AUDIT_SIDECAR_FILES = {"dq01_large_training_groups.csv", "dq01_training_group_summary.json"}
 
 
 def digest(path: Path) -> str:
@@ -86,12 +89,17 @@ def write_table(path: Path, frame: pd.DataFrame) -> None:
 
 
 def verify_archive(path: Path, expected: str, label: str) -> str:
+    """Verify pinned archive identity without decompressing unrelated members.
+
+    A ZIP CRC scan would expand every archive member, including prediction
+    artifacts outside this challenge. The pinned SHA256 authenticates the exact
+    archive bytes; is_zipfile checks the ZIP container structure only.
+    """
     observed = digest(path)
     if observed != expected:
         raise RuntimeError(f"{label} archive SHA256 mismatch: {observed}")
-    with zipfile.ZipFile(path) as archive:
-        if archive.testzip() is not None:
-            raise RuntimeError(f"{label} archive failed CRC validation.")
+    if not zipfile.is_zipfile(path):
+        raise RuntimeError(f"{label} artifact is not a valid ZIP archive.")
     return observed
 
 
@@ -102,9 +110,17 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
     if (
         boundary.get("test_data_exported") is not False
         or boundary.get("test_rows_written") is not False
+        or boundary.get("test_features_written") is not False
+        or boundary.get("test_labels_written") is not False
+        or boundary.get("test_sensitive_attributes_written") is not False
+        or boundary.get("test_duplicate_group_ids_written") is not False
         or boundary.get("exported_splits") != ["train", "validation"]
     ):
         raise RuntimeError("Sidecar manifest does not attest train/validation-only export.")
+    if manifest.get("source_dataset_sha256") != DATASET_SHA:
+        raise RuntimeError("Sidecar source-dataframe checksum differs from the controlled source.")
+    if manifest.get("feature_schema", {}).get("columns_in_order") != FEATURES:
+        raise RuntimeError("Sidecar feature schema differs from the canonical 21-feature order.")
     expected_files = {
         f"{split}_{kind}.csv"
         for split in ("train", "validation")
@@ -113,8 +129,9 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
     if set(manifest.get("files", {})) != expected_files:
         raise RuntimeError("Unexpected sidecar file allowlist.")
     actual_files = {item.name for item in directory.iterdir() if item.is_file()}
-    if actual_files != expected_files | {manifest_path.name}:
-        raise RuntimeError(f"Unexpected sidecar directory contents: {actual_files - expected_files}")
+    extras = actual_files - expected_files - {manifest_path.name}
+    if not extras.issubset(AUDIT_SIDECAR_FILES):
+        raise RuntimeError(f"Unexpected sidecar directory contents: {sorted(extras - AUDIT_SIDECAR_FILES)}")
 
     def read(split: str) -> tuple[pd.DataFrame, np.ndarray, pd.Series]:
         features = pd.read_csv(directory / f"{split}_features.csv")
@@ -122,7 +139,7 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
         groups = pd.read_csv(directory / f"{split}_duplicate_groups.csv")
         sensitive = pd.read_csv(
             directory / f"{split}_sensitive_attributes.csv",
-            usecols=["row_key", "MARRIAGE"],
+            usecols=["row_key", "SEX", "MARRIAGE"],
         )
         frames = {
             "features": features,
@@ -148,10 +165,19 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
             raise RuntimeError(f"{split} features must be complete and finite.")
         if set(np.unique(y)) != {0, 1} or group_ids.isna().any():
             raise RuntimeError(f"{split} labels/groups are invalid.")
-        return X, y, group_ids
+        if sensitive[["SEX", "MARRIAGE"]].isna().any().any():
+            raise RuntimeError(f"{split} sensitive attributes contain missing values.")
+        partition = manifest.get("partitions", {}).get(split, {})
+        if (
+            partition.get("row_count") != len(X)
+            or partition.get("unique_row_key_count") != len(X)
+            or partition.get("feature_columns") != FEATURES
+        ):
+            raise RuntimeError(f"{split} rows or feature schema do not match the sidecar manifest.")
+        return X, y, group_ids, sensitive.loc[keys, ["SEX", "MARRIAGE"]].copy()
 
-    X_train, y_train, group_train = read("train")
-    X_validation, y_validation, group_validation = read("validation")
+    X_train, y_train, group_train, sensitive_train = read("train")
+    X_validation, y_validation, group_validation, sensitive_validation = read("validation")
     if set(X_train.index).intersection(X_validation.index):
         raise RuntimeError("Training and validation row keys overlap.")
     if set(group_train).intersection(group_validation):
@@ -164,27 +190,57 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
         "files_sha256": {name: record["sha256"] for name, record in manifest["files"].items()},
         "train_groups": int(group_train.nunique()),
         "validation_groups": int(group_validation.nunique()),
+        "_train_sensitive": sensitive_train,
+        "_validation_sensitive": sensitive_validation,
     }
 
 
 def load_models(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Load only the three frozen pipelines and their provenance files.
+
+    Supports the real nested workflow-artifact layout and a flat test fixture.
+    Other archive members are not enumerated or opened.
+    """
+    model_directory = directory / "models" if (directory / "models").is_dir() else directory
+    provenance_path = (
+        directory / "reports" / "training_run_provenance.json"
+        if (directory / "reports" / "training_run_provenance.json").is_file()
+        else directory / "training_run_provenance.json"
+    )
+    manifest_path = (
+        directory / "data" / "raw" / "dataset_manifest.json"
+        if (directory / "data" / "raw" / "dataset_manifest.json").is_file()
+        else directory / "dataset_manifest.json"
+    )
     expected = {
-        "training_run_provenance.json", "dataset_manifest.json",
-        *[f"{name}.{suffix}" for name in MODELS for suffix in ("joblib", "manifest.json")],
+        f"{name}.{suffix}" for name in MODELS for suffix in ("joblib", "manifest.json")
     }
-    actual = {path.name for path in directory.iterdir() if path.is_file()}
+    actual = {path.name for path in model_directory.iterdir() if path.is_file()}
     if actual != expected:
         raise RuntimeError(f"Model directory differs from six-file model allowlist: {actual ^ expected}")
-    provenance = json.loads((directory / "training_run_provenance.json").read_text())
-    manifest = json.loads((directory / "dataset_manifest.json").read_text())
-    if manifest.get("dataset_sha256") != DATASET_SHA:
-        raise RuntimeError("Dataset manifest checksum differs from the controlled source.")
+    if not provenance_path.is_file() or not manifest_path.is_file():
+        raise RuntimeError("Training provenance or raw dataset manifest is missing.")
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    training_dataset = provenance.get("dataset", {})
+    if (
+        manifest.get("dataset_sha256") != RAW_DATASET_SHA
+        or training_dataset.get("raw_file_sha256") != RAW_DATASET_SHA
+        or training_dataset.get("source_dataframe_sha256") != DATASET_SHA
+    ):
+        raise RuntimeError("Raw workbook or canonical source-dataframe checksum differs from the controlled source.")
+    provenance_models = {
+        item.get("model_name"): item for item in provenance.get("models", [])
+    }
     models = {}
     model_manifests = {}
     for name in MODELS:
-        model_path = directory / f"{name}.joblib"
-        detail_path = directory / f"{name}.manifest.json"
-        detail = json.loads(detail_path.read_text())
+        model_path = model_directory / f"{name}.joblib"
+        detail_path = model_directory / f"{name}.manifest.json"
+        detail = json.loads(detail_path.read_text(encoding="utf-8"))
+        source_record = provenance_models.get(name, {})
+        if source_record.get("artifact_sha256") != detail.get("artifact_sha256"):
+            raise RuntimeError(f"{name} artifact hash differs from the training provenance record.")
         if digest(model_path) != detail.get("artifact_sha256"):
             raise RuntimeError(f"{name} serialized model SHA256 does not match manifest.")
         pipeline = joblib.load(model_path)
@@ -236,6 +292,8 @@ def run(args: argparse.Namespace) -> dict:
     train_sha = verify_archive(args.training_archive, TRAIN_ARCHIVE_SHA, "training")
     data_sha = verify_archive(args.data_archive, DATA_ARCHIVE_SHA, "sidecar")
     X_train, y_train, X_val, y_val, sidecar_provenance = load_sidecars(args.sidecar_dir)
+    sensitive_train = sidecar_provenance.pop("_train_sensitive")
+    sidecar_provenance.pop("_validation_sensitive")
     models, model_provenance = load_models(args.model_dir)
     output = args.output_dir
     tables = output / "tables"
@@ -329,6 +387,61 @@ def run(args: argparse.Namespace) -> dict:
     correlation_rows["absolute_correlation"] = correlation_rows["pearson_correlation"].abs()
     correlation_rows.sort_values("absolute_correlation", ascending=False, inplace=True)
     write_table(tables / "training_feature_correlations.csv", correlation_rows)
+    high_correlations = correlation_rows.loc[
+        correlation_rows["absolute_correlation"] >= 0.80
+    ].copy()
+    write_table(tables / "correlation_pairs_abs_ge_0_8.csv", high_correlations)
+
+    proxy_rows = []
+    for attribute in ("SEX", "MARRIAGE"):
+        sensitive_groups = sensitive_train[attribute].astype(str)
+        for feature in FEATURES:
+            observed = pd.to_numeric(X_train[feature], errors="coerce")
+            valid = observed.notna() & sensitive_groups.notna()
+            values = observed.loc[valid].astype(float)
+            groups = sensitive_groups.loc[valid]
+            if feature == "EDUCATION":
+                contingency = pd.crosstab(groups, values)
+                if min(contingency.shape) > 1:
+                    chi_square = scipy.stats.chi2_contingency(
+                        contingency, correction=False
+                    )[0]
+                    denominator = len(values) * min(
+                        contingency.shape[0] - 1, contingency.shape[1] - 1
+                    )
+                    strength = float(np.sqrt(chi_square / denominator)) if denominator > 0 else 0.0
+                else:
+                    strength = 0.0
+                measure = "cramers_v"
+            else:
+                overall_mean = float(values.mean()) if len(values) else 0.0
+                total_sum_squares = float(((values - overall_mean) ** 2).sum())
+                between_sum_squares = 0.0
+                for _, member_index in values.groupby(groups).groups.items():
+                    group_values = values.loc[member_index]
+                    between_sum_squares += len(group_values) * (
+                        float(group_values.mean()) - overall_mean
+                    ) ** 2
+                strength = (
+                    float(np.sqrt(between_sum_squares / total_sum_squares))
+                    if total_sum_squares > 0 else 0.0
+                )
+                measure = "correlation_ratio_eta"
+            proxy_rows.append({
+                "partition": "train",
+                "sensitive_attribute": attribute,
+                "feature": feature,
+                "association_measure": measure,
+                "association_strength": strength,
+                "observations": int(len(values)),
+                "sensitive_groups": int(groups.nunique()),
+                "interpretation": "Univariate association screen only; not proof of proxy use, discrimination or causality.",
+            })
+    proxy_associations = pd.DataFrame(proxy_rows).sort_values(
+        "association_strength", ascending=False
+    )
+    write_table(tables / "sensitive_feature_association_screen.csv", proxy_associations)
+
     fig, axis = plt.subplots(figsize=(12, 10))
     image = axis.imshow(correlations.to_numpy(), aspect="auto", vmin=-1, vmax=1, cmap="coolwarm")
     axis.set_xticks(range(len(FEATURES)), FEATURES, rotation=90, fontsize=7)
@@ -345,6 +458,10 @@ def run(args: argparse.Namespace) -> dict:
     pdp_frames = []
     ice_frames = []
     direction_frames = []
+    direction_seed_frames = []
+    permutation_seed_frames = []
+    grouped_seed_frames = []
+    diagnostic_seeds = (args.seed, args.seed + 1, args.seed + 2)
     shap_status = {}
     for name, model in models.items():
         individual = permutation_importance_table(
@@ -352,11 +469,31 @@ def run(args: argparse.Namespace) -> dict:
         )
         individual.insert(0, "model", name)
         permutation_frames.append(individual)
+        individual_seed = individual.copy()
+        individual_seed["seed"] = args.seed
+        permutation_seed_frames.append(individual_seed)
         grouped = grouped_permutation_importance(
             model, X_diag, y_diag, GROUPS, n_repeats=10, random_seed=args.seed
         )
         grouped.insert(0, "model", name)
         grouped_frames.append(grouped)
+        grouped_seed = grouped.copy()
+        grouped_seed["seed"] = args.seed
+        grouped_seed_frames.append(grouped_seed)
+        for repeat_seed in diagnostic_seeds[1:]:
+            repeated_individual = permutation_importance_table(
+                model, X_diag, y_diag, n_repeats=10, random_seed=repeat_seed
+            )
+            repeated_individual.insert(0, "model", name)
+            repeated_individual["seed"] = repeat_seed
+            permutation_seed_frames.append(repeated_individual)
+            repeated_grouped = grouped_permutation_importance(
+                model, X_diag, y_diag, GROUPS,
+                n_repeats=10, random_seed=repeat_seed,
+            )
+            repeated_grouped.insert(0, "model", name)
+            repeated_grouped["seed"] = repeat_seed
+            grouped_seed_frames.append(repeated_grouped)
         pdp, ice = partial_dependence_ice_table(
             model, X_diag, ["PAY_1", "LIMIT_BAL", "AGE"],
             grid_size=16, max_ice_rows=200, random_seed=args.seed,
@@ -388,6 +525,15 @@ def run(args: argparse.Namespace) -> dict:
         direction = repayment_delay_monotonicity(model, X_diag)
         direction.insert(0, "model", name)
         direction_frames.append(direction)
+        for direction_seed in diagnostic_seeds:
+            direction_X = (
+                X_diag if direction_seed == args.seed
+                else stratified_subset(X_val, y_val, 1200, direction_seed)[0]
+            )
+            repeated_direction = repayment_delay_monotonicity(model, direction_X)
+            repeated_direction.insert(0, "model", name)
+            repeated_direction["seed"] = direction_seed
+            direction_seed_frames.append(repeated_direction)
         try:
             fitted_preprocessor = model.named_steps["preprocessor"]
             transformed = fitted_preprocessor.transform(X_diag.iloc[:100])
@@ -399,6 +545,7 @@ def run(args: argparse.Namespace) -> dict:
                 output_dir=figures / "shap",
                 max_rows=100,
                 random_seed=args.seed,
+                explainer_kind="linear" if name == "logistic_regression" else "tree",
             )
             write_table(tables / f"shap_summary_{name}.csv", shap_result["summary"])
             write_table(tables / f"shap_dependence_{name}.csv", shap_result["dependence"])
@@ -420,6 +567,32 @@ def run(args: argparse.Namespace) -> dict:
     direction_all = pd.concat(direction_frames, ignore_index=True)
     write_table(tables / "individual_permutation_importance.csv", individual_all)
     write_table(tables / "grouped_permutation_importance.csv", grouped_all)
+    permutation_seed_runs = pd.concat(permutation_seed_frames, ignore_index=True)
+    grouped_seed_runs = pd.concat(grouped_seed_frames, ignore_index=True)
+    write_table(tables / "permutation_seed_runs.csv", permutation_seed_runs)
+    write_table(tables / "grouped_permutation_seed_runs.csv", grouped_seed_runs)
+    permutation_seed_summary = permutation_seed_runs.groupby(
+        ["model", "feature"], as_index=False
+    ).agg(
+        importance_mean_across_seeds=("importance_mean", "mean"),
+        between_seed_std=("importance_mean", "std"),
+        minimum_seed_mean=("importance_mean", "min"),
+        maximum_seed_mean=("importance_mean", "max"),
+        mean_within_seed_repeat_std=("importance_std", "mean"),
+        seed_count=("seed", "nunique"),
+    )
+    grouped_seed_summary = grouped_seed_runs.groupby(
+        ["model", "feature_group"], as_index=False
+    ).agg(
+        importance_mean_across_seeds=("importance_mean", "mean"),
+        between_seed_std=("importance_mean", "std"),
+        minimum_seed_mean=("importance_mean", "min"),
+        maximum_seed_mean=("importance_mean", "max"),
+        mean_within_seed_repeat_std=("importance_std", "mean"),
+        seed_count=("seed", "nunique"),
+    )
+    write_table(tables / "permutation_seed_stability.csv", permutation_seed_summary)
+    write_table(tables / "grouped_permutation_seed_stability.csv", grouped_seed_summary)
     write_table(tables / "partial_dependence.csv", pdp_all)
     write_table(tables / "ice_values.csv.gz", ice_all)
     direction_positive = direction_all.loc[
@@ -433,6 +606,20 @@ def run(args: argparse.Namespace) -> dict:
         minimum_risk_change=("risk_change", "min"),
     )
     write_table(tables / "repayment_direction_summary.csv", direction_summary)
+    direction_seed_runs = pd.concat(direction_seed_frames, ignore_index=True)
+    write_table(tables / "repayment_direction_seed_runs.csv", direction_seed_runs)
+    direction_seed_summary = direction_seed_runs.groupby(
+        ["model", "feature"], as_index=False
+    ).agg(
+        tested_comparisons=("directional_violation", "size"),
+        directional_violations=("directional_violation", "sum"),
+        violation_rate=("directional_violation", "mean"),
+        mean_risk_change=("risk_change", "mean"),
+        minimum_risk_change=("risk_change", "min"),
+        maximum_risk_change=("risk_change", "max"),
+        seed_count=("seed", "nunique"),
+    )
+    write_table(tables / "repayment_direction_seed_stability.csv", direction_seed_summary)
 
     stats = fit_statsmodels_logistic_challenger(X_train, y_train, X_val, y_val)
     developer_lr = probabilities["logistic_regression"]
@@ -476,6 +663,18 @@ def run(args: argparse.Namespace) -> dict:
         result.insert(0, "model", name)
         ablation_rows.append(result)
     ablation = pd.concat(ablation_rows, ignore_index=True)
+    baseline_auc_by_model = baseline.set_index("model")["roc_auc"]
+    ablation["baseline_validation_auc"] = ablation["model"].map(baseline_auc_by_model)
+    ablation["auc_drop_vs_full_model"] = (
+        ablation["baseline_validation_auc"] - ablation["validation_auc"]
+    )
+    ablation["auc_change_vs_full_model"] = (
+        ablation["validation_auc"] - ablation["baseline_validation_auc"]
+    )
+    ablation["interpretation"] = (
+        "Refit on training rows after group removal; scored on the unchanged validation rows. "
+        "Predictive association, not a causal effect."
+    )
     write_table(tables / "feature_ablation_summary.csv", ablation)
 
     noise_rows = []
@@ -626,7 +825,27 @@ def run(args: argparse.Namespace) -> dict:
             "recommendation": "Review model complexity and grouped-CV gap in the next development cycle; do not select a candidate using final-test data.",
             "status": "Open",
         })
-    write_table(tables / "findings_register.csv", pd.DataFrame(findings))
+    findings_frame = pd.DataFrame(findings)
+    findings_frame["severity_rationale"] = findings_frame["severity"].map({
+        "Medium": (
+            "Material methodology or evidence weakness that can limit interpretation or "
+            "independent reproducibility; this does not establish a realised decision impact."
+        ),
+        "Low": (
+            "Bounded diagnostic observation requiring review; no threshold-based or "
+            "customer-level impact is inferred from this analysis."
+        ),
+        "High": (
+            "A confirmed control or evidence failure that blocks the affected assessment; "
+            "no production approval is implied."
+        ),
+    })
+    findings_frame["limitations"] = (
+        "Severity is an assessment rationale, not an automatic policy gate. Results are "
+        "limited to approved train/validation evidence and do not establish causality."
+    )
+    findings_frame["owner"] = "Model Validation"
+    write_table(tables / "findings_register.csv", findings_frame)
 
     # Concise SVG summary figure; detailed PDP/ICE/SHAP SVGs are produced by the helpers.
     fig, axis = plt.subplots(figsize=(8, 4))
@@ -638,11 +857,42 @@ def run(args: argparse.Namespace) -> dict:
     fig.savefig(figures / "baseline_validation_auc.svg", format="svg", metadata={"Date": None})
     plt.close(fig)
 
+    figure_caption_rows = []
+    for figure_path in sorted(figures.rglob("*.svg")):
+        relative = str(figure_path.relative_to(output))
+        name = figure_path.name
+        if name == "training_feature_correlation.svg":
+            caption = "Training-sidecar Pearson correlation matrix; descriptive dependence screen."
+            caveat = "Pairwise correlations do not capture all nonlinear dependence or prove proxy use."
+        elif name == "baseline_validation_auc.svg":
+            caption = "Frozen candidate ROC-AUC on the approved validation split."
+            caveat = "Descriptive discrimination only; not candidate selection or approval."
+        elif name.startswith("pdp_ice_"):
+            caption = f"Partial dependence and sampled ICE response for {name.removeprefix('pdp_ice_').replace('_', ' / ')}."
+            caveat = "Marginal feature replacement can create off-manifold combinations when predictors are correlated."
+        elif name.startswith("shap_summary_"):
+            caption = f"SHAP attribution summary for {name.removeprefix('shap_summary_').removesuffix('.svg')}."
+            caveat = "Model-output attribution only; correlated features can share or redistribute attribution."
+        elif name.startswith("shap_dependence_"):
+            caption = f"SHAP dependence diagnostic for {name.removeprefix('shap_dependence_').removesuffix('.svg').replace('_', ' / ')}."
+            caveat = "Association within the fitted model; not an individual causal effect."
+        else:
+            caption = name
+            caveat = "Descriptive diagnostic; review alongside its machine-readable source table."
+        figure_caption_rows.append({
+            "figure_path": relative,
+            "caption": caption,
+            "scope": "training reference or approved validation diagnostic as indicated by the figure",
+            "interpretation_limit": caveat,
+        })
+    figure_captions = pd.DataFrame(figure_caption_rows)
+    write_table(tables / "figure_captions.csv", figure_captions)
+
     output_files = sorted(
         str(path.relative_to(output))
         for path in output.rglob("*")
         if path.is_file() and path.name not in {"summary.json", "provenance.json"}
-        and path.suffix.lower() in {".csv", ".gz", ".svg", ".md"}
+        and path.suffix.lower() in {".csv", ".gz", ".svg", ".png", ".md"}
     )
     summary = {
         "schema_version": 1,
@@ -656,6 +906,12 @@ def run(args: argparse.Namespace) -> dict:
         },
         "seed_stability": stability.to_dict(orient="records"),
         "feature_ablation": ablation.to_dict(orient="records"),
+        "repayment_direction_seed_stability": direction_seed_summary.to_dict(orient="records"),
+        "permutation_seed_stability": permutation_seed_summary.to_dict(orient="records"),
+        "grouped_permutation_seed_stability": grouped_seed_summary.to_dict(orient="records"),
+        "sensitive_feature_association_screen_top": proxy_associations.head(10).to_dict(orient="records"),
+        "correlated_feature_pairs_abs_ge_0_8": high_correlations.to_dict(orient="records"),
+        "figure_captions": figure_captions.to_dict(orient="records"),
         "numeric_input_perturbation": noise.to_dict(orient="records"),
         "covariate_shift_weighted": covariate.to_dict(orient="records"),
         "prior_shift": prior.to_dict(orient="records"),
@@ -673,10 +929,31 @@ def run(args: argparse.Namespace) -> dict:
             "Local runtime versions may differ from the serialized training environment; reproduce under the recorded environment before formal reliance.",
             "Prior/covariate shift are assumptions, not observed new-population outcomes.",
             "Missing input cases are rejected by serving schema; no imputation or predictions are produced.",
+            "PDP and ICE replace one feature while holding others fixed; correlated predictors can create off-manifold combinations.",
+            "Individual permutation and SHAP attributions can be redistributed across correlated/proxy features; grouped permutation is reported alongside individual importance.",
+            "The sensitive-feature screen is univariate and descriptive; it is not a fairness assessment, proxy certification or causal analysis.",
+            "Direction checks vary one repayment-status feature at a time and do not establish causal effects.",
+            "Archive SHA256 is verified without decompressing unrelated members; only allowlisted model assets and train/validation sidecar files are opened.",
             "No final-test data was opened.",
         ],
     }
     write_json(output / "summary.json", summary)
+    evidence_files = sorted(
+        path for path in output.rglob("*")
+        if path.is_file()
+        and path.name not in {"summary.json", "provenance.json", "evidence_manifest.json"}
+    )
+    evidence_manifest = {
+        "schema_version": 1,
+        "files": {
+            str(path.relative_to(output)): {
+                "sha256": digest(path),
+                "size_bytes": path.stat().st_size,
+            }
+            for path in evidence_files
+        },
+    }
+    write_json(output / "evidence_manifest.json", evidence_manifest)
     provenance = {
         "schema_version": 1,
         "training_archive": {"run_id": args.training_run_id, "artifact_id": args.training_artifact_id, "sha256": train_sha},
@@ -684,6 +961,16 @@ def run(args: argparse.Namespace) -> dict:
         "dataset_sha256": DATASET_SHA,
         "sidecars": sidecar_provenance,
         "models": model_provenance["models"],
+        "source_revision": args.source_revision or os.environ.get("CREDITGUARD_SOURCE_REVISION"),
+        "dataset_identity": {
+            "raw_workbook_sha256": RAW_DATASET_SHA,
+            "canonical_source_dataframe_sha256": DATASET_SHA,
+        },
+        "evidence_hashing": {
+            "method": "SHA256 over each generated output file",
+            "manifest_file": "evidence_manifest.json",
+            "manifest_excludes": ["summary.json", "provenance.json", "evidence_manifest.json"],
+        },
         "runtime": {
             "python": platform.python_version(),
             "scikit_learn": sklearn.__version__,
@@ -704,7 +991,13 @@ def run(args: argparse.Namespace) -> dict:
             "development_imports": False,
         },
         "limitations": summary["limitations"],
+        "evidence_manifest_sha256": digest(output / "evidence_manifest.json"),
+        "evidence_file_count": len(evidence_manifest["files"]),
     }
+    summary["evidence_manifest_sha256"] = digest(output / "evidence_manifest.json")
+    summary["evidence_file_count"] = len(evidence_manifest["files"])
+    summary["output_files"].append("evidence_manifest.json")
+    write_json(output / "summary.json", summary)
     write_json(output / "provenance.json", provenance)
     (output / "conceptual_challenge.md").write_text(
         "# Conceptual soundness and effective challenge\n\n"
@@ -714,7 +1007,9 @@ def run(args: argparse.Namespace) -> dict:
         "1,200-row stratified validation subset for permutation/PDP/ICE/direction/numeric perturbation. Baseline "
         "metrics, challenger scoring, prior/covariate sensitivity and refits use the full validation split. "
         "The actual serving request schema rejects missing required inputs; no imputation or predictive missingness "
-        "claim is made. See summary.json, provenance.json and the indexed tables for machine-readable evidence.\n",
+        "claim is made. Correlated-feature and sensitive-feature association screens are descriptive; marginal PDP/ICE "
+        "may be off-manifold and neither SHAP nor direction probes are causal explanations. See summary.json, "
+        "provenance.json, evidence_manifest.json and the indexed tables for machine-readable evidence.\n",
         encoding="utf-8",
     )
     return summary
@@ -732,6 +1027,7 @@ def main() -> None:
     parser.add_argument("--data-run-id", type=int, default=46147611839)
     parser.add_argument("--data-artifact-id", type=int, default=15264840781)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--source-revision", default=None)
     args = parser.parse_args()
     result = run(args)
     print(json.dumps({"status": result["status"], "output_files": len(result["output_files"])}))
