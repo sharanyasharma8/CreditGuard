@@ -11,7 +11,7 @@ import pytest
 
 from common.data_schemas import SOURCE_COLUMNS, TARGET_COLUMN
 from common.test_boundary import (
-    TestBoundaryViolation,
+    FinalTestBoundaryViolation,
     validate_test_boundary,
 )
 from development.data import create_data_splits, prepare_dataset
@@ -144,7 +144,7 @@ def test_validator_rejects_final_test_outcome_summary_in_json(tmp_path: Path) ->
         encoding="utf-8",
     )
 
-    with pytest.raises(TestBoundaryViolation, match="final-test outcome field"):
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome field"):
         validate_test_boundary(tmp_path)
 
 
@@ -164,7 +164,7 @@ def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) ->
         encoding="utf-8",
     )
 
-    with pytest.raises(TestBoundaryViolation, match="final-test row identifier"):
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
         validate_test_boundary(tmp_path)
 
 
@@ -185,7 +185,7 @@ def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> 
             }
         )
 
-    with pytest.raises(TestBoundaryViolation, match="final-test row identifier column"):
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier column"):
         validate_test_boundary(tmp_path)
 
 
@@ -206,7 +206,7 @@ def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> No
             }
         )
 
-    with pytest.raises(TestBoundaryViolation, match="final-test outcome value"):
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
         validate_test_boundary(tmp_path)
 
 
@@ -223,7 +223,7 @@ def test_validator_rejects_false_test_boundary_attestation(tmp_path: Path) -> No
         encoding="utf-8",
     )
 
-    with pytest.raises(TestBoundaryViolation, match="attestation is false"):
+    with pytest.raises(FinalTestBoundaryViolation, match="attestation is false"):
         validate_test_boundary(tmp_path)
 
 
@@ -251,5 +251,46 @@ def test_validator_requires_count_and_membership_hash_for_test_lineage(
         encoding="utf-8",
     )
 
-    with pytest.raises(TestBoundaryViolation, match="membership SHA256"):
+    with pytest.raises(FinalTestBoundaryViolation, match="membership SHA256"):
         validate_test_boundary(tmp_path, require_core_artifacts=True)
+
+def test_validator_accepts_explicit_withheld_flag_and_rejects_false_flag(
+    tmp_path: Path,
+) -> None:
+    withheld = tmp_path / "withheld.json"
+    withheld.write_text(
+        json.dumps({"splits": {"test": {"outcome_summary_withheld": True}}}),
+        encoding="utf-8",
+    )
+    assert validate_test_boundary(tmp_path)["passed"] is True
+
+    withheld.write_text(
+        json.dumps({"splits": {"test": {"outcome_summary_withheld": False}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="outcome-withheld attestation is false"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_partition_alias_and_known_legacy_eda_export(
+    tmp_path: Path,
+) -> None:
+    partitioned = tmp_path / "partitioned.csv"
+    with partitioned.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["partition", "row_count", "default_rate"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {"partition": "final-test", "row_count": 2, "default_rate": 0.5}
+        )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
+        validate_test_boundary(tmp_path)
+
+    partitioned.unlink()
+    historical = tmp_path / "target_distribution.csv"
+    historical.write_text("target_value,count,percentage\\n0,1,50\\n1,1,50\\n", encoding="utf-8")
+    with pytest.raises(FinalTestBoundaryViolation, match="prohibited whole-source target/outcome export name"):
+        validate_test_boundary(tmp_path)
