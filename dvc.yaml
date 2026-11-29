@@ -191,6 +191,8 @@ stages:
     deps:
       - scripts/run_validation_pipeline.py
       - scripts/build_validation_report.py
+      - scripts/validate_test_boundary.py
+      - src/common
       - requirements-reporting.txt
       - reports/validation/core
       - reports/validation/conceptual_challenge

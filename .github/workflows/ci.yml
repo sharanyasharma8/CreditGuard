@@ -5,6 +5,13 @@ on:
     branches: [main, release/creditguard-integrated]
   pull_request:
     branches: [main, release/creditguard-integrated]
+  workflow_dispatch:
+    inputs:
+      run_full_pipeline:
+        description: Run the networked clean-checkout data-to-report integration
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,8 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out repository
+      - name: Check out exact source revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -26,12 +35,11 @@ jobs:
           cache-dependency-path: |
             requirements-dev.txt
             requirements-serve.txt
+            requirements-validation.txt
+            requirements-reporting.txt
 
       - name: Install the documented development environment
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
-          python -m pip check
+        run: make install-dev
 
       - name: Record resolved dependency and runtime versions
         id: record-env
@@ -62,22 +70,30 @@ jobs:
           )
           PY
 
-      - name: Lint
-        run: ruff check .
+      - name: Ruff, scoped typing and full unit suite
+        run: make check
 
-      - name: Run complete applicable test suite
-        run: pytest -q
+      - name: Reproduce acquisition, EDA and sanitized preparation
+        run: make data
 
-      - name: Acquire official UCI dataset
-        run: python scripts/download_data.py
+      - name: Enforce MR-11 preparation and EDA export boundaries
+        run: |
+          python scripts/validate_test_boundary.py --root data/processed --require-core-artifacts
+          python scripts/validate_test_boundary.py --root reports/eda/tables
+          python scripts/validate_test_boundary.py --root reports/eda/figures
 
-      - name: Generate EDA tables and figures
-        run: python scripts/run_eda.py
+      - name: Generate synthetic-only MR-11 split and report evidence
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        run: python scripts/run_synthetic_test_boundary.py
 
-      - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
-        env:
-          CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: PYTHONPATH=src python scripts/export_validation_sidecars.py
+      - name: Enforce synthetic-only MR-11 evidence boundaries
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        run: |
+          python scripts/validate_test_boundary.py \
+            --root reports/ci/mr11-synthetic-boundary/data \
+            --require-core-artifacts
+          python scripts/validate_test_boundary.py --root reports/ci/mr11-synthetic-boundary/tables
+          python scripts/validate_test_boundary.py --root reports/ci/mr11-synthetic-boundary/figures
 
       - name: Execute EDA notebook
         run: >-
@@ -90,10 +106,13 @@ jobs:
         with:
           name: creditguard-integrated-ci-evidence-${{ github.run_id }}
           path: |
+            reports/eda/**
             reports/tables/*.csv
             reports/figures/*.png
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
+            data/processed/data_quality_summary.json
+            data/processed/test_boundary_validation.json
             data/processed/split_indices.csv
             data/processed/split_summary.csv
             data/processed/validation_labels.csv
@@ -101,6 +120,15 @@ jobs:
             data/processed/seed_split_diagnostics.csv
             data/processed/validation_sidecars/*.csv
             data/processed/validation_sidecars/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload MR-11 synthetic boundary evidence
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-mr11-synthetic-boundary-${{ github.run_id }}
+          path: reports/ci/mr11-synthetic-boundary/**
           if-no-files-found: error
           retention-days: 30
 
@@ -112,5 +140,61 @@ jobs:
           path: |
             reports/ci/requirements-resolved.txt
             reports/ci/environment.json
+          if-no-files-found: error
+          retention-days: 30
+
+  clean-checkout-integration:
+    name: Clean-checkout data-to-report integration
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) ||
+      (github.event_name == 'pull_request' && github.head_ref == 'fix/clean-checkout-data-to-report')
+    needs: project-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out exact PR head in a separate clean workspace
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-validation.txt
+            requirements-reporting.txt
+            requirements-serve.txt
+
+      - name: Install the documented Python environment
+        run: make install-dev
+
+      - name: Run the complete clean-checkout lifecycle
+        env:
+          CREDITGUARD_RUN_FULL_PIPELINE: "1"
+        run: make integration
+
+      - name: Upload complete clean-checkout provenance and outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-clean-checkout-data-to-report-${{ github.run_id }}
+          path: |
+            reports/clean_checkout_reproducibility_attestation.json
+            reports/training_run_provenance.json
+            dvc.lock
+            data/raw/dataset_manifest.json
+            data/processed/split_manifest.json
+            data/processed/data_quality_summary.json
+            data/processed/test_boundary_validation.json
+            data/processed/validation_predictions.parquet
+            models/*.manifest.json
+            reports/validation/
+            reports/validation_report.md
+            reports/validation_report.pdf
+            reports/validation_report_manifest.json
+            reports/eda/
           if-no-files-found: error
           retention-days: 30
