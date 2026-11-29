@@ -393,3 +393,26 @@ def test_validator_rejects_identifiers_in_test_rows_json_container(
     )
     with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
         validate_test_boundary(tmp_path)
+
+
+@pytest.mark.parametrize("invalid_value", [True, "false", 0, None])
+def test_no_export_attestation_rejects_non_boolean_false_values(
+    tmp_path: Path,
+    invalid_value: object,
+) -> None:
+    path = tmp_path / "sidecars.json"
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": invalid_value,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation is false",
+    ):
+        validate_test_boundary(tmp_path)
