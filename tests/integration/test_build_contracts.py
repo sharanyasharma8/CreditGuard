@@ -12,9 +12,9 @@ import pytest
 import yaml
 
 from scripts import run_training_with_provenance as provenance_runner
-from scripts.run_validation_pipeline import build_validation_command
 from scripts.run_training_with_provenance import capture_training_provenance
 from scripts.run_validation import run_preflight
+from scripts.run_validation_pipeline import build_validation_command
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_NAMES = ("logistic_regression", "random_forest", "xgboost")
@@ -135,7 +135,11 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
 
     for target, expected in (
         ("validate", "local-input validation CLI is not integrated"),
-        ("report", "reviewable governance report CLI and refreshed evidence bundle are not integrated"),
+        (
+            "report",
+            "reviewable governance report CLI and refreshed evidence bundle "
+            "are not integrated",
+        ),
     ):
         result = subprocess.run(
             ["make", target], cwd=ROOT, capture_output=True, text=True, check=False
