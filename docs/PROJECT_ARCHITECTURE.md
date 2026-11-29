@@ -49,13 +49,17 @@ The release integrates source acquisition, EDA, preparation, duplicate-aware spl
 
 Independent validation routines and reports exist in the release tree, but `scripts/run_validation.py` is explicitly a read-only preflight. It must not be described as a complete independent validation run. A reusable runner using pinned training and validation artifacts is under review on a separate branch.
 
-The prior candidate/fairness head `dd4b459` passed four workflows. The latest PR #38 head `4c2ebb9` adds subgroup calibration, AGE-ablation and local-input execution; all four exact-head workflows passed and produced diagnostics artifact `15307488361`. Its committed report still has older provenance and internal labels and needs refresh before merge. Conceptual-challenge code is substantial but still needs exact-head workflow and output verification. PR #43 remains blocked by lint and stale evidence. PR #42's latest head failed its combined lint/typecheck/test/coverage gate; validation/report interfaces remain explicitly blocked.
+The candidate/fairness implementation on code head `7ad4dcd` passed the specialist fairness, independent-validation and sidecar workflows and produced artifact `15308104630`. General CI passed Ruff and 519 tests (3 skipped) but failed at UCI acquisition with HTTP 502. A neutral report/provenance refresh is committed; follow-up documentation-head workflows are pending. Conceptual-challenge code is substantial but still needs exact-head workflow and output verification. PR #43 remains blocked by lint and stale evidence. PR #42's latest head `f276ba5` has passed required CI including Ruff, scoped mypy, tests/coverage, Docker, DVC acquisition/EDA/preparation, read-only preflight and notebook execution. The optional clean-checkout training workflow was skipped; its validation stage currently runs candidate/fairness diagnostics, not the separate core independent-validation runner. Report generation remains blocked.
 
 ## Data and model controls
 
 The scoring matrix contains 21 prepared predictors. `ID` is retained for lineage only; `SEX` and `MARRIAGE` are held outside model inputs for subgroup analysis. Duplicate feature groups are kept within a single split. Preprocessing is fitted within training folds.
 
 The source cohort is historical, Taiwan-specific and has no suitable observation timestamp for out-of-time validation. No final-test outcomes are used for candidate selection, calibration or performance reporting. No final-test evaluation is authorised.
+
+## The DVC validation target boundary
+
+PR #42's DVC `validate` command currently delegates to PR #38's candidate-disposition and subgroup fairness diagnostic CLI. It does not run the separate core independent-validation CLI. The proposed local validation manifest/runner referenced in a PR comment is not present on the accessible A2 branch or in the current PR #42 diff. The architecture must preserve this distinction until the interface is committed, tested and integrated.
 
 ## Reproducibility and use boundary
 
