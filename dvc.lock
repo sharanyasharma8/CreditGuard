@@ -1,0 +1,131 @@
+schema: '2.0'
+stages:
+  acquire:
+    cmd: python scripts/download_data.py
+    deps:
+    - path: requirements-dev.txt
+      hash: md5
+      md5: 8403616d064aa3ff9850b10ca5993701
+      size: 767
+    - path: scripts/download_data.py
+      hash: md5
+      md5: 8108feea93e6b011505cb8268e62a651
+      size: 10844
+    outs:
+    - path: data/raw/dataset_manifest.json
+      hash: md5
+      md5: 706520d7892209c64e23785eb1e34675
+      size: 1182
+    - path: data/raw/default of credit card clients.xls
+      hash: md5
+      md5: 25a64500f543274fd6c9db905bfeb968
+      size: 5539328
+  eda:
+    cmd: python scripts/run_eda.py --dataset "data/raw/default of credit card 
+      clients.xls" --tables reports/eda/tables --figures reports/eda/figures
+    deps:
+    - path: data/raw/default of credit card clients.xls
+      hash: md5
+      md5: 25a64500f543274fd6c9db905bfeb968
+      size: 5539328
+    - path: pyproject.toml
+      hash: md5
+      md5: f0859dfa01fac6c8ec1ffea7fdd31416
+      size: 1382
+    - path: requirements-dev.txt
+      hash: md5
+      md5: 8403616d064aa3ff9850b10ca5993701
+      size: 767
+    - path: requirements-serve.txt
+      hash: md5
+      md5: 403634f3fb46cae3131bf513701ccede
+      size: 452
+    - path: scripts/run_eda.py
+      hash: md5
+      md5: 15247abdcdc22444ce0d83fa177cde02
+      size: 3562
+    - path: src/common
+      hash: md5
+      md5: 0e8904945f1a2ddb4eebad08fa9f4a86.dir
+      size: 60140
+      nfiles: 11
+    outs:
+    - path: reports/eda
+      hash: md5
+      md5: 89018800aa5ee6d899c3ab50078c5a80.dir
+      size: 777062
+      nfiles: 26
+  prepare:
+    cmd: python scripts/export_validation_sidecars.py
+    deps:
+    - path: data/raw/default of credit card clients.xls
+      hash: md5
+      md5: 25a64500f543274fd6c9db905bfeb968
+      size: 5539328
+    - path: pyproject.toml
+      hash: md5
+      md5: f0859dfa01fac6c8ec1ffea7fdd31416
+      size: 1382
+    - path: requirements-dev.txt
+      hash: md5
+      md5: 8403616d064aa3ff9850b10ca5993701
+      size: 767
+    - path: requirements-serve.txt
+      hash: md5
+      md5: 403634f3fb46cae3131bf513701ccede
+      size: 452
+    - path: scripts/export_validation_sidecars.py
+      hash: md5
+      md5: 16c9f06fa017d2351a0e4c56c03bbf9e
+      size: 1835
+    - path: src/common
+      hash: md5
+      md5: 0e8904945f1a2ddb4eebad08fa9f4a86.dir
+      size: 60140
+      nfiles: 11
+    - path: src/development
+      hash: md5
+      md5: d8c5bb4c7f57b25461118f2add159223.dir
+      size: 520274
+      nfiles: 19
+    params:
+      params.yaml:
+        data.processed_path: data/processed/
+        data.raw_path: data/raw/
+        reproducibility.random_seed: 42
+        split.save_hashes: true
+        split.save_indices: true
+        split.stratify: true
+        split.test_size: 0.2
+        split.train_size: 0.6
+        split.validation_size: 0.2
+    outs:
+    - path: data/processed/duplicate_group_audit.csv
+      hash: md5
+      md5: 3825b12192ec11fa9744345b9bfc9258
+      size: 13128
+    - path: data/processed/seed_split_diagnostics.csv
+      hash: md5
+      md5: 33606a6c5e480cf1470221c9943ffd98
+      size: 5760
+    - path: data/processed/split_indices.csv
+      hash: md5
+      md5: 478b65d4505fce437ae0103c504a74f6
+      size: 2622940
+    - path: data/processed/split_manifest.json
+      hash: md5
+      md5: b7bc999bcc41c9fc0208a6a1d033b79b
+      size: 1077643
+    - path: data/processed/split_summary.csv
+      hash: md5
+      md5: 1d5f856f22319fbf42f7ce4e22c8f012
+      size: 1174
+    - path: data/processed/validation_labels.csv
+      hash: md5
+      md5: 1dc352a5b8cf3ce7e4b7b7cad504cf9a
+      size: 72015
+    - path: data/processed/validation_sidecars
+      hash: md5
+      md5: b17d3e45348cf98fb69beb0564d8ba6b.dir
+      size: 4692782
+      nfiles: 11
