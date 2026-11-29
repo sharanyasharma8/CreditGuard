@@ -94,7 +94,7 @@ def main() -> int:
             "save_hashes": True,
         },
     }
-    splits = create_data_splits(
+    create_data_splits(
         prepared,
         params=params,
         output_dir=data_dir,
