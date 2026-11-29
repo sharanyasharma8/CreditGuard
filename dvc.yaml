@@ -1,6 +1,9 @@
-# The graph stops at training until stable local-input validation and
-# manifest-bound reporting interfaces are integrated. Do not create placeholder
-# stages or a lockfile for unavailable commands.
+# The validation stage is wired to the reviewed local-input CLI contract. The
+# executable and its domain modules are supplied by the pending validation PR;
+# Make checks that interface before asking DVC to execute it. Reporting remains
+# outside this graph until a maintainable CLI and refreshed evidence bundle exist.
+vars:
+  - params.yaml
 stages:
   acquire:
     cmd: python scripts/download_data.py
@@ -85,3 +88,35 @@ stages:
       - data/processed/validation_predictions.parquet
       - reports/tables/model_cv_comparison.csv
       - reports/training_run_provenance.json
+
+  validate:
+    cmd: >-
+      PYTHONPATH=src python scripts/run_validation_pipeline.py
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/run_model_decision_diagnostics.py
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - pyproject.toml
+      - requirements-dev.txt
+      - requirements-serve.txt
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars
+      - data/processed/validation_predictions.parquet
+      - reports/tables/model_cv_comparison.csv
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    params:
+      - reproducibility.random_seed
+      - validation.bootstrap_resamples
+    outs:
+      - reports/validation/fairness
+      - reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
