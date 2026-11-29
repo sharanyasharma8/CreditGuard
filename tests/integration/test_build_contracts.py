@@ -524,6 +524,35 @@ def test_missing_local_validation_interfaces_are_reported_by_owner_stage(
     assert any("run_model_decision_diagnostics.py" in item for item in blockers)
 
 
+def test_core_interface_can_be_verified_independently_of_other_owner_stages(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "docs/schemas").mkdir(parents=True)
+    (tmp_path / "docs/schemas/independent_validation_manifest.schema.json").write_text(
+        "{}\\n", encoding="utf-8"
+    )
+    (tmp_path / "requirements-validation.txt").write_text(
+        "# dependency manifest fixture\\n", encoding="utf-8"
+    )
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/validation_criteria.yaml").write_text(
+        "status: registered\\n", encoding="utf-8"
+    )
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/create_validation_manifest.py",
+        "--source-revision --target-description --sidecar-manifest "
+        "--candidate --criteria --output",
+    )
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/run_independent_validation.py",
+        "--manifest --output-dir",
+    )
+
+    assert discover_local_interface_blockers(tmp_path, stages=("core",)) == []
+
+
 def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     tmp_path: Path,
 ) -> None:
