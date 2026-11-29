@@ -45,6 +45,12 @@ FORBIDDEN_OUTCOME_FIELDS = frozenset(
         "negativerate",
         "eventrate",
         "badrate",
+        "probability",
+        "probabilities",
+        "prediction",
+        "predictions",
+        "ypred",
+        "ytrue",
     }
 )
 
@@ -162,6 +168,8 @@ def _is_outcome_field(key: object) -> bool:
             "lift",
             "performance",
             "score",
+            "probability",
+            "prediction",
         )
     )
     has_aggregate_concept = any(
@@ -176,6 +184,18 @@ def _is_outcome_field(key: object) -> bool:
             "share",
             "metric",
             "summary",
+            "auc",
+            "brier",
+            "accuracy",
+            "precision",
+            "recall",
+            "tpr",
+            "fpr",
+            "ks",
+            "lift",
+            "score",
+            "prediction",
+            "probability",
         )
     )
     return has_outcome_concept and has_aggregate_concept
