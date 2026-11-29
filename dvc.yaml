@@ -180,7 +180,9 @@ stages:
       - scripts/run_validation_pipeline.py
       - scripts/build_validation_report.py
       - requirements-reporting.txt
-      - reports/validation
+      - reports/validation/core
+      - reports/validation/conceptual_challenge
+      - reports/validation/fairness
       - config/validation_criteria.yaml
     outs:
       - reports/validation_report.md
