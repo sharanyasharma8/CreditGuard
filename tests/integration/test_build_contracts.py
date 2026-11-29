@@ -158,6 +158,16 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "validation.bootstrap_resamples" in fairness["params"]
     assert "reports/validation/fairness" in fairness["outs"]
 
+    report = graph["report"]
+    assert "scripts/run_validation_pipeline.py report" in report["cmd"]
+    assert "scripts/build_validation_report.py" in report["deps"]
+    assert "requirements-reporting.txt" in report["deps"]
+    assert "reports/independent_validation" in report["deps"]
+    assert "reports/validation/conceptual_challenge" in report["deps"]
+    assert "reports/validation/fairness" in report["deps"]
+    assert "reports/validation_report.md" in report["outs"]
+    assert "reports/validation_report.pdf" in report["outs"]
+
     for validation_stage in (core, challenge, fairness):
         assert not any(
             "test_features" in item or "test_labels" in item
