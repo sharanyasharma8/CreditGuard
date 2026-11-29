@@ -84,11 +84,11 @@ Subgroup intervals in the current no-refit validation package use within-group r
 4. **Fairness:** subgroup analysis is descriptive; threshold-dependent selection-rate, TPR/FPR, demographic-parity and equalized-odds assessment is not available as an approved operating-policy evaluation.
 5. **Missingness:** stress testing remains blocked until the serving missing-value policy is defined and tested.
 6. **Calibration:** candidate probabilities remain raw and uncalibrated. Calibration fitting, operating-threshold selection and threshold-dependent fairness are not approved.
-7. **Test partition:** no final-test features, labels, predictions or performance metrics were accessed or evaluated.
+7. **Test partition:** no row-level final-test records or final-test performance metrics were used. Aggregate final-test outcome-summary metadata and test row identifiers were present in historical upstream exports and were redacted from the distributable evidence copy. Exporter/validator remediation is merged in PRs #51/#54. Release run 46275575811 regenerated the real UCI data/EDA/split/sidecar artifacts; artifact 15316430427 (SHA-256 a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f) passed the data/report boundary scans and was inspected. The split index contained train/validation rows only and no test rows were present in the duplicate-group audit. Strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies.
 
 ## Intended use and approval status
 
-**Permitted use:** educational analysis, model-development demonstrations, validation-method demonstrations and interview discussion of model-risk reasoning.
+**Permitted use:** educational analysis, model-development demonstrations, validation-method demonstrations and technical portfolio review.
 
 **Prohibited use:** real credit decisions, customer eligibility assessment, underwriting, pricing, limits, collections or any other production decision.
 
