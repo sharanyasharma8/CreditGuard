@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _load_project_params() -> dict:
-    return yaml.safe_load((ROOT / "params.yaml").read_text(encoding="utf-8"))
+    loaded = yaml.safe_load((ROOT / "params.yaml").read_text(encoding="utf-8"))
+    if not isinstance(loaded, dict):
+        raise ValueError("params.yaml must contain a mapping at its root")
+    return loaded
 
 
 def test_registered_xgboost_search_space_builds_without_fitting() -> None:
