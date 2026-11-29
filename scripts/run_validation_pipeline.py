@@ -26,6 +26,7 @@ CORE_FILES = (
     Path("scripts/create_validation_manifest.py"),
     Path("scripts/run_independent_validation.py"),
     Path("requirements-validation.txt"),
+    Path("config/validation_criteria.yaml"),
 )
 CHALLENGE_FILES = (Path("scripts/run_conceptual_challenge.py"),)
 FAIRNESS_FILES = (
