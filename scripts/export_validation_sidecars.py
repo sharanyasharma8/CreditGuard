@@ -36,7 +36,19 @@ def main() -> int:
     )
     splits = load_and_split_data()
     print("SPLIT_DISTRIBUTION")
-    print(splits.summary.to_string(index=False))
+    # Do not write target-derived split columns to CI logs; the shareable
+    # DQ JSON and manifest preserve train/validation aggregates separately.
+    printable_summary = splits.summary.drop(
+        columns=[
+            "default_count",
+            "non_default_count",
+            "default_rate",
+            "conflicting_target_groups",
+            "conflicting_target_rows",
+        ],
+        errors="ignore",
+    )
+    print(printable_summary.to_string(index=False))
     print("MULTI_SEED_DIAGNOSTICS")
     if splits.seed_diagnostics_path is not None:
         print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))
