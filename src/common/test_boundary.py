@@ -409,7 +409,9 @@ def validate_test_boundary(
     """
     directory = Path(root)
     if not directory.is_dir():
-        raise FinalTestBoundaryViolation(f"Generated evidence directory does not exist: {directory}")
+        raise FinalTestBoundaryViolation(
+            f"Generated evidence directory does not exist: {directory}"
+        )
 
     if require_core_artifacts:
         missing = [
@@ -508,7 +510,8 @@ def validate_test_boundary(
             or quality_test.get("outcome_summary_withheld") is not True
         ):
             raise FinalTestBoundaryViolation(
-                "Data-quality summary must retain only a row count and withheld-outcome attestation."
+                "Data-quality summary must retain only a row count and "
+                "withheld-outcome attestation."
             )
         quality_digest = quality_test.get("membership_sha256")
         if (
@@ -532,7 +535,8 @@ def validate_test_boundary(
             or boundary.get("final_test_row_identifiers_exported") is not False
         ):
             raise FinalTestBoundaryViolation(
-                "Split manifest must explicitly attest withheld final-test outcomes and identifiers."
+                "Split manifest must explicitly attest withheld final-test "
+                "outcomes and identifiers."
             )
 
     return {
