@@ -60,6 +60,8 @@ These are descriptive results, not a production ranking or approval. The origina
 
 ## Repository map
 
+- [MRMG role alignment and interview narrative](docs/MRMG_ROLE_ALIGNMENT.md) — how the project maps to model-risk oversight, effective challenge, governance and communication.
+
 - [Integrated implementation baseline](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
 - [System architecture and integration status](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
 - [Independent validation report](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/validation_report.md)
