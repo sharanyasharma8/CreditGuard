@@ -40,7 +40,10 @@ def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
             row[f"BILL_AMT{month}"] = 1_000 + index * month
             row[f"PAY_AMT{month}"] = 100 + index * month
         records.append(row)
-    return pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    source = pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    repeated = source.iloc[:60].copy()
+    repeated["ID"] = range(rows + 1, rows + len(repeated) + 1)
+    return pd.concat([source, repeated], ignore_index=True)
 
 
 def make_splits(output_dir: Path):
@@ -100,6 +103,14 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
     group_audit = pd.read_csv(tmp_path / "duplicate_group_audit.csv")
     assert "split" in group_audit.columns
     assert not group_audit["split"].eq("test").any()
+    synthetic_test_groups = splits.duplicate_group_ids_test.value_counts()
+    synthetic_repeated_test_ids = set(
+        synthetic_test_groups[synthetic_test_groups > 1].index
+    )
+    assert synthetic_repeated_test_ids
+    assert not synthetic_repeated_test_ids.intersection(
+        set(group_audit["duplicate_group_id"].astype(str))
+    )
 
     summary = pd.read_csv(tmp_path / "split_summary.csv")
     test_row = summary.loc[summary["split"] == "test"].iloc[0]
