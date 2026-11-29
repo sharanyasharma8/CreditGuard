@@ -12,12 +12,11 @@ import json
 import os
 import subprocess
 import sys
-
-import pandas as pd
-import yaml
 from pathlib import Path
 
+import pandas as pd
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -327,7 +326,8 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
         "conceptual_challenge": {
             "status": challenge_summary["status"],
             "manifest_sha256": hashlib.sha256(
-                (ROOT / "reports/validation/conceptual_challenge/evidence_manifest.json").read_bytes()
+                (ROOT / "reports/validation/conceptual_challenge/evidence_manifest.json")
+                .read_bytes()
             ).hexdigest(),
             "provenance_sha256": hashlib.sha256(
                 (ROOT / "reports/validation/conceptual_challenge/provenance.json").read_bytes()
