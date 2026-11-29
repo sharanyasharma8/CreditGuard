@@ -619,7 +619,7 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     _write_cli_help_fixture(
         tmp_path,
         "scripts/run_conceptual_challenge.py",
-        "--project-root --output-dir --input-mode local",
+        "--project-root --output-dir --input-mode local --seed",
     )
     _write_cli_help_fixture(
         tmp_path,
