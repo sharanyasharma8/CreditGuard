@@ -1,6 +1,6 @@
-# CreditGuard — Model Risk Management Role Alignment
 
-CreditGuard is an educational portfolio case study designed to demonstrate practical skills relevant to entry-level model-risk oversight of machine-learning models. It is not an American Express project, does not use American Express data and does not represent institutional or regulatory approval.
+
+CreditGuard is an educational portfolio case study designed to demonstrate practical skills relevant to entry-level model-risk oversight of machine-learning models. 
 
 The project is intentionally centred on model assessment and governance rather than on the number of algorithms or deployment features.
 
@@ -30,7 +30,6 @@ These limitations show why a reviewer should not confuse a high AUC with a safe 
 
 ## What CreditGuard does not claim
 
-- It is not affiliated with American Express and does not use American Express customer data.
 - It is not a production credit decision system or a formal regulatory validation.
 - It does not provide an external institutional second-line opinion.
 - It does not claim a fairness certification, approved calibrator, operating threshold or production champion.
