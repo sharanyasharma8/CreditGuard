@@ -1,8 +1,8 @@
 # Independent validation addendum
 
 **Status:** PASS WITH LIMITATIONS — controlled frozen-artifact compatibility, no-refit train/validation diagnostics, subgroup and feature challenges, and validation-only singleton/pair challenge completed. The separate challenger-fit baseline below is historical and was not repeated in the current no-refit pass; missingness stress and approval-dependent work remain blocked or not run.  
-**Branch:** `phase2/validation-foundation`  
-**Scope:** persisted training and validation partitions only. No test features, labels, predictions, or metrics were loaded or analysed.
+**Original core no-refit source branch:** `phase2/validation-foundation` (historical provenance; not the current integrated release branch)  
+**Scope:** persisted training and validation partitions only. No row-level final-test features, labels, predictions, or performance metrics were used in this assessment. MR-11 qualification: aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Strict untouched-test attestation remains withheld until corrected real-data exports are independently inspected.
 
 ## Provenance and continuity with the raw review
 
@@ -40,7 +40,7 @@ Threshold-free diagnostics were calculated separately for SEX, MARRIAGE and AGE 
 | AGE | 40–49 | 1,261 | 290 | 23.00% | 20.76–25.40% |
 | AGE | 50+ | 573 | 155 | 27.05% | 23.58–30.83% |
 
-MARRIAGE category 3 is flagged small-sample (n=91); its subgroup ROC-AUC intervals are wide (for example, 0.520–0.834 for Logistic Regression). These are subgroup performance descriptions, not a fairness pass/fail or causal disparity claim. No decision threshold was supplied, so selection-rate, TPR/FPR, demographic-parity and equalized-odds metrics were **not run**. Record-bootstrap subgroup intervals do not preserve duplicate clusters; they should be read alongside the cluster-bootstrap review and not as cluster-adjusted fairness intervals. The statement that threshold-dependent metrics were not run refers specifically to this Account 3 independent no-refit assessment; it does not describe the separate Account 5 diagnostic supplement appended below.
+MARRIAGE category 3 is flagged small-sample (n=91); its subgroup ROC-AUC intervals are wide (for example, 0.520–0.834 for Logistic Regression). These are subgroup performance descriptions, not a fairness pass/fail or causal disparity claim. No decision threshold was supplied, so selection-rate, TPR/FPR, demographic-parity and equalized-odds metrics were **not run**. Record-bootstrap subgroup intervals do not preserve duplicate clusters; they should be read alongside the cluster-bootstrap review and not as cluster-adjusted fairness intervals.
 
 ## Historical independent challenger baseline (not run in current no-refit refresh)
 
@@ -210,41 +210,9 @@ Both specialist output artifacts are bound by GitHub metadata to the exact head 
 
 **Final disposition: PASS WITH LIMITATIONS.** Missingness stress, approved calibration/threshold work and the final-test gate remain blocked or not run as described above. This is not production approval or fairness certification; the project owner retains the integration decision.
 
-## Candidate selection and threshold-dependent fairness supplement — Account 5
 
-This is a separate development-stage validation supplement integrated through [replacement PR #48](https://github.com/sharanyasharma8/CreditGuard/pull/48). It supplements the Account 3 no-refit assessment above; it does not revise Account 3's workflow scope, independently rerun its subgroup diagnostics, or turn any diagnostic cutoff into an operating policy.
+## Supplemental effective-challenge challenger — separate from the no-refit refresh
 
-### Registered candidate disposition
+The no-refit refresh described above remains accurately reported: that particular run did not fit or refit a model. A separate conceptual-challenge conceptual-challenge task, declared in PR #45 to include an independently preprocessed statsmodels Logistic Regression challenger, did fit a separate comparator on training rows only. It is not the historical fixed C=1.0 group-aware-CV baseline described earlier in this addendum, and its results must not be attributed to the no-refit refresh. The exact source commit, run, model/data artifacts, evidence-manifest hashes, training/validation row counts and limitations are in [conceptual_challenge_integration.md](conceptual_challenge_integration.md).
 
-The registered rule in `config/validation_criteria.yaml` is unchanged:
-- training-only cross-validation negative log-loss as the primary tuning/ranking metric;
-- candidates within 0.005 of the best validation ROC-AUC;
-- converged raw validation calibration slope in [0.90, 1.10];
-- the registered simplicity order Logistic Regression → Random Forest → XGBoost.
-
-The controlled comparison identifies **Random Forest as the development candidate**. Random Forest and XGBoost are inside the AUC tolerance and pass the raw calibration-slope range; Random Forest ranks ahead by the registered simplicity order. This is not a production champion or final approval.
-
-### Diagnostic threshold sweep
-
-The fixed grid contains 17 cutoffs from **0.10 to 0.90** in 0.05 increments. Selection rate, TPR, FPR, precision, demographic-parity differences and equalized-odds differences are calculated over the candidate and AGE-ablation variants. The grid is explicitly diagnostic only.
-
-The maximum observed demographic-parity difference was **0.2284** and the maximum equalized-odds difference was **0.2093**. These are maxima across model variants and diagnostic cutoffs, not findings at an approved operating threshold. DP and EO differences are descriptive comparisons; they do not prove discrimination or the absence of discrimination, and are not a fairness pass/fail test.
-
-Uncertainty uses 1,000 duplicate-group bootstrap resamples with seed 42 across 5,977 validation clusters (23 repeated groups). These are duplicate-cluster resamples, not record-bootstrap intervals.
-
-### Subgroup calibration and support withholding
-
-The calibration assessment contains **138 profiles**: **120 estimable diagnostic fits** and **18 withheld** under the minimum support screen (at least 100 rows, at least 20 observations in each outcome class and at least 30 duplicate-group clusters). In particular, MARRIAGE category 3 has **91 validation observations** and its calibration GLM remains withheld; the SEX×MARRIAGE cells with 43 and 48 observations are also withheld across the six model variants. Their observed rates and Brier estimates remain descriptive only.
-
-Pairwise SEX×AGE_BAND and SEX×MARRIAGE profiles are included; no three-way intersection is emitted. Exploratory paired intervals are not multiplicity-adjusted.
-
-### Exact source and artifact binding
-
-The exact integrated code SHA, workflow run ID, upstream artifact identities and generated output SHA256 values are recorded in `provenance_manifest.json` inside the `creditguard-model-decision-diagnostics` artifact attached to PR #48's exact-head workflow. The `source_commit` field identifies the precise integration revision; `input_sha256` and `output_sha256` bind the frozen inputs and generated report/tables. The archive digest is available from GitHub Actions artifact metadata and is recorded in PR #48. Do not substitute the historical PR #38 source SHA or historical ZIP digest as the integrated-code evidence reference.
-
-The full machine-readable and narrative results are in [MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md) and `reports/validation/fairness/`.
-
-### Boundaries
-
-No final-test data/outcomes were accessed; no frozen candidate models were refit; no calibrator was fitted; no operating threshold was selected or recommended; no production champion was declared; and no fairness certification or production-use approval is made. The grid-wide DP/EO maxima and subgroup contrasts remain descriptive development diagnostics only.
-
+The fitted comparator used 18,000 train features/labels for fitting and training-only preprocessing and 6,000 validation features/labels for scoring only. The validation partition was not used for fitting or preprocessing; no row-level final-test data or metrics were used. Its release-based reproduction is recorded in PR #49 exact-head workflow 46268952149, artifact 15314025403, source revision 78a94878ffa83e42ccc80e4ee4ee9855c53c6572. It converged in seven iterations, without hyperparameter search or cross-validation. This task-level challenger scope is not an institutional approval or broad permission to tune/retrain the frozen development candidates. The original three candidate pipelines and their checksums remain unchanged; no calibrator, threshold, champion or serving decision was made. **NOT APPROVED FOR REAL LENDING USE** remains in force.
