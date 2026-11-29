@@ -78,6 +78,32 @@ def verify_prepared_boundary(project_root: Path) -> tuple[Path, dict[str, Any]]:
         raise RuntimeError(
             "Prepared MR-11 boundary manifest is tied to a different source revision."
         )
+    checks = boundary.get("checks")
+    required_scopes = {"data/processed", "reports/eda"}
+    if not isinstance(checks, dict) or not required_scopes.issubset(checks):
+        raise RuntimeError("Prepared MR-11 manifest is missing required boundary scan results.")
+    for scope in required_scopes:
+        result = checks.get(scope)
+        if (
+            not isinstance(result, dict)
+            or result.get("passed") is not True
+            or result.get("final_test_outcomes_found") is not False
+            or result.get("final_test_row_identifiers_found") is not False
+        ):
+            raise RuntimeError(f"Prepared MR-11 boundary scan did not pass for {scope}.")
+    for flag in (
+        "final_test_outcomes_exported",
+        "final_test_row_identifiers_exported",
+        "test_data_accessed_for_performance",
+        "strict_untouched_test_attestation",
+    ):
+        if boundary.get(flag) is not False:
+            raise RuntimeError(f"Prepared MR-11 manifest does not preserve {flag}=false.")
+    test_partition = boundary.get("test_partition")
+    if not isinstance(test_partition, dict) or test_partition.get(
+        "outcome_summary_withheld"
+    ) is not True:
+        raise RuntimeError("Prepared MR-11 manifest must retain withheld test-outcome status.")
     evidence = boundary.get("files")
     if not isinstance(evidence, dict) or not evidence:
         raise RuntimeError("Prepared MR-11 boundary manifest has no evidence hash map.")
