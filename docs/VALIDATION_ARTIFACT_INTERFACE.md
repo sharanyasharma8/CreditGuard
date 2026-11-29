@@ -4,7 +4,7 @@
 
 The validation package is deliberately independent of `src/development/`, `src/serving/` and `src/monitoring/`. Validation functions accept DataFrames, Series, arrays and explicitly supplied persisted artifact paths. They do not import developer-side preprocessing, training or calibration utilities.
 
-The data, training and calibration implementations are currently available through open upstream pull requests rather than the `main` branch. The files inspected on those branches are interfaces under review, not integrated production contracts.
+The integrated implementation baseline is `release/creditguard-integrated`. The default branch `main` is the public landing page and is not identical to the integrated release. Always identify the exact release commit and workflow evidence when describing an implementation; neither branch is an American Express production system.
 
 ## Current verified upstream interfaces
 
@@ -24,7 +24,7 @@ The shareable JSON manifest contains the source-dataframe SHA256, seed, requeste
 
 The controlled training artifact exports fitted estimators as `models/{model_name}.joblib`, with `models/{model_name}.manifest.json` alongside them. Logistic Regression and Random Forest are fitted sklearn pipelines. XGBoost uses `GroupAwareXGBClassifier` only during training; `_portable_inference_estimator` exports its already-fitted preprocessor and XGBClassifier as a standard sklearn `Pipeline` with steps `preprocessor` and `model`. The serialized XGBoost artifact therefore does not require importing `development.train`. This was verified against controlled training run 46134589735 / artifact 15260620104 and paired clean-process verification run 46135028121 / artifact 15260038480. The model manifest records fitted-artifact SHA256, model identity, dependency versions, split hashes, training configuration, CV metrics and `test_data_accessed: false`. The current model branch still requires its own exact-head CI and release review; see the dated update in `reports/model_development_audit.md`.
 
-The training branch also proposes `reports/tables/model_cv_comparison.csv` and `data/processed/validation_predictions.parquet`. Its current prediction writer emits `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability` and data/split hashes.
+The controlled training implementation writes `reports/tables/model_cv_comparison.csv` and `data/processed/validation_predictions.parquet`. The frozen training artifact and clean-process verifier are documented in the model inventory and validation report. The prediction export is validation-only and is bound to the controlled data/split provenance.
 
 The current training implementation's manifest and prediction schema must be reconciled with the calibration reader before integration. The validator does not assume those proposed files are already present on `main`.
 
@@ -60,7 +60,7 @@ The data-preparation implementation exposes features, labels, sensitive attribut
 | Sidecar | Exact columns | Notes |
 |---|---|---|
 | Predictive features | `row_key` followed by the 21 model features in canonical order | Keep AGE here; exclude ID, SEX and MARRIAGE |
-| Target labels | `row_key,target` | Training labels are not yet persisted; validation labels already exist |
+| Target labels | `row_key,target` | Both train and validation labels are persisted as row-keyed sidecars |
 | Sensitive attributes | `row_key,SEX,MARRIAGE` | Do not join these fields into the predictive feature matrix |
 | Duplicate groups | `row_key,duplicate_group_id` | Values must match split-index group membership |
 
