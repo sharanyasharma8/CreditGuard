@@ -422,8 +422,8 @@ def _write_cli_help_fixture(root: Path, relative: str, help_text: str) -> None:
     script = root / relative
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(
-        "import sys\\n"
-        f"print({help_text!r})\\n",
+        "import sys\n"
+        f"print({help_text!r})\n",
         encoding="utf-8",
     )
 
@@ -445,10 +445,10 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
 ) -> None:
     (tmp_path / "docs/schemas").mkdir(parents=True)
     (tmp_path / "docs/schemas/independent_validation_manifest.schema.json").write_text(
-        "{}\\n", encoding="utf-8"
+        "{}\n", encoding="utf-8"
     )
     (tmp_path / "requirements-validation.txt").write_text(
-        "# dependency manifest fixture\\n", encoding="utf-8"
+        "# dependency manifest fixture\n", encoding="utf-8"
     )
     _write_cli_help_fixture(
         tmp_path,
@@ -478,10 +478,10 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     ):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# synthetic module fixture\\n", encoding="utf-8")
+        path.write_text("# synthetic module fixture\n", encoding="utf-8")
     (tmp_path / "params.yaml").write_text(
-        "reproducibility:\\n  random_seed: 17\\n"
-        "validation:\\n  bootstrap_resamples: 250\\n",
+        "reproducibility:\n  random_seed: 17\n"
+        "validation:\n  bootstrap_resamples: 250\n",
         encoding="utf-8",
     )
 
