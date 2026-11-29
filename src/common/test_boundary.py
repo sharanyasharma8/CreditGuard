@@ -224,11 +224,14 @@ def _scan_json(path: Path) -> list[str]:
             for key, child in value.items():
                 normalised = _normalise_key(key)
                 is_explicit_test_field = normalised.startswith(("test", "finaltest"))
-                if (
+                if normalised in SAFE_WITHHELD_FLAGS:
+                    if child is True:
+                        violations.append(
+                            f"{path}.{prefix}{key}: test-boundary attestation is false"
+                        )
+                elif (
                     is_explicit_test_field
-                    and normalised not in SAFE_WITHHELD_FLAGS
                     and (_is_outcome_field(normalised) or _is_identifier_field(normalised))
-                    and child not in (False, None, "", [], {})
                 ):
                     violations.append(
                         f"{path}.{prefix}{key}: flattened final-test metadata"
