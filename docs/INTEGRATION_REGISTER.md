@@ -35,7 +35,7 @@ The highest-value gaps are: a reusable independent-validation input contract; ex
 
 ## Priority integration sequence
 
-1. Verify the exact candidate/fairness evidence and update its committed report to current artifact `15281888781`.
+1. Candidate/fairness exact-head checks now pass on `4c2ebb9`; update its committed report and manifest using current artifact `15307488361` (not the older `15281888781`).
 2. Run the independent-validation branch at its exact head; agree with the pipeline work on a generic local-input contract.
 3. Run the conceptual-challenge tests and workflow on its final exact head; capture all output hashes and findings.
 4. Refresh the governance evidence manifest only after Steps 1–3 have fixed final source revisions and artifacts; regenerate Markdown/PDF, model card and registers from those inputs.
