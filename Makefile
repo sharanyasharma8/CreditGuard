@@ -19,12 +19,12 @@ help:
 	@echo "  data         Acquire UCI data, generate EDA and prepare split/sidecar evidence"
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
-	@echo "  validate    Not wired: the owner-approved independent-validation CLI is pending"
-	@echo "  report      Not wired: the owner-provided report generator is pending"
-	@echo "  serve        Build and run the serving Docker Compose serving interface"
+	@echo "  validate    Run independent validation from local pipeline outputs when integrated"
+	@echo "  report      Build the governance report from a verified evidence bundle"
+	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
 	@echo "  integration Run the opt-in clean-checkout end-to-end integration test"
-	@echo "  all          Run check, data, train and preflight (not full validation/report)"
+	@echo "  all          Run every stage; exits non-zero when validation or reporting is blocked"
 
 install-dev:
 	$(PYTHON) -m pip install --upgrade pip
@@ -95,9 +95,9 @@ all:
 	$(MAKE) train
 	$(MAKE) preflight
 	@set +e; \
-	$(MAKE) validate; validation_status=$?; \
-	$(MAKE) report; report_status=$?; \
-	if [ "$validation_status" -ne 0 ] || [ "$report_status" -ne 0 ]; then \
+	$(MAKE) validate; validation_status=$$?; \
+	$(MAKE) report; report_status=$$?; \
+	if [ "$$validation_status" -ne 0 ] || [ "$$report_status" -ne 0 ]; then \
 		echo "BLOCKED: the end-to-end lifecycle did not complete independent validation and governance reporting."; \
 		exit 2; \
 	fi
