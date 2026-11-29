@@ -293,3 +293,132 @@ def replicate_from_manifest(
         "tolerance": float(tolerance),
         "within_tolerance": bool(difference <= tolerance),
     }
+
+def fit_statsmodels_logistic_challenger(
+    X_train: pd.DataFrame,
+    y_train: Sequence[int],
+    X_validation: pd.DataFrame,
+    y_validation: Sequence[int],
+) -> dict[str, Any]:
+    """Fit an independently preprocessed statsmodels Logit on training rows only.
+
+    EDUCATION is one-hot encoded from training-observed categories. All other
+    numeric features are standardized using training means/stds only. Unseen
+    validation education codes are mapped to an all-zero dummy vector and are
+    counted explicitly. No development package is imported or called.
+    """
+    import statsmodels.api as sm
+    from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+    from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+    from validation.explainability import _binary_target
+
+    if not isinstance(X_train, pd.DataFrame) or not isinstance(X_validation, pd.DataFrame):
+        raise ValueError("Training and validation features must be DataFrames.")
+    if X_train.empty or X_validation.empty:
+        raise ValueError("Training and validation features must be non-empty.")
+    if not X_train.columns.equals(X_validation.columns) or not X_train.columns.is_unique:
+        raise ValueError("Training and validation features must have identical ordered columns.")
+    if {"ID", "SEX", "MARRIAGE"}.intersection(X_train.columns):
+        raise ValueError("ID, SEX and MARRIAGE must be excluded from the challenger.")
+    if X_train.isna().any().any() or X_validation.isna().any().any():
+        raise ValueError("Challenger predictors must be complete.")
+    if not np.isfinite(X_train.to_numpy(dtype=float)).all():
+        raise ValueError("Training predictors must be finite.")
+    if not np.isfinite(X_validation.to_numpy(dtype=float)).all():
+        raise ValueError("Validation predictors must be finite.")
+    train_target = _binary_target(y_train, len(X_train))
+    validation_target = _binary_target(y_validation, len(X_validation))
+
+    train_design = X_train.copy(deep=True)
+    validation_design = X_validation.copy(deep=True)
+    education_categories: list[int] = []
+    unseen_education_rows = 0
+    if "EDUCATION" in train_design:
+        education_categories = sorted(
+            int(value) for value in pd.unique(train_design["EDUCATION"])
+        )
+        unknown = ~validation_design["EDUCATION"].isin(education_categories)
+        unseen_education_rows = int(unknown.sum())
+        train_design["EDUCATION"] = pd.Categorical(
+            train_design["EDUCATION"], categories=education_categories
+        )
+        validation_design["EDUCATION"] = pd.Categorical(
+            validation_design["EDUCATION"], categories=education_categories
+        )
+        train_design = pd.get_dummies(
+            train_design, columns=["EDUCATION"], prefix="EDUCATION",
+            drop_first=True, dtype=float,
+        )
+        validation_design = pd.get_dummies(
+            validation_design, columns=["EDUCATION"], prefix="EDUCATION",
+            drop_first=True, dtype=float,
+        )
+    validation_design = validation_design.reindex(
+        columns=train_design.columns, fill_value=0
+    ).astype(float)
+    numeric_columns = list(train_design.select_dtypes(include=np.number).columns)
+    means = train_design[numeric_columns].mean()
+    scales = train_design[numeric_columns].std(ddof=0).replace(0, 1)
+    train_design[numeric_columns] = (train_design[numeric_columns] - means) / scales
+    validation_design[numeric_columns] = (
+        validation_design[numeric_columns] - means
+    ) / scales
+    train_design = sm.add_constant(train_design, has_constant="add")
+    validation_design = sm.add_constant(validation_design, has_constant="add")
+
+    fitted = sm.Logit(train_target, train_design).fit(disp=False, maxiter=300)
+    probability = np.asarray(fitted.predict(validation_design), dtype=float)
+    if not np.isfinite(probability).all() or ((probability < 0) | (probability > 1)).any():
+        raise RuntimeError("Independent statsmodels challenger produced invalid probabilities.")
+
+    confidence = fitted.conf_int()
+    coefficients = pd.DataFrame(
+        {
+            "feature": fitted.params.index.astype(str),
+            "coefficient": fitted.params.to_numpy(dtype=float),
+            "odds_ratio": np.exp(np.clip(fitted.params.to_numpy(dtype=float), -50, 50)),
+            "p_value": fitted.pvalues.to_numpy(dtype=float),
+            "ci_lower": confidence[0].to_numpy(dtype=float),
+            "ci_upper": confidence[1].to_numpy(dtype=float),
+        }
+    )
+    design_matrix = train_design.to_numpy(dtype=float)
+    vif_rows = []
+    for position, name in enumerate(train_design.columns):
+        if name == "const":
+            continue
+        try:
+            vif = float(variance_inflation_factor(design_matrix, position))
+        except (ValueError, np.linalg.LinAlgError, ZeroDivisionError):
+            vif = float("inf")
+        vif_rows.append({"feature": str(name), "vif": vif})
+
+    metrics = {
+        "training_rows": int(len(X_train)),
+        "validation_rows": int(len(X_validation)),
+        "validation_roc_auc": float(roc_auc_score(validation_target, probability)),
+        "validation_log_loss": float(
+            log_loss(validation_target, probability, labels=[0, 1])
+        ),
+        "validation_brier_score": float(
+            brier_score_loss(validation_target, probability)
+        ),
+        "fit_converged": bool(fitted.mle_retvals.get("converged", False)),
+        "iterations": int(fitted.mle_retvals.get("iterations", -1)),
+        "unseen_validation_education_rows": unseen_education_rows,
+        "training_education_categories": education_categories,
+        "validation_used_for_fit": False,
+        "development_code_imported": False,
+        "test_data_used": False,
+        "hyperparameter_search_performed": False,
+        "champion_selected": False,
+    }
+    return {
+        "model": fitted,
+        "coefficients": coefficients,
+        "vif": pd.DataFrame(vif_rows),
+        "validation_probability": probability,
+        "metrics": metrics,
+        "design_columns": list(train_design.columns),
+    }
