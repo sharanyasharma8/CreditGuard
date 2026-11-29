@@ -1289,12 +1289,18 @@ def run(args: argparse.Namespace) -> dict:
     write_json(output / "evidence_manifest.json", evidence_manifest)
     training_provenance_path = (
         args.model_dir / "reports" / "training_run_provenance.json"
-        if (args.model_dir.is_dir() and (args.model_dir / "reports" / "training_run_provenance.json").is_file())
+        if (
+            args.model_dir.is_dir()
+            and (args.model_dir / "reports" / "training_run_provenance.json").is_file()
+        )
         else args.model_dir / "training_run_provenance.json"
     )
     dataset_manifest_path = (
         args.model_dir / "data" / "raw" / "dataset_manifest.json"
-        if (args.model_dir.is_dir() and (args.model_dir / "data" / "raw" / "dataset_manifest.json").is_file())
+        if (
+            args.model_dir.is_dir()
+            and (args.model_dir / "data" / "raw" / "dataset_manifest.json").is_file()
+        )
         else args.model_dir / "dataset_manifest.json"
     )
     local_inputs = None
@@ -1302,10 +1308,13 @@ def run(args: argparse.Namespace) -> dict:
         local_inputs = {
             "training_run_provenance_sha256": digest(training_provenance_path),
             "raw_dataset_manifest_sha256": digest(dataset_manifest_path),
-            "sidecar_manifest_sha256": digest(args.sidecar_dir / "validation_sidecar_manifest.json"),
+            "sidecar_manifest_sha256": digest(
+                args.sidecar_dir / "validation_sidecar_manifest.json"
+            ),
             "sidecar_file_sha256": sidecar_provenance["files_sha256"],
             "model_artifacts": {
-                name: detail["artifact_sha256"] for name, detail in model_provenance["models"].items()
+                name: detail["artifact_sha256"]
+                for name, detail in model_provenance["models"].items()
             },
         }
     provenance = {
