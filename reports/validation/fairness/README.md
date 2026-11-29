@@ -1,25 +1,28 @@
-# Account 5 validation fairness outputs
+# Candidate and subgroup fairness evidence
 
-The specialist GitHub Actions workflow generates this directory from the pinned controlled model bundle and train/validation sidecars. These are run outputs, not manually curated values.
+This directory contains the implementation and evidence contract for CreditGuard's candidate comparison and validation-only subgroup diagnostics.
+
+## Outputs
 
 | File | Contents |
 |---|---|
-| `candidate_comparison.json`, `candidate_comparison.csv` | Registered CV negative log loss/AUC, validation ROC-AUC, raw calibration intercept/slope/convergence and final development disposition |
-| `threshold_fairness_validation.json`, `threshold_fairness_validation.csv` | Fixed 17-threshold subgroup selection rate, TPR, FPR and precision with class counts, flags and duplicate-group bootstrap intervals |
-| `threshold_fairness_gaps.csv` | Per-metric subgroup ranges plus demographic-parity and equalized-odds differences and cluster-bootstrap intervals |
-| `subgroup_risk_profiles.json`, `subgroup_risk_profiles.csv` | SEX, all four AGE_BAND groups, and MARRIAGE supplemental profiles: n, defaults/non-defaults, AUC, Brier score, mean predicted default rate and observed default rate with cluster-bootstrap intervals |
-| subgroup_calibration_assessment.csv / .json | Validation-only calibration by SEX, AGE_BAND, MARRIAGE and pairwise SEX×AGE_BAND / SEX×MARRIAGE intersections: observed/predicted event rates, Brier score, diagnostic GLM intercept/slope, subgroup-minus-overall paired duplicate-group-bootstrap intervals, support and instability flags |
-| threshold_gap_sensitivity.csv | Minimum and maximum maximum-subgroup gap and range across the registered 17-threshold diagnostic grid, including unstable-threshold counts |
-| `age_ablation_comparison.json`, `age_ablation_comparison.csv` | Validation-only comparison of frozen AGE-included models and AGE-excluded refits trained on the training partition only |
-| `age_ablation_gap_comparison.csv` | Per-threshold subgroup gap comparison between AGE-included and AGE-excluded model predictions |
-| `bootstrap_metadata.json` | Resampling unit, duplicate-group counts, seed, confidence and fixed threshold grid |
-| `provenance_manifest.json` | Upstream run/artifact IDs, archive and split hashes, runtime, candidate disposition and access restrictions |
-| `findings.json` | Evidence-linked subgroup-risk, fairness-gap and AGE-ablation findings |
-| `MODEL_DECISION_AND_FAIRNESS_REPORT.md` | Report generated from the CSV output tables |
+| `candidate_comparison.json`, `candidate_comparison.csv` | Registered CV/validation metrics, raw calibration diagnostics, eligibility flags and development-stage candidate disposition |
+| `threshold_fairness_validation.json`, `threshold_fairness_validation.csv` | Fixed-grid subgroup selection rate, TPR, FPR and precision with support counts and duplicate-group bootstrap intervals |
+| `threshold_fairness_gaps.csv` | Subgroup metric ranges, demographic-parity and equalized-odds differences with bootstrap intervals |
+| `subgroup_risk_profiles.json`, `subgroup_risk_profiles.csv` | Group-level AUC, Brier score, predicted and observed event rates, support and uncertainty |
+| `subgroup_calibration_assessment.json`, `subgroup_calibration_assessment.csv` | Validation-only diagnostic calibration by SEX, AGE_BAND, MARRIAGE and pairwise intersections |
+| `threshold_gap_sensitivity.csv` | Descriptive sensitivity of subgroup gaps across the fixed diagnostic threshold grid |
+| `age_ablation_comparison.json`, `age_ablation_comparison.csv` | Training-only AGE-excluded refits, validation metrics and deltas against frozen AGE-included candidates |
+| `age_ablation_gap_comparison.csv` | Threshold-specific subgroup-gap comparison for AGE-included and AGE-excluded variants |
+| `bootstrap_metadata.json` | Resampling unit, cluster counts, seed, confidence level and diagnostic threshold grid |
+| `provenance_manifest.json` | Exact source/run/artifact lineage, hashes, split identity, runtime and execution-boundary flags |
+| `findings.json` | Evidence-linked descriptive findings and diagnostic limitations |
+
+The current verified full output package is attached to [workflow run 46255815084](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46255815084), artifact `15307488361`. Its ZIP SHA-256 is recorded in the [candidate assessment report](../../MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md).
 
 ## Execution modes
 
-**Local clean-clone mode** (the default interface for Account 6 orchestration):
+**Local-input mode** is intended for a clean local checkout and reproducibility orchestration:
 
 ```bash
 PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
@@ -28,9 +31,9 @@ PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
   --input-mode local
 ```
 
-Local mode consumes `models/*.joblib` and their manifests, the local CV comparison, persisted validation predictions, registered criteria, split manifests and hash-verified train/validation sidecars. It checks model SHA256 and manifest identity, dependency/feature/split provenance, canonical row-key and validation-position order, target alignment, and prediction parity by re-scoring each local candidate. It writes `summary.json`, `provenance.json`, and `findings.csv` in addition to the detailed output tables. Its provenance is explicitly `execution_mode=local`, records input/output SHA256 hashes and does not assert frozen GitHub run IDs.
+It consumes local candidate artifacts/manifests, CV comparison, persisted validation predictions, registered criteria, split manifests and hash-verified train/validation sidecars. It checks model digests, feature/split lineage, row-key alignment, target alignment and prediction parity. Local mode records local input/output hashes and must not be relabelled as a pinned historical run.
 
-**Pinned frozen-evidence mode** remains available separately and is the specialist workflow's default:
+**Pinned frozen-evidence mode** is used by the specialist workflow:
 
 ```bash
 PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
@@ -39,16 +42,17 @@ PYTHONPATH=src python scripts/run_model_decision_diagnostics.py \
   --output-dir reports/validation/fairness
 ```
 
-Pinned mode retains the immutable controlled upstream artifact IDs, archive SHA256 values, runtime pins and historical raw-performance comparison. Do not relabel local outputs as the pinned controlled run.
+Pinned mode verifies the controlled training and data-engineering archive identifiers/digests and records their historical source revisions.
 
 ## Method and restrictions
 
-- Training-only CV negative log loss remains the primary tuning metric. Candidate selection uses the registered 0.005 validation ROC-AUC tolerance, converged raw validation calibration slope in [0.9, 1.1], and the registered Logistic Regression → Random Forest → XGBoost simplicity order.
-- The threshold grid is diagnostic only. No operating threshold is selected or recommended.
-- Bootstrap resampling samples duplicate-group IDs with replacement and carries all rows in each sampled group.
-- AGE-excluded refits use training rows only, with original selected hyperparameters held fixed. Validation is used only to score.
-- No final-test rows/outcomes are read, no calibrator is fit, no production champion is declared, and no fairness certification is made.
+- The registered comparison criteria and simplicity order are read from `config/validation_criteria.yaml`; this component does not change them.
+- The 17-point threshold grid is diagnostic only. No operating threshold is selected or recommended.
+- Duplicate-group bootstrap samples group IDs with replacement and carries all rows in each sampled group.
+- AGE-excluded refits use training rows only and retain original selected hyperparameters. Validation is used for scoring only.
+- Subgroup calibration GLMs are diagnostic regressions of observed outcomes on the logit of raw probabilities. They do not transform scores or fit a serving calibrator.
+- Calibration diagnostics are withheld for groups below the declared support thresholds: 100 rows, 20 observations in each outcome class and 30 duplicate-group clusters.
+- Pairwise intersections are produced; three-way intersections are not.
+- Undefined denominators, small support and unstable estimates are retained as explicit limitations.
 
-Artifact bundle: `creditguard-model-decision-diagnostics` from the Account 5 specialist workflow.
-
-Calibration GLMs are diagnostic fits of observed outcomes on the logit of raw model probabilities. They do not transform probabilities or create a serving calibrator. Fits are withheld unless a cell contains at least 100 rows, 20 observations in each outcome class and 30 duplicate-group clusters. Paired subgroup-minus-overall confidence intervals reuse the same duplicate-group bootstrap draws. Intersections are pairwise only; a three-way intersection is not emitted. Interval exclusion of zero is descriptive and not adjusted for the number of comparisons. Small or unstable cells remain in the machine-readable output with explicit flags rather than being interpreted as reliable estimates.
+No final-test rows/outcomes are read. No calibrator is fitted, no production champion is declared, no fairness certification is made and no approval for real lending use is implied.
