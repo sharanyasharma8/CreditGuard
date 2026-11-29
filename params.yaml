@@ -42,7 +42,7 @@ models:
     early_stopping_rounds: 25
     inner_cv_folds: 5
     n_jobs: 1
-    # Bounded search values are project choices, not ranges claimed by the source specification.
+    # Bounded project search grid; values do not claim to be source-specification ranges.
     learning_rate: [0.03, 0.05, 0.1]
     max_depth: [2, 3, 4, 5]
     n_estimators: [200, 400, 600]
