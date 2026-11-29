@@ -427,3 +427,43 @@ def test_no_export_attestation_rejects_non_boolean_false_values(
         match="test-boundary attestation is false",
     ):
         validate_test_boundary(tmp_path)
+
+
+
+def test_validator_excludes_only_verified_prepared_boundary_manifest_when_requested(
+    tmp_path: Path,
+) -> None:
+    attestation = tmp_path / "test_boundary_validation.json"
+    attestation.write_text(
+        json.dumps(
+            {
+                "status": "PASS",
+                "scope": "prepared",
+                "checks": {
+                    "data/processed": {
+                        "final_test_row_identifiers_found": False,
+                        "final_test_outcomes_found": False,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="flattened final-test metadata"):
+        validate_test_boundary(tmp_path)
+
+    assert validate_test_boundary(
+        tmp_path,
+        exclude_prepared_boundary_manifest=True,
+    )["passed"] is True
+
+    (tmp_path / "unrelated.json").write_text(
+        json.dumps({"test_rows": [{"row_key": "synthetic-row-1"}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
+        validate_test_boundary(
+            tmp_path,
+            exclude_prepared_boundary_manifest=True,
+        )
