@@ -41,6 +41,25 @@ SPLIT_NAMES = ("train", "validation", "test")
 DEFAULT_SPLIT_FRACTIONS = {"train": 0.60, "validation": 0.20, "test": 0.20}
 DIAGNOSTIC_SEEDS = (0, 1, 7, 21, 42, 84, 123)
 
+# Allowlisted fields for the final-test row in exported stratification summaries.
+# Target-derived columns are intentionally absent from this schema.
+FINAL_TEST_SUMMARY_ALLOWED_FIELDS = frozenset(
+    {
+        "split",
+        "row_count",
+        "requested_row_count",
+        "row_count_deviation",
+        "share_of_dataset",
+        "feature_duplicate_groups",
+        "feature_duplicate_rows",
+        "feature_duplicate_group_share",
+        "feature_duplicate_row_share",
+        "duplicate_group_size_distribution",
+        "membership_sha256",
+        "outcome_summary_withheld",
+    }
+)
+
 
 @dataclass(frozen=True)
 class PreparedDataset:
@@ -793,6 +812,34 @@ def diagnose_split_seeds(
     return pd.DataFrame(rows)
 
 
+def _manifest_stratification_summary(
+    summary: pd.DataFrame,
+) -> list[dict[str, Any]]:
+    """Serialise split summaries without even null target fields for final-test."""
+    records = []
+    for record in summary.to_dict(orient="records"):
+        if record.get("split") == "test":
+            unexpected = set(record) - FINAL_TEST_SUMMARY_ALLOWED_FIELDS - {
+                "default_count",
+                "non_default_count",
+                "default_rate",
+                "conflicting_target_groups",
+                "conflicting_target_rows",
+            }
+            if unexpected:
+                raise ValueError(
+                    "Final-test summary contains fields outside the reviewed "
+                    f"allowlist: {sorted(unexpected)}"
+                )
+            record = {
+                key: value
+                for key, value in record.items()
+                if key in FINAL_TEST_SUMMARY_ALLOWED_FIELDS
+            }
+        records.append(record)
+    return records
+
+
 def _build_split_manifest(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
@@ -903,7 +950,7 @@ def _build_split_manifest(
         ),
         "sensitive_attributes_excluded_from_model_features": list(SENSITIVE_COLUMNS),
         "splits": splits,
-        "stratification_summary": summary.to_dict(orient="records"),
+        "stratification_summary": _manifest_stratification_summary(summary),
         "all_rows_assigned_once": True,
         "split_overlap": False,
         "feature_group_overlap": False,
@@ -963,6 +1010,10 @@ def _write_split_artifacts(
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(destination)
         paths[name] = destination
+    # Validate the completed export set before returning its paths to callers.
+    from common.test_boundary import validate_test_boundary
+
+    validate_test_boundary(output_dir, require_core_artifacts=True)
     return (
         paths["split_manifest.json"],
         paths["split_indices.csv"],
