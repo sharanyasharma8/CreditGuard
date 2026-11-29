@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "status": "verified_component_output",
+  "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
+  "execution_mode": "pinned_artifact",
+  "source_commit": "4c2ebb94a268756e33333157b002d551479e2f55",
+  "workflow": {
+    "run_id": 46255815084,
+    "attempt": 1,
+    "url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46255815084",
+    "artifact_id": 15307488361,
+    "artifact_name": "creditguard-model-decision-diagnostics",
+    "archive_sha256": "3d8997d62f4f51fa4ad2764da9e4478ddc76cb3632fadb34301db6f3349bffad"
+  },
+  "embedded_manifest_sha256": "0bf8c66e9f3a5373d7fc758b66591229b2c1e5e8b5a78109c7e04f9548c4f732",
+  "generated_report_sha256": "b156845dd46e59e33fec74ce9405cc191e50fcfdaec4a15384d1a6d75837c23a",
+  "upstream_artifacts": {
+    "training": {
+      "run_id": 46134589735,
+      "artifact_id": 15260620104,
+      "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+      "source_revision": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5"
+    },
+    "data_engineering": {
+      "run_id": 46147611839,
+      "artifact_id": 15264840781,
+      "archive_sha256": "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca",
+      "source_revision": "43f4895873ca1b6ca95ab47284f4bdd6e82267a7"
+    }
+  },
+  "dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+  "training_split_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+  "validation_split_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b",
+  "split_manifest_sha256": "da8600ee1cb741323e342bc4ec47f5662c86ee6435de642e2f08742f85969d2e",
+  "split_indices_sha256": "c91211d7418dd19a5e54c0161a89abf3913035fb960a51b47142f4fb33a2e103",
+  "rows": {
+    "training": 18000,
+    "validation": 6000,
+    "validation_positive": 1327,
+    "validation_negative": 4673
+  },
+  "registered_rule": {
+    "primary_cv_metric": "neg_log_loss",
+    "secondary_metric": "roc_auc",
+    "validation_roc_auc_tolerance": 0.005,
+    "calibration_slope_minimum": 0.9,
+    "calibration_slope_maximum": 1.1,
+    "simplicity_order": [
+      "logistic_regression",
+      "random_forest",
+      "xgboost"
+    ],
+    "development_candidate": "random_forest"
+  },
+  "candidate_validation_metrics": {
+    "logistic_regression": {
+      "roc_auc": 0.7161714484481794,
+      "log_loss": 0.4681491531500496,
+      "calibration_intercept": -0.03560578560316344,
+      "calibration_slope": 0.9696750902806501,
+      "calibration_converged": true
+    },
+    "random_forest": {
+      "roc_auc": 0.7835756113742287,
+      "log_loss": 0.42824847656786014,
+      "calibration_intercept": -0.002431344295022543,
+      "calibration_slope": 1.0094241102669104,
+      "calibration_converged": true
+    },
+    "xgboost": {
+      "roc_auc": 0.7884165493347841,
+      "log_loss": 0.42490831357990416,
+      "calibration_intercept": 0.01045941477811919,
+      "calibration_slope": 1.015691094164693,
+      "calibration_converged": true
+    }
+  },
+  "execution_boundaries": {
+    "final_test_rows_or_outcomes_read": false,
+    "calibration_fitted": false,
+    "operating_threshold_selected_or_recommended": false,
+    "production_champion_declared": false,
+    "fairness_certification": false
+  },
+  "runtime": {
+    "python": "3.11.18",
+    "numpy": "2.4.6",
+    "pandas": "3.1.1",
+    "scikit_learn": "1.9.1",
+    "xgboost": "3.2.0",
+    "joblib": "1.6.0",
+    "pyarrow": "26.0.1",
+    "statsmodels": "0.14.6"
+  }
+}
