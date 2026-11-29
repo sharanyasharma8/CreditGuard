@@ -34,7 +34,7 @@ The calibration workflow is verifier-gated. The trust store is intentionally emp
 
 | Component | Current state | Boundary |
 |---|---|---|
-| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38) at `dd4b459`; four exact-head workflows passed, diagnostics artifact 15281888781 | Open/unmerged; committed report provenance needs refreshing |
+| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): prior head `dd4b459` passed four workflows; latest head `8599919` adds subgroup calibration, AGE ablation and local-input mode | Latest specialist diagnostics workflow failed at lint; three other exact-head checks remain in progress; committed report provenance remains stale |
 | Independent validation | Validation methods and historical evidence exist; additional reusable runner on [feature/core-independent-validation](https://github.com/sharanyasharma8/CreditGuard/tree/feature/core-independent-validation) | Current branch head has not yet had a verified workflow; `scripts/run_validation.py` on this release is read-only preflight, not a full validation runner |
 | Conceptual challenge | Implementation and tests on [phase2/conceptual-challenge](https://github.com/sharanyasharma8/CreditGuard/tree/phase2/conceptual-challenge) | Exact-head workflow and generated evidence still need verification |
 | Governance/report generation | [PR #43](https://github.com/sharanyasharma8/CreditGuard/pull/43) | CI fails at lint; report and evidence manifest are stale |
