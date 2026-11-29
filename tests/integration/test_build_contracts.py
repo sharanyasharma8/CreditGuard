@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from scripts import run_training_with_provenance as provenance_runner
+from scripts.run_validation_pipeline import build_validation_command
 from scripts.run_training_with_provenance import capture_training_provenance
 from scripts.run_validation import run_preflight
 
@@ -101,7 +102,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "analytics = false" in (ROOT / ".dvc" / "config").read_text(encoding="utf-8")
     assert (ROOT / ".dvc" / ".gitignore").is_file()
     graph = yaml.safe_load((ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
-    assert set(graph) == {"acquire", "eda", "prepare", "train"}
+    assert set(graph) == {"acquire", "eda", "prepare", "train", "validate"}
     assert "scripts/download_data.py" in graph["acquire"]["cmd"]
     assert "scripts/run_eda.py" in graph["eda"]["cmd"]
     assert "scripts/export_validation_sidecars.py" in graph["prepare"]["cmd"]
@@ -111,6 +112,16 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "requirements-dev.txt" in graph["train"]["deps"]
     assert "requirements-serve.txt" in graph["train"]["deps"]
     assert "models/logistic_regression.joblib" in graph["train"]["outs"]
+    validation = graph["validate"]
+    assert "scripts/run_validation_pipeline.py" in validation["cmd"]
+    assert "scripts/run_model_decision_diagnostics.py" in validation["deps"]
+    assert "src/validation" in validation["deps"]
+    assert "data/processed/validation_sidecars" in validation["deps"]
+    assert "data/processed/validation_predictions.parquet" in validation["deps"]
+    assert "models/xgboost.manifest.json" in validation["deps"]
+    assert "validation.bootstrap_resamples" in validation["params"]
+    assert "reports/validation/fairness" in validation["outs"]
+    assert not any("test_features" in item or "test_labels" in item for item in validation["deps"])
 
 
 def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> None:
@@ -123,8 +134,8 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     assert "PYTHONPATH=src $(PYTHON) scripts/run_validation.py" in makefile_text
 
     for target, expected in (
-        ("validate", "no stable local-input independent-validation CLI"),
-        ("report", "verified report-builder interface is not present"),
+        ("validate", "local-input validation CLI is not integrated"),
+        ("report", "reviewable governance report CLI and refreshed evidence bundle are not integrated"),
     ):
         result = subprocess.run(
             ["make", target], cwd=ROOT, capture_output=True, text=True, check=False
@@ -368,3 +379,42 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     )
     restored_stages = json.loads(restored.stdout or "{}")
     assert not {"prepare", "train"}.intersection(restored_stages), restored_stages
+
+
+
+def test_validation_command_is_blocked_until_domain_interface_is_integrated(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "params.yaml").write_text(
+        "reproducibility:\\n  random_seed: 42\\n"
+        "validation:\\n  bootstrap_resamples: 1000\\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FileNotFoundError, match="PR #38"):
+        build_validation_command(tmp_path)
+
+
+def test_validation_command_uses_tracked_seed_and_bootstrap_parameters(
+    tmp_path: Path,
+) -> None:
+    for relative in (
+        "scripts/run_model_decision_diagnostics.py",
+        "src/validation/decision_diagnostics.py",
+        "src/validation/fairness.py",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# synthetic interface fixture\\n", encoding="utf-8")
+    (tmp_path / "params.yaml").write_text(
+        "reproducibility:\\n  random_seed: 17\\n"
+        "validation:\\n  bootstrap_resamples: 250\\n",
+        encoding="utf-8",
+    )
+
+    command = build_validation_command(tmp_path)
+    assert "--input-mode" in command
+    assert command[command.index("--input-mode") + 1] == "local"
+    assert command[command.index("--bootstrap-resamples") + 1] == "250"
+    assert command[command.index("--seed") + 1] == "17"
+    assert command[command.index("--project-root") + 1] == str(tmp_path.resolve())
