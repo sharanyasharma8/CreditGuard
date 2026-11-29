@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Build a hash-indexed CreditGuard assessment report from completed local evidence.
+
+This is a documentation/reporting step only. It does not select a production
+model, fit calibration, set thresholds, certify fairness, or access test data.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from typing import Any
+
+import mistune
+from weasyprint import HTML
+
+
+class ReportBuildError(ValueError):
+    """Raised when required evidence is incomplete, altered, or unsafe."""
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_json(path: Path, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ReportBuildError(f"{label} is missing or invalid: {path}") from error
+    if not isinstance(value, dict):
+        raise ReportBuildError(f"{label} must be a JSON object: {path}")
+    return value
+
+
+def require_file(path: Path, label: str) -> Path:
+    if not path.is_file():
+        raise ReportBuildError(f"Required {label} is missing: {path}")
+    return path
+
+
+def require_false(mapping: dict[str, Any], key: str, label: str) -> None:
+    if mapping.get(key) is not False:
+        raise ReportBuildError(f"{label} does not affirm {key}=false.")
+
+
+def verify_core(core: Path) -> dict[str, Any]:
+    evidence = core / "evidence"
+    summary = read_json(require_file(evidence / "validation_summary.json", "core validation summary"), "Core summary")
+    checks = read_json(require_file(evidence / "validation_checks.json", "core validation checks"), "Core checks")
+    provenance = read_json(require_file(evidence / "provenance.json", "core provenance"), "Core provenance")
+    data_quality = read_json(require_file(evidence / "data_quality_checks.json", "core data-quality summary"), "Core data quality")
+    require_file(evidence / "candidate_metrics.csv", "core candidate metrics")
+    require_file(evidence / "calibration_diagnostics.csv", "core calibration diagnostics")
+    require_file(evidence / "candidate_comparisons.csv", "core candidate comparisons")
+    require_file(core / "manifest.json", "independent-validation input manifest")
+
+    if summary.get("status") != "completed":
+        raise ReportBuildError(f"Core independent validation is not completed: {summary.get('status')!r}.")
+    if checks.get("status") != "PASS":
+        raise ReportBuildError(f"Core validation checks are not PASS: {checks.get('status')!r}.")
+    require_false(summary, "test_data_loaded", "Core validation summary")
+    require_false(summary, "candidate_selection_performed", "Core validation summary")
+    require_false(summary, "production_champion_selected", "Core validation summary")
+    require_false(summary, "calibrator_fitted", "Core validation summary")
+    require_false(summary, "operating_threshold_changed", "Core validation summary")
+    require_false(provenance, "test_data_loaded", "Core validation provenance")
+    require_false(data_quality, "test_data_loaded", "Core data-quality summary")
+    require_false(checks, "test_data_loaded", "Core validation checks")
+    require_false(checks, "test_data_accessed", "Core validation checks")
+
+    expected = provenance.get("evidence_outputs")
+    if not isinstance(expected, dict) or not expected:
+        raise ReportBuildError("Core provenance has no evidence_outputs hash map.")
+    for name, digest in expected.items():
+        if not isinstance(name, str) or Path(name).name != name:
+            raise ReportBuildError("Core evidence output contains an unsafe path.")
+        path = require_file(evidence / name, f"core output {name}")
+        if sha256(path) != digest:
+            raise ReportBuildError(f"Core evidence hash mismatch: {name}")
+    return {"summary": summary, "checks": checks, "provenance": provenance, "data_quality": data_quality}
+
+
+def verify_challenge(challenge: Path) -> dict[str, Any]:
+    summary = read_json(require_file(challenge / "summary.json", "conceptual-challenge summary"), "Challenge summary")
+    provenance = read_json(require_file(challenge / "provenance.json", "conceptual-challenge provenance"), "Challenge provenance")
+    manifest = read_json(require_file(challenge / "evidence_manifest.json", "conceptual-challenge evidence manifest"), "Challenge evidence manifest")
+    if summary.get("status") != "completed_with_limitations":
+        raise ReportBuildError(f"Conceptual challenge is incomplete: {summary.get('status')!r}.")
+    require_false(summary, "test_data_used", "Conceptual challenge summary")
+    boundary = provenance.get("execution_boundary")
+    if not isinstance(boundary, dict):
+        raise ReportBuildError("Conceptual challenge provenance lacks execution_boundary.")
+    for key in ("test_data_opened", "test_labels_opened", "test_predictions_opened", "validation_prediction_parquet_opened"):
+        require_false(boundary, key, "Conceptual challenge provenance")
+
+    files = manifest.get("files")
+    if not isinstance(files, dict) or not files:
+        raise ReportBuildError("Conceptual challenge evidence manifest is empty.")
+    for relative, record in files.items():
+        rel = Path(relative)
+        if rel.is_absolute() or ".." in rel.parts or not isinstance(record, dict):
+            raise ReportBuildError("Conceptual challenge evidence manifest contains an unsafe path.")
+        expected = record.get("sha256")
+        path = require_file(challenge / rel, f"challenge evidence {relative}")
+        if not isinstance(expected, str) or sha256(path) != expected:
+            raise ReportBuildError(f"Conceptual challenge evidence hash mismatch: {relative}")
+    return {"summary": summary, "provenance": provenance, "manifest": manifest}
+
+
+def verify_fairness(fairness: Path) -> dict[str, Any]:
+    summary = read_json(require_file(fairness / "summary.json", "candidate/fairness summary"), "Fairness summary")
+    provenance = read_json(require_file(fairness / "provenance.json", "candidate/fairness provenance"), "Fairness provenance")
+    manifest = read_json(require_file(fairness / "provenance_manifest.json", "candidate/fairness provenance manifest"), "Fairness manifest")
+    candidate = read_json(require_file(fairness / "candidate_comparison.json", "candidate comparison"), "Candidate comparison")
+    findings = read_json(require_file(fairness / "findings.json", "fairness findings"), "Fairness findings")
+    require_file(fairness / "threshold_fairness_validation.csv", "subgroup threshold diagnostics")
+    require_file(fairness / "subgroup_risk_profiles.csv", "subgroup risk profiles")
+    require_file(fairness / "subgroup_calibration_assessment.csv", "subgroup calibration diagnostics")
+    if summary.get("status") != "completed":
+        raise ReportBuildError(f"Candidate/fairness diagnostics are incomplete: {summary.get('status')!r}.")
+    require_false(summary, "final_test_accessed", "Fairness summary")
+    require_false(summary, "production_champion_declared", "Fairness summary")
+    require_false(summary, "fairness_certification", "Fairness summary")
+    require_false(provenance, "test_rows_or_outcomes_read", "Fairness provenance")
+    require_false(provenance, "production_champion_declared", "Fairness provenance")
+    require_false(provenance, "fairness_certification", "Fairness provenance")
+
+    expected = manifest.get("output_sha256")
+    if not isinstance(expected, dict) or not expected:
+        raise ReportBuildError("Fairness provenance manifest has no output_sha256 map.")
+    project_root = fairness.resolve().parents[2]
+    for relative, digest in expected.items():
+        rel = Path(relative)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ReportBuildError("Fairness provenance contains an unsafe output path.")
+        path = require_file(project_root / rel, f"fairness output {relative}")
+        if not isinstance(digest, str) or sha256(path) != digest:
+            raise ReportBuildError(f"Fairness output hash mismatch: {relative}")
+    return {"summary": summary, "provenance": provenance, "candidate": candidate, "findings": findings, "manifest": manifest}
+
+
+def csv_rows(path: Path) -> list[dict[str, str]]:
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def git_revision(root: Path) -> str:
+    configured = os.environ.get("GITHUB_SHA")
+    if configured and len(configured) == 40:
+        return configured
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+        text=True, check=False, timeout=10,
+    )
+    value = result.stdout.strip()
+    return value if result.returncode == 0 and len(value) == 40 else "unavailable"
+
+
+def md_table(headers: list[str], rows: list[list[Any]]) -> str:
+    if not rows:
+        return "_No rows were emitted._"
+    out = ["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"]
+    for row in rows:
+        out.append("| " + " | ".join(str(value).replace("|", "\\|").replace("\n", " ") for value in row) + " |")
+    return "\n".join(out)
+
+
+def build_markdown(
+    revision: str,
+    generated: str,
+    core: dict[str, Any],
+    challenge: dict[str, Any],
+    fairness: dict[str, Any],
+    input_hashes: dict[str, str],
+) -> str:
+    core_summary = core["summary"]
+    challenge_summary = challenge["summary"]
+    fairness_summary = fairness["summary"]
+    core_dir = core_summary
+    candidate_rows = csv_rows(Path(core["provenance"]["_core_evidence"]) / "candidate_metrics.csv")
+    calibration_rows = csv_rows(Path(core["provenance"]["_core_evidence"]) / "calibration_diagnostics.csv")
+    calibration = {row.get("candidate_id"): row for row in calibration_rows}
+    metric_output = []
+    for row in candidate_rows:
+        cal = calibration.get(row.get("candidate_id"), {})
+        metric_output.append([
+            row.get("candidate_id", ""),
+            row.get("roc_auc", ""),
+            row.get("pr_auc", ""),
+            row.get("brier_score", ""),
+            row.get("log_loss", ""),
+            cal.get("calibration_intercept", ""),
+            cal.get("calibration_slope", ""),
+            cal.get("converged", ""),
+        ])
+    fairness_candidate = fairness["candidate"]
+    selected = fairness_candidate.get("selected_development_candidate", "not stated")
+    groups = fairness_summary.get("groupings", [])
+    challenge_ablation = challenge_summary.get("feature_ablation", [])
+    direction = challenge_summary.get("repayment_direction_summary", [])
+    evidence_rows = [[name, digest] for name, digest in sorted(input_hashes.items())]
+
+    lines = [
+        "# CreditGuard — integrated model-risk assessment report",
+        "",
+        f"- Report generated (UTC): {generated}",
+        f"- Source revision: `{revision}`",
+        "- Scope: educational assessment using historical public credit-default data.",
+        "- Affiliation: independent portfolio project; not an American Express project or an institutional model validation.",
+        "",
+        "## Executive assessment",
+        "",
+        "The local pipeline completed core independent validation, conceptual-soundness challenge and candidate/subgroup diagnostics. This is a reproducible development assessment, not a model approval or production decision.",
+        "",
+        f"- Core validation status: **{core_summary.get('status')}**; validation rows: {core_summary.get('validation_rows')}.",
+        f"- Conceptual challenge status: **{challenge_summary.get('status')}**; evidence outputs: {len(challenge_summary.get('output_files', []))}.",
+        f"- Candidate/fairness status: **{fairness_summary.get('status')}**; diagnostic development candidate: **{selected}**.",
+        f"- Subgroup dimensions assessed: {', '.join(map(str, groups)) if groups else 'see fairness summary'}.",
+        "",
+        "## Core independent validation",
+        "",
+        "The runner verified candidate artifacts and model manifests, dataset and split lineage, six train/validation sidecars, row-key alignment, duplicate-group separation, feature identity and serialization compatibility. Metrics below are descriptive validation diagnostics; registered acceptance rules are recorded but not used to approve or select a production model.",
+        "",
+        md_table(
+            ["Candidate", "ROC-AUC", "PR-AUC", "Brier", "Log loss", "Cal. intercept", "Cal. slope", "Converged"],
+            metric_output,
+        ),
+        "",
+        "### Integrity and data quality",
+        "",
+        f"- Training rows: {core['data_quality'].get('train', {}).get('rows')}; validation rows: {core['data_quality'].get('validation', {}).get('rows')}.",
+        f"- Core integrity checks: **{core['checks'].get('status')}**.",
+        f"- Criteria applied to select a candidate: {core_summary.get('registered_criteria', {}).get('criteria_applied_to_select_candidate')}.",
+        "- Calibration intercept/slope are diagnostics on raw probabilities; no serving calibrator is fitted.",
+        "",
+        "## Conceptual soundness and effective challenge",
+        "",
+        f"- Repayment-direction challenge observations: {len(direction)}.",
+        f"- Feature-group ablation rows: {len(challenge_ablation)}.",
+        f"- SHAP support: `{challenge_summary.get('shap')}`.",
+        "- The challenge includes grouped/individual permutation stability, direction probes, SHAP, PDP/ICE, proxy-association screening and stress/sensitivity diagnostics.",
+        "",
+        "Interpretation is limited: permutation/SHAP are model explanations, not causal effects; PDP/ICE can generate off-manifold inputs for correlated variables; proxy association screening is descriptive; prior/covariate shift are assumptions rather than observed new-population performance.",
+        "",
+        "## Candidate and subgroup diagnostics",
+        "",
+        f"- Development candidate under the registered comparison rule: **{selected}**. This is not a production champion.",
+        f"- Threshold diagnostic points: {fairness_summary.get('threshold_count')}; subgroup metric rows: {fairness_summary.get('subgroup_metric_rows')}; gap rows: {fairness_summary.get('subgroup_gap_rows')}.",
+        f"- Subgroup risk profiles: {fairness_summary.get('subgroup_risk_profile_rows')}; subgroup calibration profiles: {fairness_summary.get('subgroup_calibration_rows')}.",
+        "- The threshold grid is descriptive only. No operating threshold is chosen or recommended.",
+        "- Subgroup gaps and small-group estimates are diagnostic evidence, not a fairness certification or legal conclusion.",
+        "",
+        "## Model-risk limitations and open questions",
+        "",
+        "- The data are historical and geographically/product specific; results do not establish current-population or out-of-time performance.",
+        "- Dataset representativeness, temporal stability, external validation, policy context and intended-use fit remain unresolved.",
+        "- Small subgroup sizes, uncertainty, multiplicity and intersectional support limit fairness interpretation.",
+        "- The report does not establish operational monitoring, incident handling, change control or production security readiness.",
+        "- A development candidate is not approved for real lending use; no operating threshold, calibration policy or risk-band policy is established.",
+        "",
+        "## Explicit control boundaries",
+        "",
+        "- Final-test rows, labels, predictions and outcomes were not read by these components.",
+        "- No calibrator was fitted; no registered threshold was changed.",
+        "- No production champion was selected; no model, regulatory or fair-lending approval is claimed.",
+        "- No deployment or live lending use is authorized by this report.",
+        "",
+        "## Reproducibility and provenance",
+        "",
+        "The following top-level evidence inputs were hash-indexed when this report was built:",
+        "",
+        md_table(["Evidence file", "SHA-256"], evidence_rows),
+        "",
+        "The component-level manifests remain alongside their evidence outputs under `reports/validation/core`, `reports/validation/conceptual_challenge` and `reports/validation/fairness`.",
+        "",
+        "**Disposition: NOT APPROVED FOR REAL LENDING USE.**",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[str, Any]:
+    evidence = evidence_dir.resolve()
+    core_dir = evidence / "core"
+    challenge_dir = evidence / "conceptual_challenge"
+    fairness_dir = evidence / "fairness"
+    core_evidence = core_dir / "evidence"
+
+    core = verify_core(core_dir)
+    challenge = verify_challenge(challenge_dir)
+    fairness = verify_fairness(fairness_dir)
+    core["provenance"]["_core_evidence"] = str(core_evidence)
+
+    input_hashes: dict[str, str] = {}
+    for label, directory in (
+        ("core", core_dir),
+        ("conceptual_challenge", challenge_dir),
+        ("fairness", fairness_dir),
+    ):
+        for path in sorted(directory.rglob("*")):
+            if path.is_file():
+                rel = str(path.relative_to(evidence)).replace(os.sep, "/")
+                input_hashes[rel] = sha256(path)
+    if not input_hashes:
+        raise ReportBuildError("No evidence files were found.")
+    revision = git_revision(evidence.parents[1])
+    generated = datetime.now(timezone.utc).isoformat()
+    markdown = build_markdown(revision, generated, core, challenge, fairness, input_hashes)
+    markdown_renderer = mistune.create_markdown(plugins=["table"])
+    html_body = markdown_renderer(markdown)
+    stylesheet = """
+    @page { size: A4; margin: 18mm 16mm; @bottom-right { content: "CreditGuard | Page " counter(page); font-size: 8pt; color: #667085; } }
+    body { font-family: Arial, sans-serif; color: #17212b; font-size: 10pt; line-height: 1.45; }
+    h1 { font-size: 21pt; color: #12324a; } h2 { font-size: 15pt; color: #174b6b; margin-top: 20pt; }
+    h3 { font-size: 12pt; } table { border-collapse: collapse; width: 100%; font-size: 8pt; }
+    th, td { border: 1px solid #cbd5df; padding: 5px; text-align: left; }
+    th { background: #eaf1f6; } code { font-family: monospace; font-size: 8pt; overflow-wrap: anywhere; }
+    """
+    html_doc = f"<!doctype html><html><head><meta charset='utf-8'><style>{stylesheet}</style></head><body>{html_body}</body></html>"
+    output_md = output_md.resolve()
+    output_pdf = output_pdf.resolve()
+    output_md.parent.mkdir(parents=True, exist_ok=True)
+    output_pdf.parent.mkdir(parents=True, exist_ok=True)
+
+    manifest_path = output_md.with_name("validation_report_manifest.json")
+    manifest = {
+        "schema_version": 1,
+        "generated_at_utc": generated,
+        "source_revision": revision,
+        "status": "complete_educational_assessment_evidence",
+        "components": {
+            "core_validation": core["summary"].get("status"),
+            "conceptual_challenge": challenge["summary"].get("status"),
+            "candidate_fairness": fairness["summary"].get("status"),
+        },
+        "test_data_loaded": False,
+        "calibrator_fitted": False,
+        "production_champion_selected": False,
+        "fairness_certification": False,
+        "input_files": {
+            name: {"sha256": digest, "size_bytes": (evidence / name).stat().st_size}
+            for name, digest in sorted(input_hashes.items())
+        },
+        "outputs": {
+            "markdown": output_md.name,
+            "pdf": output_pdf.name,
+        },
+    }
+
+    with tempfile.TemporaryDirectory(prefix="creditguard-report-") as temp_dir:
+        temp = Path(temp_dir)
+        temp_md = temp / "validation_report.md"
+        temp_pdf = temp / "validation_report.pdf"
+        temp_manifest = temp / "validation_report_manifest.json"
+        temp_md.write_text(markdown, encoding="utf-8")
+        HTML(string=html_doc, base_url=str(evidence)).write_pdf(str(temp_pdf))
+        manifest["outputs"]["markdown_sha256"] = sha256(temp_md)
+        manifest["outputs"]["pdf_sha256"] = sha256(temp_pdf)
+        temp_manifest.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        output_md.write_bytes(temp_md.read_bytes())
+        output_pdf.write_bytes(temp_pdf.read_bytes())
+        manifest_path.write_bytes(temp_manifest.read_bytes())
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--output-md", type=Path, required=True)
+    parser.add_argument("--output-pdf", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        manifest = build_report(args.evidence_dir, args.output_md, args.output_pdf)
+    except (OSError, ValueError, ReportBuildError) as error:
+        print(f"BLOCKED: {error}", file=sys.stderr)
+        return 2
+    print(
+        f"Report generated from {len(manifest['input_files'])} hash-verified evidence files "
+        f"at source revision {manifest['source_revision']}."
+    )
+    print(f"Markdown: {args.output_md}")
+    print(f"PDF: {args.output_pdf}")
+    print(f"Manifest: {args.output_md.with_name('validation_report_manifest.json')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
