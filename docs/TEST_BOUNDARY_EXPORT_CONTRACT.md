@@ -2,7 +2,7 @@
 
 ## Status
 
-The remediation is implemented on `fix/mr11-test-boundary-exporters`. The strict untouched-test attestation remains **withheld** until the exact branch head passes CI and a reviewer independently verifies the regenerated outputs.
+The remediation was merged through [PR #51](https://github.com/sharanyasharma8/CreditGuard/pull/51) into `release/creditguard-integrated`. Exact-head CI on `79ef56e1795b34a11d803e317d172cd789040f84` succeeded (run [46271173221](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46271173221)): Ruff passed; pytest reported **557 passed, 3 skipped, 4 warnings**; synthetic split/report generation, all export-boundary gates and artifact upload passed. The strict untouched-test attestation remains **withheld** pending separate reviewer sign-off and disposition of historical downstream copies.
 
 ## Permitted final-test lineage
 
@@ -53,3 +53,20 @@ pytest -q tests/unit/test_test_boundary.py tests/unit/test_data_pipeline.py
 Pre-remediation reports, CI artifacts and historical manifests are not edited or deleted by this change. They remain evidence of the earlier export behavior and must not be represented as sanitized. The new outputs are a distinct regeneration under the corrected exporter code, with their own run IDs and checksums.
 
 A passing synthetic regression suite proves the exporter behavior for the constructed fixtures; it does not retroactively erase previous metadata exposure, prove that all existing copies have been deleted from downstream systems, or replace independent review of a newly generated artifact. MR-11 therefore remains open until exact-head workflow evidence and independent output inspection support a new attestation.
+
+
+## Verified synthetic evidence
+
+The successful CI run used deterministic synthetic fixtures only for this remediation PR. It skipped the real UCI download, full-source EDA, real split regeneration and EDA notebook steps; it did not reopen actual final-test outcomes or calculate actual final-test metrics.
+
+Uploaded artifact: `15314142626`, ZIP SHA-256 `42f94eb2bd387ed437687e0b36723e9eb115a21ad15fa8874a1a3dc6128e0182`. Account 2 downloaded and inspected this exact ZIP and verified the digest against the GitHub artifact metadata.
+
+Inspection confirmed:
+- `split_manifest.json` and `data_quality_summary.json` final-test entries contain only count/hash/withheld metadata.
+- The test stratification record omits target counts, rates and target-conflict fields.
+- `split_indices.csv` contains train/validation rows only; it contains no final-test row identifiers.
+- The duplicate-group audit contains no final-test group records.
+- Generated EDA tables do not include target prevalence, repayment-code default rates or target-inclusive numeric summaries; generated figures contain no target-distribution or default-rate plots.
+- The data-export validator passed on 2 JSON and 5 CSV files; the report-table validator passed on 7 CSV files; the figure directory passed the prohibited-filename check.
+
+This verifies the new synthetic export path and the scanner against the uploaded artifact. It does not prove that historical artifact copies have been withdrawn or sanitized, nor does it replace an independent reviewer’s approval of the untouched-test attestation. MR-11 remains open.
