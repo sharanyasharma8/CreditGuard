@@ -107,6 +107,9 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     core_checks = json.loads(
         (core_dir / "validation_checks.json").read_text(encoding="utf-8")
     )
+    core_provenance = json.loads(
+        (core_dir / "provenance.json").read_text(encoding="utf-8")
+    )
     assert core_summary["status"] == "completed"
     assert core_summary["candidate_selection_performed"] is False
     assert core_summary["production_champion_selected"] is False
@@ -114,6 +117,10 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert core_summary["operating_threshold_changed"] is False
     assert core_summary["test_data_loaded"] is False
     assert core_checks["test_data_accessed"] is False
+    assert core_checks["test_features_read"] is False
+    assert core_checks["test_labels_read"] is False
+    assert core_checks["sensitive_attribute_files_read"] is False
+    assert core_provenance["test_data_loaded"] is False
 
     challenge_dir = ROOT / "reports/validation/conceptual_challenge"
     challenge_summary = json.loads(
@@ -155,8 +162,18 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert report_manifest["test_data_loaded"] is False
     assert report_manifest["production_champion_selected"] is False
     assert report_manifest["fairness_certification"] is False
+    assert report_manifest["calibrator_fitted"] is False
+    assert report_manifest["status"] == "complete_educational_assessment_evidence"
+    assert report_manifest["outputs"]["markdown"] == report_path.name
+    assert report_manifest["outputs"]["pdf"] == pdf_path.name
     assert len(report_manifest["source_revision"]) == 40
     assert len(report_manifest["input_files"]) >= 25
+    assert any(name.startswith("core/") for name in report_manifest["input_files"])
+    assert any(
+        name.startswith("conceptual_challenge/")
+        for name in report_manifest["input_files"]
+    )
+    assert any(name.startswith("fairness/") for name in report_manifest["input_files"])
     assert report_manifest["outputs"]["markdown_sha256"] == hashlib.sha256(
         report_path.read_bytes()
     ).hexdigest()
