@@ -150,6 +150,8 @@ stages:
     deps:
       - scripts/run_validation_pipeline.py
       - scripts/run_model_decision_diagnostics.py
+      - requirements-validation.txt
+      - requirements-dev.txt
       - src/common
       - src/validation
       - config/validation_criteria.yaml
