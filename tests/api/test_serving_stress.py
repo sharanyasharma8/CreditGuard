@@ -69,6 +69,47 @@ def test_concurrent_authenticated_predictions_are_isolated(api_client) -> None:
     assert {row["request_id"] for row in logger.rows} == expected_ids
     assert len({row["customer_reference"] for row in logger.rows}) == count
 
+    
+def test_concurrent_authenticated_batches_keep_request_and_result_isolation(api_client) -> None:
+    client, logger, bundle = api_client
+    batch_count = 10
+    batch_size = 4
+    batches = [
+        [valid_record(60_000 + batch * batch_size + offset) for offset in range(batch_size)]
+        for batch in range(batch_count)
+    ]
+
+    def submit(records):
+        response = client.post("/v1/predict/batch", json=records)
+        return records, response
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(submit, batches))
+
+    request_ids = [response.headers["X-Request-ID"] for _, response in results]
+    assert len(set(request_ids)) == batch_count
+    assert all(response.status_code == 200 for _, response in results)
+
+    for records, response in results:
+        payload = response.json()
+        request_id = response.headers["X-Request-ID"]
+        assert payload["request_id"] == request_id
+        assert payload["count"] == batch_size
+        assert all(item["request_id"] == request_id for item in payload["predictions"])
+        expected = [
+            bundle.predict(record)
+            for record in records
+        ]
+        observed = [item["probability_of_default"] for item in payload["predictions"]]
+        assert observed == pytest.approx(expected, abs=1e-12)
+
+    assert len(logger.rows) == batch_count * batch_size
+    logged_by_request: dict[str, int] = {}
+    for row in logger.rows:
+        logged_by_request[row["request_id"]] = logged_by_request.get(row["request_id"], 0) + 1
+    assert set(logged_by_request) == set(request_ids)
+    assert set(logged_by_request.values()) == {batch_size}
+
 
 @pytest.mark.parametrize("size", [1, 999])
 def test_valid_batch_boundary_sizes_are_accepted(api_client, size: int) -> None:
@@ -244,6 +285,51 @@ def test_transient_inference_dependency_failure_recovers(api_client, monkeypatch
     assert recovered.status_code == 200
     assert client.get("/health").status_code == 200
     assert client.get("/ready").status_code == 200
+
+
+def test_initial_model_load_failure_keeps_readiness_and_prediction_closed() -> None:
+    def loader():
+        raise RuntimeError("synthetic startup model load failure")
+
+    app = create_app(
+        settings=AppSettings(api_key="startup-failure-key"),
+        model_loader=loader,
+        prediction_logger=RecordingLogger(),
+    )
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+        assert client.get("/ready").status_code == 503
+        response = client.post(
+            "/v1/predict",
+            json=valid_record(52_001),
+            headers={"X-API-Key": "startup-failure-key"},
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "model_not_ready"
+
+
+def test_rate_limit_and_oversized_batch_errors_are_counted(test_bundle) -> None:
+    app = create_app(
+        model_bundle=test_bundle,
+        settings=AppSettings(api_key="metrics-rate-key", rate_limit="1/minute"),
+        prediction_logger=RecordingLogger(),
+    )
+    headers = {"X-API-Key": "metrics-rate-key"}
+    with TestClient(app) as client:
+        first = client.post("/v1/predict", json=valid_record(52_101), headers=headers)
+        limited = client.post("/v1/predict", json=valid_record(52_102), headers=headers)
+        oversized = client.post(
+            "/v1/predict/batch",
+            json=[valid_record(53_000 + index) for index in range(1001)],
+            headers=headers,
+        )
+        metrics = client.get("/metrics", headers=headers)
+
+    assert first.status_code == 200
+    assert limited.status_code == 429
+    assert oversized.status_code == 413
+    assert 'path="/v1/predict",status="429"' in metrics.text
+    assert 'path="/v1/predict/batch",status="413"' in metrics.text
 
 
 def test_model_reload_failure_fails_closed_then_recovers(test_bundle) -> None:

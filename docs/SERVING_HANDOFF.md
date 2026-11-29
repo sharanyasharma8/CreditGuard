@@ -43,11 +43,11 @@ No candidate is selected automatically. MODEL_NAME must be configured explicitly
 
 ### Verified model artifact compatibility
 
-The real-data training artifact from workflow run [46135031900](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135031900), artifact ID `15260665457`, has archive SHA-256 `358aa4c578b22bff927a1ffdc7ed857775fca7f53d9d59f19dea8e2e954a8729`. It contains three standard sklearn Pipeline candidates, not a development-only custom estimator. The XGBoost pipeline's final estimator is `XGBClassifier`; the random forest and logistic candidates identify `RandomForestClassifier` and `LogisticRegression`.
+The canonical corrected real-data training artifact is from workflow run [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact ID `15260620104`, archive SHA-256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. It contains three standard sklearn Pipeline candidates, not a development-only custom estimator. The XGBoost pipeline's final estimator is `XGBClassifier`; the random forest and logistic candidates identify `RandomForestClassifier` and `LogisticRegression`. The earlier duplicate run 46135031900 / artifact 15260665457 is not the canonical provenance source and must not be used for compatibility claims.
 
-The artifact manifests all declare Python `3.11.18`, scikit-learn `1.9.1`, NumPy `2.4.6`, pandas `3.1.1` and joblib `1.6.0`; XGBoost is `3.2.0`. `requirements-serve.txt` is pinned to this serialization environment. At load time, the serving package compares the manifest's runtime dependency versions to installed distributions and rejects mismatches before deserializing. Python compatibility is checked at major/minor level. The serving image does not add or import `src/development`.
+The artifact manifests declare Python `3.11.18`, scikit-learn `1.9.1`, NumPy `2.4.6`, pandas `3.1.1` and joblib `1.6.0`; XGBoost is `3.2.0`. `requirements-serve.txt` is pinned to this serialization environment. At load time, the serving package compares the manifest's runtime dependency versions to installed distributions and rejects mismatches before deserializing. Python compatibility is checked at major/minor level. The serving image does not add or import `src/development`.
 
-The dedicated CI job downloads this specific, SHA-pinned workflow artifact and extracts only the three model joblib files and their three manifests. It then loads each through the production model loader and checks API predictions against offline predictions on newly generated synthetic requests. It does not open the workflow artifact's validation/test prediction rows, split files or labels. These checks establish serialization and API compatibility for the checked artifact revision, not approval or production performance.
+The dedicated CI job downloads the canonical artifact by ID, verifies the archive SHA-256, and extracts only the three model joblib files and their three manifests. It then loads each through the serving model loader and checks API predictions against offline predictions on newly generated synthetic requests. It does not open validation/test prediction rows, split files or labels. These checks establish serialization and API compatibility for the pinned model artifacts, not candidate approval, calibration approval or production performance.
 
 ## Calibration artifact interface and review required
 
@@ -197,3 +197,17 @@ Run the load check locally after installing serving dependencies:
 ~~~bash
 PYTHONPATH=src python scripts/run_serving_load_test.py --requests 160 --concurrency 8 --output reports/serving-synthetic-load.json
 ~~~
+
+
+## Serving branch synchronization and verification handoff
+
+On 29 November 2026, the serving branch was synchronized with the then-current integrated release after PR #11 had merged:
+
+- PR #11 merged into `release/creditguard-integrated` at `1094273b7a628d592d6ada38e2beed3442c2ae3e`.
+- Release head at synchronization: `5d4e37ac82b4b46651bd14ad5b9a340d0139b0f1`.
+- Serving head before synchronization: `fd1a4e2bf20e3812548be53c1725be7b42b1404b`.
+- Account 4 created normal two-parent merge commit `da11de981c3d8ef664ae0928ba0268cdf84cedeb`, with parents ordered as the previous serving head and the current release head. Its tree is the release tree `8bb8df4cb973c647c1f4a0b250fcf91a0a3cec31`; the branch was updated without force.
+
+The existing serving suite covers authenticated concurrent predictions, batch sizes 1/999/1,000 and rejection at 1,001, empty/malformed JSON, per-client rate-limit isolation and HTTP 429, authentication and schema validation failures, reload fail-closed behavior, concurrent metadata-only prediction logging, bounded Prometheus paths/error counters, and recovery after transient inference errors. The 29 November follow-up adds concurrent batch/request-context isolation, explicit startup-load fail-closed behavior, and metric assertions for 429/413. All tests use disposable synthetic models and inputs.
+
+PR #10 was merged by Account 1 at `744659baf9eadb54b2648c324040c158f683b61e`; Account 4 did not merge it. This handoff does not create trusted supervisor keys, approve a real model, enable real serving, or deploy.
