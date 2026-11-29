@@ -7,6 +7,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -27,11 +28,18 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Compile validation code
-        run: python -m compileall -q src/validation scripts/create_validation_manifest.py scripts/run_independent_validation.py
+        run: >-
+          python -m compileall -q src/validation
+          scripts/create_validation_manifest.py
+          scripts/run_independent_validation.py
+          scripts/prepare_independent_validation_inputs.py
       - name: Independent validation regression suite
         env:
           PYTHONPATH: src
-        run: pytest -q tests/unit/test_independent_validation_runner.py
+        run: >-
+          pytest -q
+          tests/unit/test_independent_validation_runner.py
+          tests/unit/test_validation_input_archive.py
       - name: Full test suite
         env:
           PYTHONPATH: src
@@ -55,3 +63,156 @@ jobs:
             data/raw/dataset_manifest.json
           if-no-files-found: error
           retention-days: 14
+
+  real-artifact-validation:
+    name: Run diagnostics on frozen model and train-validation artifacts
+    needs: scaffold-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up recorded Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.18"
+          cache: pip
+          cache-dependency-path: requirements-validation.txt
+
+      - name: Install pinned independent-validation runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-validation.txt
+          python -m pip check
+
+      - name: Verify exact upstream runs and immutable artifact identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          training_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46134589735")"
+          jq -e '
+            .id == 46134589735 and
+            .name == "Real-data model training" and
+            .workflow_id == 433133803 and
+            .head_branch == "phase1/model-development" and
+            .head_sha == "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5" and
+            .status == "completed" and .conclusion == "success"
+          ' <<<"${training_run}" >/dev/null
+          training_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46134589735/artifacts")"
+          jq -e '
+            [.artifacts[] | select(
+              .id == 15260620104 and
+              .name == "creditguard-real-data-model-training" and
+              .digest == "sha256:8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449" and
+              .expired == false
+            )] | length == 1
+          ' <<<"${training_artifacts}" >/dev/null
+
+          data_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46147611839")"
+          jq -e '
+            .id == 46147611839 and
+            .name == "CreditGuard CI" and
+            .workflow_id == 432909339 and
+            .head_branch == "phase1/data-engineering" and
+            .head_sha == "43f4895873ca1b6ca95ab47284f4bdd6e82267a7" and
+            .status == "completed" and .conclusion == "success"
+          ' <<<"${data_run}" >/dev/null
+          data_artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/46147611839/artifacts")"
+          jq -e '
+            [.artifacts[] | select(
+              .id == 15264840781 and
+              .name == "creditguard-data-eda" and
+              .digest == "sha256:16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca" and
+              .expired == false
+            )] | length == 1
+          ' <<<"${data_artifacts}" >/dev/null
+          echo "Exact upstream training and data artifacts are verified and unexpired."
+
+      - name: Download frozen upstream ZIP archives without extracting their contents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/creditguard-approved-archives
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/15260620104/zip" \
+            --output /tmp/creditguard-approved-archives/models.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/15264840781/zip" \
+            --output /tmp/creditguard-approved-archives/data.zip
+          echo "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449  /tmp/creditguard-approved-archives/models.zip" | sha256sum --check
+          echo "16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca  /tmp/creditguard-approved-archives/data.zip" | sha256sum --check
+
+      - name: Extract only the permitted model and train-validation files
+        run: |
+          python scripts/prepare_independent_validation_inputs.py \
+            --model-archive /tmp/creditguard-approved-archives/models.zip \
+            --data-archive /tmp/creditguard-approved-archives/data.zip \
+            --model-archive-sha256 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449 \
+            --data-archive-sha256 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca \
+            --model-artifact-ref 46134589735:15260620104 \
+            --data-artifact-ref 46147611839:15264840781 \
+            --output-dir /tmp/creditguard-approved-inputs
+
+      - name: Create the checksum-pinned local validation manifest
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          INPUTS=/tmp/creditguard-approved-inputs/approved_inputs
+          SIDE_CAR_MANIFEST="${INPUTS}/sidecars/validation_sidecar_manifest.json"
+          SOURCE_REVISION="$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["source_revision"])' "${SIDE_CAR_MANIFEST}")"
+          mkdir -p reports/independent_validation_real_data
+          cp /tmp/creditguard-approved-inputs/approved_input_archives.json reports/independent_validation_real_data/
+          python scripts/create_validation_manifest.py \
+            --source-revision "${SOURCE_REVISION}" \
+            --target-description "Default payment next month; 1 means default and 0 means no default." \
+            --sidecar-manifest "${SIDE_CAR_MANIFEST}" \
+            --criteria config/validation_criteria.yaml \
+            --candidate logistic_regression "${INPUTS}/models/logistic_regression.joblib" "${INPUTS}/models/logistic_regression.manifest.json" \
+            --candidate random_forest "${INPUTS}/models/random_forest.joblib" "${INPUTS}/models/random_forest.manifest.json" \
+            --candidate xgboost "${INPUTS}/models/xgboost.joblib" "${INPUTS}/models/xgboost.manifest.json" \
+            --output reports/independent_validation_real_data/manifest.json
+
+      - name: Execute independent real-data diagnostics
+        env:
+          PYTHONPATH: src
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          python scripts/run_independent_validation.py \
+            --manifest reports/independent_validation_real_data/manifest.json \
+            --output-dir reports/independent_validation_real_data/evidence
+
+      - name: Verify outcome and governance boundaries
+        run: |
+          jq -e '
+            .status == "completed" and
+            .candidate_count == 3 and
+            .test_data_loaded == false and
+            .candidate_selection_performed == false and
+            .production_champion_selected == false and
+            .calibrator_fitted == false and
+            .operating_threshold_changed == false and
+            .acceptance_checks_evaluated == false
+          ' reports/independent_validation_real_data/evidence/validation_summary.json >/dev/null
+          jq -e '
+            .test_data_accessed == false and
+            .test_features_read == false and
+            .test_labels_read == false and
+            .sensitive_attribute_files_read == false
+          ' reports/independent_validation_real_data/evidence/validation_checks.json >/dev/null
+
+      - name: Upload reproducible independent validation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-independent-validation-real-data-${{ github.run_id }}
+          path: reports/independent_validation_real_data/
+          if-no-files-found: error
+          retention-days: 30
