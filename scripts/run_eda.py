@@ -10,13 +10,13 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from common.test_boundary import validate_test_boundary  # noqa: E402
 from common.data_audit import (  # noqa: E402
     create_eda_figures,
     load_uci_excel,
     make_audit_tables,
     write_audit_tables,
 )
+from common.test_boundary import validate_test_boundary  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 
