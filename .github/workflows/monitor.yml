@@ -76,7 +76,7 @@ jobs:
             --rows 3000 \
             --seed 42
 
-      - name: Run monitoring across all six scenarios
+      - name: Run monitoring across all seven scenarios
         shell: bash
         run: |
           set -euo pipefail

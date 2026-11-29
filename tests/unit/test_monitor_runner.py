@@ -573,6 +573,7 @@ def test_small_batches_withhold_distribution_metrics(reference, tmp_path):
 
 def test_nonfinite_current_values_are_counted_in_diagnostic_support(reference, tmp_path):
     current = reference.copy()
+    current["AGE"] = current["AGE"].astype(float)
     current.loc[current.index[:9], "AGE"] = float("inf")
     result = monitor_module.run_monitor(
         reference,

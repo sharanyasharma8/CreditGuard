@@ -45,7 +45,7 @@ For subgroup TPR, the runner uses the recorded `decision` value produced by the 
 
 Amber/red PSI and other existing operational alerts are review signals, not automated model actions. All statistical diagnostics are advisory. A successfully generated monitoring report exits with status 0 regardless of alert colour; non-zero process exits are reserved for input/configuration/execution failures. This prevents a distribution warning from becoming an implicit CI/deployment rejection. The runner does not change model parameters, calibration, decision thresholds, policy or model versions and does not initiate retraining.
 
-## Reproduce the six simulations
+## Reproduce the seven simulations
 
 From the repository root:
 

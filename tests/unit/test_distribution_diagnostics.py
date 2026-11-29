@@ -133,7 +133,8 @@ def test_nonfinite_values_are_counted_and_excluded_from_effect_sizes():
         [reference, np.asarray([np.nan, np.inf, -np.inf])]
     )
     ordinal = np.tile([1, 2, 3], 100)
-    records = _compare(reference, current, ordinal, ordinal.copy())
+    current_ordinal = np.tile([1, 2, 3], 101)
+    records = _compare(reference, current, ordinal, current_ordinal)
 
     metric = _item(records, "continuous", "ks_statistic")
     assert metric["status"] == "calculated_with_nonfinite_exclusions"
