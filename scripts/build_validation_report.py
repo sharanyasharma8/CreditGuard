@@ -469,7 +469,10 @@ def build_markdown(
             f"validation rows: {core['data_quality'].get('validation', {}).get('rows')}."
         ),
         f"- Core integrity checks: **{core['checks'].get('status')}**.",
-        f"- Criteria applied to select a candidate: {core_summary.get('registered_criteria', {}).get('criteria_applied_to_select_candidate')}.",
+        (
+            "- Criteria applied to select a candidate: "
+            f"{core_summary.get('registered_criteria', {}).get('criteria_applied_to_select_candidate')}."
+        ),
         (
             "- Calibration intercept/slope are diagnostics on raw probabilities; no "
             "serving calibrator is fitted."
