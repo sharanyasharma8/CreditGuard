@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from scripts.prepare_independent_validation_inputs import (
-    ArchivePreparationError,
     DATA_MEMBERS,
     MODEL_MEMBERS,
+    ArchivePreparationError,
     prepare_inputs,
 )
 
