@@ -16,6 +16,7 @@ from common.data_audit import (  # noqa: E402
     make_audit_tables,
     write_audit_tables,
 )
+from common.test_boundary import validate_test_boundary  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +31,11 @@ def run_eda(
     tables = make_audit_tables(frame)
     written_tables = write_audit_tables(frame, table_dir)
     written_figures = create_eda_figures(frame, figure_dir)
+
+    # EDA tables are upstream report inputs. Validate them before downstream
+    # report generation or CI artifact upload.
+    validate_test_boundary(table_dir)
+    validate_test_boundary(figure_dir)
 
     overview = tables["dataset_overview"].set_index("metric")["value"]
     LOGGER.info(
@@ -47,11 +53,6 @@ def run_eda(
         overview["rows_belonging_to_duplicate_groups_excluding_ID"],
     )
     LOGGER.info("Missing values across all columns: %s", int(frame.isna().sum().sum()))
-    LOGGER.info(
-        "Target distribution:\n%s",
-        tables["target_distribution"].to_string(index=False),
-    )
-
     for code_column in (
         "SEX",
         "EDUCATION",
@@ -78,10 +79,6 @@ def run_eda(
     LOGGER.info(
         "Negative bill amounts:\n%s",
         tables["negative_bill_amounts"].to_string(index=False),
-    )
-    LOGGER.info(
-        "Invalid target values:\n%s",
-        tables["invalid_target_values"].to_string(index=False),
     )
     LOGGER.info(
         "Generated %d tables and %d figures.",

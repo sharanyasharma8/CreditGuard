@@ -145,26 +145,27 @@ def make_audit_tables(frame: pd.DataFrame) -> dict[str, pd.DataFrame]:
         ]
     )
 
+    # Target-column missingness, frequencies and descriptive statistics are
+    # intentionally withheld from shareable EDA outputs. The full source is
+    # later partitioned into train/validation/final-test; an unsplit target
+    # aggregate can disclose the held-out final-test class totals.
+    audit_columns = [column for column in data.columns if column != TARGET_COLUMN]
     missing = pd.DataFrame(
         {
-            "column": data.columns,
-            "missing_count": data.isna().sum().to_numpy(),
-            "missing_percentage": (data.isna().mean() * 100).to_numpy(),
-            "dtype": [str(data[column].dtype) for column in data.columns],
+            "column": audit_columns,
+            "missing_count": data[audit_columns].isna().sum().to_numpy(),
+            "missing_percentage": (data[audit_columns].isna().mean() * 100).to_numpy(),
+            "dtype": [str(data[column].dtype) for column in audit_columns],
         }
     )
 
     dtypes = pd.DataFrame(
         {
-            "column": data.columns,
-            "dtype": [str(data[column].dtype) for column in data.columns],
-            "non_null_count": data.notna().sum().to_numpy(),
-            "unique_non_null_values": data.nunique(dropna=True).to_numpy(),
+            "column": audit_columns,
+            "dtype": [str(data[column].dtype) for column in audit_columns],
+            "non_null_count": data[audit_columns].notna().sum().to_numpy(),
+            "unique_non_null_values": data[audit_columns].nunique(dropna=True).to_numpy(),
         }
-    )
-
-    target = _value_counts_table(data, TARGET_COLUMN).rename(
-        columns={"value": "target_value"}
     )
 
     code_tables = [_value_counts_table(data, column) for column in CODE_COLUMNS]
@@ -208,34 +209,13 @@ def make_audit_tables(frame: pd.DataFrame) -> dict[str, pd.DataFrame]:
         )
     negative_bills = pd.DataFrame(negative_bill_rows)
 
-    invalid_target_values = data.loc[
-        data[TARGET_COLUMN].notna()
-        & ~pd.to_numeric(data[TARGET_COLUMN], errors="coerce").isin({0, 1}),
-        TARGET_COLUMN,
-    ].value_counts(dropna=False)
-    invalid_target = pd.DataFrame(
-        [
-            {"observed_value": str(value), "count": int(count)}
-            for value, count in invalid_target_values.items()
-        ],
-        columns=["observed_value", "count"],
-    )
+    # Target validity is enforced by the shared raw-data schema. Do not export
+    # target value counts, subgroup target rates or any whole-source target
+    # statistics before the final-test partition has been protected.
 
-    repayment_default_rows = []
-    for column in REPAYMENT_COLUMNS:
-        grouped = data.groupby(column, dropna=False)[TARGET_COLUMN]
-        for value, target_values in grouped:
-            repayment_default_rows.append(
-                {
-                    "repayment_column": column,
-                    "repayment_code": str(value),
-                    "customer_count": int(target_values.notna().sum()),
-                    "default_rate": float(target_values.mean()),
-                }
-            )
-    repayment_default_rates = pd.DataFrame(repayment_default_rows)
-
-    numeric_summary = data.select_dtypes(include="number").describe().transpose()
+    numeric_summary = data.drop(columns=[TARGET_COLUMN]).select_dtypes(
+        include="number"
+    ).describe().transpose()
     numeric_summary.index.name = "column"
     numeric_summary = numeric_summary.reset_index()
 
@@ -243,12 +223,9 @@ def make_audit_tables(frame: pd.DataFrame) -> dict[str, pd.DataFrame]:
         "dataset_overview": overview,
         "missing_values": missing,
         "column_types": dtypes,
-        "target_distribution": target,
         "code_frequencies": code_frequencies,
         "out_of_domain_codes": out_of_domain,
         "negative_bill_amounts": negative_bills,
-        "invalid_target_values": invalid_target,
-        "repayment_default_rates": repayment_default_rates,
         "numeric_summary": numeric_summary,
     }
 
@@ -307,16 +284,6 @@ def create_eda_figures(frame: pd.DataFrame, output_dir: Path) -> list[Path]:
         axis.bar(counts.index.astype(str), counts.values)
         axis.set(title=title, xlabel=xlabel, ylabel=ylabel)
         save_figure(figure, filename)
-
-    target_counts = data[TARGET_COLUMN].value_counts(dropna=False).sort_index()
-    figure, axis = plt.subplots(figsize=(7, 5))
-    axis.bar(target_counts.index.astype(str), target_counts.values)
-    axis.set(
-        title="Observed target-class counts",
-        xlabel="Default next month (0/1)",
-        ylabel="Customers",
-    )
-    save_figure(figure, "target_distribution.png")
 
     for column in ("SEX", "EDUCATION", "MARRIAGE"):
         bar_plot(
@@ -392,7 +359,7 @@ def create_eda_figures(frame: pd.DataFrame, output_dir: Path) -> list[Path]:
     save_figure(figure, "payment_amount_distribution.png")
 
     numeric = data.select_dtypes(include="number").drop(
-        columns=[ID_COLUMN],
+        columns=[ID_COLUMN, TARGET_COLUMN],
         errors="ignore",
     )
     correlation = numeric.corr()
@@ -409,18 +376,6 @@ def create_eda_figures(frame: pd.DataFrame, output_dir: Path) -> list[Path]:
     axis.set_title("Pairwise correlations among numeric source columns")
     figure.colorbar(image, ax=axis, label="Pearson correlation")
     save_figure(figure, "correlation_matrix.png")
-
-    for column in REPAYMENT_COLUMNS:
-        default_rates = data.groupby(column, dropna=False)[TARGET_COLUMN].mean().sort_index()
-        figure, axis = plt.subplots(figsize=(9, 5))
-        axis.bar(default_rates.index.astype(str), default_rates.values)
-        axis.set(
-            title=f"Observed default rate by {column} repayment code",
-            xlabel=f"{column} source repayment code",
-            ylabel="Default rate",
-        )
-        axis.set_ylim(0, 1)
-        save_figure(figure, f"default_rate_by_{column.lower()}.png")
 
     LOGGER.info("Wrote %d EDA figures to %s", len(written), output_dir)
     return written

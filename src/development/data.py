@@ -41,6 +41,25 @@ SPLIT_NAMES = ("train", "validation", "test")
 DEFAULT_SPLIT_FRACTIONS = {"train": 0.60, "validation": 0.20, "test": 0.20}
 DIAGNOSTIC_SEEDS = (0, 1, 7, 21, 42, 84, 123)
 
+# Allowlisted fields for the final-test row in exported stratification summaries.
+# Target-derived columns are intentionally absent from this schema.
+FINAL_TEST_SUMMARY_ALLOWED_FIELDS = frozenset(
+    {
+        "split",
+        "row_count",
+        "requested_row_count",
+        "row_count_deviation",
+        "share_of_dataset",
+        "feature_duplicate_groups",
+        "feature_duplicate_rows",
+        "feature_duplicate_group_share",
+        "feature_duplicate_row_share",
+        "duplicate_group_size_distribution",
+        "membership_sha256",
+        "outcome_summary_withheld",
+    }
+)
+
 
 @dataclass(frozen=True)
 class PreparedDataset:
@@ -612,16 +631,16 @@ def _build_group_audit(
         if len(members) < 2:
             continue
         split_name = assigned[group_id]
+        # Test-group identifiers are not shareable evidence. Test groups are
+        # retained in memory for allocation/lineage checks, but are not exported.
         if split_name == "test":
-            label_counts = {"non_default_count": None, "default_count": None}
-            has_conflict = None
-        else:
-            values = prepared.y.iloc[members].value_counts()
-            label_counts = {
-                "non_default_count": int(values.get(0, 0)),
-                "default_count": int(values.get(1, 0)),
-            }
-            has_conflict = len(values) > 1
+            continue
+        values = prepared.y.iloc[members].value_counts()
+        label_counts = {
+            "non_default_count": int(values.get(0, 0)),
+            "default_count": int(values.get(1, 0)),
+        }
+        has_conflict = len(values) > 1
         rows.append(
             {
                 "duplicate_group_id": group_id,
@@ -665,27 +684,38 @@ def _split_manifest_entries(
     for name in SPLIT_NAMES:
         selected = positions[name]
         indices = tuple(original[position] for position in selected)
-        target = prepared.y.iloc[selected]
-        row_keys = prepared.row_keys.iloc[selected]
-        splits[name] = {
+        split_entry: dict[str, Any] = {
             "row_count": len(indices),
             "requested_share": fractions[name],
             "actual_share": len(indices) / len(prepared.X),
-            "target_distribution": _distribution(target),
             "membership_sha256": hashes[name],
-            "row_key_sha256": _membership_hash(tuple(row_keys.tolist())),
-            "source_row_indices": [_json_value(value) for value in indices],
-            "row_keys": row_keys.tolist(),
         }
-        rows.extend(
-            {
-                "source_row_index": _json_value(original[position]),
-                "row_key": prepared.row_keys.iloc[position],
-                "split": name,
-                "duplicate_group_id": prepared.duplicate_group_ids.iloc[position],
-            }
-            for position in selected
-        )
+        if name != "test":
+            # Row-level lineage and outcome distributions are limited to
+            # development/validation partitions. The final-test partition
+            # retains only its count and opaque membership digest.
+            target = prepared.y.iloc[selected]
+            row_keys = prepared.row_keys.iloc[selected]
+            split_entry.update(
+                {
+                    "target_distribution": _distribution(target),
+                    "row_key_sha256": _membership_hash(tuple(row_keys.tolist())),
+                    "source_row_indices": [_json_value(value) for value in indices],
+                    "row_keys": row_keys.tolist(),
+                }
+            )
+            rows.extend(
+                {
+                    "source_row_index": _json_value(original[position]),
+                    "row_key": prepared.row_keys.iloc[position],
+                    "split": name,
+                    "duplicate_group_id": prepared.duplicate_group_ids.iloc[position],
+                }
+                for position in selected
+            )
+        else:
+            split_entry["outcome_summary_withheld"] = True
+        splits[name] = split_entry
     return splits, pd.DataFrame(rows)
 
 
@@ -701,55 +731,55 @@ def _build_split_summary(
     repeated_row_count = int(duplicate_sizes[duplicate_sizes > 1].sum())
     rows = []
     total_rows = len(prepared.X)
-    total_defaults = int((prepared.y == 1).sum())
-    global_rate = float(prepared.y.mean())
     for name in SPLIT_NAMES:
         selected = positions[name]
-        target = prepared.y.iloc[selected]
         group_ids = prepared.duplicate_group_ids.iloc[selected]
-        group_table = pd.DataFrame(
-            {"group_id": group_ids.to_numpy(), "target": target.to_numpy()}
-        )
-        sizes = group_table.groupby("group_id").size()
-        repeated_sizes = sizes[sizes > 1]
-        labels_per_group = group_table.groupby("group_id")["target"].nunique()
-        conflict_ids = labels_per_group[labels_per_group > 1].index
-        conflicting_sizes = sizes.loc[sizes.index.intersection(conflict_ids)]
-        default_rate = float(target.mean())
+        group_sizes = group_ids.value_counts()
+        repeated_sizes = group_sizes[group_sizes > 1]
         duplicate_rows = int(repeated_sizes.sum())
-        rows.append(
-            {
-                "split": name,
-                "row_count": len(selected),
-                "requested_row_count": total_rows * fractions[name],
-                "row_count_deviation": len(selected) - total_rows * fractions[name],
-                "share_of_dataset": len(selected) / total_rows,
-                "default_count": int((target == 1).sum()),
-                "requested_default_count": total_defaults * fractions[name],
-                "default_count_deviation": (
-                    int((target == 1).sum()) - total_defaults * fractions[name]
-                ),
-                "non_default_count": int((target == 0).sum()),
-                "default_rate": default_rate,
-                "global_default_rate": global_rate,
-                "default_rate_deviation_pp": (default_rate - global_rate) * 100,
-                "feature_duplicate_groups": int(len(repeated_sizes)),
-                "feature_duplicate_rows": duplicate_rows,
-                "feature_duplicate_group_share": (
-                    len(repeated_sizes) / repeated_group_count
-                    if repeated_group_count else 0.0
-                ),
-                "feature_duplicate_row_share": (
-                    duplicate_rows / repeated_row_count if repeated_row_count else 0.0
-                ),
-                "duplicate_group_size_distribution": json.dumps(
-                    _group_size_distribution(repeated_sizes), sort_keys=True
-                ),
-                "conflicting_target_groups": int(len(conflicting_sizes)),
-                "conflicting_target_rows": int(conflicting_sizes.sum()),
-                "membership_sha256": hashes[name],
-            }
-        )
+        record: dict[str, Any] = {
+            "split": name,
+            "row_count": len(selected),
+            "requested_row_count": total_rows * fractions[name],
+            "row_count_deviation": len(selected) - total_rows * fractions[name],
+            "share_of_dataset": len(selected) / total_rows,
+            "feature_duplicate_groups": int(len(repeated_sizes)),
+            "feature_duplicate_rows": duplicate_rows,
+            "feature_duplicate_group_share": (
+                len(repeated_sizes) / repeated_group_count
+                if repeated_group_count else 0.0
+            ),
+            "feature_duplicate_row_share": (
+                duplicate_rows / repeated_row_count if repeated_row_count else 0.0
+            ),
+            "duplicate_group_size_distribution": json.dumps(
+                _group_size_distribution(repeated_sizes), sort_keys=True
+            ),
+            "membership_sha256": hashes[name],
+        }
+        if name == "test":
+            # A final-test row record may disclose only non-outcome partition
+            # lineage. Do not calculate or serialize class/group-label counts.
+            record["outcome_summary_withheld"] = True
+        else:
+            target = prepared.y.iloc[selected]
+            group_table = pd.DataFrame(
+                {"group_id": group_ids.to_numpy(), "target": target.to_numpy()}
+            )
+            sizes = group_table.groupby("group_id").size()
+            labels_per_group = group_table.groupby("group_id")["target"].nunique()
+            conflict_ids = labels_per_group[labels_per_group > 1].index
+            conflicting_sizes = sizes.loc[sizes.index.intersection(conflict_ids)]
+            record.update(
+                {
+                    "default_count": int((target == 1).sum()),
+                    "non_default_count": int((target == 0).sum()),
+                    "default_rate": float(target.mean()),
+                    "conflicting_target_groups": int(len(conflicting_sizes)),
+                    "conflicting_target_rows": int(conflicting_sizes.sum()),
+                }
+            )
+        rows.append(record)
     return pd.DataFrame(rows)
 
 
@@ -782,6 +812,34 @@ def diagnose_split_seeds(
     return pd.DataFrame(rows)
 
 
+def _manifest_stratification_summary(
+    summary: pd.DataFrame,
+) -> list[dict[str, Any]]:
+    """Serialise split summaries without even null target fields for final-test."""
+    records = []
+    for record in summary.to_dict(orient="records"):
+        if record.get("split") == "test":
+            unexpected = set(record) - FINAL_TEST_SUMMARY_ALLOWED_FIELDS - {
+                "default_count",
+                "non_default_count",
+                "default_rate",
+                "conflicting_target_groups",
+                "conflicting_target_rows",
+            }
+            if unexpected:
+                raise ValueError(
+                    "Final-test summary contains fields outside the reviewed "
+                    f"allowlist: {sorted(unexpected)}"
+                )
+            record = {
+                key: value
+                for key, value in record.items()
+                if key in FINAL_TEST_SUMMARY_ALLOWED_FIELDS
+            }
+        records.append(record)
+    return records
+
+
 def _build_split_manifest(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
@@ -796,7 +854,7 @@ def _build_split_manifest(
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     splits, rows = _split_manifest_entries(prepared, positions, fractions, hashes)
     manifest = {
-        "manifest_version": 3,
+        "manifest_version": 4,
         "target_column": TARGET_COLUMN,
         "row_count": len(prepared.X),
         "random_seed": seed,
@@ -807,21 +865,46 @@ def _build_split_manifest(
         ),
         "duplicate_group_key_columns": list(MODEL_FEATURE_COLUMNS),
         "duplicate_group_key_excludes": [ID_COLUMN, TARGET_COLUMN, *SENSITIVE_COLUMNS],
-        "duplicate_summary": prepared.duplicate_summary,
+        "duplicate_summary": {
+            key: value
+            for key, value in prepared.duplicate_summary.items()
+            if key not in {
+                "conflicting_target_groups",
+                "conflicting_target_rows",
+                "conflicting_target_rows_after_first",
+            }
+        },
         "duplicate_group_allocation": {
             name: {
-                "group_count": int((group_audit["split"] == name).sum()),
+                "group_count": int(
+                    summary.loc[summary["split"] == name, "feature_duplicate_groups"].iloc[0]
+                ),
                 "row_count": int(
-                    group_audit.loc[group_audit["split"] == name, "group_size"].sum()
+                    summary.loc[summary["split"] == name, "feature_duplicate_rows"].iloc[0]
                 ),
                 "group_share": float(
-                    (group_audit["split"] == name).mean()
-                ) if len(group_audit) else 0.0,
-                "group_size_distribution": _group_size_distribution(
-                    group_audit.loc[group_audit["split"] == name, "group_size"]
+                    summary.loc[
+                        summary["split"] == name,
+                        "feature_duplicate_group_share",
+                    ].iloc[0]
                 ),
-                "conflicting_target_groups": int(
-                    summary.loc[summary["split"] == name, "conflicting_target_groups"].iloc[0]
+                "group_size_distribution": json.loads(
+                    summary.loc[
+                        summary["split"] == name,
+                        "duplicate_group_size_distribution",
+                    ].iloc[0]
+                ),
+                **(
+                    {
+                        "conflicting_target_groups": int(
+                            summary.loc[
+                                summary["split"] == name,
+                                "conflicting_target_groups",
+                            ].iloc[0]
+                        )
+                    }
+                    if name != "test"
+                    else {"outcome_summary_withheld": True}
                 ),
             }
             for name in SPLIT_NAMES
@@ -829,7 +912,6 @@ def _build_split_manifest(
         "row_key_definition": (
             "uci- followed by the zero-padded source ID; metadata only, never a model feature"
         ),
-        "row_key_sha256": _membership_hash(tuple(prepared.row_keys.tolist())),
         "validation_label_evidence": {
             "file": "validation_labels.csv",
             "row_count": len(validation_labels),
@@ -840,6 +922,11 @@ def _build_split_manifest(
             ).hexdigest(),
         },
         "test_label_evidence_persisted": False,
+        "test_boundary": {
+            "final_test_outcomes_exported": False,
+            "final_test_row_identifiers_exported": False,
+            "permitted_final_test_fields": ["row_count", "membership_sha256"],
+        },
         "duplicate_group_audit": {
             "file": "duplicate_group_audit.csv",
             "row_count": len(group_audit),
@@ -863,7 +950,7 @@ def _build_split_manifest(
         ),
         "sensitive_attributes_excluded_from_model_features": list(SENSITIVE_COLUMNS),
         "splits": splits,
-        "stratification_summary": summary.to_dict(orient="records"),
+        "stratification_summary": _manifest_stratification_summary(summary),
         "all_rows_assigned_once": True,
         "split_overlap": False,
         "feature_group_overlap": False,
@@ -881,9 +968,34 @@ def _write_split_artifacts(
     seed_diagnostics: pd.DataFrame,
 ) -> tuple[Path, Path, Path, Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
+    data_quality_summary = {
+        "schema_version": 1,
+        "dataset": {
+            "row_count": manifest["row_count"],
+            "source_dataframe_sha256": manifest["source_dataframe_sha256"],
+            "observation_date_column_present": False,
+        },
+        "duplicate_summary": manifest["duplicate_summary"],
+        "partitions": {
+            name: {
+                "row_count": entry["row_count"],
+                "membership_sha256": entry["membership_sha256"],
+                **(
+                    {"target_distribution": entry["target_distribution"]}
+                    if name != "test"
+                    else {"outcome_summary_withheld": True}
+                ),
+            }
+            for name, entry in manifest["splits"].items()
+        },
+        "test_boundary": manifest["test_boundary"],
+    }
     artifacts = {
         "split_manifest.json": json.dumps(
             manifest, indent=2, ensure_ascii=False
+        ) + "\n",
+        "data_quality_summary.json": json.dumps(
+            data_quality_summary, indent=2, ensure_ascii=False
         ) + "\n",
         "split_indices.csv": _csv_text(index_rows),
         "split_summary.csv": _csv_text(summary),
@@ -898,6 +1010,10 @@ def _write_split_artifacts(
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(destination)
         paths[name] = destination
+    # Validate the completed export set before returning its paths to callers.
+    from common.test_boundary import validate_test_boundary
+
+    validate_test_boundary(output_dir, require_core_artifacts=True)
     return (
         paths["split_manifest.json"],
         paths["split_indices.csv"],

@@ -218,7 +218,7 @@ def test_split_indices_manifest_and_sha256_are_saved(tmp_path: Path) -> None:
     assert splits.split_indices_path is not None
     assert splits.split_indices_path.is_file()
     manifest = json.loads(splits.split_manifest_path.read_text(encoding="utf-8"))
-    assert manifest["manifest_version"] == 3
+    assert manifest["manifest_version"] == 4
     assert manifest["all_rows_assigned_once"] is True
     assert manifest["split_overlap"] is False
     assert manifest["feature_group_overlap"] is False
@@ -233,12 +233,25 @@ def test_split_indices_manifest_and_sha256_are_saved(tmp_path: Path) -> None:
         assert manifest["splits"][name]["membership_sha256"] == splits.hashes[name]
         assert len(splits.hashes[name]) == 64
     saved_indices = pd.read_csv(splits.split_indices_path)
-    assert len(saved_indices) == len(prepared.X)
+    expected_exported_rows = len(splits.X_train) + len(splits.X_validation)
+    assert len(saved_indices) == expected_exported_rows
     assert {"source_row_index", "row_key", "split", "duplicate_group_id"}.issubset(
         saved_indices.columns
     )
     assert saved_indices["row_key"].is_unique
-    assert set(saved_indices["split"]) == {"train", "validation", "test"}
+    assert set(saved_indices["split"]) == {"train", "validation"}
+    assert not saved_indices["split"].eq("test").any()
+    test_partition = manifest["splits"]["test"]
+    assert test_partition["row_count"] == len(splits.X_test)
+    assert test_partition["membership_sha256"] == splits.hashes["test"]
+    assert test_partition["outcome_summary_withheld"] is True
+    prohibited_test_fields = {
+        "source_row_indices",
+        "row_keys",
+        "row_key_sha256",
+        "target_distribution",
+    }
+    assert not prohibited_test_fields.intersection(test_partition)
     assert splits.validation_labels_path is not None
     assert splits.validation_labels_path.is_file()
     labels_hash = hashlib.sha256(splits.validation_labels_path.read_bytes()).hexdigest()
@@ -268,10 +281,19 @@ def test_exact_duplicate_rows_are_retained_and_kept_in_one_split(
     )
     csv = pd.read_csv(splits.split_indices_path)
     duplicate_group_id = prepared.duplicate_group_ids.iloc[0]
-    assigned = csv.loc[
+    assigned_splits = [
+        name
+        for name in ("train", "validation", "test")
+        if duplicate_group_id in getattr(splits, f"duplicate_group_ids_{name}").values
+    ]
+    assert len(assigned_splits) == 1
+    persisted_members = csv.loc[
         csv["duplicate_group_id"] == duplicate_group_id, "split"
     ].unique()
-    assert len(assigned) == 1
+    if assigned_splits[0] == "test":
+        assert len(persisted_members) == 0
+    else:
+        assert persisted_members.tolist() == [assigned_splits[0]]
     assert splits.strategy == "stratified_group_allocation"
 
 
@@ -332,8 +354,11 @@ def test_feature_identical_rows_with_conflicting_targets_stay_together(
     assert len(group_splits) == 1
     assigned = pd.read_csv(splits.split_indices_path)
     members = assigned.loc[assigned["duplicate_group_id"] == group_id]
-    assert len(members) == 2
-    assert members["split"].nunique() == 1
+    if group_splits[0] == "test":
+        assert members.empty
+    else:
+        assert len(members) == 2
+        assert members["split"].nunique() == 1
 
 
 def test_category_recoding_can_create_a_conflicting_feature_group(
@@ -399,12 +424,17 @@ def test_no_feature_group_crosses_splits_and_group_ids_are_persisted(
         index=prepared.X.index,
         name="duplicate_group_id",
     )
+    permitted_indices = list(splits.indices["train"]) + list(
+        splits.indices["validation"]
+    )
+    expected = expected.loc[permitted_indices]
     actual = persisted.set_index("source_row_index")["duplicate_group_id"]
     actual.index = actual.index.astype(expected.index.dtype)
     actual.index.name = expected.index.name
     pd.testing.assert_series_equal(
         actual.sort_index(), expected.sort_index(), check_names=True
     )
+    assert not persisted["split"].eq("test").any()
 
 
 
@@ -449,15 +479,30 @@ def test_test_labels_are_not_exposed_in_split_outputs(tmp_path: Path) -> None:
     assert not hasattr(splits, "y_test")
     indices = pd.read_csv(splits.split_indices_path)
     assert "target" not in indices.columns
-    assert set(indices.loc[indices["split"] == "test", "row_key"]) == set(
-        splits.row_keys_test
+    assert not indices["split"].eq("test").any()
+    test_keys = set(splits.row_keys_test)
+    assert not indices["row_key"].isin(test_keys).any()
+    manifest = json.loads(
+        splits.split_manifest_path.read_text(encoding="utf-8")
+    )
+    test_entry = manifest["splits"]["test"]
+    assert test_entry["row_count"] == len(splits.X_test)
+    assert test_entry["membership_sha256"] == splits.hashes["test"]
+    assert set(test_entry).issubset(
+        {
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
     )
     group_audit = pd.read_csv(splits.duplicate_group_audit_path)
-    test_groups = group_audit.loc[group_audit["split"] == "test"]
+    assert not group_audit["split"].eq("test").any()
+    test_group_ids = set(splits.duplicate_group_ids_test)
+    assert not group_audit["duplicate_group_id"].isin(test_group_ids).any()
     train_groups = group_audit.loc[group_audit["split"] == "train"]
     validation_groups = group_audit.loc[group_audit["split"] == "validation"]
-    assert test_groups["has_conflicting_labels"].isna().all()
-    assert test_groups[["non_default_count", "default_count"]].isna().all().all()
     assert (
         train_groups["non_default_count"] + train_groups["default_count"]
         == train_groups["group_size"]

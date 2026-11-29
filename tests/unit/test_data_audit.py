@@ -75,7 +75,11 @@ def test_audit_reports_target_and_does_not_modify_input() -> None:
         tables["dataset_overview"]["metric"] == "rows", "value"
     ].iloc[0]) == 4
     assert frame.equals(original)
-    assert set(tables["target_distribution"]["target_value"]) == {0, 1}
+    assert "target_distribution" not in tables
+    assert "repayment_default_rates" not in tables
+    assert TARGET_COLUMN not in set(tables["missing_values"]["column"])
+    assert TARGET_COLUMN not in set(tables["column_types"]["column"])
+    assert TARGET_COLUMN not in set(tables["numeric_summary"]["column"])
 
 
 def test_duplicates_are_counted_after_excluding_id() -> None:
@@ -94,29 +98,22 @@ def test_duplicates_are_counted_after_excluding_id() -> None:
 def test_write_audit_tables_creates_csv_files(tmp_path: Path) -> None:
     written = write_audit_tables(make_frame(), tmp_path)
 
-    assert "target_distribution" in written
+    assert "target_distribution" not in written
+    assert "repayment_default_rates" not in written
     assert all(path.is_file() for path in written.values())
-    assert len(list(tmp_path.glob("*.csv"))) >= 8
+    assert len(list(tmp_path.glob("*.csv"))) >= 7
 
 
 
-def test_audit_includes_repayment_default_rates_and_invalid_targets() -> None:
+def test_audit_does_not_export_target_derived_summaries() -> None:
     frame = make_frame()
     frame.loc[0, TARGET_COLUMN] = 2
 
     tables = make_audit_tables(frame)
 
-    assert set(tables["repayment_default_rates"]["repayment_column"]) == {
-        "PAY_0",
-        "PAY_2",
-        "PAY_3",
-        "PAY_4",
-        "PAY_5",
-        "PAY_6",
-    }
-    assert tables["invalid_target_values"].to_dict("records") == [
-        {"observed_value": "2", "count": 1}
-    ]
+    assert "target_distribution" not in tables
+    assert "repayment_default_rates" not in tables
+    assert "invalid_target_values" not in tables
 
 
 def test_create_eda_figures_generates_required_categories_and_amounts(
@@ -133,7 +130,7 @@ def test_create_eda_figures_generates_required_categories_and_amounts(
     assert "marriage_distribution.png" in names
     assert "bill_amount_distribution.png" in names
     assert "payment_amount_distribution.png" in names
-    assert "default_rate_by_pay_0.png" in names
-    assert "default_rate_by_pay_6.png" in names
-    assert len(paths) >= 15
+    assert "target_distribution.png" not in names
+    assert not any(name.startswith("default_rate_by_") for name in names)
+    assert len(paths) >= 9
     assert all(path.is_file() for path in paths)

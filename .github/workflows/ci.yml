@@ -69,23 +69,50 @@ jobs:
         run: pytest -q
 
       - name: Acquire official UCI dataset
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
         run: python scripts/download_data.py
 
       - name: Generate EDA tables and figures
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
         run: python scripts/run_eda.py
 
       - name: Prepare splits and export independent-validation sidecars and DQ-01 evidence
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
         env:
           CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: PYTHONPATH=src python scripts/export_validation_sidecars.py
 
+      - name: Enforce final-test data and report export boundaries
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
+        run: |
+          python scripts/validate_test_boundary.py \
+            --root data/processed \
+            --require-core-artifacts
+          python scripts/validate_test_boundary.py --root reports/tables
+          python scripts/validate_test_boundary.py --root reports/figures
+
+      - name: Generate synthetic-only MR-11 split and report evidence
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        run: python scripts/run_synthetic_test_boundary.py
+
+      - name: Enforce synthetic-only MR-11 evidence boundaries
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        run: |
+          python scripts/validate_test_boundary.py \
+            --root reports/ci/mr11-synthetic-boundary/data \
+            --require-core-artifacts
+          python scripts/validate_test_boundary.py --root reports/ci/mr11-synthetic-boundary/tables
+          python scripts/validate_test_boundary.py --root reports/ci/mr11-synthetic-boundary/figures
+
       - name: Execute EDA notebook
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
         run: >-
           jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb
           --output /tmp/01_eda.executed.ipynb
           --ExecutePreprocessor.timeout=300
 
       - name: Upload data, EDA and sidecar evidence
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters'
         uses: actions/upload-artifact@v4
         with:
           name: creditguard-integrated-ci-evidence-${{ github.run_id }}
@@ -94,6 +121,7 @@ jobs:
             reports/figures/*.png
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
+            data/processed/data_quality_summary.json
             data/processed/split_indices.csv
             data/processed/split_summary.csv
             data/processed/validation_labels.csv
@@ -101,6 +129,15 @@ jobs:
             data/processed/seed_split_diagnostics.csv
             data/processed/validation_sidecars/*.csv
             data/processed/validation_sidecars/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload MR-11 synthetic boundary evidence
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters'
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-mr11-synthetic-boundary-${{ github.run_id }}
+          path: reports/ci/mr11-synthetic-boundary/**
           if-no-files-found: error
           retention-days: 30
 
