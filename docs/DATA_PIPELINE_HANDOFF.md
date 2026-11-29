@@ -267,3 +267,6 @@ The MR-11 remediation changes the current exporter behavior:
 - The export entry point runs the reusable final-test boundary validator after writing all artifacts; CI runs it again before artifact upload.
 
 See [Final-test evidence export contract](TEST_BOUNDARY_EXPORT_CONTRACT.md) for the exact field rules and test command. This remediation does not rewrite the historical report, prior CI artifacts, old manifests or previously shared copies. The MR-11 finding remains open until the exact branch workflow succeeds and an independent reviewer confirms the regenerated artifact set. The strict untouched-test attestation is still withheld.
+
+
+The MR-11 control also applies to the pre-split EDA/report inputs. Current EDA exports no longer include a whole-source target-distribution table, repayment-code default-rate table, target-inclusive numeric summary/correlation, raw row preview, or target-derived figures. The target column is still checked by the canonical raw data schema during preparation; that validation does not export target totals/rates. Old EDA tables/figures, reports and CI artifacts are historical evidence and are not deleted or silently rewritten. Regeneration into a directory containing known legacy outcome-summary filenames fails the boundary validator; regenerate into a clean output location when producing a new shareable evidence package.
