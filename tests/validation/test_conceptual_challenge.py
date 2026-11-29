@@ -394,8 +394,8 @@ def test_sidecar_loader_rejects_unapproved_files_and_tampering(tmp_path) -> None
 def test_nested_model_loader_does_not_open_prediction_archive_members(tmp_path) -> None:
     import hashlib
     import json
-    import joblib
 
+    import joblib
     from sklearn.compose import ColumnTransformer
     from sklearn.pipeline import Pipeline
 
