@@ -245,9 +245,13 @@ def test_split_indices_manifest_and_sha256_are_saved(tmp_path: Path) -> None:
     assert test_partition["row_count"] == len(splits.X_test)
     assert test_partition["membership_sha256"] == splits.hashes["test"]
     assert test_partition["outcome_summary_withheld"] is True
-    assert not {"source_row_indices", "row_keys", "row_key_sha256", "target_distribution"}.intersection(
-        test_partition
-    )
+    prohibited_test_fields = {
+        "source_row_indices",
+        "row_keys",
+        "row_key_sha256",
+        "target_distribution",
+    }
+    assert not prohibited_test_fields.intersection(test_partition)
     assert splits.validation_labels_path is not None
     assert splits.validation_labels_path.is_file()
     labels_hash = hashlib.sha256(splits.validation_labels_path.read_bytes()).hexdigest()
