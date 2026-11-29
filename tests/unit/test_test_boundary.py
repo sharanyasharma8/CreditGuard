@@ -292,7 +292,10 @@ def test_validator_rejects_partition_alias_and_known_legacy_eda_export(
     partitioned.unlink()
     historical = tmp_path / "target_distribution.csv"
     historical.write_text("target_value,count,percentage\\n0,1,50\\n1,1,50\\n", encoding="utf-8")
-    with pytest.raises(FinalTestBoundaryViolation, match="prohibited whole-source target/outcome export name"):
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="prohibited whole-source target/outcome export name",
+    ):
         validate_test_boundary(tmp_path)
 
 def test_validator_rejects_flattened_test_csv_fields_without_partition_column(
