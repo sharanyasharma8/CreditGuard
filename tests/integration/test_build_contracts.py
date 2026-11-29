@@ -464,8 +464,8 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     ), restored_stages
 
     params_path.write_text(
-        "reproducibility:\\n  random_seed: 42\\n"
-        "validation:\\n  bootstrap_resamples: 500\\n",
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 500\n",
         encoding="utf-8",
     )
     bootstrap_changed = subprocess.run(
@@ -482,8 +482,8 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     ), bootstrap_changed_stages
 
     params_path.write_text(
-        "reproducibility:\\n  random_seed: 42\\n"
-        "validation:\\n  bootstrap_resamples: 1000\\n",
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
         encoding="utf-8",
     )
     bootstrap_restored = subprocess.run(
