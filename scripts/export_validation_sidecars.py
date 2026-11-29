@@ -7,8 +7,6 @@ import logging
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
@@ -35,11 +33,12 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     splits = load_and_split_data()
-    print("SPLIT_DISTRIBUTION")
-    print(splits.summary.to_string(index=False))
-    print("MULTI_SEED_DIAGNOSTICS")
-    if splits.seed_diagnostics_path is not None:
-        print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))
+    # Keep partition and seed diagnostics in the validated files, not workflow
+    # console output. Only the permitted final-test row count is logged.
+    LOGGER.info(
+        "Split export prepared; final-test row count retained in manifest: %d",
+        len(splits.X_test),
+    )
 
     manifest_path = export_training_validation_sidecars(
         splits,
