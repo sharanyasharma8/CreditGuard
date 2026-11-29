@@ -220,7 +220,7 @@ def main() -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    status = run_training()
+    status: int = run_training()
     if status != 0:
         return status
 
