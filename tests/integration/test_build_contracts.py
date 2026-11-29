@@ -336,19 +336,19 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "if stage == 'acquire':\n"
         "    target = root / 'data/raw/input.txt'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text('synthetic fixture only\n')\n"
+        "    target.write_text('synthetic fixture only\\n')\n"
         "elif stage == 'prepare':\n"
         "    source = (root / 'data/raw/input.txt').read_text()\n"
         "    target = root / 'data/processed/prepared.txt'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text(source + f'seed={seed}\n')\n"
+        "    target.write_text(source + f'seed={seed}\\n')\n"
         "elif stage == 'train':\n"
         "    source = (root / 'data/processed/prepared.txt').read_bytes()\n"
         "    record = {'input_sha256': hashlib.sha256(source).hexdigest(), "
         "'seed': seed, 'test_data_accessed': False}\n"
         "    target = root / 'models/synthetic-provenance.json'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text(json.dumps(record, sort_keys=True) + '\n')\n"
+        "    target.write_text(json.dumps(record, sort_keys=True) + '\\n')\n"
         "elif stage == 'validate':\n"
         "    model_path = root / 'models/synthetic-provenance.json'\n"
         "    model = json.loads(model_path.read_text())\n"
@@ -357,7 +357,7 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "'bootstrap_resamples': resamples, 'test_data_accessed': False, 'synthetic_only': True}\n"
         "    target = root / 'reports/validation/summary.json'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text(json.dumps(summary, sort_keys=True) + '\n')\n"
+        "    target.write_text(json.dumps(summary, sort_keys=True) + '\\n')\n"
         "else:\n"
         "    raise SystemExit(f'unknown stage: {stage}')\n",
         encoding="utf-8",
@@ -600,6 +600,10 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     )
     (tmp_path / "requirements-validation.txt").write_text(
         "# dependency manifest fixture\n", encoding="utf-8"
+    )
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/validation_criteria.yaml").write_text(
+        "status: registered\n", encoding="utf-8"
     )
     _write_cli_help_fixture(
         tmp_path,
