@@ -139,8 +139,8 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "data/processed/validation_sidecars/validation_duplicate_groups.csv" in core["deps"]
     assert "data/processed/validation_predictions.parquet" not in core["deps"]
     assert not any("sensitive_attributes" in item for item in core["deps"])
-    assert "reports/independent_validation_manifest.json" in core["outs"]
-    assert "reports/independent_validation" in core["outs"]
+    assert "reports/validation/core/manifest.json" in core["outs"]
+    assert "reports/validation/core/evidence" in core["outs"]
 
     challenge = graph["validate-challenge"]
     assert "scripts/run_validation_pipeline.py challenge" in challenge["cmd"]
@@ -157,12 +157,16 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "models/xgboost.manifest.json" in fairness["deps"]
     assert "validation.bootstrap_resamples" in fairness["params"]
     assert "reports/validation/fairness" in fairness["outs"]
+    assert (
+        "reports/validation/fairness/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
+        not in fairness["outs"]
+    )
 
     report = graph["report"]
     assert "scripts/run_validation_pipeline.py report" in report["cmd"]
     assert "scripts/build_validation_report.py" in report["deps"]
     assert "requirements-reporting.txt" in report["deps"]
-    assert "reports/independent_validation" in report["deps"]
+    assert "reports/validation/core/evidence" in report["deps"]
     assert "reports/validation/conceptual_challenge" in report["deps"]
     assert "reports/validation/fairness" in report["deps"]
     assert "reports/validation_report.md" in report["outs"]
@@ -662,7 +666,7 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     assert core[0][core[0].index("--criteria") + 1] == "config/validation_criteria.yaml"
     assert core[0].count("--candidate") == 3
     assert core[1][core[1].index("--manifest") + 1] == (
-        "reports/independent_validation_manifest.json"
+        "reports/validation/core/manifest.json"
     )
 
     challenge = build_validation_commands(
