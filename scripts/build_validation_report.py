@@ -15,7 +15,6 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
-from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -189,7 +188,6 @@ def build_markdown(
     core_summary = core["summary"]
     challenge_summary = challenge["summary"]
     fairness_summary = fairness["summary"]
-    core_dir = core_summary
     candidate_rows = csv_rows(Path(core["provenance"]["_core_evidence"]) / "candidate_metrics.csv")
     calibration_rows = csv_rows(Path(core["provenance"]["_core_evidence"]) / "calibration_diagnostics.csv")
     calibration = {row.get("candidate_id"): row for row in calibration_rows}
