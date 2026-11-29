@@ -28,7 +28,13 @@ CORE_FILES = (
     Path("requirements-validation.txt"),
     Path("config/validation_criteria.yaml"),
 )
-CHALLENGE_FILES = (Path("scripts/run_conceptual_challenge.py"),)
+CHALLENGE_FILES = (
+    Path("scripts/run_conceptual_challenge.py"),
+    Path("src/validation/challenge.py"),
+    Path("src/validation/explainability.py"),
+    Path("src/validation/sensitivity.py"),
+    Path("requirements-validation.txt"),
+)
 FAIRNESS_FILES = (
     Path("scripts/run_model_decision_diagnostics.py"),
     Path("src/validation/decision_diagnostics.py"),
@@ -151,7 +157,15 @@ def discover_local_interface_blockers(
                 _require_help_contract(
                     root,
                     Path("scripts/run_conceptual_challenge.py"),
-                    ("--project-root", "--output-dir", "--input-mode", "local", "--seed"),
+                    (
+                    "--model-dir",
+                    "--sidecar-dir",
+                    "--output-dir",
+                    "--input-mode",
+                    "local",
+                    "--seed",
+                    "--source-revision",
+                ),
                 )
             )
         else:
@@ -274,17 +288,22 @@ def build_validation_commands(
         return [builder, runner]
 
     if stage == "challenge":
+        revision = source_revision or _source_revision(root)
         return [[
             sys.executable,
             str(root / "scripts/run_conceptual_challenge.py"),
-            "--project-root",
+            "--model-dir",
             str(root),
+            "--sidecar-dir",
+            "data/processed/validation_sidecars",
             "--output-dir",
             "reports/validation/conceptual_challenge",
             "--input-mode",
             "local",
             "--seed",
             str(seed),
+            "--source-revision",
+            revision,
         ]]
 
     return [[
