@@ -17,7 +17,7 @@ help:
 	@echo "  data         Acquire UCI data, generate EDA and prepare split/sidecar evidence"
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
-	@echo "  validate    Run independent validation from local pipeline outputs when integrated"
+	@echo "  validate    Run candidate comparison and subgroup fairness diagnostics from local pipeline outputs"
 	@echo "  report      Build the governance report from a verified evidence bundle"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
