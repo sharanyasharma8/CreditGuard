@@ -11,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from common.test_boundary import validate_test_boundary  # noqa: E402
+from common.test_boundary_manifest import create_test_boundary_manifest  # noqa: E402
 from development.data import load_and_split_data  # noqa: E402
 from development.dq01 import export_dq01_training_evidence  # noqa: E402
 from development.sidecars import export_training_validation_sidecars  # noqa: E402
@@ -63,6 +64,16 @@ def main() -> int:
     LOGGER.info("Final-test data-export boundary passed: %s", boundary)
     LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
     LOGGER.info("Final-test report-figure boundary passed: %s", figure_boundary)
+    boundary_manifest = create_test_boundary_manifest(
+        PROJECT_ROOT,
+        Path("data/processed/test_boundary_validation.json"),
+        scope="prepared",
+    )
+    LOGGER.info(
+        "MR-11 prepared boundary PASS: %d files hash-checked at %s.",
+        len(boundary_manifest["files"]),
+        boundary_manifest["source_revision"],
+    )
     return 0
 
 
