@@ -990,6 +990,29 @@ def _write_split_artifacts(
         },
         "test_boundary": manifest["test_boundary"],
     }
+    outcome_summary_columns = {
+        "default_count",
+        "non_default_count",
+        "default_rate",
+        "conflicting_target_groups",
+        "conflicting_target_rows",
+        "default_count_deviation",
+        "requested_default_count",
+        "default_rate_deviation_pp",
+        "global_default_rate",
+    }
+    # CSV files are shareable, rectangular exports. Keep all outcome columns
+    # out of these split/seed summaries altogether; train/validation outcome
+    # summaries remain in the manifest and DQ JSON, while test lineage stays
+    # limited to row count and membership digest.
+    exported_summary = summary.drop(
+        columns=list(outcome_summary_columns),
+        errors="ignore",
+    )
+    exported_seed_diagnostics = seed_diagnostics.drop(
+        columns=list(outcome_summary_columns),
+        errors="ignore",
+    )
     artifacts = {
         "split_manifest.json": json.dumps(
             manifest, indent=2, ensure_ascii=False
@@ -998,10 +1021,10 @@ def _write_split_artifacts(
             data_quality_summary, indent=2, ensure_ascii=False
         ) + "\n",
         "split_indices.csv": _csv_text(index_rows),
-        "split_summary.csv": _csv_text(summary),
+        "split_summary.csv": _csv_text(exported_summary),
         "validation_labels.csv": _csv_text(validation_labels),
         "duplicate_group_audit.csv": _csv_text(group_audit),
-        "seed_split_diagnostics.csv": _csv_text(seed_diagnostics),
+        "seed_split_diagnostics.csv": _csv_text(exported_seed_diagnostics),
     }
     paths = {}
     for name, content in artifacts.items():
