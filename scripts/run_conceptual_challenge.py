@@ -1289,12 +1289,12 @@ def run(args: argparse.Namespace) -> dict:
     write_json(output / "evidence_manifest.json", evidence_manifest)
     training_provenance_path = (
         args.model_dir / "reports" / "training_run_provenance.json"
-        if (args.model_dir.is_dir() and (args.model_dir / "reports" / "training_run_provenance.json").is_file()
+        if (args.model_dir.is_dir() and (args.model_dir / "reports" / "training_run_provenance.json").is_file())
         else args.model_dir / "training_run_provenance.json"
     )
     dataset_manifest_path = (
         args.model_dir / "data" / "raw" / "dataset_manifest.json"
-        if (args.model_dir.is_dir() and (args.model_dir / "data" / "raw" / "dataset_manifest.json").is_file()
+        if (args.model_dir.is_dir() and (args.model_dir / "data" / "raw" / "dataset_manifest.json").is_file())
         else args.model_dir / "dataset_manifest.json"
     )
     local_inputs = None
