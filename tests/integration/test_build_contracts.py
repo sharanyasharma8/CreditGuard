@@ -386,8 +386,8 @@ def test_validation_command_is_blocked_until_domain_interface_is_integrated(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "params.yaml").write_text(
-        "reproducibility:\\n  random_seed: 42\\n"
-        "validation:\\n  bootstrap_resamples: 1000\\n",
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
         encoding="utf-8",
     )
 
@@ -405,10 +405,10 @@ def test_validation_command_uses_tracked_seed_and_bootstrap_parameters(
     ):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# synthetic interface fixture\\n", encoding="utf-8")
+        path.write_text("# synthetic interface fixture\n", encoding="utf-8")
     (tmp_path / "params.yaml").write_text(
-        "reproducibility:\\n  random_seed: 17\\n"
-        "validation:\\n  bootstrap_resamples: 250\\n",
+        "reproducibility:\n  random_seed: 17\n"
+        "validation:\n  bootstrap_resamples: 250\n",
         encoding="utf-8",
     )
 
