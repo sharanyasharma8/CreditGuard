@@ -3,16 +3,16 @@
   "status": "verified_component_output",
   "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
   "execution_mode": "pinned_artifact",
-  "source_commit": "adf05fa5d06b0d3e8b8e5291a4264ecb8b995faa",
+  "source_commit": "8bd610bce4ee94542ff7bf73b9efca212e403ff8",
   "workflow": {
-    "run_id": 46258041936,
+    "run_id": 46258487200,
     "attempt": 1,
-    "url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46258041936",
-    "artifact_id": 15308766615,
+    "url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46258487200",
+    "artifact_id": 15309251690,
     "artifact_name": "creditguard-model-decision-diagnostics",
-    "archive_sha256": "e2de5a6766cb6b29d9e02dce41b9d2598b4994a1b379823647322d752492ef06"
+    "archive_sha256": "f71799821c073ac953edd68cffed438d56b27b6ba4f128f2bb228ebb1524ada4"
   },
-  "embedded_manifest_sha256": "b8edc41bb4581def30a356b9563be7ed32d728046ae56a175677a7bf5051bdc9",
+  "embedded_manifest_sha256": "eb25294f10ac652348a98e443734227a61f86ec033ccf2a4a60b08a05015a392",
   "generated_report_sha256": "ad94f8d1160421d84dba5102075e226c71a9401f4189fe14512454cf67f0ae05",
   "upstream_artifacts": {
     "training": {
