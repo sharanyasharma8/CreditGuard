@@ -11,9 +11,9 @@ The current supported path is:
 4. train the three configured candidate models and record output provenance;
 5. run the existing read-only input-integrity preflight;
 6. run separate local-input core independent-validation, conceptual-challenge and candidate/fairness stages when each owner-maintained CLI is integrated;
-7. generate the evidence-driven governance report when its reviewed builder and current evidence contract are integrated.
+7. validate the component manifests and generate the integrated Markdown/PDF report plus a top-level SHA256 evidence manifest.
 
-The preflight is an input-integrity check only. Full validation is three separate stages: core performance/integrity validation, conceptual-soundness challenge, and candidate/fairness diagnostics. The core manifest-builder/runner and local conceptual-challenge CLI are now present on this assigned branch; both are wired to current DVC outputs and are awaiting exact-head CI verification. Candidate/fairness remains a separate component from PR #38 and is not part of this branch's base until release-owner integration. The orchestration checks each CLI's actual `--help` contract and fails before DVC execution when a local interface is missing or unsupported. The governance report CLI is still not ready: PR #43 uses a compressed-source wrapper and an archive-evidence CLI rather than the local evidence-directory/Markdown/PDF contract. `make all` exits non-zero until all validation stages and reporting genuinely execute.
+The preflight is an input-integrity check only. Full validation is three separate stages: core performance/integrity validation, conceptual-soundness challenge, and candidate/fairness diagnostics. The core independent-validation, conceptual-challenge and candidate/fairness local CLIs are present on this branch and are dispatched as separate DVC stages. The orchestration checks each CLI's actual `--help` contract and fails closed when an interface is missing or unsupported. The integrated report builder consumes the three component evidence sets, verifies their component hashes and test-data boundary declarations, and writes Markdown, PDF and a report-level SHA256 manifest. `make all` must be executed on a clean checkout before claiming end-to-end completion.
 
 No stage in this runbook authorizes final-test evaluation. Training uses the training partition for candidate search, exports raw validation predictions, and leaves test observations untouched. Synthetic validation and missingness runs are explicitly synthetic evidence, not substitutes for real-data independent validation.
 
@@ -43,7 +43,7 @@ The install-dev target installs requirements-dev.txt, additionally installs requ
 | make train | Train Logistic Regression, Random Forest and XGBoost; verify manifests and capture provenance |
 | make preflight | Run scripts/run_validation.py in preflight-only mode |
 | make validate | Run the DVC core, conceptual-challenge and candidate/fairness stages; fail clearly until all three local owner CLIs are available |
-| make report | Build Markdown/PDF from `reports/validation`; fail closed until the reviewed CLI matches the evidence-directory/output contract |
+| make report | Verify the three local component evidence sets and build `reports/validation_report.md`, `reports/validation_report.pdf` and `reports/validation_report_manifest.json` |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
 | make integration | Networked clean-checkout test covering acquisition, data preparation, training, preflight and available synthetic assessment runners; runs automatically on this assigned PR branch and is manually dispatchable elsewhere |
