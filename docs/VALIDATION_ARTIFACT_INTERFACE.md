@@ -150,3 +150,10 @@ The eventual approved final evaluator must call `authorize_final_test_evaluation
 6. `config/validation_criteria.yaml` still contains unresolved acceptance thresholds. The final-test gate remains closed until all required values are registered and supervisor authorization is supplied.
 7. Prediction, label, split-index and model-manifest provenance is checked by the independent verifier; the controlled validation-label file is independently joined by `row_key`.
 8. The independent validation pass does not fit a challenger or change candidate models. Calibration, threshold selection, champion selection, serving approval and final-test evaluation remain unperformed.
+
+
+## Supplemental conceptual-challenge fit boundary
+
+The statement above that the independent validation pass does not fit a challenger describes the core no-refit artifact-validation/diagnostic path. It must not be generalized to the separate task-scoped Account 4 conceptual-challenge execution. PR #45 explicitly included an independently preprocessed statsmodels Logistic Regression challenger, which was fitted on the 18,000-row training sidecar and scored on the 6,000-row validation sidecar; the exact execution is documented in [the conceptual-challenge integration report](../reports/conceptual_challenge_integration.md).
+
+This supplemental fit used only training rows to derive preprocessing and coefficients; validation data were used only for scoring. It did not modify the frozen development candidates and did not authorize tuning, calibration, threshold selection, champion selection, final-test access or serving approval. The core no-refit refresh remains a separate run and its no-fit statement remains accurate. **Model use remains NOT APPROVED FOR REAL LENDING USE.**
