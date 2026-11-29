@@ -529,14 +529,14 @@ def test_core_interface_can_be_verified_independently_of_other_owner_stages(
 ) -> None:
     (tmp_path / "docs/schemas").mkdir(parents=True)
     (tmp_path / "docs/schemas/independent_validation_manifest.schema.json").write_text(
-        "{}\\n", encoding="utf-8"
+        "{}\n", encoding="utf-8"
     )
     (tmp_path / "requirements-validation.txt").write_text(
-        "# dependency manifest fixture\\n", encoding="utf-8"
+        "# dependency manifest fixture\n", encoding="utf-8"
     )
     (tmp_path / "config").mkdir()
     (tmp_path / "config/validation_criteria.yaml").write_text(
-        "status: registered\\n", encoding="utf-8"
+        "status: registered\n", encoding="utf-8"
     )
     _write_cli_help_fixture(
         tmp_path,
