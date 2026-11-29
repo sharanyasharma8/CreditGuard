@@ -156,6 +156,7 @@ jobs:
           name: creditguard-clean-checkout-integration-${{ github.run_id }}
           path: |
             reports/training_run_provenance.json
+            dvc.lock
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
             data/processed/validation_predictions.parquet
