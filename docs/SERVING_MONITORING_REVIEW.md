@@ -1,8 +1,8 @@
-# Account 1 — Serving and monitoring control review
+# CreditGuard — Serving and Monitoring Control Review
 
 **Review date:** 29 November 2026  
 **Scope:** integrated serving API, operational monitoring interface, and the serving verification follow-up  
-**Working branch:** `review/account1-serving-monitoring-guards-20261129`
+**Review status:** implementation changes are isolated pending exact-head verification and release integration.
 
 ## Disposition
 
@@ -48,7 +48,7 @@ The serving follow-up PR #44 is a test/documentation-only change over the integr
 
 The reported API tests, artifact-parity test, synthetic Docker Compose smoke and whole-repository CI passed at that exact head. The 160-request load result is a bounded synthetic workflow measurement, not a production SLO or capacity guarantee. The artifact compatibility and Docker tests are not approvals of a real calibrator or deployment.
 
-This review's monitoring changes are isolated on the working branch until their exact-head CI completes. No owner-controlled keys, trust-store files, approval flags, production secrets, model artifacts or final-test data were changed.
+This review's monitoring changes are isolated pending their exact-head CI and release integration. No owner-controlled keys, trust-store files, approval flags, production secrets, model artifacts or final-test data were changed.
 
 ## Release recommendation
 
