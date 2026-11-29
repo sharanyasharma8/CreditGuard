@@ -65,6 +65,7 @@ The DVC graph defines acquisition, EDA, preparation, training and a local-input 
       ├── eda
       └── prepare
             └── train
+                  └── validate
 
 - acquire invokes the existing scripts/download_data.py. It writes the original XLS workbook and dataset_manifest.json.
 - eda invokes scripts/run_eda.py and stores its output beneath reports/eda/.
