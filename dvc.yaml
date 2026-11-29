@@ -1,5 +1,6 @@
-# The DVC graph deliberately stops at training. The integrated independent-
-# validation and final-report CLIs are not yet available on this release branch.
+# The graph stops at training until stable local-input validation and
+# manifest-bound reporting interfaces are integrated. Do not create placeholder
+# stages or a lockfile for unavailable commands.
 stages:
   acquire:
     cmd: python scripts/download_data.py

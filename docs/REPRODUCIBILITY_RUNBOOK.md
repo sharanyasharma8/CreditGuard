@@ -11,7 +11,7 @@ The current supported path is:
 4. train the three configured candidate models and record output provenance;
 5. run the existing read-only validation preflight.
 
-The last step is **not independent model validation**. The owner-approved independent-validation CLI and Account 3 final report generator are not integrated on this branch. Accordingly, the make validate and make report targets fail closed. The make all target stops after preflight and must not be described as a completed validation/reporting lifecycle.
+The last step is **not independent model validation**. The read-only preflight is an input-integrity check only. A stable local-input independent-validation CLI is not integrated, and the evidence-bundle report builder is not present in this checkout. The `make validate` and `make report` targets therefore fail closed. `make all` attempts both after training/preflight and exits non-zero until both stages execute successfully; it must not be described as a completed validation/reporting lifecycle.
 
 No stage in this runbook authorizes final-test evaluation. Training uses the training partition for candidate search, exports raw validation predictions, and leaves test observations untouched. Synthetic validation and missingness runs are explicitly synthetic evidence, not substitutes for real-data independent validation.
 
@@ -27,13 +27,13 @@ Use Python 3.11 and run commands from the repository root. A DVC installation is
 
     make install-dev
 
-The install-dev target installs requirements-dev.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files owned outside Account 6. Those modules are not changed in this build PR; make typecheck validates the new Account 6 training-provenance wrapper and integration tests with imported domain modules treated as dependencies.
+The install-dev target installs requirements-dev.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
 
 ## Make targets
 
 | Target | Behaviour |
 |---|---|
-| make check | Ruff lint, scoped mypy over the Account 6 wrapper/integration code, and the full pytest suite with an 80% minimum line-coverage threshold for src/ |
+| make check | Ruff lint, scoped mypy over the pipeline wrapper/integration code, and the full pytest suite with an 80% minimum line-coverage threshold for src/ |
 | make acquire | Run the DVC acquisition stage |
 | make eda | Generate EDA tables and figures under reports/eda/ |
 | make prepare | Generate deterministic splits, row-keyed sidecars and DQ-01 evidence |
@@ -41,11 +41,11 @@ The install-dev target installs requirements-dev.txt, installs the project in ed
 | make train | Train Logistic Regression, Random Forest and XGBoost; verify manifests and capture provenance |
 | make preflight | Run scripts/run_validation.py in preflight-only mode |
 | make validate | Intentionally blocked until the independent-validation owner provides an integrated command |
-| make report | Intentionally blocked until Account 3 provides its report-generation interface |
-| make serve | Start the Account 1 Docker Compose service; requires a configured .env and model artifacts |
+| make report | Runs the manifest-verified report builder when its interface and evidence bundle are present; otherwise fails closed |
+| make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
 | make integration | Opt-in, networked clean-checkout test covering acquisition, data preparation, training, preflight and available synthetic assessment runners |
-| make all | Sequentially run check, data, train and preflight; it does not imply successful independent validation or report generation |
+| make all | Run check, data, train, preflight, validation and report; exits non-zero if validation or reporting is unavailable |
 
 For the integrated path:
 
@@ -54,11 +54,11 @@ For the integrated path:
     make train
     make preflight
 
-Or run those stages sequentially with make all. The full training search can take considerably longer than the unit suite.
+Run `make all` for the full requested lifecycle. On this revision it intentionally exits non-zero after preflight because the validation and report interfaces are not yet integrated. The full training search can take considerably longer than the unit suite.
 
 ## DVC pipeline
 
-The DVC graph defines four stages and their dependencies:
+The DVC graph defines four stages and their dependencies. It stops at training: no validation or report stage is declared until the local-input and evidence-output contracts are available and verified.
 
     acquire
       ├── eda
@@ -97,7 +97,7 @@ On a fresh checkout with network access to the UCI repository:
     make install-dev
     make integration
 
-This opt-in test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation, performs the complete configured model-training search, verifies the generated training provenance, invokes preflight, and runs the available synthetic missingness and synthetic validation examples.
+This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle.
 
 The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The opt-in clean-checkout test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The integration test also cannot test the pending final independent-validation or report-generation CLIs.
 
@@ -109,7 +109,7 @@ The raw workbook, prepared sidecars, models and generated reports are deliberate
 
 ## Serving and monitoring inputs
 
-make serve uses the existing Account 1 docker-compose.yml and Dockerfile. Copy .env.example to .env, then configure the model and manifest paths and API settings according to docs/SERVING_HANDOFF.md. A successful Docker image build alone is not evidence of a ready model-backed service.
+make serve uses the existing serving docker-compose.yml and Dockerfile. Copy .env.example to .env, then configure the model and manifest paths and API settings according to docs/SERVING_HANDOFF.md. A successful Docker image build alone is not evidence of a ready model-backed service.
 
 make monitor requires explicit MONITOR_REFERENCE and MONITOR_CURRENT paths. Both must follow docs/monitoring_input_contract.md; raw API prediction logs are not supported. Example:
 
@@ -119,7 +119,7 @@ A red alert is intentionally returned as a non-zero exit status by the monitorin
 
 ## Known handoff gates
 
-- **Independent validation:** scripts/run_validation.py is currently a read-only preflight checker. It is not a full validation runner. The deeper historical evidence scripts require specific archived artifacts and do not constitute a portable clean-checkout CLI.
-- **Final report:** no Account 3 final report-generation entry point is present on this branch. The report target remains blocked.
+- **Independent validation:** scripts/run_validation.py is currently a read-only preflight checker. The separately reviewed core-validation runner is pinned to specific archived training/sidecar ZIP hashes rather than the DVC-produced local files, and is not a portable local-input interface. It is not wired into this graph.
+- **Final report:** the manifest-verified report builder is available in a separate, unmerged change and requires a separately supplied evidence bundle. Neither the builder nor its evidence bundle is present on this branch. The report target fails closed until both are integrated.
 - **Final test:** this runbook never reads or evaluates the reserved test data for model performance, calibration, threshold selection or reporting.
 - **Candidate status:** training all three candidates is not champion selection, approval or deployment authorization.

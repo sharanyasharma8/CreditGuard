@@ -29,6 +29,34 @@ def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _assert_parameter_invalidation() -> None:
+    """Prove the prepared-data and training stages track their configured seed."""
+    params_path = ROOT / "params.yaml"
+    original = params_path.read_text(encoding="utf-8")
+    changed = original.replace("random_seed: 42", "random_seed: 43", 1)
+    if changed == original:
+        raise AssertionError("Expected reproducibility.random_seed in params.yaml.")
+
+    try:
+        params_path.write_text(changed, encoding="utf-8")
+        result = subprocess.run(
+            ["dvc", "status", "--json"],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        status = json.loads(result.stdout or "{}")
+        assert {"prepare", "train"}.issubset(status), status
+    finally:
+        params_path.write_text(original, encoding="utf-8")
+
+    restored = _run(["dvc", "status", "--json"])
+    restored_status = json.loads(restored.stdout or "{}")
+    assert not {"prepare", "train"}.intersection(restored_status), restored_status
+
+
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.skipif(
@@ -54,6 +82,7 @@ def test_clean_checkout_acquisition_training_and_preflight(tmp_path: Path) -> No
     assert (ROOT / "reports/eda/tables/dataset_overview.csv").is_file()
 
     _run(["make", "train"])
+    _assert_parameter_invalidation()
     provenance_path = ROOT / "reports/training_run_provenance.json"
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
     assert provenance["status"] == "completed"

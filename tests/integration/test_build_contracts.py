@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from scripts import run_training_with_provenance as provenance_runner
 from scripts.run_training_with_provenance import capture_training_provenance
 from scripts.run_validation import run_preflight
 
@@ -121,14 +122,19 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     assert "PYTHONPATH=src $(PYTHON) scripts/run_validation.py" in makefile_text
 
     for target, expected in (
-        ("validate", "no owner-approved independent-validation command"),
-        ("report", "report-generation interface is not integrated"),
+        ("validate", "no stable local-input independent-validation CLI"),
+        ("report", "verified report-builder interface is not present"),
     ):
         result = subprocess.run(
             ["make", target], cwd=ROOT, capture_output=True, text=True, check=False
         )
         assert result.returncode == 2
         assert expected in result.stdout
+
+    all_recipe = makefile_text.partition("\nall:\n")[2]
+    assert "$(MAKE) validate" in all_recipe
+    assert "$(MAKE) report" in all_recipe
+    assert "exit 2" in all_recipe
 
 
 def test_preflight_is_not_misrepresented_as_validation(tmp_path: Path) -> None:
@@ -163,4 +169,55 @@ def test_training_provenance_fails_closed_on_test_data_claim(tmp_path: Path) -> 
     _write_json(manifest_path, manifest)
 
     with pytest.raises(RuntimeError, match="test-data boundary"):
+        capture_training_provenance(tmp_path)
+
+
+
+def test_training_stage_failure_propagates_without_sealing_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(provenance_runner, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(provenance_runner, "run_training", lambda: 17)
+
+    assert provenance_runner.main() == 17
+    assert not (tmp_path / provenance_runner.PROVENANCE_PATH).exists()
+
+
+def test_training_provenance_rejects_missing_required_input(tmp_path: Path) -> None:
+    _training_fixture(tmp_path)
+    raw_path = tmp_path / "data/raw/default of credit card clients.xls"
+    raw_path.unlink()
+
+    with pytest.raises(FileNotFoundError, match="default of credit card clients.xls"):
+        capture_training_provenance(tmp_path)
+
+
+def test_training_provenance_rejects_non_object_manifest(tmp_path: Path) -> None:
+    _training_fixture(tmp_path)
+    manifest_path = tmp_path / "data/raw/dataset_manifest.json"
+    manifest_path.write_text("[]\\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Expected a JSON object"):
+        capture_training_provenance(tmp_path)
+
+
+def test_training_provenance_rejects_changed_model_artifact(tmp_path: Path) -> None:
+    _training_fixture(tmp_path)
+    artifact_path = tmp_path / "models/logistic_regression.joblib"
+    artifact_path.write_bytes(b"tampered synthetic artifact")
+
+    with pytest.raises(RuntimeError, match="Artifact checksum mismatch"):
+        capture_training_provenance(tmp_path)
+
+
+def test_training_provenance_rejects_model_dataset_lineage_mismatch(
+    tmp_path: Path,
+) -> None:
+    _training_fixture(tmp_path)
+    manifest_path = tmp_path / "models/logistic_regression.manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["dataset_sha256"] = "9" * 64
+    _write_json(manifest_path, manifest)
+
+    with pytest.raises(RuntimeError, match="Source dataset lineage mismatch"):
         capture_training_provenance(tmp_path)

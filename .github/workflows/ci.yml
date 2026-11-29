@@ -69,7 +69,7 @@ jobs:
       - name: Ruff, scoped mypy and full test suite with coverage gate
         run: make check
 
-      - name: Build the Account 1 serving container
+      - name: Build the  serving container
         run: docker build --pull --tag creditguard-serving:ci .
 
       - name: Reproduce acquisition, EDA and preparation using DVC
