@@ -29,7 +29,7 @@ This project is designed to showcase skills relevant to model risk management: d
 | Data quality and lineage | Source audit, documented 21-feature contract, deterministic duplicate-aware splitting, row-keyed train/validation sidecars and DQ-01 review |
 | Model development | Three candidate pipelines, group-aware cross-validation, training-fold preprocessing and portable fitted artifacts |
 | Independent performance assessment | Frozen validation predictions, ROC-AUC, PR-AUC, Brier score, confidence intervals and provenance checks |
-| Effective challenge | Duplicate-group uncertainty analysis, grouped permutation, partial dependence and bounded input sensitivity are in the release evidence; the separately scoped statsmodels challenger and extended analysis are in PR #58 pending exact-head review |
+| Effective challenge | Duplicate-group uncertainty analysis, grouped permutation, partial dependence and bounded input sensitivity are in the release evidence; the separately scoped statsmodels challenger and extended analysis are integrated through PR #58, with exact-head evidence in artifact 15315963626 |
 | Fairness and subgroup risk | Descriptive SEX, MARRIAGE and age-band analysis, small-sample flags and separate candidate/fairness diagnostics |
 | Model governance | Model card, model inventory, findings register, risk register, approval boundaries and evidence-linked reporting |
 | Reproducibility | Pinned artifact identities, SHA-256 manifests, clean-process model loading and CI-backed data/validation workflows |
@@ -62,7 +62,7 @@ These are descriptive results, not a production ranking or approval. The origina
 
 ## Source baseline
 
-This branch is the current integrated implementation baseline. It contains the principal data-engineering, candidate-development, validation, calibration-security, serving and monitoring components. Candidate/fairness diagnostics (PR #48), statistical monitoring diagnostics (PR #50) and MR-11 exporter controls (PR #51/#54) are integrated. Extended conceptual-challenge work is under exact-head review in PR #58. The full clean-checkout DVC/Make lifecycle remains unverified; PR #42's earlier run failed at `make train` and hid the subprocess diagnostic.
+This branch is the current integrated implementation baseline. It contains the principal data-engineering, candidate-development, validation, calibration-security, serving and monitoring components. Candidate/fairness diagnostics (PR #48), statistical monitoring diagnostics (PR #50) and MR-11 exporter controls (PR #51/#54) are integrated. Extended conceptual-challenge work is integrated through PR #58; see `reports/conceptual_challenge_integration.md`. The full clean-checkout DVC/Make lifecycle remains unverified; PR #42's earlier run failed at `make train` and hid the subprocess diagnostic.
 
 ## Repository map
 
