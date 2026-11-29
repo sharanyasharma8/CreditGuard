@@ -173,6 +173,7 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     makefile_text = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "PYTHONPATH=src $(PYTHON) scripts/run_validation.py" in makefile_text
     assert "$(PYTHON) scripts/run_validation_pipeline.py check" in makefile_text
+    assert "-r requirements-validation.txt" in makefile_text
     assert "$(DVC) repro validate-core validate-challenge validate-fairness" in makefile_text
 
     for target, expected in (
