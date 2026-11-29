@@ -148,6 +148,18 @@ def test_validator_rejects_final_test_outcome_summary_in_json(tmp_path: Path) ->
         validate_test_boundary(tmp_path)
 
 
+def test_validator_rejects_json_partition_alias_outcome_fields(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "evidence.json").write_text(
+        json.dumps({"partition": "final-test", "default_rate": 0.42}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome field"):
+        validate_test_boundary(tmp_path)
+
+
 def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) -> None:
     (tmp_path / "data_quality_summary.json").write_text(
         json.dumps(
