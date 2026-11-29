@@ -15,11 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import joblib
-import matplotlib
-
-matplotlib.use("Agg")
-
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scipy
@@ -28,7 +23,6 @@ import statsmodels
 import xgboost
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
-
 from sklearn.metrics import average_precision_score, brier_score_loss, log_loss, roc_auc_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -444,6 +438,9 @@ def stratified_subset(
 
 
 def run(args: argparse.Namespace) -> dict:
+    os.environ.setdefault("MPLBACKEND", "Agg")
+    import matplotlib.pyplot as plt
+
     train_sha = verify_archive(args.training_archive, TRAIN_ARCHIVE_SHA, "training")
     data_sha = verify_archive(args.data_archive, DATA_ARCHIVE_SHA, "sidecar")
     X_train, y_train, X_val, y_val, sidecar_provenance = load_sidecars(args.sidecar_dir)
