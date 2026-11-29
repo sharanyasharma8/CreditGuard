@@ -12,7 +12,17 @@ import re
 from pathlib import Path
 from typing import Any
 
-TEST_PARTITION_NAMES = frozenset({"test", "finaltest", "finaltestpartition"})
+TEST_PARTITION_NAMES = frozenset(
+    {
+        "test",
+        "testset",
+        "testpartition",
+        "finaltest",
+        "finaltestset",
+        "finaltestpartition",
+        "holdouttest",
+    }
+)
 
 # These fields must not be serialized inside a final-test partition record.
 FORBIDDEN_OUTCOME_FIELDS = frozenset(
@@ -105,7 +115,16 @@ NO_EXPORT_TRUE_FLAGS = frozenset(
         "testduplicategroupswritten",
     }
 )
-PARTITION_COLUMNS = frozenset({"split", "partition", "datasetpartition", "partitionname"})
+PARTITION_COLUMNS = frozenset(
+    {
+        "split",
+        "datasplit",
+        "partition",
+        "datasetpartition",
+        "partitionname",
+        "splitname",
+    }
+)
 FORBIDDEN_OUTCOME_ARTIFACT_NAMES = frozenset(
     {
         "target_distribution.csv",
@@ -245,8 +264,21 @@ def _visit_json(
 
         for key, child in value.items():
             key_normalised = _normalise_key(key)
+            test_container = key_normalised.startswith(("test", "finaltest")) and any(
+                token in key_normalised
+                for token in (
+                    "rows",
+                    "records",
+                    "observations",
+                    "samples",
+                    "partitions",
+                    "groups",
+                    "features",
+                    "labels",
+                )
+            )
             child_is_test_partition = (
-                key_normalised in TEST_PARTITION_NAMES
+                (key_normalised in TEST_PARTITION_NAMES or test_container)
                 and isinstance(child, (dict, list))
             )
             _visit_json(
