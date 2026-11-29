@@ -170,3 +170,18 @@ stages:
     outs:
       - reports/validation/fairness
       - reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
+
+  report:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py report
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/build_validation_report.py
+      - requirements-reporting.txt
+      - reports/independent_validation_manifest.json
+      - reports/independent_validation
+      - reports/validation/conceptual_challenge
+      - reports/validation/fairness
+      - config/validation_criteria.yaml
+    outs:
+      - reports/validation_report.md
+      - reports/validation_report.pdf
