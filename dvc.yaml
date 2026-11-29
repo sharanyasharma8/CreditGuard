@@ -185,3 +185,4 @@ stages:
     outs:
       - reports/validation_report.md
       - reports/validation_report.pdf
+      - reports/validation_report_manifest.json
