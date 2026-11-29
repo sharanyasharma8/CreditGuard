@@ -278,16 +278,34 @@ def _scan_csv(path: Path) -> list[str]:
         None,
     )
     violations: list[str] = []
+
+    # Also inspect flattened columns when the CSV has no explicit partition
+    # column, as commonly occurs in aggregate report exports.
+    for key in reader.fieldnames:
+        normalised = _normalise_key(key)
+        is_explicit_test_field = normalised.startswith(("test", "finaltest"))
+        if is_explicit_test_field and _is_identifier_field(normalised):
+            violations.append(f"{path}:{key}: flattened final-test row identifier")
+        elif is_explicit_test_field and _is_outcome_field(normalised):
+            violations.append(f"{path}:{key}: flattened final-test outcome field")
+
+    test_only_filename = (
+        "test" in path.stem.lower().replace("-", "_").split("_")
+        or path.stem.lower().startswith("final_test")
+    )
     if split_column is None:
-        # An identifier or outcome field is only forbidden when a row is
-        # explicitly marked as final-test; train/validation sidecars are valid.
+        if test_only_filename:
+            for key in reader.fieldnames:
+                if _is_identifier_field(key) or _is_outcome_field(key):
+                    violations.append(
+                        f"{path}:{key}: prohibited identifier/outcome field in test-only CSV"
+                    )
         return violations
 
     for row_number, row in enumerate(rows, start=2):
         if not _is_test_partition_name(row.get(split_column, "")):
             continue
         for key in reader.fieldnames:
-            normalised = _normalise_key(key)
             value = row.get(key, "")
             if _is_identifier_field(key):
                 # Presence of an identifier column on a test row is a schema
