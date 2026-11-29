@@ -22,6 +22,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from train_models import main as run_training  # noqa: E402
+
 from common.test_boundary import (  # noqa: E402
     FinalTestBoundaryViolation,
     validate_test_boundary,
