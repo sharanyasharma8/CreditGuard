@@ -85,6 +85,7 @@ jobs:
             --root data/processed \
             --require-core-artifacts
           python scripts/validate_test_boundary.py --root reports/tables
+          python scripts/validate_test_boundary.py --root reports/figures
 
       - name: Execute EDA notebook
         run: >-
