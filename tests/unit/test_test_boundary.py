@@ -319,3 +319,23 @@ def test_validator_rejects_identifiers_in_test_only_csv_without_partition_column
     )
     with pytest.raises(FinalTestBoundaryViolation, match="test-only CSV"):
         validate_test_boundary(tmp_path)
+
+def test_validator_rejects_identifiers_in_test_rows_json_container(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "evidence.json").write_text(
+        json.dumps(
+            {
+                "test_rows": [
+                    {
+                        "row_key": "synthetic-00001",
+                        "source_row_index": 1,
+                        "feature_count": 21,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
+        validate_test_boundary(tmp_path)
