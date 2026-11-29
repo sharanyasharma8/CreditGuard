@@ -6,7 +6,7 @@
 
 ## Disposition
 
-The serving foundation is suitable for a controlled educational demonstration using synthetic inputs and explicitly approved local artifacts. It is **not approved for real lending use or production customer scoring**. The principal remaining blockers are owner-controlled model/calibration approval, a cryptographically anchored deployment trust decision, production data governance, and a real monitoring/alerting integration.
+The serving foundation is suitable for a controlled educational demonstration using synthetic inputs and disposable test artifact bundles. No real model/calibrator pair is presently approved for serving; the system is **not approved for real lending use or production customer scoring**. The principal remaining blockers are owner-controlled model/calibration approval, a cryptographically anchored deployment trust decision, production data governance, and a real monitoring/alerting integration.
 
 ## Serving controls verified
 
