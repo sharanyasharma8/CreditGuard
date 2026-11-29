@@ -9,8 +9,6 @@ import pandas as pd
 import pytest
 from sklearn.linear_model import LogisticRegression
 
-pytest.importorskip("statsmodels")
-
 from scripts.run_conceptual_challenge import (
     DATASET_SHA,
     FEATURES,
