@@ -26,11 +26,13 @@ The thresholds in `config/monitoring_thresholds.yaml` are provisional convention
 | Labelled ROC-AUC drop | 0.02 | 0.04 | Strictly greater; only when labels are available |
 | Calibration slope | Outside 0.85–1.15 | Outside 0.70–1.30 | Range test; red takes precedence |
 | Labelled prevalence-to-mean-score gap | 3 percentage points | 8 percentage points | Strictly greater; illustrative prior-shift screen |
-| Subgroup TPR-gap increase | 0.03 | 0.06 | Strictly greater; only with approved group fields |
-| API error rate | 1% | 5% | Strictly greater; only when operational metrics are supplied |
-| API p95 latency | 300 ms | 1,000 ms | Strictly greater; only when operational metrics are supplied |
+| Subgroup TPR-gap increase | 0.03 | 0.06 | Strictly greater; only with approved group fields **and actual recorded serving decisions** |
+| API error rate | 1% | 5% | Strictly greater; only when a separately supplied, validated operational-metrics JSON is provided |
+| API p95 latency | 300 ms | 1,000 ms | Strictly greater; only when a separately supplied, validated operational-metrics JSON is provided |
 
 For PSI, values below 0.10 are green, values from 0.10 up to (but not including) 0.25 are amber, and values at or above 0.25 are red. For strict thresholds, equality remains in the lower band. The runner's range-based calibration-slope alert is amber outside the inner range and red outside the wider range. These choices are documented so an owner can explain the result and review the cut-offs explicitly.
+
+For subgroup TPR, the runner uses the recorded `decision` value produced by the serving policy. It deliberately omits TPR-gap metrics when that field is absent; it never substitutes a generic 0.5 probability cutoff. API operational metrics are externally prepared aggregates supplied as JSON and validated for finite values and allowed ranges. The current serving API does not automatically export them to the monitor or scrape Prometheus.
 
 Amber means investigate and document. Red means escalate for review and assess whether use should be restricted pending revalidation. The runner is advisory: it does not change model parameters, calibration, thresholds or versions.
 
