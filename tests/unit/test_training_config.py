@@ -12,7 +12,6 @@ from sklearn.preprocessing import StandardScaler
 
 from development.train import TrainingConfigurationError, build_search
 
-
 ROOT = Path(__file__).resolve().parents[2]
 
 
