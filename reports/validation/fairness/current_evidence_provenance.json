@@ -3,16 +3,16 @@
   "status": "verified_component_output",
   "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
   "execution_mode": "pinned_artifact",
-  "source_commit": "7ad4dcdad6b987be4b646a8d21f9175468eb5b70",
+  "source_commit": "d74a87dfdb98faef8235e58cb9a0e445f14adade",
   "workflow": {
-    "run_id": 46256881637,
+    "run_id": 46257425146,
     "attempt": 1,
-    "url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46256881637",
-    "artifact_id": 15308104630,
+    "url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46257425146",
+    "artifact_id": 15309255470,
     "artifact_name": "creditguard-model-decision-diagnostics",
-    "archive_sha256": "9fc62f92a9fb4719034e6c0cad1847b706702e33fd817a19078dcbcb1533ab1d"
+    "archive_sha256": "fbd7aa337abe9733161978f9260b46fb55329b809f41b9820e15f394d57378b4"
   },
-  "embedded_manifest_sha256": "706d3dd758bd28cce61102404ac434b81b28d7bae430c3de6cd554cb25ee7e18",
+  "embedded_manifest_sha256": "960705ca735989fcb355b78d18b156c72ade165ded70781acc044affa33d0aad",
   "generated_report_sha256": "b156845dd46e59e33fec74ce9405cc191e50fcfdaec4a15384d1a6d75837c23a",
   "upstream_artifacts": {
     "training": {
@@ -91,5 +91,20 @@
     "joblib": "1.6.0",
     "pyarrow": "26.0.1",
     "statsmodels": "0.14.6"
+  },
+  "subgroup_calibration_evidence": {
+    "profiles": 138,
+    "estimable_diagnostic_fits": 120,
+    "withheld_for_insufficient_support": 18,
+    "resamples": 1000,
+    "random_seed": 42,
+    "duplicate_group_clusters": 5977,
+    "repeated_duplicate_groups": 23,
+    "thresholds": 17,
+    "output_sha256": {
+      "subgroup_calibration_assessment.csv": "cc553f9877a129b8aaca2f04bde5f075b151e346b7b642692ee75cae9057a5d6",
+      "subgroup_calibration_assessment.json": "59089a9e693e6a1f9159d8bbe9d7a1dd1315c44ba0fe68382a58d883ae42574d",
+      "threshold_gap_sensitivity.csv": "b127e8e20105992abedeae7d7e6a29cf00eede00e89c46d5b9e5df3e694a5da6"
+    }
   }
 }
