@@ -1,5 +1,8 @@
 # Data dictionary — UCI Default of Credit Card Clients
 
+> **MR-11 provenance notice:** Any historical source-level target aggregates retained in this dictionary are pre-remediation observations, not part of the current distributable evidence set. Do not use them to infer final-test outcomes or combine them with train/validation summaries. The current EDA exporter withholds whole-source target distributions and outcome-derived summaries; see [the MR-11 export contract](../docs/TEST_BOUNDARY_EXPORT_CONTRACT.md). Historical observations are retained rather than silently rewritten.
+
+
 Status: source-based definitions are recorded below. Actual observed dtypes, category frequencies, ranges and counts are to be generated from the downloaded original workbook and saved by the EDA workflow. Do not interpret undocumented codes without evidence.
 
 Dataset source: UCI Machine Learning Repository, dataset 350. The original record reports 30,000 instances and 23 explanatory features. The target is an additional response column. UCI source description covers repayment and billing information from April through September 2005.
