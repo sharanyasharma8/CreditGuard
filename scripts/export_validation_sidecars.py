@@ -59,7 +59,9 @@ def main() -> int:
         PROJECT_ROOT / "data" / "processed",
         require_core_artifacts=True,
     )
-    LOGGER.info("Final-test evidence boundary passed: %s", boundary)
+    report_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "tables")
+    LOGGER.info("Final-test data-export boundary passed: %s", boundary)
+    LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
     return 0
 
 
