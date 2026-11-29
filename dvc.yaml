@@ -1,7 +1,7 @@
-# The validation stage is wired to the reviewed local-input CLI contract. The
-# executable and its domain modules are supplied by the pending validation PR;
-# Make checks that interface before asking DVC to execute it. Reporting remains
-# outside this graph until a maintainable CLI and refreshed evidence bundle exist.
+# Validation is split across three owner-maintained local CLIs. The pipeline
+# adapter verifies each interface and supplies arguments only; analytical
+# methodology remains in its owning component. Reporting stays gated until a
+# maintainable report CLI and a refreshed evidence contract are available.
 vars:
   - params.yaml
 stages:
@@ -103,7 +103,13 @@ stages:
       - data/raw/dataset_manifest.json
       - data/processed/split_manifest.json
       - data/processed/split_indices.csv
-      - data/processed/validation_sidecars
+      - data/processed/validation_sidecars/validation_sidecar_manifest.json
+      - data/processed/validation_sidecars/train_features.csv
+      - data/processed/validation_sidecars/train_labels.csv
+      - data/processed/validation_sidecars/train_duplicate_groups.csv
+      - data/processed/validation_sidecars/validation_features.csv
+      - data/processed/validation_sidecars/validation_labels.csv
+      - data/processed/validation_sidecars/validation_duplicate_groups.csv
       - models/logistic_regression.joblib
       - models/logistic_regression.manifest.json
       - models/random_forest.joblib
