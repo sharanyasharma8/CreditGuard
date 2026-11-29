@@ -43,7 +43,7 @@ The install-dev target installs requirements-dev.txt, additionally installs requ
 | make train | Train Logistic Regression, Random Forest and XGBoost; verify manifests and capture provenance |
 | make preflight | Run scripts/run_validation.py in preflight-only mode |
 | make validate | Run the DVC core, conceptual-challenge and candidate/fairness stages; fail clearly until all three local owner CLIs are available |
-| make report | Fails closed until a reviewable report CLI and an evidence bundle with refreshed provenance are integrated |
+| make report | Build Markdown/PDF from `reports/validation`; fail closed until the reviewed CLI matches the evidence-directory/output contract |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
 | make integration | Networked clean-checkout test covering acquisition, data preparation, training, preflight and available synthetic assessment runners; runs automatically on this assigned PR branch and is manually dispatchable elsewhere |
@@ -60,7 +60,7 @@ Run `make all` for the requested lifecycle. On this revision it intentionally ex
 
 ## DVC pipeline
 
-The DVC graph separates three local validation stages after model training. `validate-core` uses the PR #42 handoff contract: build a hash-bound manifest from the three model artifacts/manifests, train/validation sidecar manifest and registered criteria, then run the owner-maintained independent validator. It deliberately does not depend on saved prediction parquet or sensitive-attribute sidecars. `validate-challenge` delegates to the conceptual-soundness CLI in local mode. `validate-fairness` delegates to PR #38's candidate/fairness CLI in local mode and depends on validation predictions, CV metrics and sensitive-attribute sidecars. The adapter only verifies the CLI contracts, constructs arguments and propagates exit codes; it contains no validation methodology. Missing or pinned-only owner interfaces fail closed. No report DVC stage is declared until PR #43 supplies a maintainable report CLI and refreshed evidence manifest.
+The DVC graph separates three local validation stages after model training and a final report stage. `validate-core` uses the PR #42 handoff contract: build a hash-bound manifest from the three model artifacts/manifests, train/validation sidecar manifest and registered criteria, then run the owner-maintained independent validator. It deliberately does not depend on saved prediction parquet or sensitive-attribute sidecars. `validate-challenge` delegates to the conceptual-soundness CLI in local mode. `validate-fairness` delegates to PR #38's candidate/fairness CLI in local mode and depends on validation predictions, CV metrics and sensitive-attribute sidecars. The `report` stage consumes their evidence outputs and requires a local CLI accepting `--evidence-dir`, `--output-md` and `--output-pdf`. The adapter only verifies CLI contracts, constructs arguments and propagates exit codes; it contains no validation methodology. Missing, pinned-only or incompatible owner interfaces fail closed.
 
     acquire
       ├── eda
@@ -69,6 +69,7 @@ The DVC graph separates three local validation stages after model training. `val
                   ├── validate-core
                   ├── validate-challenge
                   └── validate-fairness
+                        └── report
 
 - acquire invokes the existing scripts/download_data.py. It writes the original XLS workbook and dataset_manifest.json.
 - eda invokes scripts/run_eda.py and stores its output beneath reports/eda/.
@@ -129,6 +130,6 @@ A red alert is intentionally returned as a non-zero exit status by the monitorin
 - **Core independent validation:** the PR #42 comment handoff specifies `create_validation_manifest.py` and `run_independent_validation.py`, including a registered-criteria hash. Neither script/schema nor `requirements-validation.txt` is present on the accessible validation branches. The older `run_core_validation.py` is archive-pinned and is not a local-input substitute.
 - **Conceptual challenge:** PR #45's current runner is still archive-based and does not advertise `--input-mode local`; a clean-clone interface is not yet available.
 - **Candidate/fairness:** PR #38 has a local-input CLI and its current code branch is independently tested, but that PR remains unmerged and is not part of this checkout.
-- **Final report:** PR #43's current builder wraps compressed source and its current CI has failing evidence-provenance tests. It must be refactored into reviewable modules and regenerated from current verified inputs before the report target can safely execute.
+- **Final report:** PR #43's current builder wraps compressed source, uses a different evidence-archive CLI and has unresolved evidence-provenance tests. It must be refactored into reviewable modules and regenerated from current verified inputs before the report target can safely execute.
 - **Final test:** this runbook never reads or evaluates the reserved test data for model performance, calibration, threshold selection or reporting.
 - **Candidate status:** training all three candidates is not champion selection, approval or deployment authorization.
