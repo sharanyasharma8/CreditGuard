@@ -40,3 +40,5 @@ models:
     iterations: 40
     scale_pos_weight: 1.0
     early_stopping: true
+validation:
+  bootstrap_resamples: 1000
