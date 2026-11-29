@@ -66,6 +66,22 @@ def _red_alerts(result):
     ]
 
 
+def test_subgroup_tpr_requires_recorded_serving_decisions():
+    probability_only = pd.DataFrame(
+        {
+            "SEX": [1, 1, 2, 2, 1, 2],
+            "y_true": [1, 1, 1, 1, 0, 0],
+            "predicted_probability": [0.9, 0.1, 0.8, 0.7, 0.95, 0.2],
+        }
+    )
+    assert monitor_module._tpr_gap(probability_only, "SEX") is None
+
+    decided = probability_only.assign(
+        decision=["flag", "no_flag", "flag", "flag", "no_flag", "no_flag"]
+    )
+    assert monitor_module._tpr_gap(decided, "SEX") == pytest.approx(0.5)
+
+
 def test_quality_check_distinguishes_pay_status_from_payment_amounts(reference):
     current = reference.copy()
     for month in range(1, 7):
@@ -395,6 +411,71 @@ def test_non_binary_optional_labels_fail_closed(reference, tmp_path):
         )
 
     assert not (tmp_path / "invalid-labels").exists()
+
+
+@pytest.mark.parametrize(
+    ("metric", "value", "message"),
+    [
+        ("error_rate", float("nan"), "must be finite"),
+        ("error_rate", -0.01, "within \\[0, 1\\]"),
+        ("error_rate", 1.01, "within \\[0, 1\\]"),
+        ("error_rate", True, "must be a numeric value"),
+        ("p95_latency_ms", float("inf"), "must be finite"),
+        ("p95_latency_ms", -1, "must be non-negative"),
+        ("p95_latency_ms", False, "must be a numeric value"),
+    ],
+)
+def test_invalid_operational_metrics_fail_before_reports_are_written(
+    reference,
+    tmp_path,
+    metric,
+    value,
+    message,
+):
+    metrics_file = tmp_path / "operational-metrics.json"
+    metrics_file.write_text(json.dumps({metric: value}), encoding="utf-8")
+    output_dir = tmp_path / "invalid-operational-metrics"
+
+    with pytest.raises(ValueError, match=message):
+        monitor_module.run_monitor(
+            reference,
+            reference.copy(),
+            output_dir=output_dir,
+            operational_metrics_path=metrics_file,
+        )
+
+    assert not output_dir.exists()
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ([], "JSON object"),
+        ({}, "must include"),
+        ({"error_rate": 0.01, "unexpected": 3}, "unsupported fields"),
+    ],
+)
+def test_operational_metrics_reject_invalid_json_shapes(payload, message, tmp_path):
+    metrics_file = tmp_path / "operational-metrics.json"
+    metrics_file.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        monitor_module._load_operational_metrics(metrics_file)
+
+
+def test_valid_operational_metrics_produce_bounded_alerts(reference, tmp_path):
+    metrics_file = tmp_path / "operational-metrics.json"
+    metrics_file.write_text(
+        json.dumps({"error_rate": 0.02, "p95_latency_ms": 350}),
+        encoding="utf-8",
+    )
+    result = monitor_module.run_monitor(
+        reference,
+        reference.copy(),
+        output_dir=tmp_path / "valid-operational-metrics",
+        operational_metrics_path=metrics_file,
+    )
+    assert _alert(result, "api_error_rate")["status"] == "amber"
+    assert _alert(result, "api_p95_latency_ms")["status"] == "amber"
 
 
 @pytest.mark.parametrize("status_line", ["status: approved", ""])
