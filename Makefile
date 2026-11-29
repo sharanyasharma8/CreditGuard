@@ -37,7 +37,7 @@ format:
 	ruff format .
 
 typecheck:
-	mypy --follow-imports=skip scripts/run_training_with_provenance.py tests/integration/test_build_contracts.py tests/integration/test_clean_clone_pipeline.py
+	mypy --follow-imports=skip scripts/run_training_with_provenance.py scripts/run_validation_pipeline.py tests/integration/test_build_contracts.py tests/integration/test_clean_clone_pipeline.py
 
 test:
 	$(PYTHON) -m pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=80
