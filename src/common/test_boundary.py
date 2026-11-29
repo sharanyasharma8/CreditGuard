@@ -427,6 +427,30 @@ def validate_test_boundary(
                 "Data-quality summary final-test entry violates the permitted field allowlist."
             )
         if (
+            not isinstance(quality_test.get("row_count"), int)
+            or quality_test.get("outcome_summary_withheld") is not True
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must retain only a row count and withheld-outcome attestation."
+            )
+        quality_digest = quality_test.get("membership_sha256")
+        if (
+            not isinstance(quality_digest, str)
+            or len(quality_digest) != 64
+            or any(char not in "0123456789abcdef" for char in quality_digest.lower())
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must retain the final-test membership SHA256."
+            )
+        quality_boundary = quality.get("test_boundary", {})
+        if (
+            quality_boundary.get("final_test_outcomes_exported") is not False
+            or quality_boundary.get("final_test_row_identifiers_exported") is not False
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must explicitly attest withheld outcomes and identifiers."
+            )
+        if (
             boundary.get("final_test_outcomes_exported") is not False
             or boundary.get("final_test_row_identifiers_exported") is not False
         ):
