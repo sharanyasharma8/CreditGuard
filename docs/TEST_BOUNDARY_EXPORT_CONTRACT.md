@@ -35,8 +35,9 @@ The in-memory `DataSplits` object still exposes the test feature partition and i
 
 - `src/common/test_boundary.py` provides reusable JSON/CSV scanning and required-lineage checks.
 - `scripts/validate_test_boundary.py` is the command-line validator.
-- `scripts/export_validation_sidecars.py` validates the completed export directory before returning.
-- `.github/workflows/ci.yml` runs the validator again before uploading the generated evidence artifact.
+- `scripts/run_eda.py` validates report tables after generation; whole-source target prevalence, repayment-by-outcome rates, target correlations and outcome plots are no longer generated.
+- `scripts/export_validation_sidecars.py` validates both the split export directory and the generated report-table directory before returning.
+- `.github/workflows/ci.yml` runs the validator over both export directories again before uploading the generated evidence artifact.
 - `tests/unit/test_test_boundary.py` builds synthetic partitions and includes negative fixtures for outcome summaries and identifiers. No historical final-test labels or metrics are inputs to these tests.
 
 Run from the repository root after generating the split exports:
