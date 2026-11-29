@@ -1478,7 +1478,7 @@ def build_report(
     ]
     return "\n".join(
         [
-            "# Account 5 — Development Candidate and Full Fairness Assessment",
+            "Candidate Assessment and Subgroup Fairness Diagnostics",
             "",
             "**Disposition:** development candidate evidence completed. This report does "
             "not name a production champion, certify fairness or recommend an operating "
