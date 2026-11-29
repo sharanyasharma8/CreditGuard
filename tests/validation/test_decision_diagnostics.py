@@ -305,16 +305,16 @@ def test_threshold_sweep_results_depend_on_diagnostic_cutoff():
     low = low_threshold[0].loc[
         (low_threshold[0]["model"] == "random_forest")
         & (low_threshold[0]["grouping"] == "SEX")
-        & (low_threshold[0]["group"] == "1")
+        & (low_threshold[0]["subgroup"] == "1")
         & (low_threshold[0]["metric"] == "selection_rate"),
-        "value",
+        "estimate",
     ].iloc[0]
     high = high_threshold[0].loc[
         (high_threshold[0]["model"] == "random_forest")
         & (high_threshold[0]["grouping"] == "SEX")
-        & (high_threshold[0]["group"] == "1")
+        & (high_threshold[0]["subgroup"] == "1")
         & (high_threshold[0]["metric"] == "selection_rate"),
-        "value",
+        "estimate",
     ].iloc[0]
     assert low != high
     assert low_threshold[2]["threshold_grid_is_diagnostic_only"] is True
