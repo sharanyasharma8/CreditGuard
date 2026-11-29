@@ -7,11 +7,9 @@ from pathlib import Path
 
 import pytest
 import yaml
+from development.train import TrainingConfigurationError, build_search
 from sklearn.model_selection import RandomizedSearchCV
 from sklearn.preprocessing import StandardScaler
-
-
-from development.train import TrainingConfigurationError, build_search
 
 
 ROOT = Path(__file__).resolve().parents[2]
