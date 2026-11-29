@@ -301,3 +301,273 @@ def bounded_monetary_noise_sensitivity(
             }
         )
     return pd.DataFrame(rows)
+
+
+def prior_shift_probability_scenarios(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    target_prevalences: Sequence[float] = (0.15, 0.22, 0.30),
+) -> pd.DataFrame:
+    """Re-express validation odds under prior-probability-shift assumptions.
+
+    No new outcomes are generated. The observed validation labels are used only
+    to establish the reference prevalence and baseline AUC; the class-conditional
+    feature/score distributions are assumed unchanged.
+    """
+    y = _validated_target(y_true, len(y_true), "validation")
+    p = np.asarray(probability, dtype=float)
+    if p.ndim != 1 or len(p) != len(y) or not np.isfinite(p).all():
+        raise ValueError("Validation probabilities must be finite and aligned.")
+    if ((p < 0) | (p > 1)).any():
+        raise ValueError("Validation probabilities must lie in [0, 1].")
+    base = float(y.mean())
+    if not 0 < base < 1:
+        raise ValueError("Reference validation prevalence must be in (0, 1).")
+    clipped = np.clip(p, 1e-8, 1 - 1e-8)
+    odds = clipped / (1 - clipped)
+    baseline_auc = float(roc_auc_score(y, p))
+    rows = []
+    for prevalence in target_prevalences:
+        target = float(prevalence)
+        if not 0 < target < 1:
+            raise ValueError("Target prevalences must be in (0, 1).")
+        offset = float(np.log(target / (1 - target)) - np.log(base / (1 - base)))
+        adjusted_odds = odds * np.exp(offset)
+        adjusted = adjusted_odds / (1 + adjusted_odds)
+        rows.append(
+            {
+                "reference_validation_prevalence": base,
+                "assumed_target_prevalence": target,
+                "log_odds_offset": offset,
+                "adjusted_mean_predicted_probability": float(adjusted.mean()),
+                "adjusted_median_predicted_probability": float(np.median(adjusted)),
+                "adjusted_p05_predicted_probability": float(np.quantile(adjusted, 0.05)),
+                "adjusted_p95_predicted_probability": float(np.quantile(adjusted, 0.95)),
+                "reference_validation_auc": baseline_auc,
+                "rank_auc_after_monotone_prior_adjustment": float(roc_auc_score(y, adjusted)),
+                "monotone_rank_order_preserved": bool(
+                    np.array_equal(
+                        np.argsort(p, kind="mergesort"),
+                        np.argsort(adjusted, kind="mergesort"),
+                    )
+                ),
+                "assumption": "P(X|Y) unchanged; only prior odds shift",
+                "target_population_outcomes_observed": False,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def covariate_shift_weighted_metrics(
+    y_true: Sequence[int],
+    probability: Sequence[float],
+    X: pd.DataFrame,
+    scenario_weights: Mapping[str, Sequence[float]],
+) -> pd.DataFrame:
+    """Score explicit X-only importance weights on the observed validation rows.
+
+    This is a deterministic reweighting sensitivity, not a newly observed cohort
+    or a causal estimate. No feature values or labels are refitted or resampled.
+    """
+    from sklearn.metrics import brier_score_loss, log_loss
+
+    y = _validated_target(y_true, len(X), "validation")
+    p = np.asarray(probability, dtype=float)
+    if p.ndim != 1 or len(p) != len(y) or not np.isfinite(p).all():
+        raise ValueError("Probabilities must be finite and aligned with validation rows.")
+    if ((p < 0) | (p > 1)).any():
+        raise ValueError("Probabilities must lie in [0, 1].")
+    if X.empty or X.isna().any().any():
+        raise ValueError("Covariate-shift weights require complete validation features.")
+    rows = []
+    for name, raw_weights in scenario_weights.items():
+        weights = np.asarray(raw_weights, dtype=float)
+        if (
+            weights.ndim != 1
+            or len(weights) != len(X)
+            or not np.isfinite(weights).all()
+            or (weights <= 0).any()
+        ):
+            raise ValueError(f"Scenario {name} weights must be finite, positive and aligned.")
+        normalized = weights / weights.sum()
+        rows.append(
+            {
+                "scenario": str(name),
+                "observations": int(len(y)),
+                "weighted_target_prevalence": float(np.average(y, weights=weights)),
+                "weighted_mean_predicted_probability": float(np.average(p, weights=weights)),
+                "weighted_roc_auc": float(roc_auc_score(y, p, sample_weight=weights)),
+                "weighted_brier_score": float(
+                    brier_score_loss(y, p, sample_weight=weights)
+                ),
+                "weighted_log_loss": float(
+                    log_loss(y, p, sample_weight=weights, labels=[0, 1])
+                ),
+                "effective_sample_size": float(1.0 / np.sum(normalized**2)),
+                "minimum_weight": float(weights.min()),
+                "maximum_weight": float(weights.max()),
+                "assumption": "importance weights depend on X only; P(Y|X) is stable",
+                "new_population_outcomes_observed": False,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def missingness_policy_scenarios(
+    X: pd.DataFrame,
+    request_model: Any,
+    *,
+    missing_rates: Sequence[float] = (0.05, 0.10),
+    sample_rows: int = 1000,
+    random_seed: int = 42,
+) -> pd.DataFrame:
+    """Apply random missing-cell scenarios through the actual Pydantic request schema.
+
+    Only rows accepted in their complete form enter the experiment. Every row
+    with at least one masked required feature is expected to be rejected. The
+    function deliberately produces no predictions and performs no imputation.
+    """
+    from pydantic import ValidationError
+
+    if not isinstance(X, pd.DataFrame) or X.empty or X.isna().any().any():
+        raise ValueError("Missingness policy test requires complete validation features.")
+    columns = list(X.columns)
+    valid_positions = []
+    for position, row in enumerate(X.itertuples(index=False, name=None)):
+        payload = dict(zip(columns, row, strict=True))
+        try:
+            request_model.model_validate(payload)
+        except ValidationError:
+            continue
+        valid_positions.append(position)
+    if not valid_positions:
+        raise ValueError("No complete validation rows satisfy the serving request schema.")
+    selected = np.asarray(valid_positions[:sample_rows], dtype=int)
+    base = X.iloc[selected].reset_index(drop=True)
+    rows = []
+    for rate in missing_rates:
+        value = float(rate)
+        if not 0 < value < 1:
+            raise ValueError("Missing-cell rates must be in (0, 1).")
+        rng = np.random.default_rng(random_seed + int(round(value * 1000)))
+        mask = rng.random(base.shape) < value
+        rejected = 0
+        accepted_with_missing = 0
+        rows_with_missing = 0
+        validation_errors = 0
+        for row_position in range(len(base)):
+            row_mask = mask[row_position]
+            if not row_mask.any():
+                continue
+            rows_with_missing += 1
+            payload = base.iloc[row_position].to_dict()
+            for column in np.asarray(columns)[row_mask]:
+                payload[str(column)] = None
+            try:
+                request_model.model_validate(payload)
+            except ValidationError:
+                rejected += 1
+            except Exception:
+                validation_errors += 1
+            else:
+                accepted_with_missing += 1
+        rows.append(
+            {
+                "missing_cell_rate": value,
+                "complete_rows_considered": int(len(base)),
+                "rows_with_at_least_one_missing_feature": int(rows_with_missing),
+                "rows_rejected_by_serving_schema": int(rejected),
+                "rows_accepted_with_missing_features": int(accepted_with_missing),
+                "unexpected_validation_errors": int(validation_errors),
+                "predictions_produced": 0,
+                "imputation_applied": False,
+                "policy": "fail-closed request validation; required feature fields",
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def bounded_numeric_input_sensitivity(
+    estimator: Any,
+    X: pd.DataFrame,
+    y_true: Sequence[int],
+    *,
+    continuous_columns: Sequence[str],
+    integer_columns: Sequence[str] = (),
+    noise_levels: Sequence[float] = (0.05, 0.10),
+    n_repeats: int = 10,
+    random_seed: int = 42,
+    integer_bounds: Mapping[str, tuple[int, int]] | None = None,
+) -> pd.DataFrame:
+    """Stress continuous inputs by bounded multiplicative noise without corrupting codes.
+
+    Continuous amounts are multiplied by independent U(1-bound, 1+bound) factors.
+    Integer-valued continuous measures (e.g. AGE) are perturbed by the same factor,
+    rounded to the nearest integer and clipped to the explicitly supplied valid
+    bounds. Ordinal repayment and categorical education codes are not perturbed.
+    """
+    if not isinstance(X, pd.DataFrame) or X.empty:
+        raise ValueError("X must be a non-empty DataFrame.")
+    if y_true is None or len(y_true) != len(X):
+        raise ValueError("y_true must align with X.")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be positive.")
+    continuous = list(continuous_columns)
+    integer = list(integer_columns)
+    selected = continuous + integer
+    if not selected or len(selected) != len(set(selected)):
+        raise ValueError(
+            "Continuous and integer perturbation columns must be non-empty and unique."
+        )
+    missing = set(selected) - set(X.columns)
+    if missing:
+        raise ValueError(f"Perturbation columns are missing: {sorted(missing)}")
+    if X[selected].isna().any().any():
+        raise ValueError("Perturbation inputs must be complete.")
+    values = X[selected].to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("Perturbation inputs must be finite.")
+    bounds = integer_bounds or {}
+    for column in integer:
+        if column not in bounds or bounds[column][0] >= bounds[column][1]:
+            raise ValueError(f"Explicit valid integer bounds are required for {column}.")
+
+    baseline = np.asarray(estimator.predict_proba(X)[:, 1], dtype=float)
+    baseline_auc = float(roc_auc_score(y_true, baseline))
+    rng = np.random.default_rng(random_seed)
+    rows = []
+    for bound in noise_levels:
+        level = float(bound)
+        if not 0 < level < 1:
+            raise ValueError("Noise bounds must be between zero and one.")
+        scores = []
+        for _ in range(n_repeats):
+            stressed = X.copy(deep=True)
+            for column in continuous:
+                factors = rng.uniform(1 - level, 1 + level, size=len(X))
+                stressed[column] = X[column].to_numpy(dtype=float) * factors
+            for column in integer:
+                factors = rng.uniform(1 - level, 1 + level, size=len(X))
+                lower, upper = bounds[column]
+                stressed[column] = np.clip(
+                    np.rint(X[column].to_numpy(dtype=float) * factors), lower, upper
+                ).astype(int)
+            scores.append(
+                float(roc_auc_score(y_true, estimator.predict_proba(stressed)[:, 1]))
+            )
+        rows.append(
+            {
+                "noise_bound": level,
+                "repeats": int(n_repeats),
+                "baseline_validation_auc": baseline_auc,
+                "stressed_auc_mean": float(np.mean(scores)),
+                "stressed_auc_std": float(np.std(scores, ddof=1)) if n_repeats > 1 else 0.0,
+                "stressed_auc_min": float(np.min(scores)),
+                "stressed_auc_max": float(np.max(scores)),
+                "mean_auc_change": float(np.mean(scores) - baseline_auc),
+                "continuous_columns_perturbed": ";".join(continuous),
+                "integer_columns_perturbed": ";".join(integer),
+                "ordinal_and_categorical_codes_perturbed": False,
+            }
+        )
+    return pd.DataFrame(rows)
