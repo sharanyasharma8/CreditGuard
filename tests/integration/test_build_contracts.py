@@ -126,8 +126,18 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "scripts/run_independent_validation.py" in core["deps"]
     assert "docs/schemas/independent_validation_manifest.schema.json" in core["deps"]
     assert "requirements-validation.txt" in core["deps"]
-    assert "data/processed/validation_sidecars" in core["deps"]
+    assert (
+        "data/processed/validation_sidecars/validation_sidecar_manifest.json"
+        in core["deps"]
+    )
+    assert "data/processed/validation_sidecars/train_features.csv" in core["deps"]
+    assert "data/processed/validation_sidecars/train_labels.csv" in core["deps"]
+    assert "data/processed/validation_sidecars/train_duplicate_groups.csv" in core["deps"]
+    assert "data/processed/validation_sidecars/validation_features.csv" in core["deps"]
+    assert "data/processed/validation_sidecars/validation_labels.csv" in core["deps"]
+    assert "data/processed/validation_sidecars/validation_duplicate_groups.csv" in core["deps"]
     assert "data/processed/validation_predictions.parquet" not in core["deps"]
+    assert not any("sensitive_attributes" in item for item in core["deps"])
     assert "reports/independent_validation_manifest.json" in core["outs"]
     assert "reports/independent_validation" in core["outs"]
 
@@ -135,6 +145,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "scripts/run_validation_pipeline.py challenge" in challenge["cmd"]
     assert "scripts/run_conceptual_challenge.py" in challenge["deps"]
     assert "reports/validation/conceptual_challenge" in challenge["outs"]
+    assert "reproducibility.random_seed" in challenge["params"]
 
     fairness = graph["validate-fairness"]
     assert "scripts/run_validation_pipeline.py fairness" in fairness["cmd"]
@@ -503,6 +514,7 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     assert challenge[0][challenge[0].index("--output-dir") + 1] == (
         "reports/validation/conceptual_challenge"
     )
+    assert challenge[0][challenge[0].index("--seed") + 1] == "17"
 
     fairness = build_validation_commands(tmp_path, "fairness")
     assert fairness[0][fairness[0].index("--input-mode") + 1] == "local"
