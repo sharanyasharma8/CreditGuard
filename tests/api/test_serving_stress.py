@@ -308,7 +308,7 @@ def test_initial_model_load_failure_keeps_readiness_and_prediction_closed() -> N
     assert response.json()["error"]["code"] == "model_not_ready"
 
 
-def test_rate_limit_and_oversized_batch_errors_are_counted() -> None:
+def test_rate_limit_and_oversized_batch_errors_are_counted(test_bundle) -> None:
     app = create_app(
         model_bundle=test_bundle,
         settings=AppSettings(api_key="metrics-rate-key", rate_limit="1/minute"),
