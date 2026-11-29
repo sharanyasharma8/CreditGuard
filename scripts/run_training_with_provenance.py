@@ -104,7 +104,7 @@ def capture_training_provenance(
 ) -> dict[str, Any]:
     """Validate model lineage and return a hash-complete training provenance record."""
     root = project_root.resolve()
-    boundary_path, boundary = verify_prepared_boundary(root)
+    boundary_path = root / "data/processed/test_boundary_validation.json"
     raw_path = root / "data/raw/default of credit card clients.xls"
     acquisition_path = root / "data/raw/dataset_manifest.json"
     params_path = root / "params.yaml"
@@ -129,6 +129,7 @@ def capture_training_provenance(
             + ", ".join(missing)
         )
 
+    boundary_path, boundary = verify_prepared_boundary(root)
     acquisition = _read_json(acquisition_path)
     split = _read_json(split_path)
     raw_sha256 = sha256_file(raw_path)
