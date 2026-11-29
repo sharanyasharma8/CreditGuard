@@ -84,7 +84,13 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
     assert manifest["test_boundary"] == {
         "final_test_outcomes_exported": False,
         "final_test_row_identifiers_exported": False,
-        "permitted_final_test_fields": ["row_count", "membership_sha256"],
+        "permitted_final_test_fields": [
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        ],
     }
 
     split_indices = pd.read_csv(tmp_path / "split_indices.csv")
