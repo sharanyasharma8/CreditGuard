@@ -1,4 +1,4 @@
-# Optional document-generation dependencies for scripts/build_validation_report.py
+# Pinned dependencies for Markdown/PDF report generation and evidence validation.
 mistune==3.2.1
 weasyprint==68.0
 PyYAML==6.0.2
