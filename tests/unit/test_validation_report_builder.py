@@ -193,8 +193,12 @@ def make_evidence(root: Path) -> None:
         "validation/monetary_input_sensitivity.csv": (
             "candidate,noise_5_percent,noise_10_percent\\nmodel,0,0\\n"
         ),
-        "group_bootstrap/real_data_validation_group_bootstrap.csv": (
-            "candidate,metric,estimate,lower,upper\\nmodel,roc_auc,0.7,0.6,0.8\\n"
+        "group_bootstrap/real_data_validation_group_bootstrap.csv": "\\n".join(
+            [
+                "candidate,metric,estimate,lower,upper",
+                "model,roc_auc,0.7,0.6,0.8",
+                "",
+            ]
         ),
         "group_bootstrap/real_data_validation_group_vs_row_bootstrap.csv": (
             "candidate,metric,estimate,lower,upper\\nmodel,roc_auc,0.7,0.6,0.8\\n"
