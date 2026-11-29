@@ -346,7 +346,10 @@ def prior_shift_probability_scenarios(
                 "reference_validation_auc": baseline_auc,
                 "rank_auc_after_monotone_prior_adjustment": float(roc_auc_score(y, adjusted)),
                 "monotone_rank_order_preserved": bool(
-                    np.array_equal(np.argsort(p, kind="mergesort"), np.argsort(adjusted, kind="mergesort"))
+                    np.array_equal(
+                        np.argsort(p, kind="mergesort"),
+                        np.argsort(adjusted, kind="mergesort"),
+                    )
                 ),
                 "assumption": "P(X|Y) unchanged; only prior odds shift",
                 "target_population_outcomes_observed": False,
@@ -513,7 +516,9 @@ def bounded_numeric_input_sensitivity(
     integer = list(integer_columns)
     selected = continuous + integer
     if not selected or len(selected) != len(set(selected)):
-        raise ValueError("Continuous and integer perturbation columns must be non-empty and unique.")
+        raise ValueError(
+            "Continuous and integer perturbation columns must be non-empty and unique."
+        )
     missing = set(selected) - set(X.columns)
     if missing:
         raise ValueError(f"Perturbation columns are missing: {sorted(missing)}")

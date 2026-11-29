@@ -209,7 +209,12 @@ def test_statsmodels_challenger_preprocessing_is_train_only() -> None:
     first = fit_statsmodels_logistic_challenger(X_train, y_train, X_val, y_val)
     second = fit_statsmodels_logistic_challenger(X_train, y_train, X_val, 1 - y_val)
     np.testing.assert_allclose(first["model"].params, second["model"].params, rtol=0, atol=0)
-    np.testing.assert_allclose(first["validation_probability"], second["validation_probability"], rtol=0, atol=0)
+    np.testing.assert_allclose(
+        first["validation_probability"],
+        second["validation_probability"],
+        rtol=0,
+        atol=0,
+    )
     assert first["metrics"]["development_code_imported"] is False
     assert first["metrics"]["validation_used_for_fit"] is False
     assert first["metrics"]["test_data_used"] is False
@@ -390,8 +395,9 @@ def test_sidecar_loader_rejects_unapproved_files_and_tampering(tmp_path) -> None
 
 def test_nested_model_loader_does_not_open_prediction_archive_members(tmp_path) -> None:
     import hashlib
-    import json
     import joblib
+    import json
+
     from sklearn.compose import ColumnTransformer
     from sklearn.pipeline import Pipeline
 

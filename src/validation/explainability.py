@@ -407,7 +407,10 @@ def repayment_delay_monotonicity(
 ) -> pd.DataFrame:
     """Test adjacent positive delay codes using bounded per-feature prediction batches."""
     ordinal_repayment_columns = {f"PAY_{index}" for index in range(1, 7)}
-    columns = list(repayment_columns or [name for name in X.columns if name in ordinal_repayment_columns])
+    columns = list(
+        repayment_columns
+        or [name for name in X.columns if name in ordinal_repayment_columns]
+    )
     rows = []
     for column in columns:
         if column not in X:

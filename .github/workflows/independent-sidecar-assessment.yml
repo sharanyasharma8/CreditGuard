@@ -49,7 +49,8 @@ jobs:
             statsmodels==0.15.0 \
             fairlearn==0.15.0 \
             matplotlib==3.10.8 \
-            shap==0.50.0
+            shap==0.50.0 \
+            pydantic==2.10.4
           python -m pip check
 
       - name: Verify exact selected upstream workflow runs and artifacts
