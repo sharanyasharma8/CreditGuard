@@ -6,7 +6,7 @@
 
 This report summarises the successful exact-head run of the candidate/fairness diagnostics workflow.
 
-- Source commit: `8bd610bce4ee94542ff7bf73b9efca212e403ff8`
+- Source commit: `65088e8730070a43121d62431df1fb2c65bc15d2`
 - Workflow: [Development candidate and fairness diagnostics — run 46258487200](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46258487200)
 - Artifact: `15309251690` (`creditguard-model-decision-diagnostics`)
 - Artifact ZIP SHA-256: `f71799821c073ac953edd68cffed438d56b27b6ba4f128f2bb228ebb1524ada4`
