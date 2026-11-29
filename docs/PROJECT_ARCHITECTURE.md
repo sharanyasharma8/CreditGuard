@@ -61,9 +61,9 @@ The guarded calibration implementation is not an approved calibration result: th
 
 ### Components requiring further verification
 
-- **Independent validation:** `feature/core-independent-validation` at `f6110a1c38479a4f7fd376ef70626dcfd7a29b1d`. The implementation contains a substantial validation runner, but no workflow run was found for this exact head. The runner is pinned to known artifact IDs/hashes; it needs a stable, documented local-input contract and exact-head execution.
-- **Conceptual challenge:** `phase2/conceptual-challenge` at `0e45bd4fb1b041d5274cd2fe15a8bdc8ffd654f6`. The branch contains a runner, challenge/explainability/sensitivity modules and regression tests. No workflow run was found for this exact head; generated summary/provenance evidence still needs verification.
-- **Governance/reporting:** PR #43 at `7981b131320918a0412740671f9df2453e9719ab`. CI failed at lint. The report and manifest cite an older candidate/fairness state. The report builder is wrapped around a base64/gzip source payload and should be refactored into maintainable, reviewable modules.
+- **Independent validation:** `feature/core-independent-validation` at `f6110a1c38479a4f7fd376ef70626dcfd7a29b1d`. The implementation contains a substantial validation runner, but no workflow run was found for this exact head. It is pinned to two archived artifact IDs/hashes. The generic local manifest/builder/runner described in a PR #42 comment is not present on the accessible A2 branch or in PR #42's code diff.
+- **Conceptual challenge:** `phase2/conceptual-challenge` at `4b583c94e4a40809ec870577ed7c4e92e6fdc6be`. The branch contains a runner, challenge/explainability/sensitivity modules and regression tests. No workflow run was found for this exact head; generated summary/provenance evidence still needs verification.
+- **Governance/reporting:** PR #43 at `8908dc63fc156b01b2ff9a0b743d45f1428f1f65`. Two Ruff E501 test-fixture lines were fixed; CI run `46257383568` is in progress. The report and manifest still cite an older evidence snapshot. The builder still uses a split base64/gzip source payload and is not yet maintainable/reviewable as ordinary Python modules.
 - **Reproducibility:** PR #42's latest head is `8824e6ba27370972e0b6ce438c8b85c9a3b28a89`. Its latest CI run `46255741439` failed in the combined lint/typecheck/test/coverage gate; Docker, DVC, preflight and notebook execution were skipped. An earlier revision passed these required checks, but that does not verify this head. `make validate` and `make report` still intentionally fail closed until the real interfaces are integrated. No DVC remote is configured.
 
 The full component-by-component evidence is in [INTEGRATION_REGISTER.md](INTEGRATION_REGISTER.md).
@@ -79,6 +79,10 @@ The predictive input comprises 21 prepared features: `LIMIT_BAL`, `EDUCATION`, `
 - Preprocessing is fitted within training folds.
 - Validation outputs are based on frozen validation artifacts. No final-test outcomes are used for tuning, calibration, candidate selection or performance reporting.
 - No final-test evaluation is authorised or claimed.
+
+## Critical integration boundary
+
+The PR #42 DVC `validate` stage currently invokes PR #38's candidate/fairness local-input CLI. It does not invoke the separate core independent-validation runner on `feature/core-independent-validation`. The independent-validation manifest schema/builder/runner referred to in a PR #42 comment was not found in the accessible branch tree or PR #42 diff. Treat these as separate capabilities until the local core-validation interface is committed, tested and wired into the pipeline.
 
 ## 5. Reproducibility boundary
 
