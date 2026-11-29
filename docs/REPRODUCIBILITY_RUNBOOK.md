@@ -45,7 +45,7 @@ The install-dev target installs requirements-dev.txt, installs the project in ed
 | make report | Fails closed until a reviewable report CLI and an evidence bundle with refreshed provenance are integrated |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
-| make integration | Opt-in, networked clean-checkout test covering acquisition, data preparation, training, preflight and available synthetic assessment runners |
+| make integration | Networked clean-checkout test covering acquisition, data preparation, training, preflight and available synthetic assessment runners; runs automatically on this assigned PR branch and is manually dispatchable elsewhere |
 | make all | Run check, data, train, preflight, validation and report; exits non-zero if validation or reporting is unavailable |
 
 For the integrated path:
@@ -98,6 +98,8 @@ On a fresh checkout with network access to the UCI repository:
 
     make install-dev
     make integration
+
+The CreditGuard CI workflow automatically enables this full clean-checkout job for `account6/reproducibility-pipeline-final`. On other branches it remains manually dispatchable through the workflow's `run_full_pipeline` input.
 
 This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle. It also runs an offline synthetic DVC graph from a clean checkout and verifies parameter-based downstream invalidation; that fixture tests pipeline mechanics only, not CreditGuard model methodology.
 
