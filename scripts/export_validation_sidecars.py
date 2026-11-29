@@ -60,8 +60,10 @@ def main() -> int:
         require_core_artifacts=True,
     )
     report_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "tables")
+    figure_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "figures")
     LOGGER.info("Final-test data-export boundary passed: %s", boundary)
     LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
+    LOGGER.info("Final-test report-figure boundary passed: %s", figure_boundary)
     return 0
 
 
