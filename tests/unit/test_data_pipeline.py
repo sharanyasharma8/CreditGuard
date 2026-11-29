@@ -529,7 +529,23 @@ def test_split_seed_diagnostics_include_seed_42_and_keep_groups_intact(
     )
     diagnostics = pd.read_csv(splits.seed_diagnostics_path)
     direct = diagnose_split_seeds(prepared)
-    pd.testing.assert_frame_equal(diagnostics, direct)
+    prohibited_outcome_columns = {
+        "default_count",
+        "non_default_count",
+        "default_rate",
+        "conflicting_target_groups",
+        "conflicting_target_rows",
+        "default_count_deviation",
+        "requested_default_count",
+        "default_rate_deviation_pp",
+        "global_default_rate",
+    }
+    expected_export = direct.drop(
+        columns=list(prohibited_outcome_columns),
+        errors="ignore",
+    )
+    pd.testing.assert_frame_equal(diagnostics, expected_export)
+    assert not prohibited_outcome_columns.intersection(diagnostics.columns)
     assert set(diagnostics["seed"]) == {0, 1, 7, 21, 42, 84, 123}
 
     seed_42 = diagnostics.loc[diagnostics["seed"] == 42].sort_values(
