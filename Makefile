@@ -18,7 +18,7 @@ help:
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
 	@echo "  validate    Run core, conceptual-challenge and candidate/fairness local validation stages"
-	@echo "  report      Build the governance report from a verified evidence bundle"
+	@echo "  report      Build the governance report after its reviewed CLI and evidence contract are integrated"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
 	@echo "  integration Run the networked clean-checkout data-to-training integration"
@@ -27,6 +27,7 @@ help:
 install-dev:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements-dev.txt
+	@if [ -f requirements-validation.txt ]; then $(PYTHON) -m pip install -r requirements-validation.txt; fi
 	$(PYTHON) -m pip install -e .
 	$(PYTHON) -m pip check
 
