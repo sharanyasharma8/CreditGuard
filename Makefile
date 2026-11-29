@@ -18,7 +18,7 @@ help:
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
 	@echo "  validate    Run core, conceptual-challenge and candidate/fairness local validation stages"
-	@echo "  report      Build the governance report after its reviewed CLI and evidence contract are integrated"
+	@echo "  report      Build evidence-checked Markdown/PDF report and SHA256 manifest from local validation outputs"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
 	@echo "  integration Run the networked clean-checkout data-to-training integration"
