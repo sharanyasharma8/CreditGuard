@@ -20,13 +20,22 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    """Run a pipeline command and preserve child diagnostics on failure."""
+    result = subprocess.run(
         command,
         cwd=ROOT,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
     )
+    if result.returncode != 0:
+        rendered_command = " ".join(command)
+        raise AssertionError(
+            f"Command failed with exit code {result.returncode}: {rendered_command}\n"
+            f"--- stdout ---\n{result.stdout}\n"
+            f"--- stderr ---\n{result.stderr}"
+        )
+    return result
 
 
 def _assert_parameter_invalidation() -> None:
