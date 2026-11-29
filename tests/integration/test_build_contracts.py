@@ -437,15 +437,29 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         encoding="utf-8",
     )
     changed = subprocess.run(
-        ["dvc", "status", "--json"],
+        ["dvc", "repro", "validate"],
         cwd=clean_checkout,
-        check=False,
+        check=True,
         capture_output=True,
         text=True,
     )
-    assert changed.returncode == 0, changed.stderr
-    changed_stages = json.loads(changed.stdout or "{}")
-    assert {"prepare", "train", "validate"}.issubset(changed_stages), changed_stages
+    changed_record = json.loads(
+        (clean_checkout / "models/synthetic-provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    changed_summary = json.loads(
+        (clean_checkout / "reports/validation/summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert changed_record["seed"] == 43
+    assert changed_summary["model_sha256"] == hashlib.sha256(
+        (clean_checkout / "models/synthetic-provenance.json").read_bytes()
+    ).hexdigest()
+    assert changed_summary["bootstrap_resamples"] == 1000
+    assert changed_record["test_data_accessed"] is False
+    assert changed_summary["test_data_accessed"] is False
 
     params_path.write_text(
         "reproducibility:\n  random_seed: 42\n"
@@ -453,16 +467,27 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         encoding="utf-8",
     )
     restored = subprocess.run(
-        ["dvc", "status", "--json"],
+        ["dvc", "repro", "validate"],
         cwd=clean_checkout,
         check=True,
         capture_output=True,
         text=True,
     )
-    restored_stages = json.loads(restored.stdout or "{}")
-    assert not {"prepare", "train", "validate"}.intersection(
-        restored_stages
-    ), restored_stages
+    restored_record = json.loads(
+        (clean_checkout / "models/synthetic-provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    restored_summary = json.loads(
+        (clean_checkout / "reports/validation/summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert restored_record["seed"] == 42
+    assert restored_summary["model_sha256"] == hashlib.sha256(
+        (clean_checkout / "models/synthetic-provenance.json").read_bytes()
+    ).hexdigest()
+    assert restored_summary["bootstrap_resamples"] == 1000
 
     params_path.write_text(
         "reproducibility:\n  random_seed: 42\n"
