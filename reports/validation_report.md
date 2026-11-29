@@ -68,6 +68,8 @@ This is a material generalisation-risk signal. It does not identify the cause an
 
 A historical fixed Logistic Regression challenger fit used training rows only and group-aware cross-validation. It is retained as a baseline challenge; it was not repeated in the later no-refit refresh and should not be described as newly rerun evidence.
 
+Separately, the task-scoped effective-challenge workflow in PR #45 did fit an independently preprocessed statsmodels Logistic Regression comparator. That supplemental comparator is not the historical C=1.0 group-aware-CV baseline and is not part of the later no-refit refresh. It used 18,000 training rows for preprocessing and fitting, then 6,000 validation rows for scoring only; it converged in seven iterations, without hyperparameter search or cross-validation. Validation ROC-AUC was 0.71608, log loss 0.46834 and Brier score 0.14569. The exact run, source commit, archive hashes, model coefficients, VIF table and evidence manifest are recorded in [the supplemental conceptual-challenge report](conceptual_challenge_integration.md). This is an exploratory comparator only; it does not select a champion or alter the three frozen candidate artifacts.
+
 ## 7. Subgroup, explainability and sensitivity evidence
 
 ### Subgroup performance
