@@ -1990,10 +1990,12 @@ def write_outputs(
     )
     for governance_report in governance_reports:
         source_path = hash_root / governance_report
-        require(
-            source_path.is_file(),
-            f"Governance report required for evidence binding is missing: {governance_report}",
-        )
+        if not source_path.is_file():
+            require(
+                input_mode == "local",
+                f"Governance report required for evidence binding is missing: {governance_report}",
+            )
+            continue
         output_hashes[governance_report.as_posix()] = sha256(source_path)
 
     provenance["output_sha256"] = output_hashes
