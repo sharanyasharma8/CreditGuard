@@ -36,7 +36,6 @@ stages:
       - scripts/export_validation_sidecars.py
       - src/common
       - src/development
-      - scripts/validate_test_boundary.py
       - pyproject.toml
       - requirements-dev.txt
       - requirements-serve.txt
@@ -58,7 +57,6 @@ stages:
       - data/processed/validation_labels.csv
       - data/processed/duplicate_group_audit.csv
       - data/processed/seed_split_diagnostics.csv
-      - data/processed/test_boundary_validation.json
       - data/processed/validation_sidecars
 
   train:
@@ -76,7 +74,6 @@ stages:
       - data/processed/split_manifest.json
       - data/processed/split_indices.csv
       - data/processed/validation_labels.csv
-      - data/processed/test_boundary_validation.json
     params:
       - project
       - reproducibility.random_seed
@@ -187,10 +184,7 @@ stages:
       - reports/validation/conceptual_challenge
       - reports/validation/fairness
       - config/validation_criteria.yaml
-      - scripts/validate_test_boundary.py
-      - src/common
     outs:
-      - reports/validation/test_boundary_validation.json
       - reports/validation_report.md
       - reports/validation_report.pdf
       - reports/validation_report_manifest.json

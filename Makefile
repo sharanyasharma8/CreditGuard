@@ -59,7 +59,7 @@ prepare:
 	$(DVC) repro prepare
 
 data:
-	$(DVC) repro acquire eda prepare
+	$(DVC) repro eda prepare
 
 train:
 	$(DVC) repro train

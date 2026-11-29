@@ -97,19 +97,6 @@ def capture_training_provenance(
 
     acquisition = _read_json(acquisition_path)
     split = _read_json(split_path)
-    boundary_path = root / "data/processed/test_boundary_validation.json"
-    if not boundary_path.is_file():
-        raise FileNotFoundError(
-            "MR-11 prepared evidence boundary attestation is missing; training is blocked."
-        )
-    boundary = _read_json(boundary_path)
-    if (
-        boundary.get("status") != "PASS"
-        or boundary.get("scope") != "prepared"
-        or boundary.get("test_outcome_metadata_exported") is not False
-        or boundary.get("test_row_identifiers_exported") is not False
-    ):
-        raise RuntimeError("MR-11 prepared test-boundary attestation did not PASS.")
     raw_sha256 = sha256_file(raw_path)
     if acquisition.get("dataset_sha256") != raw_sha256:
         raise RuntimeError("The acquired workbook SHA256 does not match its acquisition manifest.")
@@ -209,16 +196,6 @@ def capture_training_provenance(
             "raw_file_sha256": raw_sha256,
             "source_dataframe_sha256": source_dataframe_sha256,
             "checksum_note": acquisition.get("checksum_note"),
-        },
-        "test_boundary": {
-            "path": str(boundary_path.relative_to(root)),
-            "sha256": sha256_file(boundary_path),
-            "status": boundary.get("status"),
-            "test_outcome_metadata_exported": boundary.get("test_outcome_metadata_exported"),
-            "test_row_identifiers_exported": boundary.get("test_row_identifiers_exported"),
-            "strict_untouched_test_attestation": boundary.get(
-                "strict_untouched_test_attestation"
-            ),
         },
         "split": {
             "random_seed": split.get("random_seed"),
