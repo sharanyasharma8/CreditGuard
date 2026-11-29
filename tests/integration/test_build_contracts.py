@@ -619,8 +619,20 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     _write_cli_help_fixture(
         tmp_path,
         "scripts/run_conceptual_challenge.py",
-        "--project-root --output-dir --input-mode local --seed",
+        "--model-dir --sidecar-dir --output-dir --input-mode local --seed "
+        "--source-revision",
     )
+    (tmp_path / "requirements-validation.txt").write_text(
+        "# synthetic dependency fixture\n", encoding="utf-8"
+    )
+    for relative in (
+        "src/validation/challenge.py",
+        "src/validation/explainability.py",
+        "src/validation/sensitivity.py",
+    ):
+        module = tmp_path / relative
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_text("# synthetic module fixture\n", encoding="utf-8")
     _write_cli_help_fixture(
         tmp_path,
         "scripts/run_model_decision_diagnostics.py",
@@ -653,12 +665,19 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
         "reports/independent_validation_manifest.json"
     )
 
-    challenge = build_validation_commands(tmp_path, "challenge")
+    challenge = build_validation_commands(
+        tmp_path, "challenge", source_revision="b" * 40
+    )
     assert challenge[0][challenge[0].index("--input-mode") + 1] == "local"
     assert challenge[0][challenge[0].index("--output-dir") + 1] == (
         "reports/validation/conceptual_challenge"
     )
     assert challenge[0][challenge[0].index("--seed") + 1] == "17"
+    assert challenge[0][challenge[0].index("--model-dir") + 1] == str(tmp_path)
+    assert challenge[0][challenge[0].index("--sidecar-dir") + 1] == (
+        "data/processed/validation_sidecars"
+    )
+    assert challenge[0][challenge[0].index("--source-revision") + 1] == "b" * 40
 
     fairness = build_validation_commands(tmp_path, "fairness")
     assert fairness[0][fairness[0].index("--input-mode") + 1] == "local"
