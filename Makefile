@@ -71,9 +71,8 @@ validate:
 	$(DVC) repro validate-core validate-challenge validate-fairness
 
 report:
-	@echo "BLOCKED: the reviewable governance report CLI and refreshed evidence bundle are not integrated."
-	@echo "PR #43 still requires a maintainable source implementation and an evidence manifest refreshed to current verified inputs."
-	@exit 2
+	$(PYTHON) scripts/run_validation_pipeline.py report-check
+	$(DVC) repro report
 
 serve:
 	@test -f "$(SERVING_ENV_FILE)" || { echo "Create $(SERVING_ENV_FILE) from .env.example and configure the serving model/API settings."; exit 2; }
