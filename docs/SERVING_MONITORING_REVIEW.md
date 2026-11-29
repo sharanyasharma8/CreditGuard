@@ -40,13 +40,13 @@ The six existing scenarios are deterministic synthetic demonstrations. Threshold
 
 ## Exact verification evidence
 
-The serving follow-up PR #44 is a test/documentation-only change over the integrated API; its exact head is `90971ffbde1f888ff3f2edcd8b44fe6d1cf90ab7`. Its verified workflow runs include:
+The serving follow-up PR #44 is a test/documentation-only change over the integrated API. After the canonical artifact reference was corrected, the final verified PR head was `d986a6e4719887ee300db448f34ea99de0deea3c`; PR #44 was merged at `caf72120e35995d146afddfd302af52208496fac`. Its exact-head workflow runs include:
 
-- [Serving API validation — 46217816715](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46217816715)
-- [Compatibility workflow — 46217812109](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46217812109)
-- [CreditGuard CI — 46217816639](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46217816639)
+- [Serving API validation — 46263846782](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46263846782)
+- [CreditGuard CI — 46263846806](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46263846806)
+- [Calibration-to-serving compatibility — 46263842377](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46263842377)
 
-The reported API tests, artifact-parity test, synthetic Docker Compose smoke and whole-repository CI passed at that exact head. The 160-request load result is a bounded synthetic workflow measurement, not a production SLO or capacity guarantee. The artifact compatibility and Docker tests are not approvals of a real calibrator or deployment.
+The API lint/test suite, canonical corrected-artifact parity check, synthetic Docker Compose smoke and whole-repository CI passed at that exact head. The 160-request load result is a bounded synthetic workflow measurement, not a production SLO or capacity guarantee. The artifact compatibility and Docker tests are not approvals of a real calibrator or deployment.
 
 This review's monitoring changes are isolated pending their exact-head CI and release integration. No owner-controlled keys, trust-store files, approval flags, production secrets, model artifacts or final-test data were changed.
 
