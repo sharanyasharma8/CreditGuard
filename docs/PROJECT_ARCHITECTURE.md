@@ -49,7 +49,7 @@ The release integrates source acquisition, EDA, preparation, duplicate-aware spl
 
 Independent validation routines and reports exist in the release tree, but `scripts/run_validation.py` is explicitly a read-only preflight. It must not be described as a complete independent validation run. A reusable runner using pinned training and validation artifacts is under review on a separate branch.
 
-The prior candidate/fairness head `dd4b459` passed four workflows. The latest PR #38 head `34a6f9d` adds subgroup calibration, AGE-ablation and local-input execution; its CI, independent-validation and specialist diagnostics workflows failed at lint before tests/evidence, while sidecar assessment remained in progress. Its committed report still needs refreshed provenance. Conceptual-challenge code is substantial but still needs exact-head workflow and output verification. PR #43 remains blocked by lint and stale evidence. PR #42 has a newer head with CI in progress; validation/report interfaces remain explicitly blocked.
+The prior candidate/fairness head `dd4b459` passed four workflows. The latest PR #38 head `4c2ebb9` adds subgroup calibration, AGE-ablation and local-input execution; all four exact-head workflows passed and produced diagnostics artifact `15307488361`. Its committed report still has older provenance and internal labels and needs refresh before merge. Conceptual-challenge code is substantial but still needs exact-head workflow and output verification. PR #43 remains blocked by lint and stale evidence. PR #42 has a newer head with CI in progress; validation/report interfaces remain explicitly blocked.
 
 ## Data and model controls
 
