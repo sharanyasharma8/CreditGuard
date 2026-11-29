@@ -1,20 +1,2 @@
-# CreditGuard Development Log
 
-Record factual progress only. A task is complete only when files exist and the described checks have actually run.
-
-| Date | Phase | Task | Files | Commands/tests | Actual result | Outstanding issues | Next step |
-|---|---|---|---|---|---|---|---|
-| 2026-11-27 | Phase 0 | Initial repository scaffold and shared documentation | Initial scaffold; see commit | GitHub Actions runs 46030873279 and 46030869409 | Scaffold lint and tests passed; 10 tests passed in the first verified run | YAML/TOML and broader integration checks remain part of later phases | Phase 1 data acquisition |
-
-## Entry template
-Date:
-Phase:
-Task:
-Files created/modified:
-Tests/commands executed:
-Actual result:
-Outstanding issues:
-Next step:
-
-
-| 2026-11-27 | Phase 1 / Account 1 | Official UCI acquisition and end-to-end EDA | `scripts/download_data.py`, `scripts/run_eda.py`, `src/common/data_audit.py`, `notebooks/01_eda.ipynb`, Account 1 tests, dependency/CI docs | GitHub Actions run 46032285854; `ruff check .`; `pytest -q`; official downloader; `python scripts/run_eda.py`; notebook execution with nbconvert | CI passed; 12 tests passed; official XLS downloaded and checksum recorded; 30,000 x 25 workbook; 10 CSV tables and 16 figures generated; notebook executed successfully | Raw workbook remains untracked by design; duplicate handling and undocumented code treatment require development decisions | Hand off measured data findings to Account 2 |
+| 2026-11-29 | Phase 2 / Independent validation | Generic local-input independent validation runner and evidence contract | `src/validation/runner.py`, `scripts/create_validation_manifest.py`, `scripts/run_independent_validation.py`, `docs/schemas/independent_validation_manifest.schema.json`, `docs/INDEPENDENT_VALIDATION_RUNNER.md`, `docs/VALIDATION_ARTIFACT_INTERFACE.md`, `tests/unit/test_independent_validation_runner.py`, `requirements-validation.txt`, `.github/workflows/ci.yml` | `PYTHONPATH=src python -m pytest -q tests/unit/test_independent_validation_runner.py`; `python -m compileall -q src/validation scripts`; both CLI `--help` commands; JSON Schema Draft 2020-12 check; exact-head CI pending | 11 synthetic regression tests passed locally; official train/validation sidecar and candidate artifacts were downloaded and inspected by checksum; a local real-artifact trial exposed Python/scikit-learn/NumPy/pandas/joblib version mismatch, which the final runner now rejects before model deserialization | Real-data execution under the exact training Python/dependency versions remains a CI/integration requirement; no final-test partition was opened | Wire `make validate` to the local manifest CLI after branch review; project integration owner reviews and integrates the branch |
