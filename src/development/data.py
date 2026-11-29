@@ -598,39 +598,37 @@ def _build_group_audit(
     prepared: PreparedDataset,
     positions: dict[str, list[int]],
 ) -> pd.DataFrame:
-    """Describe repeated feature groups without exporting row-level test labels."""
+    """Describe repeated groups in train/validation only; omit every test group."""
+    visible_positions = positions["train"] + positions["validation"]
     assigned = {
         str(prepared.duplicate_group_ids.iloc[position]): name
-        for name in SPLIT_NAMES
+        for name in ("train", "validation")
         for position in positions[name]
     }
-    groups = _group_members(prepared.duplicate_group_ids.to_numpy())
+    groups = _group_members(prepared.duplicate_group_ids.iloc[visible_positions].to_numpy())
     duplicate_rows = sum(len(members) for members in groups.values() if len(members) > 1)
     duplicate_groups = sum(len(members) > 1 for members in groups.values())
     rows = []
-    for group_id, members in groups.items():
-        if len(members) < 2:
+    for group_id in groups:
+        member_positions = [
+            position for position in visible_positions
+            if str(prepared.duplicate_group_ids.iloc[position]) == group_id
+        ]
+        if len(member_positions) < 2:
             continue
-        split_name = assigned[group_id]
-        if split_name == "test":
-            label_counts = {"non_default_count": None, "default_count": None}
-            has_conflict = None
-        else:
-            values = prepared.y.iloc[members].value_counts()
-            label_counts = {
-                "non_default_count": int(values.get(0, 0)),
-                "default_count": int(values.get(1, 0)),
-            }
-            has_conflict = len(values) > 1
+        values = prepared.y.iloc[member_positions].value_counts()
         rows.append(
             {
                 "duplicate_group_id": group_id,
-                "split": split_name,
-                "group_size": len(members),
-                **label_counts,
-                "has_conflicting_labels": has_conflict,
+                "split": assigned[group_id],
+                "group_size": len(member_positions),
+                "non_default_count": int(values.get(0, 0)),
+                "default_count": int(values.get(1, 0)),
+                "has_conflicting_labels": len(values) > 1,
                 "group_allocation_share": 1 / duplicate_groups if duplicate_groups else 0.0,
-                "row_allocation_share": len(members) / duplicate_rows if duplicate_rows else 0.0,
+                "row_allocation_share": (
+                    len(member_positions) / duplicate_rows if duplicate_rows else 0.0
+                ),
             }
         )
     columns = [
@@ -647,7 +645,6 @@ def _build_group_audit(
         "duplicate_group_id", kind="stable"
     ).reset_index(drop=True)
 
-
 def _group_size_distribution(values: pd.Series) -> dict[str, int]:
     counts = values.value_counts().sort_index()
     return {str(size): int(amount) for size, amount in counts.items()}
@@ -659,10 +656,11 @@ def _split_manifest_entries(
     fractions: dict[str, float],
     hashes: dict[str, str],
 ) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Export train/validation row membership; hash-lock test membership only."""
     original = prepared.X.index.to_list()
-    splits = {}
-    rows = []
-    for name in SPLIT_NAMES:
+    splits: dict[str, dict[str, Any]] = {}
+    rows: list[dict[str, Any]] = []
+    for name in ("train", "validation"):
         selected = positions[name]
         indices = tuple(original[position] for position in selected)
         target = prepared.y.iloc[selected]
@@ -686,8 +684,15 @@ def _split_manifest_entries(
             }
             for position in selected
         )
+    test_count = len(positions["test"])
+    splits["test"] = {
+        "row_count": test_count,
+        "requested_share": fractions["test"],
+        "actual_share": test_count / len(prepared.X),
+        "membership_sha256": hashes["test"],
+        "reserved_for_final_evaluation": True,
+    }
     return splits, pd.DataFrame(rows)
-
 
 def _build_split_summary(
     prepared: PreparedDataset,
@@ -695,15 +700,15 @@ def _build_split_summary(
     hashes: dict[str, str],
     fractions: dict[str, float],
 ) -> pd.DataFrame:
-    """Report class balance and repeated-group composition for each split."""
-    duplicate_sizes = prepared.duplicate_group_ids.value_counts()
-    repeated_group_count = int((duplicate_sizes > 1).sum())
-    repeated_row_count = int(duplicate_sizes[duplicate_sizes > 1].sum())
-    rows = []
+    """Report only train/validation target diagnostics and visible duplicate groups."""
+    visible_positions = positions["train"] + positions["validation"]
+    visible_groups = prepared.duplicate_group_ids.iloc[visible_positions].value_counts()
+    repeated_group_count = int((visible_groups > 1).sum())
+    repeated_row_count = int(visible_groups[visible_groups > 1].sum())
+    training_default_rate = float(prepared.y.iloc[positions["train"]].mean())
     total_rows = len(prepared.X)
-    total_defaults = int((prepared.y == 1).sum())
-    global_rate = float(prepared.y.mean())
-    for name in SPLIT_NAMES:
+    rows = []
+    for name in ("train", "validation"):
         selected = positions[name]
         target = prepared.y.iloc[selected]
         group_ids = prepared.duplicate_group_ids.iloc[selected]
@@ -725,19 +730,16 @@ def _build_split_summary(
                 "row_count_deviation": len(selected) - total_rows * fractions[name],
                 "share_of_dataset": len(selected) / total_rows,
                 "default_count": int((target == 1).sum()),
-                "requested_default_count": total_defaults * fractions[name],
-                "default_count_deviation": (
-                    int((target == 1).sum()) - total_defaults * fractions[name]
-                ),
                 "non_default_count": int((target == 0).sum()),
                 "default_rate": default_rate,
-                "global_default_rate": global_rate,
-                "default_rate_deviation_pp": (default_rate - global_rate) * 100,
+                "training_default_rate_reference": training_default_rate,
+                "default_rate_deviation_from_training_pp": (
+                    default_rate - training_default_rate
+                ) * 100,
                 "feature_duplicate_groups": int(len(repeated_sizes)),
                 "feature_duplicate_rows": duplicate_rows,
                 "feature_duplicate_group_share": (
-                    len(repeated_sizes) / repeated_group_count
-                    if repeated_group_count else 0.0
+                    len(repeated_sizes) / repeated_group_count if repeated_group_count else 0.0
                 ),
                 "feature_duplicate_row_share": (
                     duplicate_rows / repeated_row_count if repeated_row_count else 0.0
@@ -751,7 +753,6 @@ def _build_split_summary(
             }
         )
     return pd.DataFrame(rows)
-
 
 def diagnose_split_seeds(
     prepared: PreparedDataset,
@@ -807,16 +808,25 @@ def _build_split_manifest(
         ),
         "duplicate_group_key_columns": list(MODEL_FEATURE_COLUMNS),
         "duplicate_group_key_excludes": [ID_COLUMN, TARGET_COLUMN, *SENSITIVE_COLUMNS],
-        "duplicate_summary": prepared.duplicate_summary,
+        "duplicate_summary": {
+            "train_validation_repeated_feature_groups": int(len(group_audit)),
+            "train_validation_repeated_feature_rows": (
+                int(group_audit["group_size"].sum()) if not group_audit.empty else 0
+            ),
+            "train_validation_conflicting_target_groups": (
+                int(group_audit["has_conflicting_labels"].sum()) if not group_audit.empty else 0
+            ),
+        },
         "duplicate_group_allocation": {
             name: {
                 "group_count": int((group_audit["split"] == name).sum()),
                 "row_count": int(
                     group_audit.loc[group_audit["split"] == name, "group_size"].sum()
                 ),
-                "group_share": float(
-                    (group_audit["split"] == name).mean()
-                ) if len(group_audit) else 0.0,
+                "group_share": (
+                    float((group_audit["split"] == name).sum() / len(group_audit))
+                    if len(group_audit) else 0.0
+                ),
                 "group_size_distribution": _group_size_distribution(
                     group_audit.loc[group_audit["split"] == name, "group_size"]
                 ),
@@ -824,12 +834,11 @@ def _build_split_manifest(
                     summary.loc[summary["split"] == name, "conflicting_target_groups"].iloc[0]
                 ),
             }
-            for name in SPLIT_NAMES
+            for name in ("train", "validation")
         },
         "row_key_definition": (
             "uci- followed by the zero-padded source ID; metadata only, never a model feature"
         ),
-        "row_key_sha256": _membership_hash(tuple(prepared.row_keys.tolist())),
         "validation_label_evidence": {
             "file": "validation_labels.csv",
             "row_count": len(validation_labels),
