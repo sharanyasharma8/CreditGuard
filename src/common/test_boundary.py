@@ -76,6 +76,12 @@ FORBIDDEN_IDENTIFIER_FIELDS = frozenset(
         "recordids",
         "duplicategroupid",
         "duplicategroupids",
+        "customerreference",
+        "clientreference",
+        "accountid",
+        "accountnumber",
+        "contractid",
+        "cardid",
     }
 )
 
@@ -135,7 +141,28 @@ def _is_outcome_field(key: object) -> bool:
     # final_test_label_distribution without maintaining every spelling.
     has_outcome_concept = any(
         token in normalised
-        for token in ("target", "label", "outcome", "default", "eventrate", "badrate")
+        for token in (
+            "target",
+            "label",
+            "outcome",
+            "default",
+            "event",
+            "bad",
+            "positive",
+            "negative",
+            "class",
+            "auc",
+            "accuracy",
+            "brier",
+            "precision",
+            "recall",
+            "tpr",
+            "fpr",
+            "ks",
+            "lift",
+            "performance",
+            "score",
+        )
     )
     has_aggregate_concept = any(
         token in normalised
@@ -289,10 +316,8 @@ def _scan_csv(path: Path) -> list[str]:
         elif is_explicit_test_field and _is_outcome_field(normalised):
             violations.append(f"{path}:{key}: flattened final-test outcome field")
 
-    test_only_filename = (
-        "test" in path.stem.lower().replace("-", "_").split("_")
-        or path.stem.lower().startswith("final_test")
-    )
+    normalised_stem = _normalise_key(path.stem)
+    test_only_filename = normalised_stem.startswith(("test", "finaltest"))
     if split_column is None:
         if test_only_filename:
             for key in reader.fieldnames:
