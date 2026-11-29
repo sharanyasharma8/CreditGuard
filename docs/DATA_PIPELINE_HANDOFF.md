@@ -273,3 +273,10 @@ See [Final-test evidence export contract](TEST_BOUNDARY_EXPORT_CONTRACT.md) for 
 
 
 The MR-11 control also applies to the pre-split EDA/report inputs. Current EDA exports no longer include a whole-source target-distribution table, repayment-code default-rate table, target-inclusive numeric summary/correlation, raw row preview, or target-derived figures. The target column is still checked by the canonical raw data schema during preparation; that validation does not export target totals/rates. Old EDA tables/figures, reports and CI artifacts are historical evidence and are not deleted or silently rewritten. Regeneration into a directory containing known legacy outcome-summary filenames fails the boundary validator; regenerate into a clean output location when producing a new shareable evidence package.
+
+
+### Latest follow-up verification — CSV outcome fields withheld
+
+Follow-up PR #56 exact-head [CI run 46272766409](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46272766409) on `4a26ee4a7bd66d3a749e7232ea53fee98419d54e` passed: Ruff clean, 577 passed, 3 skipped, 4 warnings; synthetic export and all boundary checks succeeded. The workflow deliberately skipped UCI download, real-data EDA and actual split regeneration.
+
+Artifact `15315450247` (SHA256 `d38017acb106357886745c3631f3df24af6208de1a41ec4b1907f0d5e7ac70e5`) was downloaded and inspected. It contains a 300-row synthetic fixture with 12 repeated groups in the 60-row test partition. No outcome-derived columns remain in `split_summary.csv` or `seed_split_diagnostics.csv`; `split_indices.csv` contains train/validation only; `duplicate_group_audit.csv` excludes test group identifiers. The validator passed on data exports (2 JSON, 5 CSV), report tables (7 CSV), and report figures. No actual final-test outcomes were opened.
