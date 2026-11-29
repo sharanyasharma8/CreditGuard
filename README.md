@@ -31,7 +31,7 @@ This project is designed to showcase skills relevant to model risk management: d
 | Data quality and lineage | Source audit, documented 21-feature contract, deterministic duplicate-aware splitting, row-keyed train/validation sidecars and DQ-01 review |
 | Model development | Three candidate pipelines, group-aware cross-validation, training-fold preprocessing and portable fitted artifacts |
 | Independent performance assessment | Frozen validation predictions, ROC-AUC, PR-AUC, Brier score, confidence intervals and provenance checks |
-| Effective challenge | Duplicate-group uncertainty analysis, independent Logistic Regression challenger baseline, grouped permutation, partial dependence and bounded input sensitivity |
+| Effective challenge | Duplicate-group uncertainty analysis, grouped permutation, partial dependence and bounded input sensitivity; the separate independent-challenger claim remains under provenance reconciliation |
 | Fairness and subgroup risk | Descriptive SEX, MARRIAGE and age-band analysis, small-sample flags and separate candidate/fairness diagnostics |
 | Model governance | Model card, model inventory, findings register, risk register, approval boundaries and evidence-linked reporting |
 | Reproducibility | Pinned artifact identities, SHA-256 manifests, clean-process model loading and CI-backed data/validation workflows |
@@ -60,7 +60,7 @@ These are descriptive results, not a production ranking or approval. The origina
 
 ## Model-use decision
 
-**Not approved for real lending use.** CreditGuard has no approved calibrator, operating threshold or production champion. The reserved test partition has not been evaluated. The dataset is historical and geographically specific, has no suitable observation timestamp for out-of-time validation, and cannot establish present-day or institution-specific performance.
+**Not approved for real lending use.** CreditGuard has no approved calibrator, operating threshold or production champion. No row-level final-test records or final-test performance metrics were used. However, aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Original source hashes are retained. A strict untouched-test attestation remains withheld pending correction and independent verification of the upstream exporters (MR-11). The dataset is historical and geographically specific, has no suitable observation timestamp for out-of-time validation, and cannot establish present-day or institution-specific performance.
 
 ## Source baseline
 
@@ -68,7 +68,7 @@ This branch is the current integrated implementation baseline. It contains the p
 
 ## Repository map
 
-- [MRMG role alignment and interview narrative](docs/MRMG_ROLE_ALIGNMENT.md) — how the project maps to model-risk oversight, effective challenge, governance and communication.
+- [MRMG role capability mapping](docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
 
 - [Integrated implementation baseline](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
 - [System architecture and integration status](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
