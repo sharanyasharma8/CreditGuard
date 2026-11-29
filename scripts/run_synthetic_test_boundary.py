@@ -11,13 +11,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-import sys
-
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from common.data_audit import create_eda_figures, write_audit_tables  # noqa: E402
