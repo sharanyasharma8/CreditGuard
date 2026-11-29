@@ -59,7 +59,7 @@ A passing synthetic regression suite proves the exporter behavior for the constr
 
 The successful CI run used deterministic synthetic fixtures only for this remediation PR. It skipped the real UCI download, full-source EDA, real split regeneration and EDA notebook steps; it did not reopen actual final-test outcomes or calculate actual final-test metrics.
 
-Uploaded artifact: `15314142626`, ZIP SHA-256 `42f94eb2bd387ed437687e0b36723e9eb115a21ad15fa8874a1a3dc6128e0182`. Account 2 downloaded and inspected this exact ZIP and verified the digest against the GitHub artifact metadata.
+Uploaded artifact: `15314142626`, ZIP SHA-256 `42f94eb2bd387ed437687e0b36723e9eb115a21ad15fa8874a1a3dc6128e0182`. The ZIP digest was compared with GitHub artifact metadata, and the artifact contents were inspected against the export contract.
 
 Inspection confirmed:
 - `split_manifest.json` and `data_quality_summary.json` final-test entries contain only count/hash/withheld metadata.
