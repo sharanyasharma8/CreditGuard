@@ -155,6 +155,14 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert report_manifest["test_data_loaded"] is False
     assert report_manifest["production_champion_selected"] is False
     assert report_manifest["fairness_certification"] is False
+    assert len(report_manifest["source_revision"]) == 40
+    assert len(report_manifest["input_files"]) >= 25
+    assert report_manifest["outputs"]["markdown_sha256"] == hashlib.sha256(
+        report_path.read_bytes()
+    ).hexdigest()
+    assert report_manifest["outputs"]["pdf_sha256"] == hashlib.sha256(
+        pdf_path.read_bytes()
+    ).hexdigest()
     assert report_manifest["components"] == {
         "core_validation": "completed",
         "conceptual_challenge": "completed_with_limitations",
