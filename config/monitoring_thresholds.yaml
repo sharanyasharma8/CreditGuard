@@ -2,9 +2,27 @@
 # Change only after documented validation evidence and model-risk review.
 status: provisional
 psi:
-  # Inclusive boundaries: green < 0.10; amber [0.10, 0.25); red >= 0.25.
+  # Existing provisional alert bands; not approved operational limits.
+  # Reference-fitted quantile bins and additive smoothing are implementation settings.
   amber: 0.10
   red: 0.25
+  bins: 10
+  epsilon: 0.000001
+distribution_diagnostics:
+  # Sample-support floors are configurable safeguards, not drift/approval thresholds.
+  status: provisional
+  minimum_reference_samples: 100
+  minimum_current_samples: 100
+  ks_method: auto
+  # These are ordinal model inputs, not protected subgroup attributes.
+  categorical_features:
+    - EDUCATION
+    - PAY_1
+    - PAY_2
+    - PAY_3
+    - PAY_4
+    - PAY_5
+    - PAY_6
 input_quality:
   # Strict boundaries in the runner: amber > 1%; red > 5%.
   missing_or_out_of_range_share:

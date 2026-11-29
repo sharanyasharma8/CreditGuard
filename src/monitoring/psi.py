@@ -47,9 +47,9 @@ def population_stability_index(
     Missing and non-finite observations are excluded from the distribution
     calculation and should be monitored separately as data-quality events.
     """
-    if bins < 2:
-        raise ValueError("bins must be at least 2.")
-    if not np.isfinite(epsilon) or epsilon <= 0:
+    if isinstance(bins, bool) or not isinstance(bins, (int, np.integer)) or bins < 2:
+        raise ValueError("bins must be an integer of at least 2.")
+    if isinstance(epsilon, bool) or not np.isfinite(epsilon) or epsilon <= 0:
         raise ValueError("epsilon must be a finite positive number.")
     reference_values = _finite_values(reference, "Reference")
     current_values = _finite_values(current, "Current")

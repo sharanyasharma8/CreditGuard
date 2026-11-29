@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import pandas as pd
 import pytest
 
+from monitoring.distribution import jensen_shannon_divergence
 from monitoring.psi import population_stability_index
 from scripts.simulate_drift import (
     FEATURE_COLUMNS,
@@ -20,7 +21,7 @@ def reference() -> pd.DataFrame:
     return generate_synthetic_reference(rows=3000, seed=42)
 
 
-def test_all_six_scenarios_are_defined() -> None:
+def test_all_seven_scenarios_are_defined() -> None:
     assert set(SCENARIOS) == {
         "stable",
         "mild_shift",
@@ -28,6 +29,7 @@ def test_all_six_scenarios_are_defined() -> None:
         "prior_shift",
         "pipeline_break",
         "delayed_labels",
+        "categorical_shift",
     }
 
 
@@ -57,6 +59,16 @@ def test_strong_shift_moves_repayment_and_score_distributions(reference: pd.Data
         reference["predicted_probability"],
         current["predicted_probability"],
     ) >= 0.25
+
+
+def test_categorical_shift_changes_ordinal_composition(reference: pd.DataFrame) -> None:
+    current = create_scenario(reference, "categorical_shift", seed=48)
+    divergence, _, _ = jensen_shannon_divergence(
+        reference["EDUCATION"], current["EDUCATION"]
+    )
+    assert divergence > 0.05
+    assert "y_true" not in current
+    assert "label_available_at" not in current
 
 
 def test_prior_shift_has_thirty_percent_defaults_after_labels(reference: pd.DataFrame) -> None:

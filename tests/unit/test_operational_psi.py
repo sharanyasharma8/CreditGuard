@@ -32,10 +32,22 @@ def test_psi_handles_discrete_and_constant_reference_values() -> None:
 
 
 def test_psi_rejects_invalid_configuration() -> None:
-    with pytest.raises(ValueError):
-        population_stability_index([1, 2], [1, 2], bins=1)
-    with pytest.raises(ValueError):
-        population_stability_index([1, 2], [1, 2], epsilon=0)
+    for bins in (1, 2.5, True):
+        with pytest.raises(ValueError):
+            population_stability_index([1, 2], [1, 2], bins=bins)
+    for epsilon in (0, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            population_stability_index([1, 2], [1, 2], epsilon=epsilon)
+
+
+def test_psi_handles_zero_frequency_bins_and_unseen_current_values() -> None:
+    reference = [1, 1, 2, 2, 3, 3]
+    current = [1, 1, 2, 4, 4, 4]
+    first = population_stability_index(reference, current, bins=4)
+    second = population_stability_index(reference, current, bins=4)
+    assert np.isfinite(first)
+    assert first > 0
+    assert first == second
 
 
 
