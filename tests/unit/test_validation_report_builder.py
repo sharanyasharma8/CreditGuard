@@ -171,29 +171,29 @@ def make_evidence(root: Path) -> None:
     })
     csv_headers = {
         "training/model_cv_comparison.csv": (
-            "model_name,metric,value\\nmodel,cv_auc,0.7\\n"
+            "model_name,metric,value\nmodel,cv_auc,0.7\n"
         ),
         "validation/grouped_permutation_importance.csv": (
-            "candidate,feature_group,importance_mean,importance_std\\n"
-            "model,repayment,0.1,0.01\\n"
+            "candidate,feature_group,importance_mean,importance_std\n"
+            "model,repayment,0.1,0.01\n"
         ),
         "validation/partial_dependence.csv": (
-            "feature,grid_value,predicted_probability\\nAGE,40,0.2\\n"
+            "feature,grid_value,predicted_probability\nAGE,40,0.2\n"
         ),
         "validation/repayment_direction_challenges.csv": (
-            "candidate,directional_violation\\nmodel,false\\n"
+            "candidate,directional_violation\nmodel,false\n"
         ),
         "validation/subgroup_probability_metrics.csv": (
             "candidate,grouping,group,sample_size,roc_auc,brier_score,"
-            "small_sample_warning\\nmodel,SEX,1,100,0.7,0.2,false\\n"
+            "small_sample_warning\nmodel,SEX,1,100,0.7,0.2,false\n"
         ),
         "validation/group_type_metrics.csv": (
-            "candidate,group_type,roc_auc,brier_score\\nmodel,singleton,0.7,0.2\\n"
+            "candidate,group_type,roc_auc,brier_score\nmodel,singleton,0.7,0.2\n"
         ),
         "validation/monetary_input_sensitivity.csv": (
-            "candidate,noise_5_percent,noise_10_percent\\nmodel,0,0\\n"
+            "candidate,noise_5_percent,noise_10_percent\nmodel,0,0\n"
         ),
-        "group_bootstrap/real_data_validation_group_bootstrap.csv": "\\n".join(
+        "group_bootstrap/real_data_validation_group_bootstrap.csv": "\n".join(
             [
                 "candidate,metric,estimate,lower,upper",
                 "model,roc_auc,0.7,0.6,0.8",
@@ -201,10 +201,10 @@ def make_evidence(root: Path) -> None:
             ]
         ),
         "group_bootstrap/real_data_validation_group_vs_row_bootstrap.csv": (
-            "candidate,metric,estimate,lower,upper\\nmodel,roc_auc,0.7,0.6,0.8\\n"
+            "candidate,metric,estimate,lower,upper\nmodel,roc_auc,0.7,0.6,0.8\n"
         ),
         "decision_preliminary/threshold_fairness_gaps_prior_head.csv": (
-            "model,grouping,metric,gap\\nmodel,SEX,TPR,0.1\\n"
+            "model,grouping,metric,gap\nmodel,SEX,TPR,0.1\n"
         ),
     }
     for rel, content in csv_headers.items():
