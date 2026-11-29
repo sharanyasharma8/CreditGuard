@@ -24,7 +24,11 @@ from weasyprint import HTML
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from common.test_boundary_manifest import scan_markdown_text  # noqa: E402
+from common.test_boundary import validate_test_boundary  # noqa: E402
+from common.test_boundary_manifest import (  # noqa: E402
+    scan_markdown_text,
+    validate_markdown_artifact,
+)
 
 
 class ReportBuildError(ValueError):
@@ -650,6 +654,19 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
         path = require_file(project_root / rel, f"MR-11 evidence file {relative}")
         if sha256(path) != record.get("sha256"):
             raise ReportBuildError(f"MR-11 evidence file SHA256 mismatch: {relative}")
+
+    # Re-scan the live report tree immediately before rendering. This catches
+    # prohibited files added after the complete-scope manifest was generated.
+    live_boundary = validate_test_boundary(evidence)
+    if live_boundary.get("passed") is not True:
+        raise ReportBuildError(
+            "Final-test evidence boundary validation failed before report generation."
+        )
+    for artifact_path in evidence.rglob("*"):
+        if artifact_path.is_file() and artifact_path.suffix.casefold() in {
+            ".md", ".txt", ".html"
+        }:
+            validate_markdown_artifact(artifact_path)
 
     input_hashes: dict[str, str] = {
         name: str(record["sha256"])
