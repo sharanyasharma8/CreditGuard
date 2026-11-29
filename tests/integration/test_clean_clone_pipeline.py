@@ -1,4 +1,4 @@
-"""Opt-in clean-checkout integration test for all currently executable stages.
+"""Opt-in clean-checkout integration test for the complete local model-risk lifecycle.
 
 Run with make integration from a fresh checkout. It downloads the public UCI
 workbook and performs the complete configured model-training search, so it is
@@ -63,7 +63,7 @@ def _assert_parameter_invalidation() -> None:
     os.environ.get("CREDITGUARD_RUN_FULL_PIPELINE") != "1",
     reason="Set CREDITGUARD_RUN_FULL_PIPELINE=1 to run the networked training integration.",
 )
-def test_clean_checkout_acquisition_training_and_preflight(tmp_path: Path) -> None:
+def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> None:
     """Verify source hashes, prepared lineage, training outputs and preflight boundary."""
     _run(["make", "data"])
 
@@ -144,6 +144,22 @@ def test_clean_checkout_acquisition_training_and_preflight(tmp_path: Path) -> No
     assert fairness_provenance["operating_threshold_selected_or_recommended"] is False
     assert fairness_provenance["production_champion_declared"] is False
     assert fairness_provenance["fairness_certification"] is False
+
+    _run(["make", "report"])
+    report_path = ROOT / "reports/validation_report.md"
+    pdf_path = ROOT / "reports/validation_report.pdf"
+    report_manifest_path = ROOT / "reports/validation_report_manifest.json"
+    assert report_path.is_file() and report_path.stat().st_size > 1000
+    assert pdf_path.is_file() and pdf_path.read_bytes().startswith(b"%PDF-")
+    report_manifest = json.loads(report_manifest_path.read_text(encoding="utf-8"))
+    assert report_manifest["test_data_loaded"] is False
+    assert report_manifest["production_champion_selected"] is False
+    assert report_manifest["fairness_certification"] is False
+    assert report_manifest["components"] == {
+        "core_validation": "completed",
+        "conceptual_challenge": "completed_with_limitations",
+        "candidate_fairness": "completed",
+    }
 
     missingness_dir = tmp_path / "missingness"
     _run(
