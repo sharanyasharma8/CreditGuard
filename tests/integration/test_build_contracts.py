@@ -436,7 +436,7 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "validation:\n  bootstrap_resamples: 1000\n",
         encoding="utf-8",
     )
-    changed = subprocess.run(
+    subprocess.run(
         ["dvc", "repro", "validate"],
         cwd=clean_checkout,
         check=True,
@@ -466,7 +466,7 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "validation:\n  bootstrap_resamples: 1000\n",
         encoding="utf-8",
     )
-    restored = subprocess.run(
+    subprocess.run(
         ["dvc", "repro", "validate"],
         cwd=clean_checkout,
         check=True,
