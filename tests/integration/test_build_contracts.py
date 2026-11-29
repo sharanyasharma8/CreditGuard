@@ -15,7 +15,11 @@ from scripts import run_training_with_provenance as provenance_runner
 from scripts import run_validation_pipeline as validation_pipeline
 from scripts.run_training_with_provenance import capture_training_provenance
 from scripts.run_validation import run_preflight
-from scripts.run_validation_pipeline import build_validation_command
+from scripts.run_validation_pipeline import (
+    build_validation_commands,
+    discover_local_interface_blockers,
+    execute_commands,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL_NAMES = ("logistic_regression", "random_forest", "xgboost")
@@ -103,7 +107,10 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "analytics = false" in (ROOT / ".dvc" / "config").read_text(encoding="utf-8")
     assert (ROOT / ".dvc" / ".gitignore").is_file()
     graph = yaml.safe_load((ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
-    assert set(graph) == {"acquire", "eda", "prepare", "train", "validate"}
+    assert set(graph) == {
+        "acquire", "eda", "prepare", "train",
+        "validate-core", "validate-challenge", "validate-fairness",
+    }
     assert "scripts/download_data.py" in graph["acquire"]["cmd"]
     assert "scripts/run_eda.py" in graph["eda"]["cmd"]
     assert "scripts/export_validation_sidecars.py" in graph["prepare"]["cmd"]
@@ -113,16 +120,37 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "requirements-dev.txt" in graph["train"]["deps"]
     assert "requirements-serve.txt" in graph["train"]["deps"]
     assert "models/logistic_regression.joblib" in graph["train"]["outs"]
-    validation = graph["validate"]
-    assert "scripts/run_validation_pipeline.py" in validation["cmd"]
-    assert "scripts/run_model_decision_diagnostics.py" in validation["deps"]
-    assert "src/validation" in validation["deps"]
-    assert "data/processed/validation_sidecars" in validation["deps"]
-    assert "data/processed/validation_predictions.parquet" in validation["deps"]
-    assert "models/xgboost.manifest.json" in validation["deps"]
-    assert "validation.bootstrap_resamples" in validation["params"]
-    assert "reports/validation/fairness" in validation["outs"]
-    assert not any("test_features" in item or "test_labels" in item for item in validation["deps"])
+    core = graph["validate-core"]
+    assert "scripts/run_validation_pipeline.py core" in core["cmd"]
+    assert "scripts/create_validation_manifest.py" in core["deps"]
+    assert "scripts/run_independent_validation.py" in core["deps"]
+    assert "docs/schemas/independent_validation_manifest.schema.json" in core["deps"]
+    assert "requirements-validation.txt" in core["deps"]
+    assert "data/processed/validation_sidecars" in core["deps"]
+    assert "data/processed/validation_predictions.parquet" not in core["deps"]
+    assert "reports/independent_validation_manifest.json" in core["outs"]
+    assert "reports/independent_validation" in core["outs"]
+
+    challenge = graph["validate-challenge"]
+    assert "scripts/run_validation_pipeline.py challenge" in challenge["cmd"]
+    assert "scripts/run_conceptual_challenge.py" in challenge["deps"]
+    assert "reports/validation/conceptual_challenge" in challenge["outs"]
+
+    fairness = graph["validate-fairness"]
+    assert "scripts/run_validation_pipeline.py fairness" in fairness["cmd"]
+    assert "scripts/run_model_decision_diagnostics.py" in fairness["deps"]
+    assert "src/validation" in fairness["deps"]
+    assert "data/processed/validation_sidecars" in fairness["deps"]
+    assert "data/processed/validation_predictions.parquet" in fairness["deps"]
+    assert "models/xgboost.manifest.json" in fairness["deps"]
+    assert "validation.bootstrap_resamples" in fairness["params"]
+    assert "reports/validation/fairness" in fairness["outs"]
+
+    for validation_stage in (core, challenge, fairness):
+        assert not any(
+            "test_features" in item or "test_labels" in item
+            for item in validation_stage["deps"]
+        )
 
 
 def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> None:
@@ -133,9 +161,11 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
 
     makefile_text = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "PYTHONPATH=src $(PYTHON) scripts/run_validation.py" in makefile_text
+    assert "$(PYTHON) scripts/run_validation_pipeline.py check" in makefile_text
+    assert "$(DVC) repro validate-core validate-challenge validate-fairness" in makefile_text
 
     for target, expected in (
-        ("validate", "local-input validation CLI is not integrated"),
+        ("validate", "required local validation interfaces are not integrated"),
         (
             "report",
             "reviewable governance report CLI and refreshed evidence bundle "
@@ -146,7 +176,7 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
             ["make", target], cwd=ROOT, capture_output=True, text=True, check=False
         )
         assert result.returncode == 2
-        assert expected in result.stdout
+        assert expected in result.stdout + result.stderr
 
     all_recipe = makefile_text.partition("\nall:\n")[2]
     assert "$(MAKE) validate" in all_recipe
@@ -387,67 +417,106 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
 
 
 
-def test_validation_command_is_blocked_until_domain_interface_is_integrated(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "params.yaml").write_text(
-        "reproducibility:\n  random_seed: 42\n"
-        "validation:\n  bootstrap_resamples: 1000\n",
+
+def _write_cli_help_fixture(root: Path, relative: str, help_text: str) -> None:
+    script = root / relative
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(
+        "import sys\\n"
+        f"print({help_text!r})\\n",
         encoding="utf-8",
     )
 
-    with pytest.raises(FileNotFoundError, match="PR #38"):
-        build_validation_command(tmp_path)
 
-
-def test_validation_command_uses_tracked_seed_and_bootstrap_parameters(
+def test_missing_local_validation_interfaces_are_reported_by_owner_stage(
     tmp_path: Path,
 ) -> None:
-    for relative in (
+    blockers = discover_local_interface_blockers(tmp_path)
+    assert any(item.startswith("core independent validation:") for item in blockers)
+    assert any(item.startswith("conceptual-soundness challenge:") for item in blockers)
+    assert any(item.startswith("candidate/fairness diagnostics:") for item in blockers)
+    assert any("create_validation_manifest.py" in item for item in blockers)
+    assert any("run_conceptual_challenge.py" in item for item in blockers)
+    assert any("run_model_decision_diagnostics.py" in item for item in blockers)
+
+
+def test_validation_commands_follow_the_three_owner_local_cli_contracts(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "docs/schemas").mkdir(parents=True)
+    (tmp_path / "docs/schemas/independent_validation_manifest.schema.json").write_text(
+        "{}\\n", encoding="utf-8"
+    )
+    (tmp_path / "requirements-validation.txt").write_text(
+        "# dependency manifest fixture\\n", encoding="utf-8"
+    )
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/create_validation_manifest.py",
+        "--source-revision --target-description --sidecar-manifest "
+        "--candidate --criteria --output",
+    )
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/run_independent_validation.py",
+        "--manifest --output-dir",
+    )
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/run_conceptual_challenge.py",
+        "--project-root --output-dir --input-mode local",
+    )
+    _write_cli_help_fixture(
+        tmp_path,
         "scripts/run_model_decision_diagnostics.py",
+        "--project-root --output-dir --report-path --input-mode local "
+        "--bootstrap-resamples --seed",
+    )
+    for relative in (
         "src/validation/decision_diagnostics.py",
         "src/validation/fairness.py",
     ):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# synthetic interface fixture\n", encoding="utf-8")
+        path.write_text("# synthetic module fixture\\n", encoding="utf-8")
     (tmp_path / "params.yaml").write_text(
-        "reproducibility:\n  random_seed: 17\n"
-        "validation:\n  bootstrap_resamples: 250\n",
+        "reproducibility:\\n  random_seed: 17\\n"
+        "validation:\\n  bootstrap_resamples: 250\\n",
         encoding="utf-8",
     )
 
-    command = build_validation_command(tmp_path)
-    assert "--input-mode" in command
-    assert command[command.index("--input-mode") + 1] == "local"
-    assert command[command.index("--bootstrap-resamples") + 1] == "250"
-    assert command[command.index("--seed") + 1] == "17"
-    assert command[command.index("--project-root") + 1] == str(tmp_path.resolve())
+    core = build_validation_commands(
+        tmp_path, "core", source_revision="a" * 40
+    )
+    assert len(core) == 2
+    assert "--source-revision" in core[0]
+    assert core[0][core[0].index("--source-revision") + 1] == "a" * 40
+    assert "--criteria" in core[0]
+    assert core[0][core[0].index("--criteria") + 1] == "config/validation_criteria.yaml"
+    assert core[0].count("--candidate") == 3
+    assert core[1][core[1].index("--manifest") + 1] == (
+        "reports/independent_validation_manifest.json"
+    )
+
+    challenge = build_validation_commands(tmp_path, "challenge")
+    assert challenge[0][challenge[0].index("--input-mode") + 1] == "local"
+    assert challenge[0][challenge[0].index("--output-dir") + 1] == (
+        "reports/validation/conceptual_challenge"
+    )
+
+    fairness = build_validation_commands(tmp_path, "fairness")
+    assert fairness[0][fairness[0].index("--input-mode") + 1] == "local"
+    assert fairness[0][fairness[0].index("--bootstrap-resamples") + 1] == "250"
+    assert fairness[0][fairness[0].index("--seed") + 1] == "17"
 
 
-
-def test_validation_cli_failure_status_propagates(
+def test_validation_command_failure_status_propagates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for relative in (
-        "scripts/run_model_decision_diagnostics.py",
-        "src/validation/decision_diagnostics.py",
-        "src/validation/fairness.py",
-    ):
-        path = tmp_path / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# synthetic interface fixture\n", encoding="utf-8")
-    (tmp_path / "params.yaml").write_text(
-        "reproducibility:\n  random_seed: 42\n"
-        "validation:\n  bootstrap_resamples: 1000\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(validation_pipeline, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(
         validation_pipeline.subprocess,
         "run",
         lambda *args, **kwargs: subprocess.CompletedProcess(args=[], returncode=17),
     )
-
-    assert validation_pipeline.main() == 17
+    assert execute_commands(tmp_path, [["python", "synthetic-owner-cli.py"]]) == 17
