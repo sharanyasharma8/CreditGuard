@@ -160,6 +160,39 @@ def test_validator_rejects_json_partition_alias_outcome_fields(
         validate_test_boundary(tmp_path)
 
 
+def test_validator_accepts_false_duplicate_group_id_attestation(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sidecars.json"
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": False,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert validate_test_boundary(tmp_path)["passed"] is True
+
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": True,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation is false",
+    ):
+        validate_test_boundary(tmp_path)
+
+
 def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) -> None:
     (tmp_path / "data_quality_summary.json").write_text(
         json.dumps(
