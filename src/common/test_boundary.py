@@ -79,9 +79,9 @@ FORBIDDEN_IDENTIFIER_FIELDS = frozenset(
     }
 )
 
-SAFE_WITHHELD_FLAGS = frozenset(
+WITHHELD_TRUE_FLAGS = frozenset({"outcomesummarywithheld"})
+NO_EXPORT_TRUE_FLAGS = frozenset(
     {
-        "outcomesummarywithheld",
         "testlabelsevidencepersisted",
         "finaltestoutcomesexported",
         "finaltestrowidentifiersexported",
@@ -91,6 +91,15 @@ SAFE_WITHHELD_FLAGS = frozenset(
         "testlabelswritten",
         "testsensitiveattributeswritten",
         "testduplicategroupswritten",
+    }
+)
+PARTITION_COLUMNS = frozenset({"split", "partition", "datasetpartition", "partitionname"})
+FORBIDDEN_OUTCOME_ARTIFACT_NAMES = frozenset(
+    {
+        "target_distribution.csv",
+        "repayment_default_rates.csv",
+        "invalid_target_values.csv",
+        "target_distribution.png",
     }
 )
 
@@ -224,7 +233,12 @@ def _scan_json(path: Path) -> list[str]:
             for key, child in value.items():
                 normalised = _normalise_key(key)
                 is_explicit_test_field = normalised.startswith(("test", "finaltest"))
-                if normalised in SAFE_WITHHELD_FLAGS:
+                if normalised in WITHHELD_TRUE_FLAGS:
+                    if child is False:
+                        violations.append(
+                            f"{path}.{prefix}{key}: outcome-withheld attestation is false"
+                        )
+                elif normalised in NO_EXPORT_TRUE_FLAGS:
                     if child is True:
                         violations.append(
                             f"{path}.{prefix}{key}: test-boundary attestation is false"
@@ -256,7 +270,11 @@ def _scan_csv(path: Path) -> list[str]:
         raise TestBoundaryViolation(f"Cannot parse generated CSV {path}: {error}") from error
 
     split_column = next(
-        (name for name in reader.fieldnames if _normalise_key(name) == "split"),
+        (
+            name
+            for name in reader.fieldnames
+            if _normalise_key(name) in PARTITION_COLUMNS
+        ),
         None,
     )
     violations: list[str] = []
@@ -309,7 +327,14 @@ def validate_test_boundary(
 
     json_files = sorted(directory.rglob("*.json"))
     csv_files = sorted(directory.rglob("*.csv"))
-    violations: list[str] = []
+    banned_names = [
+        path for path in directory.rglob("*")
+        if path.is_file() and path.name.lower() in FORBIDDEN_OUTCOME_ARTIFACT_NAMES
+    ]
+    violations: list[str] = [
+        f"{path}: prohibited whole-source target/outcome export name"
+        for path in banned_names
+    ]
     for path in json_files:
         violations.extend(_scan_json(path))
     for path in csv_files:
@@ -345,6 +370,36 @@ def validate_test_boundary(
                 "Split manifest must retain the final-test membership SHA256."
             )
         boundary = manifest.get("test_boundary", {})
+        permitted_manifest_fields = {
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
+        if not set(test_partition).issubset(permitted_manifest_fields):
+            raise TestBoundaryViolation(
+                "Split manifest final-test entry contains fields outside the permitted "
+                f"lineage allowlist: {sorted(set(test_partition) - permitted_manifest_fields)}"
+            )
+        if test_partition.get("outcome_summary_withheld") is not True:
+            raise TestBoundaryViolation(
+                "Split manifest must explicitly mark final-test outcome summaries as withheld."
+            )
+        quality_path = directory / "data_quality_summary.json"
+        quality = json.loads(quality_path.read_text(encoding="utf-8"))
+        quality_test = quality.get("partitions", {}).get("test")
+        permitted_quality_fields = {
+            "row_count",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
+        if not isinstance(quality_test, dict) or not set(quality_test).issubset(
+            permitted_quality_fields
+        ):
+            raise TestBoundaryViolation(
+                "Data-quality summary final-test entry violates the permitted field allowlist."
+            )
         if (
             boundary.get("final_test_outcomes_exported") is not False
             or boundary.get("final_test_row_identifiers_exported") is not False
