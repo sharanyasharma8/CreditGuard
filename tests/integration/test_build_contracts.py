@@ -209,12 +209,20 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     )
     assert interface_check.returncode == 0, interface_check.stdout + interface_check.stderr
 
-    report_result = subprocess.run(
-        ["make", "report"], cwd=ROOT, capture_output=True, text=True, check=False
+    report_plan = subprocess.run(
+        ["make", "-n", "report"], cwd=ROOT, check=True, capture_output=True, text=True
     )
-    assert report_result.returncode == 2
-    assert "reviewed local governance-report interface is not integrated" in (
-        report_result.stdout + report_result.stderr
+    assert "scripts/run_validation_pipeline.py report-check" in report_plan.stdout
+    assert "dvc repro report" in report_plan.stdout
+    report_interface = subprocess.run(
+        [sys.executable, "scripts/run_validation_pipeline.py", "report-check"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert report_interface.returncode == 0, (
+        report_interface.stdout + report_interface.stderr
     )
 
     all_recipe = makefile_text.partition("\nall:\n")[2]
