@@ -47,11 +47,6 @@ def run_eda(
         overview["rows_belonging_to_duplicate_groups_excluding_ID"],
     )
     LOGGER.info("Missing values across all columns: %s", int(frame.isna().sum().sum()))
-    LOGGER.info(
-        "Target distribution:\n%s",
-        tables["target_distribution"].to_string(index=False),
-    )
-
     for code_column in (
         "SEX",
         "EDUCATION",
@@ -78,10 +73,6 @@ def run_eda(
     LOGGER.info(
         "Negative bill amounts:\n%s",
         tables["negative_bill_amounts"].to_string(index=False),
-    )
-    LOGGER.info(
-        "Invalid target values:\n%s",
-        tables["invalid_target_values"].to_string(index=False),
     )
     LOGGER.info(
         "Generated %d tables and %d figures.",
