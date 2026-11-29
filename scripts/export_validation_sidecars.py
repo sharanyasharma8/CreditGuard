@@ -26,6 +26,18 @@ def main() -> int:
         default=PROJECT_ROOT / "data" / "processed" / "validation_sidecars",
         help="Directory for the row-keyed sidecars and DQ-01 training evidence.",
     )
+    parser.add_argument(
+        "--report-table-dir",
+        type=Path,
+        default=PROJECT_ROOT / "reports" / "tables",
+        help="Generated report-table directory to boundary-scan before publishing.",
+    )
+    parser.add_argument(
+        "--report-figure-dir",
+        type=Path,
+        default=PROJECT_ROOT / "reports" / "figures",
+        help="Generated report-figure directory to boundary-scan before publishing.",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -58,8 +70,8 @@ def main() -> int:
         PROJECT_ROOT / "data" / "processed",
         require_core_artifacts=True,
     )
-    report_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "tables")
-    figure_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "figures")
+    report_boundary = validate_test_boundary(args.report_table_dir)
+    figure_boundary = validate_test_boundary(args.report_figure_dir)
     LOGGER.info("Final-test data-export boundary passed: %s", boundary)
     LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
     LOGGER.info("Final-test report-figure boundary passed: %s", figure_boundary)
