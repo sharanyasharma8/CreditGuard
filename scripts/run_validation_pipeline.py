@@ -34,6 +34,10 @@ FAIRNESS_FILES = (
     Path("src/validation/decision_diagnostics.py"),
     Path("src/validation/fairness.py"),
 )
+REPORT_FILES = (
+    Path("scripts/build_validation_report.py"),
+    Path("requirements-reporting.txt"),
+)
 
 
 def _read_parameters(root: Path) -> tuple[int, int]:
@@ -168,6 +172,19 @@ def discover_local_interface_blockers(
             )
     return blockers
 
+def discover_report_interface_blockers(project_root: Path) -> list[str]:
+    """Check the reviewed governance-report CLI and evidence/output contract."""
+    root = project_root.resolve()
+    missing = [str(path) for path in REPORT_FILES if not (root / path).is_file()]
+    if missing:
+        return ["governance reporting: missing " + ", ".join(missing)]
+    return _require_help_contract(
+        root,
+        Path("scripts/build_validation_report.py"),
+        ("--evidence-dir", "--output-md", "--output-pdf"),
+    )
+
+
 def _source_revision(root: Path) -> str:
     completed = subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -193,7 +210,7 @@ def build_validation_commands(
 ) -> list[list[str]]:
     """Build commands for one owner stage after validating its local CLI contract."""
     root = project_root.resolve()
-    if stage not in {"core", "challenge", "fairness"}:
+    if stage not in {"core", "challenge", "fairness", "report"}:
         raise ValueError(f"Unknown validation stage: {stage}")
 
     blockers = discover_local_interface_blockers(root, stages=(stage,))
@@ -202,6 +219,24 @@ def build_validation_commands(
             "BLOCKED: required local validation interfaces are not integrated:\n- "
             + "\n- ".join(blockers)
         )
+
+    if stage == "report":
+        blockers = discover_report_interface_blockers(root)
+        if blockers:
+            raise FileNotFoundError(
+                "BLOCKED: the reviewed local governance-report interface is not integrated:\\n- "
+                + "\\n- ".join(blockers)
+            )
+        return [[
+            sys.executable,
+            str(root / "scripts/build_validation_report.py"),
+            "--evidence-dir",
+            "reports/validation",
+            "--output-md",
+            "reports/validation_report.md",
+            "--output-pdf",
+            "reports/validation_report.pdf",
+        ]]
 
     seed, resamples = _read_parameters(root)
     if stage == "core":
@@ -296,21 +331,33 @@ def execute_commands(root: Path, commands: Sequence[Sequence[str]]) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("check", "core", "challenge", "fairness"))
+    parser.add_argument(
+        "stage",
+        choices=("check", "report-check", "core", "challenge", "fairness", "report"),
+    )
     args = parser.parse_args(argv)
     root = PROJECT_ROOT.resolve()
 
     try:
-        if args.stage == "check":
-            blockers = discover_local_interface_blockers(root)
+        if args.stage in {"check", "report-check"}:
+            blockers = (
+                discover_local_interface_blockers(root)
+                if args.stage == "check"
+                else discover_report_interface_blockers(root)
+            )
             if blockers:
+                label = (
+                    "required local validation interfaces"
+                    if args.stage == "check"
+                    else "reviewed local governance-report interface"
+                )
                 print(
-                    "BLOCKED: required local validation interfaces are not integrated:\n- "
-                    + "\n- ".join(blockers),
+                    f"BLOCKED: {label} are not integrated:\\n- "
+                    + "\\n- ".join(blockers),
                     file=sys.stderr,
                 )
                 return 2
-            print("All local validation CLI contracts are present.")
+            print("All requested local CLI contracts are present.")
             return 0
         commands = build_validation_commands(root, args.stage)
     except (FileNotFoundError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
@@ -318,7 +365,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     return execute_commands(root, commands)
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
