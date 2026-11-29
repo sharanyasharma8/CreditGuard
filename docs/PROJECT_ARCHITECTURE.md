@@ -56,7 +56,7 @@ The guarded calibration implementation is not an approved calibration result: th
 
 ### Separately verified component work
 
-- **Candidate and fairness diagnostics:** the previous PR #38 head `dd4b459` passed four exact-head workflows. The latest head is `4c2ebb94a268756e33333157b002d551479e2f55`; it adds subgroup calibration, AGE ablation and local-input mode. Its specialist diagnostics, general CI and independent-validation workflows failed at lint before tests or evidence generation; the sidecar assessment remained in progress. The committed report remains on older provenance and must not be presented as the latest successful output.
+- **Candidate and fairness diagnostics:** the previous PR #38 head `dd4b459` passed four exact-head workflows. The latest head is `4c2ebb94a268756e33333157b002d551479e2f55`; it adds subgroup calibration, AGE ablation and local-input mode. All four latest-head checks were in progress at the last refresh. The immediately preceding head failed at lint before tests/evidence; the committed report still needs to be regenerated from the final successful head. The committed report remains on older provenance and must not be presented as the latest successful output.
 - **Serving verification:** PR #44 at `90971ffbde1f888ff3f2edcd8b44fe6d1cf90ab7`. Exact-head general CI and serving/API workflows passed, including synthetic API, artifact-parity and Docker/Compose checks. The PR is open/unmerged; this is supporting engineering, not the MRMG centrepiece.
 
 ### Components requiring further verification
