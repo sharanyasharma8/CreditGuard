@@ -17,11 +17,11 @@ Before calculating metrics, validation checks:
 - Exclusion of `ID`, `SEX` and `MARRIAGE` from predictive features; sensitive attributes are carried separately for subgroup testing.
 - Identical ordered row indices across predictive features, labels and sensitive attributes.
 - Unique row membership within train, validation and test, and no overlap between splits.
-- Persisted split manifest and split-index CSV row counts, membership SHA256 values and duplicate-group IDs.
+- Persisted split manifest counts and membership SHA256 values; train/validation split-index row keys and duplicate-group IDs. The shareable split-index CSV contains no final-test row records.
 - Duplicate feature-group IDs remain within one split; no group crosses train, validation or test.
 - Model artifact and manifest SHA256 checks, including an optional pinned manifest hash.
 
-The validator does not recreate the data-preparation transformations. It verifies persisted evidence produced by the data owner. The frozen Data Engineering artifact currently persists `validation_labels.csv`, `split_manifest.json` and `split_indices.csv` (including validation `row_key` and `duplicate_group_id`), but does not persist train/validation feature matrices, row-level training labels or separately aligned SEX/MARRIAGE attributes. Group-bootstrap uncertainty can therefore be calculated, but subgroup analysis, an independently fitted Logistic Regression challenger and feature-based explainability remain blocked.
+The validator does not recreate the data-preparation transformations. It verifies persisted evidence produced by the data owner. The controlled Data Engineering export in workflow 46147611839 (artifact 15264840781; archive SHA256 `16d5becb2cd61f3465daba719b6f45b59d2d775a78df8a99066004aa615b33ca`) includes four row-keyed sidecars for each permitted partition: `train_features.csv`, `train_labels.csv`, `train_sensitive_attributes.csv`, `train_duplicate_groups.csv`, and the corresponding four `validation_*` files, bound by `validation_sidecar_manifest.json`. It also exports the split manifest and train/validation split index. The shareable split-index CSV contains train/validation rows only; the final-test entry in the manifest retains only approved non-outcome lineage metadata. The core no-refit validation and the separately scoped training-only statsmodels challenger use distinct protocols; see the conceptual-challenge report for the latter's provenance.
 
 ## 3. Performance and uncertainty
 
@@ -211,3 +211,14 @@ PYTHONPATH=src python scripts/run_validation_examples.py \
 Every generated CSV and its JSON manifest is labelled `SYNTHETIC_SIMULATION_ONLY`. The run contains no UCI observations, model-development artifacts, production batches or final test records. The script does not create findings, since synthetic demonstrations are not evidence of project defects.
 
 A complete CI run also executes the existing repository EDA pipeline. EDA source-data acquisition and notebook execution do not constitute final model test evaluation. Actual commands and results must be copied from the relevant CI run; do not treat this document as a record of a passing run until that run completes.
+
+
+## Supplemental conceptual-soundness and effective-challenge execution
+
+A separate task-scoped conceptual-challenge workflow complements, but does not replace, the core no-refit validation refresh. The no-refit refresh correctly records that it did not fit a challenger. The separately declared effective-challenge scope in PR #45 explicitly included an independently preprocessed statsmodels Logistic Regression challenger; that supplemental run fitted one comparator from the 18,000 training rows only and scored it on the 6,000 validation rows. Its exact source/run/artifact provenance, output hashes and limitations are recorded in `reports/conceptual_challenge_integration.md`.
+
+For the challenger fit, EDUCATION categories, numeric means and standard deviations were derived from training rows only. Validation rows/labels were used only for predictive scoring and comparison with the frozen Logistic Regression candidate. The statsmodels Logit converged in seven iterations; no hyperparameter search or cross-validation was performed for this comparator. This fit did not overwrite, retrain or alter any frozen development candidate. It is a task-scoped challenger experiment, not authorization for candidate tuning, calibration, threshold selection, champion choice, final-test access or model use.
+
+Feature ablations and sensitivity refits are additional training-only diagnostic estimators; their unchanged validation scoring is descriptive. AUC changes after removing a feature group measure reliance/predictive association under that refit protocol, not the feature group's causal contribution. The repayment-direction probe is one-feature-at-a-time, uses only documented positive ordinal codes and a deterministic stratified validation subset; violations describe fitted-model response inconsistencies, not causal effects or a mandatory business rule. VIF is calculated on the independently transformed training design and flags collinearity, not omitted-variable bias or causal identification.
+
+**Model-use disposition remains NOT APPROVED FOR REAL LENDING USE.** No champion, calibrator or operating threshold is selected, and no fairness certification or institutional model-risk approval is claimed.

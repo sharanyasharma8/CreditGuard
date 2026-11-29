@@ -6,7 +6,7 @@
 
 **Assessment date:** 29 November 2026  
 **Dataset:** UCI Default of Credit Card Clients, Taiwan (historical 2005)  
-**Evaluation partition:** 6,000 validation observations; no final-test outcomes accessed
+**Evaluation partition:** 6,000 validation observations; no row-level final-test records or performance metrics used; strict untouched-test attestation withheld pending MR-11 verification
 
 ## 1. Executive assessment
 
@@ -22,7 +22,7 @@ The source dataset contains 30,000 historical Taiwan credit-card observations. T
 
 The model matrix contains 21 ordered predictors. ID is used for lineage only. SEX and MARRIAGE are held in separate aligned sidecars for descriptive subgroup analysis and are excluded from model inputs. Preprocessing is fitted within training folds. Duplicate processed-feature groups are kept within a single partition.
 
-The validation partition contains 6,000 records: 1,327 defaults and 4,673 non-defaults (22.12% default rate). The assessment uses validation labels and validation predictions only. Test features, labels, predictions and performance metrics were not opened or calculated.
+The validation partition contains 6,000 records: 1,327 defaults and 4,673 non-defaults (22.12% default rate). The model assessment uses validation labels and validation predictions only. No row-level final-test features, labels or predictions and no final-test performance metrics were used. A separate governance review identified aggregate final-test outcome-summary metadata and test row identifiers in upstream split-manifest and data-quality exports. Those fields were redacted from the distributable governance evidence copy, while original source hashes were retained. MR-11 remains open until corrected upstream exporters and newly generated real-data outputs are independently verified; this report does not attest to a strictly untouched final-test metadata boundary.
 
 This is a single-owner educational project. The validation code and evidence interfaces are separated from model-development code to demonstrate an independent challenge approach, but this does not constitute an external or institutionally independent second-line review.
 
@@ -68,13 +68,15 @@ This is a material generalisation-risk signal. It does not identify the cause an
 
 A historical fixed Logistic Regression challenger fit used training rows only and group-aware cross-validation. It is retained as a baseline challenge; it was not repeated in the later no-refit refresh and should not be described as newly rerun evidence.
 
+Separately, the task-scoped effective-challenge workflow in PR #45 did fit an independently preprocessed statsmodels Logistic Regression comparator. That supplemental comparator is not the historical C=1.0 group-aware-CV baseline and is not part of the later no-refit refresh. It used 18,000 training rows for preprocessing and fitting, then 6,000 validation rows for scoring only; it converged in seven iterations, without hyperparameter search or cross-validation. Validation ROC-AUC was 0.71608, log loss 0.46834 and Brier score 0.14569. The exact run, source commit, archive hashes, model coefficients, VIF table and evidence manifest are recorded in [the supplemental conceptual-challenge report](conceptual_challenge_integration.md). This is an exploratory comparator only; it does not select a champion or alter the three frozen candidate artifacts.
+
 ## 7. Subgroup, explainability and sensitivity evidence
 
 ### Subgroup performance
 
 Threshold-free subgroup descriptions are available for SEX, MARRIAGE and age bands. MARRIAGE category 3 contains 91 validation observations and is flagged as a small sample. These results describe observed subgroup rates and performance; they do not establish fairness or absence of disparate impact.
 
-Threshold-dependent assessment is not an approved operating-policy evaluation, and no operational threshold was selected or recommended. A separate Account 5 development-stage supplement now reports a fixed 17-cutoff diagnostic grid (0.10–0.90, step 0.05), with selection rate, TPR, FPR, precision, descriptive DP/EO gaps and duplicate-group uncertainty. Its grid-wide maximum DP and EO differences are 0.2284 and 0.2093 across model variants and diagnostic cutoffs; these are not findings at an approved threshold. See [candidate selection and fairness diagnostics](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md). This does not change the scope or result of the Account 3 no-refit checks above. Small-sample estimates and record-bootstrap intervals in this independent review remain subject to the limitations described here.
+Threshold-dependent selection rate, TPR/FPR, demographic-parity and equalized-odds assessment is not an approved operating-policy evaluation. No operational threshold was selected or recommended. Small-sample estimates and record-bootstrap intervals require cautious interpretation.
 
 ### Explainability and feature challenge
 
@@ -95,9 +97,10 @@ Missingness stress remains blocked pending a defined and tested serving missing-
 | IV-001 | Historical source has no suitable observation timestamp; out-of-time generalisation is unavailable. | Medium — open limitation |
 | IV-002 | All 17 size-three/size-four repeated-feature groups (55 rows) are assigned to training; their model impact is unmeasured. | Medium — accepted limitation |
 | IV-003 | Missingness stress requires a serving-owned missing-value policy. | Medium — blocked |
-| IV-004 | Account 5 has completed a fixed diagnostic threshold sweep and subgroup calibration supplement; no owner-approved operating threshold, serving calibrator or fairness certification exists. | Medium — diagnostic evidence completed; policy approval remains open |
+| IV-004 | Calibration and threshold-dependent fairness assessment have not been performed; descriptive subgroup results are not fairness certification. | Medium — owner-controlled work not run |
 | IV-005 | Only 23 repeated-pair groups exist in validation; group-bootstrap interval widths are not uniformly wider, and subgroup intervals are not cluster-adjusted. | Medium — open interpretation limitation |
 | IV-006 | Random Forest has a material train/held-out-CV gap; its cause is not established. | Medium — monitor; no tuning performed |
+| MR-11 | Aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports; distributable evidence was redacted, but strict untouched-test attestation awaits independent verification of corrected real-data exports. | High — exporter code remediated; output verification pending |
 
 Additional development evidence limitations include incomplete MLflow tracking-store replay and the absence of the authoritative external production-build specification referenced by older development notes. These are recorded in the findings register and should not be silently treated as resolved.
 
@@ -108,7 +111,7 @@ Additional development evidence limitations include incomplete MLflow tracking-s
 - No operating threshold or risk band was selected.
 - No production champion was declared.
 - No threshold-dependent fairness certification was performed.
-- No final-test features, labels, predictions or performance metrics were accessed.
+- No row-level final-test features, labels, predictions or final-test performance metrics were used. Aggregate outcome-summary metadata and test row identifiers had been present in upstream exports and were redacted from the distributable evidence copy; MR-11 strict attestation remains withheld pending independent inspection of newly generated real-data exports.
 - Serving approval and real lending use remain disabled.
 
 The calibration authorization controls are intentionally fail-closed while the trusted key store is empty and the signed owner-controlled handoff is absent.
@@ -117,13 +120,12 @@ The calibration authorization controls are intentionally fail-closed while the t
 
 **PASS WITH LIMITATIONS** applies only to the identified artifact-integrity checks and the train/validation diagnostics described in this report. The evidence is suitable for an educational demonstration of model-risk assessment, evidence traceability and effective challenge.
 
-It does **not** support real lending use, production deployment, regulatory approval, institution-specific suitability or an unqualified fairness claim. The next material steps are to close the evidence gaps in the findings register, complete the local end-to-end reporting workflow, resolve the serving missing-value policy, and obtain the required owner-controlled approvals before any final-test evaluation or decision-use recommendation.
+It does **not** support real lending use, production deployment, regulatory approval, institution-specific suitability or an unqualified fairness claim. MR-11 remains open until regenerated real-data split and EDA exports are independently inspected; the reserved final-test outcomes remain unevaluated. The next material steps are to close the evidence gaps in the findings register, complete the local end-to-end reporting workflow, resolve the serving missing-value policy, and obtain the required owner-controlled approvals before any final-test evaluation or decision-use recommendation.
 
 ## Supporting documents
 
 - [Current validation artifact refresh](current_artifact_validation_refresh.md)
 - [Independent validation addendum](INDEPENDENT_VALIDATION_ADDENDUM.md)
-- [Candidate selection and fairness diagnostics](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md)
 - [Model card](../docs/model_card.md)
 - [Findings register](../docs/findings_register.csv)
 - [Risk register](../docs/risk_register.csv)
