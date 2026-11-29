@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ from scripts.run_conceptual_challenge import (
     load_models,
     load_sidecars,
     sensitive_feature_association_screen,
+    write_json,
 )
 from serving.schemas import PredictionRequest
 from validation.challenge import fit_statsmodels_logistic_challenger
@@ -536,6 +538,26 @@ def test_sensitive_feature_association_is_train_only_aligned_and_descriptive() -
     assert result["interpretation"].str.contains("not proof").all()
     pd.testing.assert_frame_equal(X, original_X)
     pd.testing.assert_frame_equal(sensitive, original_sensitive)
+
+
+def test_write_json_serializes_nonfinite_diagnostics_as_null(tmp_path: Path) -> None:
+    payload = {
+        "finite_numpy": np.float64(0.75),
+        "nan_value": np.nan,
+        "positive_infinity": np.inf,
+        "negative_infinity": -np.inf,
+        "nested": [pd.NA, {"also_nan": np.float32(np.nan)}],
+    }
+    target = tmp_path / "strict-summary.json"
+    write_json(target, payload)
+    actual = json.loads(target.read_text(encoding="utf-8"))
+    assert actual == {
+        "finite_numpy": 0.75,
+        "nan_value": None,
+        "positive_infinity": None,
+        "negative_infinity": None,
+        "nested": [None, {"also_nan": None}],
+    }
 
 
 def test_sensitive_feature_association_rejects_misaligned_or_incomplete_inputs() -> None:
