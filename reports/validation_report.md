@@ -6,7 +6,7 @@
 
 **Assessment date:** 29 November 2026  
 **Dataset:** UCI Default of Credit Card Clients, Taiwan (historical 2005)  
-**Evaluation partition:** 6,000 validation observations; no final-test outcomes accessed
+**Evaluation partition:** 6,000 validation observations; no row-level final-test records or final-test performance metrics used; strict untouched-test attestation withheld
 
 ## 1. Executive assessment
 
@@ -22,7 +22,7 @@ The source dataset contains 30,000 historical Taiwan credit-card observations. T
 
 The model matrix contains 21 ordered predictors. ID is used for lineage only. SEX and MARRIAGE are held in separate aligned sidecars for descriptive subgroup analysis and are excluded from model inputs. Preprocessing is fitted within training folds. Duplicate processed-feature groups are kept within a single partition.
 
-The validation partition contains 6,000 records: 1,327 defaults and 4,673 non-defaults (22.12% default rate). The assessment uses validation labels and validation predictions only. Test features, labels, predictions and performance metrics were not opened or calculated.
+The validation partition contains 6,000 records: 1,327 defaults and 4,673 non-defaults (22.12% default rate). The model assessment uses validation labels and validation predictions only; no row-level final-test features, labels or predictions and no final-test performance metrics were used. A separate governance review identified aggregate final-test outcome-summary metadata and test row identifiers in upstream split-manifest and data-quality exports. Those fields were redacted from the distributable governance evidence copy, while original source hashes were retained. The export issue is recorded as MR-11. Until the upstream exporters are corrected and independently verified, this report does not attest to a strictly untouched final-test metadata boundary.
 
 This is a single-owner educational project. The validation code and evidence interfaces are separated from model-development code to demonstrate an independent challenge approach, but this does not constitute an external or institutionally independent second-line review.
 
@@ -34,7 +34,7 @@ This is a single-owner educational project. The validation code and evidence int
 | Clean-process model verification | [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | 15260038480 | 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e |
 | Train/validation sidecars | [46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | 15264840781 | 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca |
 
-The clean-process verifier loaded all three fitted pipelines while blocking imports from the development package and reproduced all 6,000 frozen validation predictions per candidate. The sidecar assessment verified the eight declared train/validation feature, label, sensitive-attribute and duplicate-group files, their hashes, row counts, row keys and split-membership lineage. The data manifest records that test sidecars were not exported; training provenance records that test data were not accessed.
+The clean-process verifier loaded all three fitted pipelines while blocking imports from the development package and reproduced all 6,000 frozen validation predictions per candidate. The sidecar assessment verified the eight declared train/validation feature, label, sensitive-attribute and duplicate-group files, their hashes, row counts, row keys and split-membership lineage. The train/validation sidecar archive did not export test sidecars. Separately, the governance review found aggregate test outcome-summary metadata and test row identifiers in upstream split/data-quality exports; those fields were redacted from the distributable governance evidence, and MR-11 remains open pending upstream remediation and independent verification.
 
 The independent validation implementation's exact-head workflow evidence is recorded in [CreditGuard CI 46159379563](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563), [independent checks 46159379555](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555), [sidecar assessment 46159379571](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) and [group-bootstrap review 46159379686](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686). These runs validate the identified implementation revision; they should not be represented as a test run on every later documentation or integration commit.
 
@@ -66,7 +66,7 @@ The Random Forest training manifests show a mean train-minus-held-out-CV ROC-AUC
 
 This is a material generalisation-risk signal. It does not identify the cause and is not, by itself, an automatic rejection. The independently observed validation ROC-AUC (0.7836) is close to the held-out-CV mean (0.7845). DQ-01 is a plausible representativeness consideration, not a demonstrated cause. No hyperparameters were changed in response.
 
-A historical fixed Logistic Regression challenger fit used training rows only and group-aware cross-validation. It is retained as a baseline challenge; it was not repeated in the later no-refit refresh and should not be described as newly rerun evidence.
+A historical fixed Logistic Regression challenger fit is described in the validation notes as training-only and group-aware. However, the accompanying governance report states that the independent Logistic Regression challenger was not run under the authorized validation scope. Until the exact execution, authorization and provenance are reconciled, this report treats the challenger claim as unverified and does not count it as established independent-challenge evidence.
 
 ## 7. Subgroup, explainability and sensitivity evidence
 
@@ -98,6 +98,7 @@ Missingness stress remains blocked pending a defined and tested serving missing-
 | IV-004 | Calibration and threshold-dependent fairness assessment have not been performed; descriptive subgroup results are not fairness certification. | Medium — owner-controlled work not run |
 | IV-005 | Only 23 repeated-pair groups exist in validation; group-bootstrap interval widths are not uniformly wider, and subgroup intervals are not cluster-adjusted. | Medium — open interpretation limitation |
 | IV-006 | Random Forest has a material train/held-out-CV gap; its cause is not established. | Medium — monitor; no tuning performed |
+| MR-11 | Aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports; distributable evidence was redacted, but strict untouched-test attestation is withheld. | High — open; exporter remediation and independent verification required |
 
 Additional development evidence limitations include incomplete MLflow tracking-store replay and the absence of the authoritative external production-build specification referenced by older development notes. These are recorded in the findings register and should not be silently treated as resolved.
 
