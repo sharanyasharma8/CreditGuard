@@ -113,7 +113,7 @@ CORE_EXPORTS = (
 )
 
 
-class TestBoundaryViolation(ValueError):
+class FinalTestBoundaryViolation(ValueError):
     """Raised when a generated artifact exposes prohibited final-test metadata."""
 
 
@@ -222,7 +222,7 @@ def _scan_json(path: Path) -> list[str]:
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise TestBoundaryViolation(f"Cannot parse generated JSON {path}: {error}") from error
+        raise FinalTestBoundaryViolation(f"Cannot parse generated JSON {path}: {error}") from error
 
     violations: list[str] = []
     _visit_json(content, str(path), violations)
@@ -264,10 +264,10 @@ def _scan_csv(path: Path) -> list[str]:
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             if reader.fieldnames is None:
-                raise TestBoundaryViolation(f"Generated CSV has no header: {path}")
+                raise FinalTestBoundaryViolation(f"Generated CSV has no header: {path}")
             rows = list(reader)
     except (OSError, UnicodeDecodeError, csv.Error) as error:
-        raise TestBoundaryViolation(f"Cannot parse generated CSV {path}: {error}") from error
+        raise FinalTestBoundaryViolation(f"Cannot parse generated CSV {path}: {error}") from error
 
     split_column = next(
         (
@@ -314,14 +314,14 @@ def validate_test_boundary(
     """
     directory = Path(root)
     if not directory.is_dir():
-        raise TestBoundaryViolation(f"Generated evidence directory does not exist: {directory}")
+        raise FinalTestBoundaryViolation(f"Generated evidence directory does not exist: {directory}")
 
     if require_core_artifacts:
         missing = [
             name for name in CORE_EXPORTS if not (directory / name).is_file()
         ]
         if missing:
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 f"Required generated evidence artifacts are missing: {missing}"
             )
 
@@ -352,7 +352,7 @@ def validate_test_boundary(
         preview = "\n".join(f"- {item}" for item in violations[:30])
         remaining = len(violations) - 30
         suffix = f"\n- ... and {remaining} more" if remaining > 0 else ""
-        raise TestBoundaryViolation(
+        raise FinalTestBoundaryViolation(
             "Final-test export boundary violation(s) detected:\n"
             f"{preview}{suffix}"
         )
@@ -361,11 +361,11 @@ def validate_test_boundary(
         manifest = json.loads((directory / "split_manifest.json").read_text(encoding="utf-8"))
         test_partition = manifest.get("splits", {}).get("test")
         if not isinstance(test_partition, dict):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest must retain final-test partition lineage metadata."
             )
         if not isinstance(test_partition.get("row_count"), int):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest must retain the final-test partition row count."
             )
         digest = test_partition.get("membership_sha256")
@@ -374,7 +374,7 @@ def validate_test_boundary(
             or len(digest) != 64
             or any(char not in "0123456789abcdef" for char in digest.lower())
         ):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest must retain the final-test membership SHA256."
             )
         boundary = manifest.get("test_boundary", {})
@@ -386,12 +386,12 @@ def validate_test_boundary(
             "outcome_summary_withheld",
         }
         if not set(test_partition).issubset(permitted_manifest_fields):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest final-test entry contains fields outside the permitted "
                 f"lineage allowlist: {sorted(set(test_partition) - permitted_manifest_fields)}"
             )
         if test_partition.get("outcome_summary_withheld") is not True:
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest must explicitly mark final-test outcome summaries as withheld."
             )
         quality_path = directory / "data_quality_summary.json"
@@ -405,14 +405,14 @@ def validate_test_boundary(
         if not isinstance(quality_test, dict) or not set(quality_test).issubset(
             permitted_quality_fields
         ):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Data-quality summary final-test entry violates the permitted field allowlist."
             )
         if (
             boundary.get("final_test_outcomes_exported") is not False
             or boundary.get("final_test_row_identifiers_exported") is not False
         ):
-            raise TestBoundaryViolation(
+            raise FinalTestBoundaryViolation(
                 "Split manifest must explicitly attest withheld final-test outcomes and identifiers."
             )
 
