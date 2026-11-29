@@ -1168,7 +1168,10 @@ def run(args: argparse.Namespace) -> dict:
             "figure_path": relative,
             "caption": caption,
             "scope": (
-                "training reference or approved validation diagnostic as indicated by the figure"
+                (
+                    "training reference or approved validation diagnostic "
+                    "as indicated by the figure"
+                )
             ),
             "interpretation_limit": caveat,
         })
