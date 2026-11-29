@@ -221,6 +221,8 @@ jobs:
           age = json.loads((root / "age_ablation_comparison.json").read_text())
           assert provenance["test_rows_or_outcomes_read"] is False
           assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert provenance["workflow_event_sha"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert str(provenance["workflow_run_id"]) == os.environ["GITHUB_RUN_ID"]
           assert provenance["calibration_fitted"] is False
           assert provenance["operating_threshold_selected_or_recommended"] is False
           assert provenance["production_champion_declared"] is False
@@ -237,6 +239,9 @@ jobs:
               "reports/validation/fairness/threshold_gap_sensitivity.csv",
               "reports/validation/fairness/provenance_manifest.json",
               "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md",
+              "reports/INDEPENDENT_VALIDATION_ADDENDUM.md",
+              "reports/independent_validation_addendum.json",
+              "reports/validation_report.md",
           }
           # The manifest cannot hash itself; its archive digest is recorded by GitHub.
           required_hashed_outputs.remove("reports/validation/fairness/provenance_manifest.json")

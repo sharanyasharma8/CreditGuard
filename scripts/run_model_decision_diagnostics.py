@@ -1983,6 +1983,19 @@ def write_outputs(
             report_key = report_path.name
         output_hashes[report_key] = sha256(report_path)
 
+    governance_reports = (
+        Path("reports/INDEPENDENT_VALIDATION_ADDENDUM.md"),
+        Path("reports/independent_validation_addendum.json"),
+        Path("reports/validation_report.md"),
+    )
+    for governance_report in governance_reports:
+        source_path = hash_root / governance_report
+        require(
+            source_path.is_file(),
+            f"Governance report required for evidence binding is missing: {governance_report}",
+        )
+        output_hashes[governance_report.as_posix()] = sha256(source_path)
+
     provenance["output_sha256"] = output_hashes
     if input_mode == "pinned":
         provenance["input_sha256"] = {
