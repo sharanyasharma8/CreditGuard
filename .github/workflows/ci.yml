@@ -2,7 +2,7 @@ name: CreditGuard CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase2/independent-validation]
   pull_request:
     branches: [main]
 
