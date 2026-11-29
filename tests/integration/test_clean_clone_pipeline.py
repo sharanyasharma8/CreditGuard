@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-
 from pathlib import Path
 
 import pandas as pd
@@ -327,7 +326,9 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
         "conceptual_challenge": {
             "status": challenge_summary["status"],
             "manifest_sha256": hashlib.sha256(
-                (ROOT / "reports/validation/conceptual_challenge/evidence_manifest.json").read_bytes()
+                (
+                    ROOT / "reports/validation/conceptual_challenge/evidence_manifest.json"
+                ).read_bytes()
             ).hexdigest(),
             "provenance_sha256": hashlib.sha256(
                 (ROOT / "reports/validation/conceptual_challenge/provenance.json").read_bytes()
