@@ -99,6 +99,7 @@ jobs:
             dvc.lock
             data/raw/dataset_manifest.json
             data/processed/split_manifest.json
+            data/processed/test_boundary_validation.json
             data/processed/data_quality_summary.json
             data/processed/split_indices.csv
             data/processed/split_summary.csv
@@ -153,6 +154,8 @@ jobs:
             reports/validation_report.md
             reports/validation_report.pdf
             reports/validation_report_manifest.json
+            reports/validation/test_boundary_validation.json
+            reports/clean_checkout_reproducibility_attestation.json
             reports/eda/
             reports/tables/
           if-no-files-found: warn

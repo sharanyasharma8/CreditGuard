@@ -231,10 +231,20 @@ def build_validation_commands(
         blockers = discover_report_interface_blockers(root)
         if blockers:
             raise FileNotFoundError(
-                "BLOCKED: the reviewed local governance-report interface is not integrated:\n- "
-                + "\n- ".join(blockers)
+                "BLOCKED: the reviewed local governance-report interface is not integrated:\\n- "
+                + "\\n- ".join(blockers)
             )
-        return [[
+        boundary_check = [
+            sys.executable,
+            str(root / "scripts/validate_test_boundary.py"),
+            "--root",
+            str(root),
+            "--scope",
+            "complete",
+            "--output",
+            "reports/validation/test_boundary_validation.json",
+        ]
+        build_report = [
             sys.executable,
             str(root / "scripts/build_validation_report.py"),
             "--evidence-dir",
@@ -243,7 +253,8 @@ def build_validation_commands(
             "reports/validation_report.md",
             "--output-pdf",
             "reports/validation_report.pdf",
-        ]]
+        ]
+        return [boundary_check, build_report]
 
     blockers = discover_local_interface_blockers(root, stages=(stage,))
     if blockers:

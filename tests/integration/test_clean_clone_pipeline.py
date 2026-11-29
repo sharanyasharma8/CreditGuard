@@ -12,44 +12,55 @@ import json
 import os
 import subprocess
 import sys
+
 from pathlib import Path
 
+import pandas as pd
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run a pipeline command and preserve child diagnostics on failure."""
-    result = subprocess.run(
+    """Run a pipeline stage; expose child diagnostics before propagating failure."""
+    completed = subprocess.run(
         command,
         cwd=ROOT,
         check=False,
         capture_output=True,
         text=True,
     )
-    if result.returncode != 0:
-        rendered_command = " ".join(command)
-        raise AssertionError(
-            f"Command failed with exit code {result.returncode}: {rendered_command}\n"
-            f"--- stdout ---\n{result.stdout}\n"
-            f"--- stderr ---\n{result.stderr}"
+    if completed.returncode != 0:
+        print(f"\\n===== SUBPROCESS FAILED: {' '.join(command)} =====", flush=True)
+        print("----- child stdout -----", flush=True)
+        print(completed.stdout or "<empty>", flush=True)
+        print("----- child stderr -----", file=sys.stderr, flush=True)
+        print(completed.stderr or "<empty>", file=sys.stderr, flush=True)
+        print(f"===== CHILD EXIT CODE: {completed.returncode} =====", flush=True)
+        raise subprocess.CalledProcessError(
+            completed.returncode,
+            command,
+            output=completed.stdout,
+            stderr=completed.stderr,
         )
-    return result
+    return completed
 
 
-def test_pipeline_command_failure_preserves_child_diagnostics() -> None:
-    command = [
-        sys.executable,
-        "-c",
-        "import sys; print('child stdout'); print('child stderr', file=sys.stderr); sys.exit(7)",
-    ]
-    with pytest.raises(AssertionError) as error:
-        _run(command)
-    message = str(error.value)
-    assert "exit code 7" in message
-    assert "child stdout" in message
-    assert "child stderr" in message
+def test_failed_child_process_exposes_stdout_and_stderr(capsys) -> None:
+    """Prove a failed subprocess exposes its complete diagnostic in CI."""
+    script = (
+        "import sys; print('synthetic train stdout'); "
+        "print('synthetic train stderr', file=sys.stderr); raise SystemExit(2)"
+    )
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        _run([sys.executable, "-c", script])
+    captured = capsys.readouterr()
+    assert "synthetic train stdout" in captured.out
+    assert "synthetic train stderr" in captured.err
+    assert raised.value.returncode == 2
+    assert "synthetic train stdout" in raised.value.output
+    assert "synthetic train stderr" in raised.value.stderr
 
 
 def _assert_parameter_invalidation() -> None:
@@ -101,11 +112,39 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     split = json.loads(split_path.read_text(encoding="utf-8"))
     assert split["row_count"] > 0
     assert split["test_label_evidence_persisted"] is False
+    test_partition = split["splits"]["test"]
+    assert set(test_partition) == {
+        "row_count", "requested_share", "actual_share",
+        "membership_sha256", "outcome_summary_withheld",
+    }
+    assert test_partition["outcome_summary_withheld"] is True
+    assert len(test_partition["membership_sha256"]) == 64
+    quality = json.loads(
+        (ROOT / "data/processed/data_quality_summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert set(quality["partitions"]["test"]) == {
+        "row_count", "membership_sha256", "outcome_summary_withheld"
+    }
+    assert quality["partitions"]["test"]["outcome_summary_withheld"] is True
+    assert quality["test_boundary"]["final_test_outcomes_exported"] is False
+    assert quality["test_boundary"]["final_test_row_identifiers_exported"] is False
+    persisted = pd.read_csv(ROOT / "data/processed/split_indices.csv")
+    assert set(persisted["split"]) == {"train", "validation"}
+    prepared_boundary_path = ROOT / "data/processed/test_boundary_validation.json"
+    prepared_boundary = json.loads(prepared_boundary_path.read_text(encoding="utf-8"))
+    assert prepared_boundary["status"] == "PASS"
+    assert prepared_boundary["scope"] == "prepared"
+    assert prepared_boundary["final_test_outcomes_exported"] is False
+    assert prepared_boundary["final_test_row_identifiers_exported"] is False
+    assert prepared_boundary["strict_untouched_test_attestation"] is False
     assert (ROOT / "data/processed/validation_sidecars").is_dir()
     assert (ROOT / "reports/eda/tables/dataset_overview.csv").is_file()
+    assert not (ROOT / "reports/eda/tables/target_distribution.csv").exists()
+    assert not (ROOT / "reports/eda/tables/repayment_default_rates.csv").exists()
 
     _run(["make", "train"])
-    _run(["python", "scripts/validate_test_boundary.py", "--root", "reports/tables"])
     _assert_parameter_invalidation()
     provenance_path = ROOT / "reports/training_run_provenance.json"
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
@@ -114,9 +153,30 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert provenance["training"]["test_data_accessed"] is False
     assert provenance["training"]["validation_used_for_search"] is False
     assert len(provenance["models"]) == 3
+    assert provenance["test_boundary"]["status"] == "PASS"
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    assert provenance["test_boundary"]["source_revision"] == revision
+    assert provenance["test_boundary"]["final_test_outcomes_exported"] is False
+    assert provenance["test_boundary"]["final_test_row_identifiers_exported"] is False
+    assert provenance["test_boundary"]["strict_untouched_test_attestation"] is False
+    prepared_boundary = ROOT / provenance["test_boundary"]["path"]
+    assert hashlib.sha256(prepared_boundary.read_bytes()).hexdigest() == (
+        provenance["test_boundary"]["sha256"]
+    )
     for model in provenance["models"]:
         artifact_path = ROOT / model["artifact"]
+        manifest_path = ROOT / model["manifest"]
         assert hashlib.sha256(artifact_path.read_bytes()).hexdigest() == model["artifact_sha256"]
+        assert hashlib.sha256(manifest_path.read_bytes()).hexdigest() == model["manifest_sha256"]
+        model_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert model_manifest["dataset_sha256"] == split["source_dataframe_sha256"]
+        assert model_manifest["test_data_accessed"] is False
+        assert model_manifest["validation_used_for_search"] is False
+    assert set(provenance["split"]["split_hashes"]["test"]) == {
+        "membership_sha256", "row_count"
+    }
 
     result = _run(["make", "preflight"])
     preflight = json.loads(result.stdout)
@@ -209,6 +269,122 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
         "conceptual_challenge": "completed_with_limitations",
         "candidate_fairness": "completed",
     }
+    assert report_manifest["test_boundary"]["status"] == "PASS"
+    assert report_manifest["test_boundary"]["scope"] == "complete"
+    assert report_manifest["test_boundary"]["final_test_outcomes_exported"] is False
+    assert report_manifest["test_boundary"]["final_test_row_identifiers_exported"] is False
+    assert report_manifest["test_boundary"]["test_data_accessed_for_performance"] is False
+    assert report_manifest["test_boundary"]["strict_untouched_test_attestation"] is False
+    assert report_manifest["dvc_remote_configured"] is False
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    assert report_manifest["source_revision"] == revision
+    assert report_manifest["cross_component_lineage"]["dataset_sha256"] == (
+        split["source_dataframe_sha256"]
+    )
+    assert report_manifest["cross_component_lineage"]["training_split_sha256"] == (
+        split["splits"]["train"]["membership_sha256"]
+    )
+    assert report_manifest["cross_component_lineage"]["validation_split_sha256"] == (
+        split["splits"]["validation"]["membership_sha256"]
+    )
+    for name, record in report_manifest["input_files"].items():
+        evidence_path = ROOT / name
+        assert evidence_path.is_file(), name
+        assert hashlib.sha256(evidence_path.read_bytes()).hexdigest() == record["sha256"], name
+
+    boundary_path = ROOT / "reports/validation/test_boundary_validation.json"
+    final_boundary = json.loads(boundary_path.read_text(encoding="utf-8"))
+    assert final_boundary["status"] == "PASS"
+    assert final_boundary["scope"] == "complete"
+    assert final_boundary["final_test_outcomes_exported"] is False
+    assert final_boundary["final_test_row_identifiers_exported"] is False
+
+    lock_path = ROOT / "dvc.lock"
+    assert lock_path.is_file()
+    lock = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
+    required_stages = {
+        "acquire", "eda", "prepare", "train",
+        "validate-core", "validate-challenge", "validate-fairness", "report",
+    }
+    assert required_stages.issubset(lock["stages"])
+    remote_list = subprocess.run(
+        ["dvc", "remote", "list"], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    assert not remote_list.stdout.strip()
+
+    components = {
+        "core": {
+            "status": core_summary["status"],
+            "manifest_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/core/manifest.json").read_bytes()
+            ).hexdigest(),
+            "provenance_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/core/evidence/provenance.json").read_bytes()
+            ).hexdigest(),
+        },
+        "conceptual_challenge": {
+            "status": challenge_summary["status"],
+            "manifest_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/conceptual_challenge/evidence_manifest.json").read_bytes()
+            ).hexdigest(),
+            "provenance_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/conceptual_challenge/provenance.json").read_bytes()
+            ).hexdigest(),
+        },
+        "candidate_fairness": {
+            "status": fairness_summary["status"],
+            "manifest_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/fairness/provenance_manifest.json").read_bytes()
+            ).hexdigest(),
+            "provenance_sha256": hashlib.sha256(
+                (ROOT / "reports/validation/fairness/provenance.json").read_bytes()
+            ).hexdigest(),
+        },
+    }
+    attestation = {
+        "schema_version": 1,
+        "status": "complete_clean_checkout_data_to_report",
+        "source_revision": revision,
+        "github_run_id": os.environ.get("GITHUB_RUN_ID"),
+        "raw_workbook_sha256": raw_hash,
+        "source_dataframe_sha256": split["source_dataframe_sha256"],
+        "split_membership_sha256": {
+            name: split["splits"][name]["membership_sha256"]
+            for name in ("train", "validation", "test")
+        },
+        "candidate_artifacts": [
+            {
+                "model": Path(item["artifact"]).stem,
+                "artifact_sha256": item["artifact_sha256"],
+                "manifest_sha256": item["manifest_sha256"],
+            }
+            for item in provenance["models"]
+        ],
+        "components": components,
+        "report_manifest_sha256": hashlib.sha256(
+            report_manifest_path.read_bytes()
+        ).hexdigest(),
+        "markdown_sha256": report_manifest["outputs"]["markdown_sha256"],
+        "pdf_sha256": report_manifest["outputs"]["pdf_sha256"],
+        "dvc_lock_sha256": hashlib.sha256(lock_path.read_bytes()).hexdigest(),
+        "required_dvc_stages": sorted(required_stages),
+        "all_pipeline_stages_completed": True,
+        "dvc_remote_configured": False,
+        "test_boundary": {
+            "status": "PASS",
+            "final_test_outcomes_exported": False,
+            "final_test_row_identifiers_exported": False,
+            "test_data_accessed_for_performance": False,
+            "strict_untouched_test_attestation": False,
+        },
+    }
+    attestation_path = ROOT / "reports/clean_checkout_reproducibility_attestation.json"
+    attestation_path.write_text(
+        json.dumps(attestation, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
     missingness_dir = tmp_path / "missingness"
     _run(

@@ -22,20 +22,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
+from common.test_boundary import (  # noqa: E402
+    FinalTestBoundaryViolation,
+    validate_test_boundary,
+)
 from train_models import main as run_training  # noqa: E402
+from common.test_boundary_manifest import sha256_file, source_revision  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 CANDIDATE_MODELS = ("logistic_regression", "random_forest", "xgboost")
 PROVENANCE_PATH = Path("reports/training_run_provenance.json")
-
-
-def sha256_file(path: Path) -> str:
-    """Return the SHA256 digest of a file using bounded-memory reads."""
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -66,6 +62,39 @@ def _package_version(distribution: str) -> str | None:
         return None
 
 
+def verify_prepared_boundary(project_root: Path) -> tuple[Path, dict[str, Any]]:
+    """Require the preparation-stage MR-11 attestation before training can start."""
+    root = project_root.resolve()
+    boundary_path = root / "data/processed/test_boundary_validation.json"
+    if not boundary_path.is_file():
+        raise FileNotFoundError(
+            "MR-11 prepared boundary manifest is missing; model training is blocked."
+        )
+    boundary = _read_json(boundary_path)
+    revision = source_revision(root)
+    if boundary.get("status") != "PASS" or boundary.get("scope") != "prepared":
+        raise RuntimeError("MR-11 prepared export boundary has not passed.")
+    if boundary.get("source_revision") != revision:
+        raise RuntimeError("Prepared MR-11 boundary manifest is tied to a different source revision.")
+    evidence = boundary.get("files")
+    if not isinstance(evidence, dict) or not evidence:
+        raise RuntimeError("Prepared MR-11 boundary manifest has no evidence hash map.")
+    for relative, record in evidence.items():
+        rel = Path(relative)
+        if rel.is_absolute() or ".." in rel.parts or not isinstance(record, dict):
+            raise RuntimeError("Prepared MR-11 manifest contains an unsafe evidence path.")
+        path = root / rel
+        if not path.is_file() or sha256_file(path) != record.get("sha256"):
+            raise RuntimeError(f"Prepared MR-11 evidence hash mismatch: {relative}")
+
+    validate_test_boundary(
+        root / "data/processed",
+        require_core_artifacts=True,
+    )
+    validate_test_boundary(root / "reports/eda")
+    return boundary_path, boundary
+
+
 def capture_training_provenance(
     project_root: Path,
     *,
@@ -73,6 +102,7 @@ def capture_training_provenance(
 ) -> dict[str, Any]:
     """Validate model lineage and return a hash-complete training provenance record."""
     root = project_root.resolve()
+    boundary_path, boundary = verify_prepared_boundary(root)
     raw_path = root / "data/raw/default of credit card clients.xls"
     acquisition_path = root / "data/raw/dataset_manifest.json"
     params_path = root / "params.yaml"
@@ -85,6 +115,8 @@ def capture_training_provenance(
         acquisition_path,
         params_path,
         split_path,
+        boundary_path,
+        root / "data/processed/data_quality_summary.json",
         predictions_path,
         comparison_path,
     )
@@ -151,15 +183,18 @@ def capture_training_provenance(
         )
 
     split_records = split.get("splits", {})
-    split_hashes = {
-        name: {
+    split_hashes: dict[str, dict[str, Any]] = {}
+    for name, record in split_records.items():
+        if not isinstance(record, dict):
+            continue
+        split_hashes[name] = {
             "membership_sha256": record.get("membership_sha256"),
-            "row_key_sha256": record.get("row_key_sha256"),
             "row_count": record.get("row_count"),
         }
-        for name, record in split_records.items()
-        if isinstance(record, dict)
-    }
+        if name in {"train", "validation"}:
+            split_hashes[name]["row_key_sha256"] = record.get("row_key_sha256")
+    if set(split_hashes.get("test", {})) != {"membership_sha256", "row_count"}:
+        raise RuntimeError("Test split provenance must contain only its membership digest and row count.")
     package_names = (
         "numpy",
         "pandas",
@@ -197,6 +232,16 @@ def capture_training_provenance(
             "source_dataframe_sha256": source_dataframe_sha256,
             "checksum_note": acquisition.get("checksum_note"),
         },
+        "test_boundary": {
+            "path": str(boundary_path.relative_to(root)),
+            "sha256": sha256_file(boundary_path),
+            "status": boundary.get("status"),
+            "source_revision": boundary.get("source_revision"),
+            "files_checked": len(boundary.get("files", {})),
+            "final_test_outcomes_exported": False,
+            "final_test_row_identifiers_exported": False,
+            "strict_untouched_test_attestation": False,
+        },
         "split": {
             "random_seed": split.get("random_seed"),
             "strategy": split.get("strategy"),
@@ -209,7 +254,13 @@ def capture_training_provenance(
             "validation_used_for_search": False,
             "selection_or_champion_declared": False,
         },
-        "outputs": output_hashes,
+        "outputs": {
+            **output_hashes,
+            "data/processed/test_boundary_validation.json": sha256_file(boundary_path),
+            "data/processed/data_quality_summary.json": sha256_file(
+                root / "data/processed/data_quality_summary.json"
+            ),
+        },
         "models": model_records,
     }
 
@@ -220,6 +271,12 @@ def main() -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    try:
+        verify_prepared_boundary(PROJECT_ROOT)
+    except (FileNotFoundError, FinalTestBoundaryViolation, OSError, RuntimeError, ValueError) as error:
+        LOGGER.error("Training blocked by MR-11 prepared evidence boundary: %s", error)
+        return 2
+
     status: int = run_training()
     if status != 0:
         return status

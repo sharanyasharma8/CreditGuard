@@ -59,7 +59,7 @@ prepare:
 	$(DVC) repro prepare
 
 data:
-	$(DVC) repro eda prepare
+	$(DVC) repro acquire eda prepare
 
 train:
 	$(DVC) repro train
@@ -85,7 +85,7 @@ monitor:
 	PYTHONPATH=src $(PYTHON) src/monitoring/run_monitor.py --reference "$(MONITOR_REFERENCE)" --current "$(MONITOR_CURRENT)" --output-dir "$(MONITOR_OUTPUT)"
 
 integration:
-	CREDITGUARD_RUN_FULL_PIPELINE=1 $(PYTHON) -m pytest -q tests/integration/test_clean_clone_pipeline.py -m integration
+	CREDITGUARD_RUN_FULL_PIPELINE=1 $(PYTHON) -m pytest -s -q tests/integration/test_clean_clone_pipeline.py -m integration
 
 all:
 	$(MAKE) check

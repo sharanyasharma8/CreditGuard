@@ -22,6 +22,7 @@ stages:
       --figures reports/eda/figures
     deps:
       - scripts/run_eda.py
+      - scripts/validate_test_boundary.py
       - src/common
       - pyproject.toml
       - requirements-dev.txt
@@ -37,14 +38,14 @@ stages:
       --report-figure-dir reports/eda/figures
     deps:
       - scripts/export_validation_sidecars.py
+      - scripts/validate_test_boundary.py
       - src/common
       - src/development
       - pyproject.toml
       - requirements-dev.txt
       - requirements-serve.txt
       - data/raw/default of credit card clients.xls
-      - reports/eda/tables
-      - reports/eda/figures
+      - reports/eda
     params:
       - reproducibility.random_seed
       - data.raw_path
@@ -56,7 +57,9 @@ stages:
       - split.save_indices
       - split.save_hashes
     outs:
+      - data/processed/test_boundary_validation.json
       - data/processed/split_manifest.json
+      - data/processed/data_quality_summary.json
       - data/processed/split_indices.csv
       - data/processed/split_summary.csv
       - data/processed/validation_labels.csv
@@ -77,8 +80,11 @@ stages:
       - data/raw/default of credit card clients.xls
       - data/raw/dataset_manifest.json
       - data/processed/split_manifest.json
+      - data/processed/data_quality_summary.json
+      - data/processed/test_boundary_validation.json
       - data/processed/split_indices.csv
       - data/processed/validation_labels.csv
+      - reports/eda
     params:
       - project
       - reproducibility.random_seed
@@ -107,6 +113,8 @@ stages:
       - config/validation_criteria.yaml
       - data/raw/dataset_manifest.json
       - data/processed/split_manifest.json
+      - data/processed/data_quality_summary.json
+      - data/processed/test_boundary_validation.json
       - data/processed/split_indices.csv
       - data/processed/validation_sidecars/validation_sidecar_manifest.json
       - data/processed/validation_sidecars/train_features.csv
@@ -162,6 +170,8 @@ stages:
       - config/validation_criteria.yaml
       - data/raw/dataset_manifest.json
       - data/processed/split_manifest.json
+      - data/processed/data_quality_summary.json
+      - data/processed/test_boundary_validation.json
       - data/processed/split_indices.csv
       - data/processed/validation_sidecars
       - data/processed/validation_predictions.parquet
@@ -184,12 +194,21 @@ stages:
     deps:
       - scripts/run_validation_pipeline.py
       - scripts/build_validation_report.py
+      - scripts/validate_test_boundary.py
+      - src/common
       - requirements-reporting.txt
       - reports/validation/core
       - reports/validation/conceptual_challenge
       - reports/validation/fairness
       - config/validation_criteria.yaml
+      - data/processed/test_boundary_validation.json
+      - data/processed
+      - reports/eda
+      - reports/tables/model_cv_comparison.csv
+      - reports/training_run_provenance.json
+      - models
     outs:
+      - reports/validation/test_boundary_validation.json
       - reports/validation_report.md
       - reports/validation_report.pdf
       - reports/validation_report_manifest.json
