@@ -829,15 +829,23 @@ def _build_split_manifest(
         },
         "duplicate_group_allocation": {
             name: {
-                "group_count": int((group_audit["split"] == name).sum()),
+                "group_count": int(
+                    summary.loc[summary["split"] == name, "feature_duplicate_groups"].iloc[0]
+                ),
                 "row_count": int(
-                    group_audit.loc[group_audit["split"] == name, "group_size"].sum()
+                    summary.loc[summary["split"] == name, "feature_duplicate_rows"].iloc[0]
                 ),
                 "group_share": float(
-                    (group_audit["split"] == name).mean()
-                ) if len(group_audit) else 0.0,
-                "group_size_distribution": _group_size_distribution(
-                    group_audit.loc[group_audit["split"] == name, "group_size"]
+                    summary.loc[
+                        summary["split"] == name,
+                        "feature_duplicate_group_share",
+                    ].iloc[0]
+                ),
+                "group_size_distribution": json.loads(
+                    summary.loc[
+                        summary["split"] == name,
+                        "duplicate_group_size_distribution",
+                    ].iloc[0]
                 ),
                 **(
                     {
