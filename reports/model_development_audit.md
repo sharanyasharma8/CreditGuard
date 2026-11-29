@@ -113,7 +113,7 @@ The full external Production Build Specification was not included in the reposit
 
 ## Ownership boundary
 
-These findings are for the project supervisor and model-development owner. All recommendations are advisory. The audit made no changes to model-development code, configuration, training artifacts or the model-development branch.
+These findings are for project governance and model-development owners. All recommendations are advisory. The audit made no changes to model-development code, configuration, training artifacts or the model-development branch.
 
 ## Evidence refresh — 2026-11-28
 
