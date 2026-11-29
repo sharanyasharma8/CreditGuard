@@ -108,20 +108,25 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
 
     summary = pd.read_csv(tmp_path / "split_summary.csv")
     test_row = summary.loc[summary["split"] == "test"].iloc[0]
-    assert pd.isna(test_row.get("default_count"))
-    assert pd.isna(test_row.get("non_default_count"))
-    assert pd.isna(test_row.get("default_rate"))
-    assert pd.isna(test_row.get("conflicting_target_groups"))
     assert bool(test_row["outcome_summary_withheld"]) is True
-    assert "global_default_rate" not in summary.columns
-    assert "requested_default_count" not in summary.columns
+    prohibited_summary_columns = {
+        "default_count",
+        "non_default_count",
+        "default_rate",
+        "conflicting_target_groups",
+        "conflicting_target_rows",
+        "global_default_rate",
+        "requested_default_count",
+        "default_count_deviation",
+        "default_rate_deviation_pp",
+    }
+    assert not prohibited_summary_columns.intersection(summary.columns)
 
     seed_diagnostics = pd.read_csv(tmp_path / "seed_split_diagnostics.csv")
     test_seed_rows = seed_diagnostics.loc[seed_diagnostics["split"] == "test"]
     assert len(test_seed_rows) > 0
-    assert test_seed_rows["default_count"].isna().all()
-    assert test_seed_rows["default_rate"].isna().all()
     assert test_seed_rows["outcome_summary_withheld"].all()
+    assert not prohibited_summary_columns.intersection(seed_diagnostics.columns)
 
     quality = json.loads(
         (tmp_path / "data_quality_summary.json").read_text(encoding="utf-8")
