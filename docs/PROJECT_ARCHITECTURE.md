@@ -84,6 +84,10 @@ The predictive input comprises 21 prepared features: `LIMIT_BAL`, `EDUCATION`, `
 
 The PR #42 DVC validation stage now declares three distinct local CLIs: core independent validation (PR #9), conceptual challenge (PR #45) and candidate/fairness diagnostics (PR #38). The pipeline adapter probes each interface and fails closed when files or required CLI flags are missing. PR #9 contains the local manifest schema/builder/runner but targets the highly diverged `main` branch (479 commits behind release) and has no exact-head CI. PR #45's local conceptual runner has passing exact-head CI/validation/sidecar checks but is on a diverged, unintegrated branch. The report CLI is also missing from the pipeline branch; PR #43 remains unintegrated. The orchestration therefore documents and protects the integration boundary but does not yet complete a clean-checkout validation/report lifecycle.
 
+## PR #42 adapter contract reconciliation
+
+The core independent-validation and conceptual-challenge files are now present in the latest PR #42 branch. The challenge adapter probes for `--model-dir`, `--sidecar-dir`, `--output-dir`, `--input-mode local`, `--seed` and `--source-revision`, matching the current challenge runner. The fairness stage still lacks `scripts/run_model_decision_diagnostics.py` and `src/validation/decision_diagnostics.py`. The report stage lacks `scripts/build_validation_report.py` and `requirements-reporting.txt`; in addition, its current expected flags (`--evidence-dir --output-md --output-pdf`) differ from the report CLI in PR #43 (`--evidence-root --output-root --check-only`). These contracts must be reconciled and tested on one branch before end-to-end claims.
+
 ## 5. Reproducibility boundary
 
 The current release provides a reproducible data foundation and recorded candidate-artifact provenance. It does **not** yet provide a verified single clean-checkout run from acquisition through training, independent validation and report generation.
