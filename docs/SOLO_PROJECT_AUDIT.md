@@ -1,29 +1,58 @@
-# CreditGuard — Solo-Project Presentation and Provenance Audit
+# CreditGuard — Portfolio Presentation and Provenance Standards
 
-**Review date:** 28 November 2026
+**Purpose:** keep the public repository clear, credible, technically specific and suitable for review by a model-risk, data-science or software-engineering hiring manager.
 
-CreditGuard is presented as an individually maintained portfolio project. Public-facing files should describe the code, architecture, decisions, test evidence and limitations—not internal task allocation or fictional contributors.
+## Project identity
 
-## Current-tree presentation
+CreditGuard is an individually maintained educational portfolio project using the public UCI Default of Credit Card Clients dataset. Describe the actual project, evidence, technical decisions and limitations. Do not imply a larger team, external institutional reviewer, client engagement or regulatory mandate that does not exist.
 
-PR #17 merged the neutral project standards guide, the document-presence test, README/architecture/runbook, and current-tree cleanup into `main` at `d37378522c2fde4850bf343568888c00ca3ef9af`. The obsolete `docs/AI_CONTEXT.md` and `docs/ACCOUNT1_DATA_HANDOFF.md` files are absent from the current `main` tree. The obsolete Account 1 assignment was also removed from `docs/assumptions_and_limitations.md`. The current tree no longer contains account-specific task instructions or external-assistant identity files; technical data handoff documents on the release branch describe data contracts, not people or task allocation.
+The project is not affiliated with, endorsed by or sponsored by American Express. It uses no American Express customer data and is not an American Express model.
 
-The project workstream names (data engineering, model development, validation, calibration, serving, monitoring) are component boundaries, not claims about separate human contributors.
+## Public-facing language
 
-## Workflow-authored validation report provenance
+Use engineering and model-risk responsibilities as the organising structure:
 
-The historical commit [`c9d454cabeace315d52800fb58a88b3307d93890`](https://github.com/sharanyasharma8/CreditGuard/commit/c9d454cabeace315d52800fb58a88b3307d93890), titled “reports(validation): add frozen real-data review for run 46069817208”, has author and committer `github-actions[bot]`. The report workflow configures that identity and generates/commits the report from the frozen historical artifact.
+- Data engineering and data quality.
+- Model development and artifact management.
+- Independent validation and effective challenge.
+- Calibration governance and decision policy.
+- Serving and operational monitoring.
+- Model-risk findings, reporting and integration.
 
-**Release treatment:** keep the commit and identify the report as workflow-generated evidence for historical training run 46069817208. Do not present it as manually authored, do not change its historical author/committer fields, and do not imply it is a current review of the corrected run 46134589735. The corrected run has its own separate artifact review.
+These are project disciplines and code boundaries. They are not separate contributors or claims of institutional independence.
 
-## Partial release integration
+Public READMEs, architecture documents, pull-request descriptions, branch names and comments should not refer to internal task allocation, account numbering, external assistant identities or fictional contributors. Describe work by its technical scope and status.
 
-The branch `release/creditguard-integrated` is a partial integration branch, not a completed application. PR #7 (data preparation), PR #12 (monitoring) and PR #13 (data-quality assessment) were merged into it. Its model training, calibration, independent validation and serving modules still include placeholders; the complete implementations remain in other branches/open PRs. The docs must distinguish this partial release from `main`, which remains the scaffold/acquisition baseline.
+## Evidence and accuracy
 
-## Git-history boundary
+- Distinguish code that is present on the release branch from work that exists only on an open pull request or another branch.
+- Identify the workflow, artifact and source revision that support an evidence claim.
+- Do not transfer a passing workflow result to a later commit unless it was rerun on that exact revision.
+- Distinguish historical calculations from later provenance/integrity refreshes.
+- Label synthetic tests, simulations and frozen real-data analysis separately.
+- Do not invent metrics, test outcomes, approvals, deployments or review decisions.
+- Keep incomplete work visible as in review, blocked or not run rather than presenting it as finished.
 
-No history rewrite was performed. Internal content removed from the active branch may still be present in earlier commits. Commit authorship metadata and workflow-generated commits were not edited. This audit does not claim historical repository content has been purged or that the complete history is free of internal notes.
+## Model-risk discipline
 
-## Conclusion
+State the dataset's historical and geographic limitations, the unavailable out-of-time assessment, uncertainty and subgroup sample-size limitations, missingness-policy dependency, calibration status, final-test boundary and model-use disposition.
 
-Current-tree portfolio presentation is consistent with an individually maintained project; PR #17's post-merge main CI [46154822420](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154822420) passed. The follow-up release reconciliation PR #23 also merged at `fc52b6a`; its post-merge main check [46155860027](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155860027) passed. Legitimate source/CI provenance is retained and incomplete integration/approval gates are explicitly documented.
+A successful test suite is engineering evidence, not model approval. A validation pass is not a fairness certification, production champion decision, regulatory approval or permission to use a model for lending.
+
+## Authorship and provenance
+
+Do not rewrite commit authorship, timestamps or historical commit messages to make the project appear different from its actual development history. Preserve legitimate workflow provenance where automation produced an artifact or report. Explain automation only where it is relevant to reproducing or interpreting the evidence.
+
+A portfolio description should accurately state the project owner's work and demonstrate personal understanding of the code, methodology, decisions and limitations. Tools may assist development, but no public material should imply external human collaboration or review unless it occurred.
+
+## Review standard
+
+Before publishing a change, ask:
+
+1. Is the claim supported by the code or a specific, inspectable artifact?
+2. Does the wording distinguish implementation, integration and approval?
+3. Can a reviewer reproduce or trace the stated result?
+4. Are assumptions, uncertainty and unresolved risks explicit?
+5. Does the document explain why the work matters to model-risk oversight rather than merely listing features?
+
+The public project should tell one coherent story: a carefully scoped credit-model assessment with traceable evidence, effective challenge and an explicit, conservative model-use decision.
