@@ -29,7 +29,7 @@ Use Python 3.11 and run commands from the repository root. A DVC installation is
 
     make install-dev
 
-The install-dev target installs requirements-dev.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
+The install-dev target installs requirements-dev.txt, additionally installs requirements-validation.txt when the independent-validation owner supplies it, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
 
 ## Make targets
 
