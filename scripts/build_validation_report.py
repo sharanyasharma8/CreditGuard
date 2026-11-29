@@ -305,6 +305,7 @@ def build_markdown(
     core: dict[str, Any],
     challenge: dict[str, Any],
     fairness: dict[str, Any],
+    lineage: dict[str, str],
     input_hashes: dict[str, str],
 ) -> str:
     core_summary = core["summary"]
@@ -446,7 +447,9 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
         raise ReportBuildError("No evidence files were found.")
     revision = git_revision(evidence.parents[1])
     generated = datetime.now(timezone.utc).isoformat()
-    markdown = build_markdown(revision, generated, core, challenge, fairness, input_hashes)
+    markdown = build_markdown(
+        revision, generated, core, challenge, fairness, lineage, input_hashes
+    )
     markdown_renderer = mistune.create_markdown(plugins=["table"])
     html_body = markdown_renderer(markdown)
     stylesheet = """
