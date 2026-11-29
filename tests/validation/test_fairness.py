@@ -9,12 +9,12 @@ from validation.fairness import (
     AGE_BAND_LABELS,
     age_band,
     bootstrap_disparity_intervals,
+    intersectional_groupings,
     registered_groupings,
+    subgroup_calibration_assessment,
     subgroup_metrics,
     subgroup_probability_metrics,
     subgroup_risk_profiles,
-    intersectional_groupings,
-    subgroup_calibration_assessment,
 )
 
 
@@ -342,3 +342,28 @@ def test_intersectional_groupings_are_pairwise_and_keep_registered_marginals():
     assert set(intersections) == {"SEX_x_AGE_BAND", "SEX_x_MARRIAGE"}
     assert all(len(values) == 64 for values in intersections.values())
     assert intersections["SEX_x_AGE_BAND"][0].startswith("SEX=")
+
+
+def test_subgroup_rates_keep_undefined_class_denominators_unavailable():
+    labels, probabilities, _, _, sensitive = profile_fixture()
+    sensitive = sensitive.copy()
+    sensitive["SEX"] = np.where(labels == 1, "default_only", "non_default_only")
+    probability = probabilities["random_forest"]
+    decisions = (probability >= 0.5).astype(int)
+
+    metrics, _ = subgroup_metrics(
+        labels,
+        probability,
+        decisions,
+        sensitive,
+        threshold=0.5,
+        small_group_size=1,
+    )
+    sex = metrics.loc[metrics["grouping"] == "SEX"]
+    no_positive = sex.loc[sex["positive_count"] == 0]
+    no_negative = sex.loc[sex["negative_count"] == 0]
+
+    assert len(no_positive) == 1
+    assert len(no_negative) == 1
+    assert no_positive["true_positive_rate"].isna().all()
+    assert no_negative["false_positive_rate"].isna().all()
