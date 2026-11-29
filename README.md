@@ -35,11 +35,11 @@ The release contains the data-acquisition, preparation, candidate-development, g
 
 | Component | Current evidence | Boundary |
 |---|---|---|
-| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): latest head `4c2ebb9` adds subgroup calibration, age ablation and local-input mode; four exact-head workflows passed; diagnostics artifact [15307488361](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46255815084) | Open/unmerged; committed report still has older provenance and internal labels and needs refresh |
+| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): latest artifact `15308104630` on source head `7ad4dcd`; specialist checks passed | Full CI passed Ruff and 519 tests (3 skipped) but failed at UCI acquisition with HTTP 502; docs-head reruns are in progress; neutral report/provenance refreshed |
 | Independent validation | [Validation implementation branch](https://github.com/sharanyasharma8/CreditGuard/tree/feature/core-independent-validation) | Exact-head workflow not yet verified; reusable local-input contract remains incomplete |
 | Conceptual challenge and explainability | [Challenge implementation branch](https://github.com/sharanyasharma8/CreditGuard/tree/phase2/conceptual-challenge) | Exact-head tests/workflow and generated evidence remain to be verified |
 | Governance/report generation | [PR #43](https://github.com/sharanyasharma8/CreditGuard/pull/43) | CI currently fails at lint; report and evidence manifest are stale |
-| Reproducibility orchestration | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42): latest head `8824e6b` | [CI run 46255741439](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46255741439) failed in the combined lint/typecheck/test/coverage gate; Docker/DVC/preflight/notebook steps were skipped; validation/report remain fail-closed |
+| Reproducibility orchestration | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42): head `f276ba5` | Required CI passed Ruff, scoped mypy, tests/coverage, Docker, DVC data stages, preflight and EDA notebook; optional clean training integration skipped; DVC validation is not yet Account 2 core independent validation; report remains blocked |
 | Serving verification | [PR #44](https://github.com/sharanyasharma8/CreditGuard/pull/44) | Exact-head CI and synthetic serving checks passed; separate and unmerged |
 
 These components must not be presented as one fully integrated end-to-end application. The integration register records their exact revisions and evidence.
