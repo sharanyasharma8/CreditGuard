@@ -236,6 +236,8 @@ def build_validation_commands(
             "reports/validation/conceptual_challenge",
             "--input-mode",
             "local",
+            "--seed",
+            str(seed),
         ]]
 
     return [[
