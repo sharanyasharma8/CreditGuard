@@ -185,6 +185,9 @@ jobs:
           test -s reports/validation/fairness/threshold_fairness_gaps.csv
           test -s reports/validation/fairness/subgroup_risk_profiles.json
           test -s reports/validation/fairness/subgroup_risk_profiles.csv
+          test -s reports/validation/fairness/subgroup_calibration_assessment.csv
+          test -s reports/validation/fairness/subgroup_calibration_assessment.json
+          test -s reports/validation/fairness/threshold_gap_sensitivity.csv
           test -s reports/validation/fairness/age_ablation_comparison.json
           test -s reports/validation/fairness/age_ablation_comparison.csv
           test -s reports/validation/fairness/age_ablation_gap_comparison.csv
@@ -261,6 +264,29 @@ jobs:
                   frame.loc[both_bounds, "ci_95_lower"]
                   <= frame.loc[both_bounds, "ci_95_upper"]
               ).all()
+          calibration = json.loads((root / "subgroup_calibration_assessment.json").read_text())
+          calibration_rows = pd.DataFrame(calibration["subgroup_calibration_assessment"])
+          assert calibration["metadata"]["serving_calibrator_fitted"] is False
+          assert calibration["metadata"]["final_test_accessed"] is False
+          assert calibration["metadata"]["resampling_unit"] == "duplicate_group_id"
+          assert set(calibration["metadata"]["intersectional_groupings"]) == {
+              "SEX_x_AGE_BAND", "SEX_x_MARRIAGE"
+          }
+          assert calibration["metadata"]["three_way_intersection_emitted"] is False
+          assert calibration_rows["grouping"].isin(
+              ["SEX", "AGE_BAND", "MARRIAGE", "SEX_x_AGE_BAND", "SEX_x_MARRIAGE"]
+          ).all()
+          assert {
+              "brier_score", "observed_event_rate", "predicted_event_rate",
+              "calibration_intercept", "calibration_slope",
+              "brier_score_delta_ci_95_lower", "calibration_slope_delta_ci_95_upper",
+              "small_sample_flag", "small_class_count_flag",
+              "insufficient_cluster_support_flag", "unstable_estimate_flag"
+          }.issubset(calibration_rows.columns)
+          assert calibration_rows["serving_calibrator_fitted"].eq(False).all()
+          gap_sensitivity = pd.read_csv(root / "threshold_gap_sensitivity.csv")
+          assert gap_sensitivity["threshold_grid_is_diagnostic_only"].eq(True).all()
+          assert gap_sensitivity["thresholds_reported"].eq(17).all()
           profiles = json.loads((root / "subgroup_risk_profiles.json").read_text())
           profile_rows = pd.DataFrame(profiles["subgroup_risk_profiles"])
           assert len(profile_rows) == 54

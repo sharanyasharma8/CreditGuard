@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 from sklearn.metrics import roc_auc_score
 
 AGE_BAND_LABELS = ("under_30", "30_39", "40_49", "50_plus")
@@ -545,3 +547,500 @@ def bootstrap_disparity_intervals(
                 }
             )
     return pd.DataFrame(rows)
+
+
+def intersectional_groupings(
+    groupings: Mapping[str, Sequence[Any]],
+) -> dict[str, np.ndarray]:
+    """Create pairwise intersection labels without changing registered marginals.
+
+    Pairwise SEX×AGE_BAND and SEX×MARRIAGE cells are included. A three-way
+    intersection is intentionally not emitted because it fragments the
+    validation sample further and invites unsupported cell-level conclusions.
+    """
+    required = {"SEX", "AGE_BAND", "MARRIAGE"}
+    if not required.issubset(groupings):
+        raise ValueError("Intersectional diagnostics require SEX, AGE_BAND and MARRIAGE.")
+    arrays = {
+        name: pd.Series(groupings[name]).reset_index(drop=True)
+        for name in required
+    }
+    lengths = {len(values) for values in arrays.values()}
+    if len(lengths) != 1 or any(values.isna().any() for values in arrays.values()):
+        raise ValueError("Intersectional grouping fields must be complete and aligned.")
+    sex = arrays["SEX"].astype(str).to_numpy()
+    age = arrays["AGE_BAND"].astype(str).to_numpy()
+    marriage = arrays["MARRIAGE"].astype(str).to_numpy()
+    return {
+        "SEX_x_AGE_BAND": np.asarray(
+            [f"SEX={s}|AGE_BAND={a}" for s, a in zip(sex, age, strict=True)]
+        ),
+        "SEX_x_MARRIAGE": np.asarray(
+            [f"SEX={s}|MARRIAGE={m}" for s, m in zip(sex, marriage, strict=True)]
+        ),
+    }
+
+
+def _calibration_glm_estimate(
+    labels: np.ndarray,
+    probabilities: np.ndarray,
+) -> dict[str, Any]:
+    """Fit a raw-score logistic calibration diagnostic, never a score transform."""
+    unavailable = {
+        "intercept": float("nan"),
+        "slope": float("nan"),
+        "intercept_standard_error": float("nan"),
+        "slope_standard_error": float("nan"),
+        "converged": False,
+        "status": "undefined_or_non_converged",
+    }
+    if set(np.unique(labels).tolist()) != {0, 1}:
+        return {**unavailable, "status": "undefined_class_support"}
+    clipped = np.clip(probabilities, 1e-12, 1.0 - 1e-12)
+    logit = np.log(clipped / (1.0 - clipped))
+    if not np.isfinite(logit).all() or np.ptp(logit) <= 1e-12:
+        return {**unavailable, "status": "singular_score_support"}
+    design = sm.add_constant(logit, has_constant="add")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            fit = sm.GLM(
+                labels,
+                design,
+                family=sm.families.Binomial(),
+            ).fit(maxiter=200, disp=0)
+        params = np.asarray(fit.params, dtype=float)
+        standard_errors = np.asarray(fit.bse, dtype=float)
+        valid = (
+            bool(fit.converged)
+            and params.shape == (2,)
+            and standard_errors.shape == (2,)
+            and np.isfinite(params).all()
+            and np.isfinite(standard_errors).all()
+            and (np.abs(params) < 50).all()
+        )
+        if not valid:
+            return {**unavailable, "status": "non_converged_or_singular"}
+        return {
+            "intercept": float(params[0]),
+            "slope": float(params[1]),
+            "intercept_standard_error": float(standard_errors[0]),
+            "slope_standard_error": float(standard_errors[1]),
+            "converged": True,
+            "status": "estimated",
+        }
+    except Exception:
+        return {**unavailable, "status": "fit_error_or_separation"}
+
+
+def _bootstrap_calibration_glm(
+    labels: np.ndarray,
+    probabilities: np.ndarray,
+    row_weights: np.ndarray,
+    point_estimate: Mapping[str, Any],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized weighted-logistic fits for duplicate-group bootstrap draws."""
+    n_resamples = row_weights.shape[0]
+    intercepts = np.full(n_resamples, np.nan, dtype=float)
+    slopes = np.full(n_resamples, np.nan, dtype=float)
+    if not point_estimate.get("converged", False):
+        return intercepts, slopes
+
+    clipped = np.clip(probabilities, 1e-12, 1.0 - 1e-12)
+    logit = np.log(clipped / (1.0 - clipped))
+    center = float(np.mean(logit))
+    scale = float(np.std(logit))
+    if not np.isfinite(scale) or scale <= 1e-12:
+        return intercepts, slopes
+    standardized = (logit - center) / scale
+
+    weights = np.asarray(row_weights, dtype=float)
+    positive_weight = weights @ labels.astype(float)
+    negative_weight = weights @ (1.0 - labels.astype(float))
+    active = (positive_weight > 0) & (negative_weight > 0)
+    converged = np.zeros(n_resamples, dtype=bool)
+    beta0 = np.full(
+        n_resamples,
+        float(point_estimate["intercept"])
+        + float(point_estimate["slope"]) * center,
+    )
+    beta1 = np.full(
+        n_resamples,
+        float(point_estimate["slope"]) * scale,
+    )
+
+    for _ in range(100):
+        if not active.any():
+            break
+        eta = np.clip(
+            beta0[:, None] + beta1[:, None] * standardized[None, :],
+            -35.0,
+            35.0,
+        )
+        fitted_probability = 1.0 / (1.0 + np.exp(-eta))
+        residual = labels[None, :] - fitted_probability
+        variance = fitted_probability * (1.0 - fitted_probability)
+        weighted_variance = weights * variance
+        h00 = weighted_variance.sum(axis=1)
+        h01 = (weighted_variance * standardized[None, :]).sum(axis=1)
+        h11 = (weighted_variance * standardized[None, :] ** 2).sum(axis=1)
+        score0 = (weights * residual).sum(axis=1)
+        score1 = (weights * residual * standardized[None, :]).sum(axis=1)
+        determinant = h00 * h11 - h01**2
+        good = active & np.isfinite(determinant) & (determinant > 1e-12)
+        step0 = np.zeros(n_resamples, dtype=float)
+        step1 = np.zeros(n_resamples, dtype=float)
+        step0[good] = (
+            score0[good] * h11[good] - score1[good] * h01[good]
+        ) / determinant[good]
+        step1[good] = (
+            score1[good] * h00[good] - score0[good] * h01[good]
+        ) / determinant[good]
+        beta0[good] += step0[good]
+        beta1[good] += step1[good]
+        step_converged = good & (np.maximum(np.abs(step0), np.abs(step1)) <= 1e-8)
+        converged |= step_converged
+        active = (
+            good
+            & ~step_converged
+            & np.isfinite(beta0)
+            & np.isfinite(beta1)
+            & (np.abs(beta0) < 50)
+            & (np.abs(beta1) < 50)
+        )
+
+    intercepts[converged] = beta0[converged] - beta1[converged] * center / scale
+    slopes[converged] = beta1[converged] / scale
+    finite = np.isfinite(intercepts) & np.isfinite(slopes)
+    intercepts[~finite] = np.nan
+    slopes[~finite] = np.nan
+    return intercepts, slopes
+
+
+def _bootstrap_rate_metrics(
+    labels: np.ndarray,
+    probabilities: np.ndarray,
+    row_weights: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Return event-rate, predicted-rate and Brier bootstrap distributions."""
+    weights = np.asarray(row_weights, dtype=float)
+    total = weights.sum(axis=1)
+    positive = weights @ labels.astype(float)
+    predicted = weights @ probabilities
+    brier = weights @ ((probabilities - labels) ** 2)
+    result = {
+        "observed_event_rate": np.full(len(total), np.nan, dtype=float),
+        "predicted_event_rate": np.full(len(total), np.nan, dtype=float),
+        "brier_score": np.full(len(total), np.nan, dtype=float),
+    }
+    valid = total > 0
+    result["observed_event_rate"][valid] = positive[valid] / total[valid]
+    result["predicted_event_rate"][valid] = predicted[valid] / total[valid]
+    result["brier_score"][valid] = brier[valid] / total[valid]
+    return result
+
+
+def _bootstrap_ci(
+    values: Sequence[float],
+    *,
+    n_resamples: int,
+    confidence: float,
+    minimum_valid_fraction: float,
+) -> tuple[float, float, int, bool]:
+    return _percentile_interval(
+        values,
+        n_resamples=n_resamples,
+        confidence=confidence,
+        minimum_valid_fraction=minimum_valid_fraction,
+    )
+
+
+def _intervals_overlap(
+    first_lower: float,
+    first_upper: float,
+    second_lower: float,
+    second_upper: float,
+) -> bool | None:
+    values = (first_lower, first_upper, second_lower, second_upper)
+    if not np.isfinite(np.asarray(values, dtype=float)).all():
+        return None
+    return bool(first_lower <= second_upper and second_lower <= first_upper)
+
+
+def subgroup_calibration_assessment(
+    labels: Sequence[int],
+    probabilities: Mapping[str, Sequence[float]],
+    groupings: Mapping[str, Sequence[Any]],
+    duplicate_group_ids: Sequence[Any],
+    *,
+    n_resamples: int = 1000,
+    random_seed: int = 42,
+    confidence: float = 0.95,
+    minimum_group_n: int = 100,
+    minimum_class_n: int = 20,
+    minimum_cluster_n: int = 30,
+    minimum_valid_fraction: float = 0.95,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Assess subgroup calibration against overall validation with cluster CIs.
+
+    Calibration intercept/slope are diagnostic GLMs on raw log-odds only. They
+    do not transform probabilities or create a serving calibrator. Paired
+    duplicate-group bootstrap contrasts compare each subgroup with the complete
+    validation population using the same resampled clusters.
+    """
+    y_values = np.asarray(labels)
+    if (
+        y_values.ndim != 1
+        or y_values.size == 0
+        or pd.isna(y_values).any()
+        or not set(np.unique(y_values).tolist()).issubset({0, 1})
+        or set(np.unique(y_values).tolist()) != {0, 1}
+    ):
+        raise ValueError("Calibration assessment requires aligned binary labels with both classes.")
+    y = y_values.astype(np.int8, copy=False)
+    n = len(y)
+    if not probabilities:
+        raise ValueError("At least one model probability vector is required.")
+    if n_resamples < 50 or not 0 < confidence < 1:
+        raise ValueError("Use at least 50 resamples and a confidence in (0, 1).")
+    if not 0 < minimum_valid_fraction <= 1:
+        raise ValueError("minimum_valid_fraction must be in (0, 1].")
+    if min(minimum_group_n, minimum_class_n, minimum_cluster_n) < 1:
+        raise ValueError("Minimum group, class and cluster sizes must be positive.")
+
+    probability_arrays = {
+        str(name): _validate_binary_inputs(y, value)[1]
+        for name, value in probabilities.items()
+    }
+    required_groupings = {"SEX", "AGE_BAND", "MARRIAGE"}
+    if not required_groupings.issubset(groupings):
+        raise ValueError("Calibration assessment requires SEX, AGE_BAND and MARRIAGE.")
+    grouping_arrays: dict[str, np.ndarray] = {}
+    for name, values in groupings.items():
+        series = pd.Series(values).reset_index(drop=True)
+        if len(series) != n or series.isna().any():
+            raise ValueError(f"Grouping {name} must be complete and aligned.")
+        grouping_arrays[str(name)] = series.astype(str).to_numpy()
+    if set(grouping_arrays["AGE_BAND"]) != set(AGE_BAND_LABELS):
+        raise ValueError("AGE_BAND must contain all four registered groups.")
+
+    cluster_codes, cluster_weights, bootstrap_metadata = _cluster_bootstrap_weights(
+        duplicate_group_ids,
+        n_resamples=n_resamples,
+        random_seed=random_seed,
+    )
+    if len(cluster_codes) != n:
+        raise ValueError("Duplicate-group IDs must align with validation rows.")
+
+    rows: list[dict[str, Any]] = []
+    for model_name, probability in probability_arrays.items():
+        overall_point = _calibration_glm_estimate(y, probability)
+        overall_row_weights = cluster_weights[:, cluster_codes].astype(float)
+        overall_rate_bootstrap = _bootstrap_rate_metrics(
+            y, probability, overall_row_weights
+        )
+        overall_calibration_bootstrap = _bootstrap_calibration_glm(
+            y, probability, overall_row_weights, overall_point
+        )
+        overall_points = {
+            "observed_event_rate": float(y.mean()),
+            "predicted_event_rate": float(probability.mean()),
+            "brier_score": float(np.mean((probability - y) ** 2)),
+            "calibration_intercept": overall_point["intercept"],
+            "calibration_slope": overall_point["slope"],
+        }
+        overall_bootstrap = {
+            **overall_rate_bootstrap,
+            "calibration_intercept": overall_calibration_bootstrap[0],
+            "calibration_slope": overall_calibration_bootstrap[1],
+        }
+        overall_intervals: dict[str, tuple[float, float, int, bool]] = {}
+        for metric_name, values in overall_bootstrap.items():
+            overall_intervals[metric_name] = _bootstrap_ci(
+                values,
+                n_resamples=n_resamples,
+                confidence=confidence,
+                minimum_valid_fraction=minimum_valid_fraction,
+            )
+
+        for grouping_name, grouping_values in grouping_arrays.items():
+            categories = sorted(pd.unique(grouping_values).tolist())
+            for category in categories:
+                mask = grouping_values == category
+                group_y = y[mask]
+                group_p = probability[mask]
+                sample_size = int(mask.sum())
+                positive_count = int(group_y.sum())
+                negative_count = sample_size - positive_count
+                group_cluster_codes = cluster_codes[mask]
+                cluster_count = int(np.unique(group_cluster_codes).size)
+                cluster_size_counts = np.bincount(group_cluster_codes)
+                repeated_cluster_count = int(np.sum(cluster_size_counts > 1))
+                small_reasons: list[str] = []
+                if sample_size < minimum_group_n:
+                    small_reasons.append(f"n<{minimum_group_n}")
+                if positive_count < minimum_class_n:
+                    small_reasons.append(f"positive_count<{minimum_class_n}")
+                if negative_count < minimum_class_n:
+                    small_reasons.append(f"negative_count<{minimum_class_n}")
+                if cluster_count < minimum_cluster_n:
+                    small_reasons.append(f"duplicate_clusters<{minimum_cluster_n}")
+                if positive_count == 0 or negative_count == 0:
+                    small_reasons.append("undefined_class_support")
+
+                group_row_weights = cluster_weights[
+                    :, group_cluster_codes
+                ].astype(float)
+                group_rate_bootstrap = _bootstrap_rate_metrics(
+                    group_y, group_p, group_row_weights
+                )
+                point_metrics = {
+                    "observed_event_rate": float(group_y.mean()),
+                    "predicted_event_rate": float(group_p.mean()),
+                    "brier_score": float(np.mean((group_p - group_y) ** 2)),
+                }
+                bootstrap_metrics: dict[str, np.ndarray] = dict(group_rate_bootstrap)
+                fit_allowed = not small_reasons
+                group_point = (
+                    _calibration_glm_estimate(group_y, group_p)
+                    if fit_allowed
+                    else {
+                        "intercept": float("nan"),
+                        "slope": float("nan"),
+                        "intercept_standard_error": float("nan"),
+                        "slope_standard_error": float("nan"),
+                        "converged": False,
+                        "status": (
+                            "undefined_class_support"
+                            if positive_count == 0 or negative_count == 0
+                            else "insufficient_sample_support"
+                        ),
+                    }
+                )
+                if group_point["converged"]:
+                    group_calibration_bootstrap = _bootstrap_calibration_glm(
+                        group_y, group_p, group_row_weights, group_point
+                    )
+                else:
+                    group_calibration_bootstrap = (
+                        np.full(n_resamples, np.nan, dtype=float),
+                        np.full(n_resamples, np.nan, dtype=float),
+                    )
+                bootstrap_metrics["calibration_intercept"] = group_calibration_bootstrap[0]
+                bootstrap_metrics["calibration_slope"] = group_calibration_bootstrap[1]
+                point_metrics["calibration_intercept"] = group_point["intercept"]
+                point_metrics["calibration_slope"] = group_point["slope"]
+
+                row: dict[str, Any] = {
+                    "model": model_name,
+                    "grouping": grouping_name,
+                    "subgroup": str(category),
+                    "sample_size": sample_size,
+                    "positive_count": positive_count,
+                    "negative_count": negative_count,
+                    "duplicate_cluster_count": cluster_count,
+                    "repeated_duplicate_cluster_count": repeated_cluster_count,
+                    "small_sample_flag": bool(sample_size < minimum_group_n),
+                    "small_class_count_flag": bool(
+                        positive_count < minimum_class_n or negative_count < minimum_class_n
+                    ),
+                    "insufficient_cluster_support_flag": bool(
+                        cluster_count < minimum_cluster_n
+                    ),
+                    "calibration_fit_status": group_point["status"],
+                    "calibration_fit_converged": bool(group_point["converged"]),
+                    "calibration_intercept_standard_error": group_point[
+                        "intercept_standard_error"
+                    ],
+                    "calibration_slope_standard_error": group_point[
+                        "slope_standard_error"
+                    ],
+                    "instability_reasons": ";".join(small_reasons),
+                    "test_data_accessed": False,
+                    "serving_calibrator_fitted": False,
+                }
+                for metric_name, point_value in point_metrics.items():
+                    lower, upper, valid, stable = _bootstrap_ci(
+                        bootstrap_metrics[metric_name],
+                        n_resamples=n_resamples,
+                        confidence=confidence,
+                        minimum_valid_fraction=minimum_valid_fraction,
+                    )
+                    row[metric_name] = point_value
+                    row[f"{metric_name}_ci_95_lower"] = lower
+                    row[f"{metric_name}_ci_95_upper"] = upper
+                    row[f"{metric_name}_ci_valid_resamples"] = valid
+                    overall_lower, overall_upper, _, _ = overall_intervals[metric_name]
+                    row[f"overall_{metric_name}"] = overall_points[metric_name]
+                    row[f"overall_{metric_name}_ci_95_lower"] = overall_lower
+                    row[f"overall_{metric_name}_ci_95_upper"] = overall_upper
+                    row[f"{metric_name}_ci_overlaps_overall"] = _intervals_overlap(
+                        lower,
+                        upper,
+                        overall_lower,
+                        overall_upper,
+                    )
+                    delta_values = (
+                        bootstrap_metrics[metric_name] - overall_bootstrap[metric_name]
+                    )
+                    delta_lower, delta_upper, delta_valid, delta_stable = _bootstrap_ci(
+                        delta_values,
+                        n_resamples=n_resamples,
+                        confidence=confidence,
+                        minimum_valid_fraction=minimum_valid_fraction,
+                    )
+                    row[f"{metric_name}_delta_vs_overall"] = (
+                        point_value - overall_points[metric_name]
+                        if np.isfinite(point_value) and np.isfinite(overall_points[metric_name])
+                        else float("nan")
+                    )
+                    row[f"{metric_name}_delta_ci_95_lower"] = delta_lower
+                    row[f"{metric_name}_delta_ci_95_upper"] = delta_upper
+                    row[f"{metric_name}_delta_ci_valid_resamples"] = delta_valid
+                    row[f"{metric_name}_delta_ci_excludes_zero"] = bool(
+                        delta_stable and (delta_lower > 0 or delta_upper < 0)
+                    )
+                    if not stable or not delta_stable:
+                        small_reasons.append(f"{metric_name}_bootstrap_unstable")
+                row["unstable_estimate_flag"] = bool(
+                    small_reasons or not group_point["converged"]
+                )
+                row["instability_reasons"] = ";".join(sorted(set(small_reasons)))
+                rows.append(row)
+
+    metadata = {
+        **bootstrap_metadata,
+        "scope": "validation_only",
+        "confidence": confidence,
+        "confidence_interval": (
+            "percentile duplicate-group bootstrap; subgroup-minus-overall "
+            "contrasts use paired resamples"
+        ),
+        "minimum_valid_bootstrap_fraction": minimum_valid_fraction,
+        "minimum_group_n": minimum_group_n,
+        "minimum_class_n": minimum_class_n,
+        "minimum_cluster_n": minimum_cluster_n,
+        "calibration_model": (
+            "diagnostic binomial GLM: observed label ~ intercept + logit(raw predicted "
+            "probability); probabilities are not transformed"
+        ),
+        "calibration_diagnostic_glm_fitted": True,
+        "serving_calibrator_fitted": False,
+        "subgroup_vs_overall_contrast": (
+            "paired duplicate-group bootstrap; subgroup estimate minus overall "
+            "validation estimate"
+        ),
+        "groupings": {
+            name: sorted(pd.unique(values).tolist())
+            for name, values in grouping_arrays.items()
+        },
+        "intersectional_groupings": [
+            name for name in grouping_arrays if name.startswith("SEX_x_")
+        ],
+        "three_way_intersection_emitted": False,
+        "final_test_accessed": False,
+        "fairness_certification": False,
+        "production_champion_declared": False,
+        "operating_threshold_selected_or_recommended": False,
+    }
+    return pd.DataFrame(rows), metadata

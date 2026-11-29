@@ -48,3 +48,9 @@ Pinned mode retains the immutable controlled upstream artifact IDs, archive SHA2
 - No final-test rows/outcomes are read, no calibrator is fit, no production champion is declared, and no fairness certification is made.
 
 Artifact bundle: `creditguard-model-decision-diagnostics` from the Account 5 specialist workflow.
+
+
+| \`subgroup_calibration_assessment.csv\`, \`.json\` | Validation-only calibration by SEX, AGE_BAND, MARRIAGE and pairwise SEX×AGE_BAND / SEX×MARRIAGE intersections: observed/predicted event rates, Brier score, diagnostic GLM intercept/slope, subgroup-minus-overall paired duplicate-group-bootstrap intervals, support and instability flags |
+| \`threshold_gap_sensitivity.csv\` | Minimum and maximum maximum-subgroup gap and range across the registered 17-threshold diagnostic grid, including unstable-threshold counts |
+
+Calibration GLMs are diagnostic fits of observed outcomes on the logit of raw model probabilities. They do not transform probabilities or create a serving calibrator. Fits are withheld unless a cell contains at least 100 rows, 20 observations in each outcome class and 30 duplicate-group clusters. Paired subgroup-minus-overall confidence intervals reuse the same duplicate-group bootstrap draws. Intersections are pairwise only; a three-way intersection is not emitted. Interval exclusion of zero is descriptive and not adjusted for the number of comparisons. Small or unstable cells remain in the machine-readable output with explicit flags rather than being interpreted as reliable.

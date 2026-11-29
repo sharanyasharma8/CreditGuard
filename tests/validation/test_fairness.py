@@ -13,6 +13,8 @@ from validation.fairness import (
     subgroup_metrics,
     subgroup_probability_metrics,
     subgroup_risk_profiles,
+    intersectional_groupings,
+    subgroup_calibration_assessment,
 )
 
 
@@ -210,3 +212,133 @@ def test_legacy_threshold_and_bootstrap_helpers_keep_dp_eo_and_group_contract():
     assert {"lower", "upper", "resamples"}.issubset(intervals.columns)
     assert intervals["lower"].dropna().between(0, 1).all()
     assert intervals["upper"].dropna().between(0, 1).all()
+
+
+def test_subgroup_calibration_reports_raw_glm_brier_and_paired_cluster_intervals():
+    labels, probabilities, groupings, groups, _ = profile_fixture()
+    calibration, metadata = subgroup_calibration_assessment(
+        labels,
+        probabilities,
+        groupings,
+        groups,
+        n_resamples=100,
+        random_seed=23,
+        minimum_group_n=10,
+        minimum_class_n=5,
+        minimum_cluster_n=5,
+    )
+    required = {
+        "sample_size",
+        "positive_count",
+        "negative_count",
+        "brier_score",
+        "observed_event_rate",
+        "predicted_event_rate",
+        "calibration_intercept",
+        "calibration_slope",
+        "calibration_intercept_ci_95_lower",
+        "calibration_slope_ci_95_upper",
+        "brier_score_delta_vs_overall",
+        "brier_score_delta_ci_95_lower",
+        "calibration_slope_delta_ci_95_upper",
+        "brier_score_ci_overlaps_overall",
+        "calibration_fit_status",
+        "unstable_estimate_flag",
+    }
+    assert required.issubset(calibration.columns)
+    assert set(calibration["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
+    assert calibration["brier_score"].between(0, 1).all()
+    assert calibration["observed_event_rate"].between(0, 1).all()
+    assert calibration["predicted_event_rate"].between(0, 1).all()
+    fitted = calibration.loc[calibration["calibration_fit_converged"]]
+    assert not fitted.empty
+    assert fitted["calibration_intercept"].notna().all()
+    assert fitted["calibration_slope"].notna().all()
+    assert fitted["calibration_slope_ci_95_lower"].notna().all()
+    assert metadata["resampling_unit"] == "duplicate_group_id"
+    assert metadata["bootstrap_resamples"] == 100
+    assert metadata["random_seed"] == 23
+    assert metadata["serving_calibrator_fitted"] is False
+    assert metadata["final_test_accessed"] is False
+
+
+def test_subgroup_calibration_suppresses_small_samples_and_single_class_glms():
+    labels, probabilities, groupings, groups, _ = profile_fixture()
+    small, _ = subgroup_calibration_assessment(
+        labels,
+        probabilities,
+        groupings,
+        groups,
+        n_resamples=100,
+        random_seed=5,
+        minimum_group_n=100,
+        minimum_class_n=20,
+        minimum_cluster_n=30,
+    )
+    assert small["calibration_fit_status"].eq("insufficient_sample_support").all()
+    assert small["calibration_slope"].isna().all()
+    assert small["small_sample_flag"].all()
+
+    one_class_groupings = dict(groupings)
+    one_class_groupings["ONE_CLASS"] = np.where(
+        labels == 1, "defaults_only", "non_defaults_only"
+    )
+    one_class, _ = subgroup_calibration_assessment(
+        labels,
+        probabilities,
+        one_class_groupings,
+        groups,
+        n_resamples=100,
+        random_seed=5,
+        minimum_group_n=1,
+        minimum_class_n=1,
+        minimum_cluster_n=1,
+    )
+    undefined = one_class.loc[one_class["grouping"] == "ONE_CLASS"]
+    assert len(undefined) == 6
+    assert undefined["calibration_fit_status"].eq("undefined_class_support").all()
+    assert undefined["calibration_intercept"].isna().all()
+    assert undefined["calibration_slope"].isna().all()
+
+
+def test_subgroup_calibration_cluster_bootstrap_is_reproducible():
+    labels, probabilities, groupings, groups, _ = profile_fixture()
+    kwargs = {
+        "n_resamples": 100,
+        "random_seed": 71,
+        "minimum_group_n": 10,
+        "minimum_class_n": 5,
+        "minimum_cluster_n": 5,
+    }
+    first = subgroup_calibration_assessment(
+        labels, probabilities, groupings, groups, **kwargs
+    )
+    second = subgroup_calibration_assessment(
+        labels, probabilities, groupings, groups, **kwargs
+    )
+    pd.testing.assert_frame_equal(first[0], second[0])
+    assert first[1] == second[1]
+
+
+def test_subgroup_calibration_rejects_missing_or_misaligned_group_data():
+    labels, probabilities, groupings, groups, _ = profile_fixture()
+    missing = dict(groupings)
+    missing.pop("MARRIAGE")
+    with np.testing.assert_raises_regex(ValueError, "requires SEX, AGE_BAND and MARRIAGE"):
+        subgroup_calibration_assessment(
+            labels, probabilities, missing, groups, n_resamples=100
+        )
+    misaligned = dict(groupings)
+    misaligned["SEX"] = misaligned["SEX"][:-1]
+    with np.testing.assert_raises_regex(ValueError, "complete and aligned"):
+        subgroup_calibration_assessment(
+            labels, probabilities, misaligned, groups, n_resamples=100
+        )
+
+
+def test_intersectional_groupings_are_pairwise_and_keep_registered_marginals():
+    _, _, groupings, _, _ = profile_fixture()
+    intersections = intersectional_groupings(groupings)
+    assert set(intersections) == {"SEX_x_AGE_BAND", "SEX_x_MARRIAGE"}
+    assert all(len(values) == 64 for values in intersections.values())
+    assert intersections["SEX_x_AGE_BAND"][0].startswith("SEX=")

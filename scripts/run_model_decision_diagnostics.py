@@ -42,7 +42,12 @@ from validation.decision_diagnostics import (  # noqa: E402
     raw_calibration_diagnostics,
     threshold_fairness_sweep,
 )
-from validation.fairness import registered_groupings, subgroup_risk_profiles  # noqa: E402
+from validation.fairness import (  # noqa: E402
+    intersectional_groupings,
+    registered_groupings,
+    subgroup_calibration_assessment,
+    subgroup_risk_profiles,
+)
 from validation.sidecars import read_validation_sidecar_manifest  # noqa: E402
 
 TRAINING_RUN_ID = 46134589735
@@ -1055,10 +1060,53 @@ def age_ablation_gap_comparison(gaps: pd.DataFrame) -> pd.DataFrame:
     return result.sort_values(keys, ignore_index=True)
 
 
+def threshold_gap_sensitivity(gaps: pd.DataFrame) -> pd.DataFrame:
+    """Summarize maximum subgroup-gap variation across registered thresholds."""
+    required = {
+        "model", "grouping", "threshold", "metric",
+        "maximum_subgroup_gap", "unstable_estimate_flag",
+    }
+    require(required.issubset(gaps.columns), "Threshold gap table has an invalid schema.")
+    rows: list[dict[str, Any]] = []
+    for (model, grouping, metric), subset in gaps.groupby(
+        ["model", "grouping", "metric"], sort=True
+    ):
+        finite = subset.dropna(subset=["maximum_subgroup_gap"])
+        if finite.empty:
+            minimum = maximum = spread = float("nan")
+            threshold_min = threshold_max = float("nan")
+        else:
+            low = finite["maximum_subgroup_gap"].idxmin()
+            high = finite["maximum_subgroup_gap"].idxmax()
+            minimum = float(finite.loc[low, "maximum_subgroup_gap"])
+            maximum = float(finite.loc[high, "maximum_subgroup_gap"])
+            spread = maximum - minimum
+            threshold_min = float(finite.loc[low, "threshold"])
+            threshold_max = float(finite.loc[high, "threshold"])
+        rows.append({
+            "model": model,
+            "grouping": grouping,
+            "metric": metric,
+            "thresholds_reported": int(subset["threshold"].nunique()),
+            "defined_thresholds": int(len(finite)),
+            "minimum_gap": minimum,
+            "maximum_gap": maximum,
+            "threshold_gap_range": spread,
+            "threshold_at_minimum_gap": threshold_min,
+            "threshold_at_maximum_gap": threshold_max,
+            "unstable_threshold_count": int(subset["unstable_estimate_flag"].sum()),
+            "threshold_grid_is_diagnostic_only": True,
+        })
+    return pd.DataFrame(rows).sort_values(
+        ["model", "grouping", "metric"], ignore_index=True
+    )
+
+
 def build_findings(
     gaps: pd.DataFrame,
     profiles: pd.DataFrame,
     performance: pd.DataFrame,
+    calibration: pd.DataFrame,
 ) -> list[dict[str, Any]]:
     findings = []
     for grouping in ("SEX", "AGE_BAND", "MARRIAGE"):
@@ -1108,6 +1156,22 @@ def build_findings(
                     "status": "requires_owner_review_not_certification",
                 }
             )
+    flagged_calibration = calibration.loc[calibration["unstable_estimate_flag"]]
+    if not flagged_calibration.empty:
+        findings.append({
+            "finding_id": "FV-SUBGROUP-CALIBRATION-SUPPORT",
+            "area": "subgroup_calibration",
+            "severity": "diagnostic_limitation",
+            "finding": (
+                str(len(flagged_calibration)) +
+                " model/subgroup calibration profiles have insufficient support " +
+                "or unstable diagnostic estimates."
+            ),
+            "evidence_file": "subgroup_calibration_assessment.csv",
+            "evidence_filter": {"unstable_estimate_flag": True},
+            "owner": "independent_validation",
+            "status": "requires_interpretation_not_certification",
+        })
     for candidate in CANDIDATES:
         pair = performance.loc[performance["candidate"] == candidate].set_index("age_policy")
         delta = float(
@@ -1149,6 +1213,9 @@ def build_report(
     gaps = frames["gaps"]
     performance = frames["age_performance"]
     age_gaps = frames["age_gaps"]
+    calibration = frames["calibration"]
+    gap_sensitivity = frames["gap_sensitivity"]
+    calibration_metadata = bootstrap["subgroup_calibration_assessment"]
     metadata = bootstrap["threshold_sweep"]
     if provenance.get("execution_mode") == "local":
         provenance_lines = [
@@ -1274,6 +1341,58 @@ def build_report(
             f"{format_number(row['observed_default_rate_ci_95_upper'])}] | "
             f"{row['unstable_estimate_flag']} |"
         )
+    calibration_table = calibration.loc[
+        calibration["grouping"].isin(
+            ["SEX", "AGE_BAND", "MARRIAGE", "SEX_x_AGE_BAND", "SEX_x_MARRIAGE"]
+        )
+    ].copy()
+
+    def calibration_ci(value: Any, lower: Any, upper: Any) -> str:
+        if pd.isna(value) or pd.isna(lower) or pd.isna(upper):
+            return "Unavailable"
+        return (
+            f"{float(value):.3f} "
+            f"[{float(lower):.3f}, {float(upper):.3f}]"
+        )
+
+    calibration_lines = [
+        "| Model | Grouping | Subgroup | n | Defaults / non-defaults | "
+        "Observed event rate [95% CI] | Predicted event rate [95% CI] | "
+        "Brier [95% CI] | Brier delta vs overall [95% CI] | "
+        "Intercept [95% CI] | Slope [95% CI] | Slope delta vs overall [95% CI] | "
+        "Fit status |",
+        "|---|---|---|---:|---:|---|---|---|---|---|---|---|---|",
+    ]
+    for row in calibration_table.sort_values(
+        ["model", "grouping", "subgroup"]
+    ).to_dict(orient="records"):
+        calibration_lines.append(
+            f"| {row['model']} | {row['grouping']} | {row['subgroup']} | "
+            f"{row['sample_size']} | {row['positive_count']} / {row['negative_count']} | "
+            f"{calibration_ci(row['observed_event_rate'], row['observed_event_rate_ci_95_lower'], row['observed_event_rate_ci_95_upper'])} | "
+            f"{calibration_ci(row['predicted_event_rate'], row['predicted_event_rate_ci_95_lower'], row['predicted_event_rate_ci_95_upper'])} | "
+            f"{calibration_ci(row['brier_score'], row['brier_score_ci_95_lower'], row['brier_score_ci_95_upper'])} | "
+            f"{calibration_ci(row['brier_score_delta_vs_overall'], row['brier_score_delta_ci_95_lower'], row['brier_score_delta_ci_95_upper'])} | "
+            f"{calibration_ci(row['calibration_intercept'], row['calibration_intercept_ci_95_lower'], row['calibration_intercept_ci_95_upper'])} | "
+            f"{calibration_ci(row['calibration_slope'], row['calibration_slope_ci_95_lower'], row['calibration_slope_ci_95_upper'])} | "
+            f"{calibration_ci(row['calibration_slope_delta_vs_overall'], row['calibration_slope_delta_ci_95_lower'], row['calibration_slope_delta_ci_95_upper'])} | "
+            f"{row['calibration_fit_status']}; unstable={row['unstable_estimate_flag']} |"
+        )
+    sensitivity_lines = [
+        "| Model | Grouping | Gap metric | Cutoffs | Defined | Gap min–max | "
+        "Range | Unstable cutoffs |",
+        "|---|---|---|---:|---:|---|---:|---:|",
+    ]
+    for row in gap_sensitivity.sort_values(
+        "threshold_gap_range", ascending=False
+    ).head(30).to_dict(orient="records"):
+        sensitivity_lines.append(
+            f"| {row['model']} | {row['grouping']} | {row['metric']} | "
+            f"{row['thresholds_reported']} | {row['defined_thresholds']} | "
+            f"{format_number(row['minimum_gap'])}–{format_number(row['maximum_gap'])} | "
+            f"{format_number(row['threshold_gap_range'])} | "
+            f"{row['unstable_threshold_count']} |"
+        )
     gap_lines = [
         "| Model | Grouping | Metric | Largest gap | Threshold | 95% CI |",
         "|---|---|---|---:|---:|---:|",
@@ -1365,6 +1484,12 @@ def build_report(
             "- Threshold-free risk profiles include ROC-AUC, mean predicted default "
             "probability and observed default rate with duplicate-group-bootstrap "
             "intervals.",
+            "- Subgroup calibration adds Brier score, observed/predicted rates, raw "
+            "diagnostic GLM intercept/slope and paired subgroup-versus-overall intervals.",
+            "- Diagnostic GLMs are suppressed below declared row/class/cluster support "
+            "(100 rows, 20 observations per class, 30 duplicate-group clusters).",
+            "- Pairwise SEX×AGE_BAND and SEX×MARRIAGE intersections are assessed; no "
+            "three-way intersection is emitted.",
             "- DP difference is the range of subgroup selection rates. EO difference is "
             "the maximum of the subgroup TPR range and FPR range. Both have "
             "threshold-specific cluster-bootstrap intervals.",
@@ -1385,6 +1510,35 @@ def build_report(
             f"{len(small_profiles)} profile rows have small sample/class counts or "
             f"unstable estimates. Undefined denominators remain unavailable; intervals are "
             f"omitted where fewer than 95% of replicates are valid.",
+            "",
+            "### Subgroup calibration assessment",
+            "",
+            "Observed and predicted event rates and Brier scores are shown with "
+            "duplicate-group-bootstrap 95% intervals. Calibration intercept/slope are "
+            "diagnostic binomial GLMs on logit(raw probability), not transformations "
+            "or serving calibrators. Subgroup-minus-overall deltas are paired by "
+            "duplicate-group bootstrap. Negative Brier deltas indicate lower subgroup "
+            "Brier loss. Intervals excluding zero are unadjusted descriptive signals, "
+            "not formal findings or certification.",
+            "",
+            f"{int(calibration['unstable_estimate_flag'].sum())} of "
+            f"{len(calibration)} model/group rows are flagged as small, unsupported, "
+            "non-converged or bootstrap-unstable. Under-supported estimates are "
+            "unavailable rather than interpreted.",
+            "",
+            *calibration_lines,
+            "",
+            "Pairwise intersection groups are included alongside SEX, AGE_BAND and "
+            "MARRIAGE. Three-way intersections are not emitted. Review the full CSV/JSON "
+            "for every estimate and uncertainty interval.",
+            "",
+            "### Threshold-gap sensitivity",
+            "",
+            "The table below summarizes maximum subgroup-gap ranges across the existing "
+            "17 diagnostic cutoffs. A wider range indicates more threshold-dependent "
+            "diagnostic behaviour; it does not recommend a cutoff.",
+            "",
+            *sensitivity_lines,
             "",
             "### Largest threshold-specific gaps",
             "",
@@ -1455,6 +1609,9 @@ def write_outputs(
     threshold_rows: pd.DataFrame,
     threshold_gaps: pd.DataFrame,
     risk_profiles: pd.DataFrame,
+    calibration_profiles: pd.DataFrame,
+    calibration_metadata: dict[str, Any],
+    gap_sensitivity: pd.DataFrame,
     fairness_metadata: dict[str, Any],
     profile_metadata: dict[str, Any],
     performance: pd.DataFrame,
@@ -1485,6 +1642,23 @@ def write_outputs(
         output / "subgroup_risk_profiles.csv",
         index=False,
         float_format="%.10g",
+    )
+    calibration_profiles.to_csv(
+        output / "subgroup_calibration_assessment.csv",
+        index=False,
+        float_format="%.10g",
+    )
+    gap_sensitivity.to_csv(
+        output / "threshold_gap_sensitivity.csv",
+        index=False,
+        float_format="%.10g",
+    )
+    write_json(
+        output / "subgroup_calibration_assessment.json",
+        {
+            "metadata": calibration_metadata,
+            "subgroup_calibration_assessment": calibration_profiles.to_dict(orient="records"),
+        },
     )
     performance.to_csv(
         output / "age_ablation_comparison.csv",
@@ -1532,6 +1706,12 @@ def write_outputs(
     bootstrap_metadata = {
         "threshold_sweep": fairness_metadata,
         "subgroup_risk_profiles": profile_metadata,
+        "subgroup_calibration_assessment": calibration_metadata,
+        "threshold_gap_sensitivity": {
+            "diagnostic_only": True,
+            "thresholds": [float(value) for value in DEFAULT_THRESHOLDS],
+            "summary_rows": int(len(gap_sensitivity)),
+        },
         "threshold_grid": [float(value) for value in DEFAULT_THRESHOLDS],
         "resampling_unit": "duplicate_group_id",
         "resamples": int(fairness_metadata["bootstrap_resamples"]),
@@ -1540,7 +1720,9 @@ def write_outputs(
         "test_data_accessed": False,
     }
     write_json(output / "bootstrap_metadata.json", bootstrap_metadata)
-    findings = build_findings(threshold_gaps, risk_profiles, performance)
+    findings = build_findings(
+        threshold_gaps, risk_profiles, performance, calibration_profiles
+    )
     write_json(output / "findings.json", findings)
     require(
         input_mode in {"pinned", "local"},
@@ -1554,7 +1736,7 @@ def write_outputs(
         )
         provenance = {
             "status": "completed",
-            "scope": "development_candidate_selection_full_subgroup_risk_and_age_ablation",
+            "scope": "development_candidate_selection_subgroup_risk_calibration_and_age_ablation",
             "execution_mode": "local",
             "source_commit": local_provenance.get("source_commit"),
             "model_source_commit": local_provenance.get("model_source_commit"),
@@ -1684,6 +1866,13 @@ def write_outputs(
             "subgroup_metric_rows": len(threshold_rows),
             "subgroup_gap_rows": len(threshold_gaps),
             "subgroup_risk_profile_rows": len(risk_profiles),
+            "subgroup_calibration_rows": len(calibration_profiles),
+            "intersectional_calibration_rows": int(
+                calibration_profiles["grouping"].isin(
+                    ["SEX_x_AGE_BAND", "SEX_x_MARRIAGE"]
+                ).sum()
+            ),
+            "threshold_gap_sensitivity_rows": len(gap_sensitivity),
             "age_ablation_models": sorted(age_refit_info),
             "age_ablation_gap_rows": len(age_gap_comparison),
             "bootstrap": bootstrap_metadata,
@@ -1697,6 +1886,8 @@ def write_outputs(
         "thresholds": pd.read_csv(output / "threshold_fairness_validation.csv"),
         "gaps": pd.read_csv(output / "threshold_fairness_gaps.csv"),
         "profiles": pd.read_csv(output / "subgroup_risk_profiles.csv"),
+        "calibration": pd.read_csv(output / "subgroup_calibration_assessment.csv"),
+        "gap_sensitivity": pd.read_csv(output / "threshold_gap_sensitivity.csv"),
         "age_performance": pd.read_csv(output / "age_ablation_comparison.csv"),
         "age_gaps": pd.read_csv(output / "age_ablation_gap_comparison.csv"),
     }
@@ -1883,6 +2074,19 @@ def main() -> int:
         n_resamples=args.bootstrap_resamples,
         random_seed=args.seed,
     )
+    calibration_groupings = {
+        **groupings,
+        **intersectional_groupings(groupings),
+    }
+    calibration_profiles, calibration_metadata = subgroup_calibration_assessment(
+        labels,
+        all_probabilities,
+        calibration_groupings,
+        val["duplicate_group_ids"].astype(str).to_numpy(),
+        n_resamples=args.bootstrap_resamples,
+        random_seed=args.seed,
+    )
+    gap_sensitivity = threshold_gap_sensitivity(threshold_gaps)
     performance = performance_comparison(
         labels,
         baseline_probabilities,
@@ -1903,6 +2107,9 @@ def main() -> int:
         threshold_rows,
         threshold_gaps,
         risk_profiles,
+        calibration_profiles,
+        calibration_metadata,
+        gap_sensitivity,
         fairness_metadata,
         profile_metadata,
         performance,
@@ -1924,7 +2131,8 @@ def main() -> int:
         f"{len(threshold_gaps)} subgroup-gap rows"
     )
     print(
-        f"Subgroup profiles: {len(risk_profiles)}; AGE ablation refits: "
+        f"Subgroup profiles: {len(risk_profiles)}; subgroup calibration rows: "
+        f"{len(calibration_profiles)}; AGE ablation refits: "
         f"{len(no_age_probabilities)}"
     )
     print(
