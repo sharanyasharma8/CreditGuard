@@ -195,7 +195,8 @@
       "Record-bootstrap subgroup confidence intervals do not preserve duplicate groups.",
       "MARRIAGE category 3 has n=91 and wide uncertainty.",
       "No threshold-dependent selection-rate, TPR/FPR, demographic-parity or equalized-odds claims are made."
-    ]
+    ],
+    "scope_note": "The decision_threshold_metrics='not_run' field refers to the Account 3 independent no-refit assessment only. Account 5's separate fixed-grid diagnostic sweep and subgroup calibration supplement are recorded in account_5_candidate_and_fairness_supplement."
   },
   "independent_challenger": {
     "status": "completed",
@@ -606,5 +607,76 @@
       "artifact_sha256": "0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016",
       "commit": "fec48fe6149de2f5f2bd3437bcc345802b4562f4"
     }
+  },
+  "account_5_candidate_and_fairness_supplement": {
+    "status": "separate_development_validation_diagnostics_integrated_by_replacement_pr",
+    "pull_request": 48,
+    "pull_request_url": "https://github.com/sharanyasharma8/CreditGuard/pull/48",
+    "branch": "integration/candidate-fairness-release",
+    "exact_source_revision": "provenance_manifest.json:source_commit in the exact-head creditguard-model-decision-diagnostics workflow artifact",
+    "evidence_hash_binding": "provenance_manifest.json input_sha256/output_sha256 plus GitHub artifact archive digest",
+    "registered_selection_rule": {
+      "primary_cv_metric": "neg_log_loss",
+      "secondary_metric": "roc_auc",
+      "validation_roc_auc_tolerance": 0.005,
+      "calibration_slope_range": [
+        0.9,
+        1.1
+      ],
+      "calibration_slope_data_split": "validation",
+      "simplicity_order": [
+        "logistic_regression",
+        "random_forest",
+        "xgboost"
+      ]
+    },
+    "selected_development_candidate": "random_forest",
+    "production_champion_declared": false,
+    "threshold_diagnostics": {
+      "cutoffs": 17,
+      "minimum": 0.1,
+      "maximum": 0.9,
+      "increment": 0.05,
+      "maximum_demographic_parity_difference": 0.2284,
+      "maximum_equalized_odds_difference": 0.2093,
+      "maxima_scope": "across candidate/AGE-ablation model variants and diagnostic cutoffs; not an approved operating threshold",
+      "interpretation": "descriptive comparisons only; not evidence proving discrimination or absence of discrimination",
+      "operating_threshold_selected_or_recommended": false
+    },
+    "subgroup_calibration": {
+      "profiles": 138,
+      "estimable_diagnostic_fits": 120,
+      "withheld_for_insufficient_support": 18,
+      "support_rule": {
+        "minimum_group_rows": 100,
+        "minimum_observations_per_class": 20,
+        "minimum_duplicate_group_clusters": 30
+      },
+      "marriage_category_3_validation_rows": 91,
+      "small_sex_marriage_intersection_rows": [
+        43,
+        48
+      ],
+      "bootstrap_resamples": 1000,
+      "bootstrap_seed": 42,
+      "duplicate_group_clusters": 5977,
+      "repeated_duplicate_groups": 23,
+      "resampling_unit": "duplicate_group_id",
+      "pairwise_intersections": [
+        "SEX_x_AGE_BAND",
+        "SEX_x_MARRIAGE"
+      ],
+      "three_way_intersection_emitted": false,
+      "multiplicity_adjustment": false
+    },
+    "interpretation_boundaries": {
+      "no_final_test_access": true,
+      "calibrator_fitted": false,
+      "operational_threshold_selected_or_recommended": false,
+      "production_champion_declared": false,
+      "fairness_certification": false,
+      "production_use_approved": false
+    },
+    "detailed_report": "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
   }
 }

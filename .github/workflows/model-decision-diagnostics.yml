@@ -1,0 +1,356 @@
+name: Development candidate and fairness diagnostics
+
+on:
+  push:
+    branches: [integration/candidate-fairness-release, release/creditguard-integrated]
+    paths:
+      - "src/validation/decision_diagnostics.py"
+      - "src/validation/fairness.py"
+      - "scripts/run_model_decision_diagnostics.py"
+      - "tests/validation/test_decision_diagnostics.py"
+      - "tests/validation/test_fairness.py"
+      - "tests/validation/test_model_decision_local_mode.py"
+      - "reports/validation/fairness/README.md"
+      - "reports/validation/fairness/current_evidence_provenance.json"
+      - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
+      - "reports/independent_validation_addendum.json"
+      - "reports/validation_report.md"
+      - ".github/workflows/model-decision-diagnostics.yml"
+  pull_request:
+    branches: [release/creditguard-integrated]
+    paths:
+      - "src/validation/decision_diagnostics.py"
+      - "src/validation/fairness.py"
+      - "scripts/run_model_decision_diagnostics.py"
+      - "tests/validation/test_decision_diagnostics.py"
+      - "tests/validation/test_fairness.py"
+      - "tests/validation/test_model_decision_local_mode.py"
+      - "reports/validation/fairness/README.md"
+      - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
+      - "reports/independent_validation_addendum.json"
+      - "reports/validation_report.md"
+      - ".github/workflows/model-decision-diagnostics.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  decision-diagnostics:
+    name: Controlled candidate and validation fairness evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up the recorded model runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.18"
+      - name: Install artifact-compatible dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            "numpy==2.4.6" "pandas==3.1.1" "scikit-learn==1.9.1" \
+            "xgboost==3.2.0" "joblib==1.6.0" "pyarrow==26.0.1" \
+            "statsmodels==0.14.6" \
+            "PyYAML==6.0.4" pytest ruff
+          python -m pip check
+      - name: Verify immutable upstream artifact IDs and archive digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test "$(gh api repos/${{ github.repository }}/actions/artifacts/15260620104 --jq .digest)" = \
+            "sha256:8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+          test "$(gh api repos/${{ github.repository }}/actions/artifacts/15264840781 --jq .digest)" = \
+            "sha256:16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca"
+      - name: Download corrected controlled training artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-real-data-model-training
+          path: artifacts/training
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46134589735
+      - name: Download controlled Data Engineering validation sidecars
+        uses: actions/download-artifact@v4
+        with:
+          name: creditguard-data-eda
+          path: artifacts/data-engineering
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46147611839
+      - name: Lint specialist implementation and tests
+        run: |
+          ruff check src/validation/decision_diagnostics.py src/validation/fairness.py
+          ruff check scripts/run_model_decision_diagnostics.py
+          ruff check tests/validation/test_decision_diagnostics.py
+          ruff check tests/validation/test_fairness.py
+          ruff check tests/validation/test_model_decision_local_mode.py
+      - name: Run specialist unit tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest -q tests/validation/test_decision_diagnostics.py \
+            tests/validation/test_fairness.py \
+            tests/validation/test_model_decision_local_mode.py
+      - name: Assemble clean-clone local input workspace
+        run: |
+          set -euo pipefail
+          LOCAL_ROOT=/tmp/creditguard-local-mode
+          mkdir -p \
+            "$LOCAL_ROOT/models" \
+            "$LOCAL_ROOT/reports/tables" \
+            "$LOCAL_ROOT/data/processed" \
+            "$LOCAL_ROOT/config"
+          cp artifacts/training/models/*.joblib "$LOCAL_ROOT/models/"
+          cp artifacts/training/models/*.manifest.json "$LOCAL_ROOT/models/"
+          cp artifacts/training/reports/tables/model_cv_comparison.csv \
+            "$LOCAL_ROOT/reports/tables/"
+          cp artifacts/training/data/processed/split_manifest.json \
+            "$LOCAL_ROOT/data/processed/"
+          cp artifacts/training/data/processed/split_indices.csv \
+            "$LOCAL_ROOT/data/processed/"
+          cp artifacts/training/data/processed/validation_predictions.parquet \
+            "$LOCAL_ROOT/data/processed/"
+          cp -R artifacts/data-engineering/data/processed/validation_sidecars \
+            "$LOCAL_ROOT/data/processed/"
+          cp config/validation_criteria.yaml "$LOCAL_ROOT/config/"
+          python scripts/download_data.py --output-dir "$LOCAL_ROOT/data/raw"
+      - name: Reproduce full diagnostics from local clean-clone inputs
+        env:
+          PYTHONPATH: src
+          CREDITGUARD_SOURCE_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python scripts/run_model_decision_diagnostics.py \
+            --project-root /tmp/creditguard-local-mode \
+            --output-dir reports/validation/fairness \
+            --report-path reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md \
+            --input-mode local --bootstrap-resamples 100 --seed 42
+      - name: Validate local-mode outputs and provenance separation
+        env:
+          CREDITGUARD_SOURCE_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("/tmp/creditguard-local-mode/reports/validation/fairness")
+          summary = json.loads((root / "summary.json").read_text())
+          provenance = json.loads((root / "provenance.json").read_text())
+          findings = root / "findings.csv"
+          assert findings.is_file() and findings.stat().st_size > 0
+          assert summary["execution_mode"] == "local"
+          assert summary["final_test_accessed"] is False
+          assert provenance["execution_mode"] == "local"
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert provenance["test_rows_or_outcomes_read"] is False
+          assert provenance["calibration_fitted"] is False
+          assert provenance["operating_threshold_selected_or_recommended"] is False
+          assert provenance["production_champion_declared"] is False
+          assert provenance["fairness_certification"] is False
+          assert "training_artifact" not in provenance
+          assert "data_engineering_artifact" not in provenance
+          assert "workflow_run_id" not in provenance
+          assert provenance["input_sha256"]
+          assert provenance["output_sha256"]
+          assert all(not key.startswith("/") for key in provenance["input_sha256"])
+          assert all(not key.startswith("/") for key in provenance["output_sha256"])
+          assert {
+              "summary.json",
+              "findings.csv",
+              "candidate_comparison.csv",
+              "threshold_fairness_validation.csv",
+              "threshold_fairness_gaps.csv",
+              "subgroup_risk_profiles.csv",
+              "age_ablation_comparison.csv",
+              "age_ablation_gap_comparison.csv",
+          }.issubset(
+              {Path(key).name for key in provenance["output_sha256"]}
+          )
+          PY
+      - name: Reproduce controlled candidate and fairness evidence
+        env:
+          PYTHONPATH: src
+          CREDITGUARD_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python scripts/run_model_decision_diagnostics.py \
+            --training-dir artifacts/training \
+            --data-engineering-dir artifacts/data-engineering \
+            --output-dir reports/validation/fairness \
+            --report-path reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md \
+            --bootstrap-resamples 1000 --seed 42
+      - name: Check full fairness, AGE-ablation and provenance outputs
+        run: |
+          test -s reports/validation/fairness/candidate_comparison.json
+          test -s reports/validation/fairness/candidate_comparison.csv
+          test -s reports/validation/fairness/threshold_fairness_validation.json
+          test -s reports/validation/fairness/threshold_fairness_validation.csv
+          test -s reports/validation/fairness/threshold_fairness_gaps.csv
+          test -s reports/validation/fairness/subgroup_risk_profiles.json
+          test -s reports/validation/fairness/subgroup_risk_profiles.csv
+          test -s reports/validation/fairness/subgroup_calibration_assessment.csv
+          test -s reports/validation/fairness/subgroup_calibration_assessment.json
+          test -s reports/validation/fairness/threshold_gap_sensitivity.csv
+          test -s reports/validation/fairness/age_ablation_comparison.json
+          test -s reports/validation/fairness/age_ablation_comparison.csv
+          test -s reports/validation/fairness/age_ablation_gap_comparison.csv
+          test -s reports/validation/fairness/bootstrap_metadata.json
+          test -s reports/validation/fairness/provenance_manifest.json
+          test -s reports/validation/fairness/findings.json
+          test -s reports/validation/fairness/MODEL_DECISION_AND_FAIRNESS_REPORT.md
+          test -s reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
+      - name: Validate provenance, coverage and diagnostic-only restrictions
+        env:
+          CREDITGUARD_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import pandas as pd
+
+          root = Path("reports/validation/fairness")
+          provenance = json.loads((root / "provenance_manifest.json").read_text())
+          candidate = json.loads((root / "candidate_comparison.json").read_text())
+          fairness = json.loads((root / "threshold_fairness_validation.json").read_text())
+          age = json.loads((root / "age_ablation_comparison.json").read_text())
+          assert provenance["test_rows_or_outcomes_read"] is False
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert provenance.get("workflow_event_sha")
+          assert str(provenance["workflow_run_id"]) == os.environ["GITHUB_RUN_ID"]
+          assert provenance["calibration_fitted"] is False
+          assert provenance["operating_threshold_selected_or_recommended"] is False
+          assert provenance["production_champion_declared"] is False
+          assert provenance["fairness_certification"] is False
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          output_hashes = provenance.get("output_sha256", {})
+          input_hashes = provenance.get("input_sha256", {})
+          assert output_hashes and input_hashes
+          required_hashed_outputs = {
+              "reports/validation/fairness/candidate_comparison.csv",
+              "reports/validation/fairness/candidate_comparison.json",
+              "reports/validation/fairness/subgroup_calibration_assessment.csv",
+              "reports/validation/fairness/subgroup_calibration_assessment.json",
+              "reports/validation/fairness/threshold_gap_sensitivity.csv",
+              "reports/validation/fairness/provenance_manifest.json",
+              "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md",
+              "reports/INDEPENDENT_VALIDATION_ADDENDUM.md",
+              "reports/independent_validation_addendum.json",
+              "reports/validation_report.md",
+          }
+          # The manifest cannot hash itself; its archive digest is recorded by GitHub.
+          required_hashed_outputs.remove("reports/validation/fairness/provenance_manifest.json")
+          assert required_hashed_outputs.issubset(output_hashes)
+          for relative_path, expected_digest in output_hashes.items():
+              path = Path(relative_path)
+              assert not path.is_absolute()
+              assert path.is_file(), relative_path
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == expected_digest, relative_path
+          assert candidate["production_champion_declared"] is False
+          assert candidate["threshold_selected_or_recommended"] is False
+          assert fairness["metadata"]["threshold_grid_is_diagnostic_only"] is True
+          assert fairness["metadata"]["fairness_certification"] is False
+          assert age["scope"] == "validation_only"
+          assert age["fit_data"] == "training_partition_only"
+          assert set(age["age_excluded_refits"]) == {
+              "logistic_regression", "random_forest", "xgboost"
+          }
+          assert all(
+              item["age_feature_excluded"] is True
+              for item in age["age_excluded_refits"].values()
+          )
+          assert all(item["test_accessed"] is False for item in age["age_excluded_refits"].values())
+          metadata = fairness["metadata"]
+          assert len(metadata["thresholds"]) == 17
+          assert len(metadata["models"]) == 6
+          assert set(metadata["sensitive_groupings"]["AGE_BAND"]) == {
+              "under_30", "30_39", "40_49", "50_plus"
+          }
+          assert metadata["sensitive_groupings"]["SEX"]
+          assert metadata["sensitive_groupings"]["MARRIAGE"]
+          assert candidate["registered_rule"]["validation_roc_auc_tolerance"] == 0.005
+          assert candidate["registered_rule"]["simplicity_order"] == [
+              "logistic_regression", "random_forest", "xgboost"
+          ]
+          assert candidate["selected_development_candidate"] == "random_forest"
+          assert candidate["development_disposition"] == "development_candidate_selected"
+          assert len(fairness["subgroup_metrics"]) == 3672
+          assert len(fairness["maximum_subgroup_gaps"]) == 1836
+          threshold_rows = pd.DataFrame(fairness["subgroup_metrics"])
+          gap_rows = pd.DataFrame(fairness["maximum_subgroup_gaps"])
+          assert threshold_rows["threshold"].nunique() == 17
+          assert set(threshold_rows["metric"]) == {
+              "selection_rate", "true_positive_rate",
+              "false_positive_rate", "precision"
+          }
+          assert {
+              "demographic_parity_difference",
+              "equalized_odds_difference"
+          }.issubset(set(gap_rows["metric"]))
+          for frame in (threshold_rows, gap_rows):
+              both_bounds = frame["ci_95_lower"].notna() & frame["ci_95_upper"].notna()
+              assert (
+                  frame.loc[both_bounds, "ci_95_lower"]
+                  <= frame.loc[both_bounds, "ci_95_upper"]
+              ).all()
+          calibration = json.loads((root / "subgroup_calibration_assessment.json").read_text())
+          calibration_rows = pd.DataFrame(calibration["subgroup_calibration_assessment"])
+          assert calibration["metadata"]["serving_calibrator_fitted"] is False
+          assert calibration["metadata"]["final_test_accessed"] is False
+          assert calibration["metadata"]["resampling_unit"] == "duplicate_group_id"
+          assert set(calibration["metadata"]["intersectional_groupings"]) == {
+              "SEX_x_AGE_BAND", "SEX_x_MARRIAGE"
+          }
+          assert calibration["metadata"]["three_way_intersection_emitted"] is False
+          assert calibration_rows["grouping"].isin(
+              ["SEX", "AGE_BAND", "MARRIAGE", "SEX_x_AGE_BAND", "SEX_x_MARRIAGE"]
+          ).all()
+          assert {
+              "brier_score", "observed_event_rate", "predicted_event_rate",
+              "calibration_intercept", "calibration_slope",
+              "brier_score_delta_ci_95_lower", "calibration_slope_delta_ci_95_upper",
+              "small_sample_flag", "small_class_count_flag",
+              "insufficient_cluster_support_flag", "unstable_estimate_flag"
+          }.issubset(calibration_rows.columns)
+          assert calibration_rows["serving_calibrator_fitted"].eq(False).all()
+          gap_sensitivity = pd.read_csv(root / "threshold_gap_sensitivity.csv")
+          assert gap_sensitivity["threshold_grid_is_diagnostic_only"].eq(True).all()
+          assert gap_sensitivity["thresholds_reported"].eq(17).all()
+          profiles = json.loads((root / "subgroup_risk_profiles.json").read_text())
+          profile_rows = pd.DataFrame(profiles["subgroup_risk_profiles"])
+          assert len(profile_rows) == 54
+          assert set(profile_rows["grouping"]) == {"SEX", "AGE_BAND", "MARRIAGE"}
+          assert {
+              "roc_auc", "brier_score", "mean_predicted_default_rate",
+              "observed_default_rate", "positive_count", "negative_count"
+          }.issubset(profile_rows.columns)
+          assert profile_rows.groupby(["model", "grouping"])["sample_size"].sum().eq(6000).all()
+          performance = pd.read_csv(root / "age_ablation_comparison.csv")
+          assert len(performance) == 6
+          assert set(performance["age_policy"]) == {"age_included", "age_excluded"}
+          gap_comparison = pd.read_csv(root / "age_ablation_gap_comparison.csv")
+          assert len(gap_comparison) == 918
+          assert gap_comparison["candidate"].nunique() == 3
+          assert gap_comparison["threshold"].nunique() == 17
+          assert all(
+              isinstance(item["fit_strategy"], str)
+              for item in age["age_excluded_refits"].values()
+          )
+          PY
+      - name: Upload reproducible diagnostic outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-model-decision-diagnostics
+          path: |
+            reports/validation/fairness/
+            reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
+            reports/INDEPENDENT_VALIDATION_ADDENDUM.md
+            reports/independent_validation_addendum.json
+            reports/validation_report.md
+          if-no-files-found: error
+          retention-days: 30
