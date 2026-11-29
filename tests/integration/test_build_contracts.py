@@ -139,8 +139,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "data/processed/validation_sidecars/validation_duplicate_groups.csv" in core["deps"]
     assert "data/processed/validation_predictions.parquet" not in core["deps"]
     assert not any("sensitive_attributes" in item for item in core["deps"])
-    assert "reports/validation/core/manifest.json" in core["outs"]
-    assert "reports/validation/core/evidence" in core["outs"]
+    assert "reports/validation/core" in core["outs"]
 
     challenge = graph["validate-challenge"]
     assert "scripts/run_validation_pipeline.py challenge" in challenge["cmd"]
@@ -151,6 +150,8 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     fairness = graph["validate-fairness"]
     assert "scripts/run_validation_pipeline.py fairness" in fairness["cmd"]
     assert "scripts/run_model_decision_diagnostics.py" in fairness["deps"]
+    assert "requirements-validation.txt" in fairness["deps"]
+    assert "requirements-dev.txt" in fairness["deps"]
     assert "src/validation" in fairness["deps"]
     assert "data/processed/validation_sidecars" in fairness["deps"]
     assert "data/processed/validation_predictions.parquet" in fairness["deps"]
@@ -166,9 +167,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     assert "scripts/run_validation_pipeline.py report" in report["cmd"]
     assert "scripts/build_validation_report.py" in report["deps"]
     assert "requirements-reporting.txt" in report["deps"]
-    assert "reports/validation/core/evidence" in report["deps"]
-    assert "reports/validation/conceptual_challenge" in report["deps"]
-    assert "reports/validation/fairness" in report["deps"]
+    assert "reports/validation" in report["deps"]
     assert "reports/validation_report.md" in report["outs"]
     assert "reports/validation_report.pdf" in report["outs"]
 
@@ -194,18 +193,29 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     assert "$(PYTHON) scripts/run_validation_pipeline.py report-check" in makefile_text
     assert "$(DVC) repro report" in makefile_text
 
-    for target, expected in (
-        ("validate", "required local validation interfaces are not integrated"),
-        (
-            "report",
-            "reviewed local governance-report interface is not integrated",
-        ),
-    ):
-        result = subprocess.run(
-            ["make", target], cwd=ROOT, capture_output=True, text=True, check=False
-        )
-        assert result.returncode == 2
-        assert expected in result.stdout + result.stderr
+    validation_plan = subprocess.run(
+        ["make", "-n", "validate"], cwd=ROOT, check=True, capture_output=True, text=True
+    )
+    assert "scripts/run_validation_pipeline.py check" in validation_plan.stdout
+    assert "dvc repro validate-core validate-challenge validate-fairness" in (
+        validation_plan.stdout
+    )
+    interface_check = subprocess.run(
+        [sys.executable, "scripts/run_validation_pipeline.py", "check"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert interface_check.returncode == 0, interface_check.stdout + interface_check.stderr
+
+    report_result = subprocess.run(
+        ["make", "report"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    assert report_result.returncode == 2
+    assert "reviewed local governance-report interface is not integrated" in (
+        report_result.stdout + report_result.stderr
+    )
 
     all_recipe = makefile_text.partition("\nall:\n")[2]
     assert "$(MAKE) validate" in all_recipe
