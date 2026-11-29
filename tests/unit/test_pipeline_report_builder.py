@@ -33,10 +33,42 @@ def _fixture(root: Path) -> Path:
     core_evidence = core / "evidence"
     challenge = evidence / "conceptual_challenge"
     fairness = evidence / "fairness"
-
-    _write_json(core / "manifest.json", {"schema_version": 1})
+    dataset_sha256 = "a" * 64
+    training_split_sha256 = "b" * 64
+    validation_split_sha256 = "c" * 64
+    source_revision = "d" * 40
+    sidecar_manifest = {
+        "manifest_version": 1,
+        "source_revision": source_revision,
+        "source_dataset_sha256": dataset_sha256,
+        "partitions": {
+            "train": {
+                "source_index_membership_sha256": training_split_sha256,
+            },
+            "validation": {
+                "source_index_membership_sha256": validation_split_sha256,
+            },
+        },
+    }
+    sidecar_path = (
+        root / "data/processed/validation_sidecars/validation_sidecar_manifest.json"
+    )
+    _write_json(sidecar_path, sidecar_manifest)
+    relative_sidecar_path = Path(
+        __import__("os").path.relpath(sidecar_path, core)
+    ).as_posix()
+    _write_json(core / "manifest.json", {
+        "schema_version": 1,
+        "source_revision": source_revision,
+        "sidecar_manifest": {
+            "path": relative_sidecar_path,
+            "sha256": _sha(sidecar_path),
+        },
+    })
     _write_json(core_evidence / "validation_summary.json", {
         "status": "completed",
+        "validation_source_revision": source_revision,
+        "source_dataset_sha256": dataset_sha256,
         "validation_rows": 80,
         "test_data_loaded": False,
         "candidate_selection_performed": False,
@@ -75,6 +107,15 @@ def _fixture(root: Path) -> Path:
     ]
     _write_json(core_evidence / "provenance.json", {
         "test_data_loaded": False,
+        "validation_source_revision": source_revision,
+        "input_manifest": {
+            "path": "manifest.json",
+            "sha256": _sha(core / "manifest.json"),
+        },
+        "sidecar_manifest": {
+            "path": sidecar_path.name,
+            "sha256": _sha(sidecar_path),
+        },
         "evidence_outputs": {name: _sha(core_evidence / name) for name in output_names},
     })
 
@@ -83,6 +124,7 @@ def _fixture(root: Path) -> Path:
     _write_json(challenge / "summary.json", {
         "status": "completed_with_limitations",
         "test_data_used": False,
+        "source_revision": source_revision,
         "output_files": ["tables/findings_register.csv"],
         "baseline_validation_metrics": [{"model": "random_forest", "roc_auc": 0.78}],
         "feature_ablation": [{"feature_group": "repayment", "auc_drop": 0.04}],
@@ -96,7 +138,17 @@ def _fixture(root: Path) -> Path:
             "size_bytes": challenge_file.stat().st_size,
         }},
     })
+    evidence_manifest_sha256 = _sha(challenge / "evidence_manifest.json")
+    challenge_summary = json.loads(
+        (challenge / "summary.json").read_text(encoding="utf-8")
+    )
+    challenge_summary["evidence_manifest_sha256"] = evidence_manifest_sha256
+    _write_json(challenge / "summary.json", challenge_summary)
     _write_json(challenge / "provenance.json", {
+        "source_revision": source_revision,
+        "dataset_sha256": dataset_sha256,
+        "sidecars": {"manifest": sidecar_manifest},
+        "evidence_manifest_sha256": evidence_manifest_sha256,
         "execution_boundary": {
             "test_data_opened": False,
             "test_labels_opened": False,
@@ -139,6 +191,10 @@ def _fixture(root: Path) -> Path:
         for name in fairness_files
     }
     _write_json(fairness / "provenance.json", {
+        "source_commit": source_revision,
+        "dataset_sha256": dataset_sha256,
+        "training_split_sha256": training_split_sha256,
+        "validation_split_sha256": validation_split_sha256,
         "test_rows_or_outcomes_read": False,
         "production_champion_declared": False,
         "fairness_certification": False,
@@ -167,6 +223,7 @@ def test_integrated_report_is_generated_with_hash_manifest_and_boundaries(tmp_pa
     assert manifest["test_data_loaded"] is False
     assert manifest["production_champion_selected"] is False
     assert manifest["fairness_certification"] is False
+    assert manifest["cross_component_lineage"]["dataset_sha256"] == "a" * 64
     assert result["input_files"]
     report = output_md.read_text(encoding="utf-8")
     assert "NOT APPROVED FOR REAL LENDING USE" in report
@@ -192,6 +249,21 @@ def test_report_refuses_test_data_attestation_and_preserves_existing_outputs(tmp
     assert output_md.read_text(encoding="utf-8") == "KEEP EXISTING REPORT\n"
     assert output_pdf.read_bytes() == b"KEEP EXISTING PDF"
 
+
+
+def test_report_refuses_cross_component_dataset_mismatch(tmp_path: Path) -> None:
+    evidence = _fixture(tmp_path)
+    provenance_path = evidence / "fairness/provenance.json"
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    provenance["dataset_sha256"] = "9" * 64
+    _write_json(provenance_path, provenance)
+
+    with pytest.raises(ReportBuildError, match="different datasets"):
+        build_report(
+            evidence,
+            tmp_path / "out/report.md",
+            tmp_path / "out/report.pdf",
+        )
 
 def test_report_refuses_corrupted_component_evidence(tmp_path: Path) -> None:
     evidence = _fixture(tmp_path)
