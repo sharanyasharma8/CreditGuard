@@ -34,11 +34,11 @@ The calibration workflow is verifier-gated. The trust store is intentionally emp
 
 | Component | Current state | Boundary |
 |---|---|---|
-| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38), head `65088e8` | CI, independent-validation and sidecar checks passed; candidate/fairness diagnostics still running; committed report/provenance may need refresh from latest artifact |
-| Independent validation | [PR #9](https://github.com/sharanyasharma8/CreditGuard/pull/9), head `210fd64` | Local manifest schema/builder/runner exist; PR targets `main`, 479 commits behind release, no exact-head CI; old green workflow is from SHA `8486fb8` |
-| Conceptual challenge | [PR #45](https://github.com/sharanyasharma8/CreditGuard/pull/45), head `f9b9d8a` | Exact-head CI, independent-validation and sidecar checks passed; branch is diverged (19 ahead / 20 behind release), not yet integrated |
+| Candidate selection and fairness | [PR #38](https://github.com/sharanyasharma8/CreditGuard/pull/38): analysis head `65088e8`, artifact `15308618499` | Four analysis-head workflows passed; documentation follow-up has diagnostics/independent checks passed and sidecar/full CI still in progress; neutral report/provenance pin current artifact |
+| Independent validation | [PR #9](https://github.com/sharanyasharma8/CreditGuard/pull/9), head `210fd64` | Local schema, builder and core runner implemented; PR targets `main`, has no exact-head workflow and is highly diverged; core files are now selectively present in PR #42 branch |
+| Conceptual challenge | [PR #45](https://github.com/sharanyasharma8/CreditGuard/pull/45), head `f590c53` | Prior code head generated artifact `15309616488`; current CI/independent checks passed and sidecar run remains in progress |
 | Governance/report generation | [PR #43](https://github.com/sharanyasharma8/CreditGuard/pull/43) | CI fails at lint; report and evidence manifest are stale |
-| Reproducibility orchestration | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42), head `b64b990` | CI and model-training checks running. Adapter has separate core/challenge/fairness stages and blocks when required CLIs are absent; PRs #9/#45 still require release integration; report remains blocked |
+| Reproducibility orchestration | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42): head `cc83023` | Core validation/challenge files now present in PR branch; fairness CLI and governance report CLI remain missing, so full DVC lifecycle is not yet executable; exact-head CI reruns queued |
 | Serving follow-up verification | [PR #44](https://github.com/sharanyasharma8/CreditGuard/pull/44) | Exact-head CI and synthetic API/Docker checks passed; PR remains open/unmerged |
 
 Component success must not be represented as a fully integrated end-to-end model-risk lifecycle. The release does not yet have a verified clean-checkout run that executes data acquisition, training, independent validation and governance report generation together.
