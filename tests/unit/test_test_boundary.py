@@ -354,3 +354,26 @@ def test_validator_rejects_identifiers_in_test_rows_json_container(
     )
     with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
         validate_test_boundary(tmp_path)
+
+
+def test_markdown_table_rejects_final_test_identifiers(tmp_path: Path) -> None:
+    from common.test_boundary_manifest import scan_markdown_text
+
+    text = (
+        "| split | row_key | target |\\n"
+        "| --- | --- | --- |\\n"
+        "| test | uci-99999 | 1 |\\n"
+    )
+    violations = scan_markdown_text(text, source="synthetic.md")
+    assert any("final-test row identifier" in item for item in violations)
+    assert any("final-test outcome value" in item for item in violations)
+
+
+def test_markdown_prose_about_withheld_test_outcomes_is_not_a_violation() -> None:
+    from common.test_boundary_manifest import scan_markdown_text
+
+    text = (
+        "The final-test partition remains reserved.\\n"
+        "No final-test outcome metrics were generated or reviewed.\\n"
+    )
+    assert scan_markdown_text(text, source="safe.md") == []

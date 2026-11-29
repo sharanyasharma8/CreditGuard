@@ -12,7 +12,7 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from common.test_boundary import create_test_boundary_manifest  # noqa: E402
+from common.test_boundary_manifest import create_test_boundary_manifest  # noqa: E402
 from development.data import load_and_split_data  # noqa: E402
 from development.dq01 import export_dq01_training_evidence  # noqa: E402
 from development.sidecars import export_training_validation_sidecars  # noqa: E402
