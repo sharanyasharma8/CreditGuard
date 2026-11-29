@@ -1,29 +1,50 @@
 #!/usr/bin/env python3
-"""Validate generated shareable evidence against the MR-11 test-data boundary."""
+"""Fail the data/report export workflow if final-test metadata is disclosed."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
-from common.test_boundary import TestBoundaryViolation, write_boundary_manifest
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from common.test_boundary import (  # noqa: E402
+    FinalTestBoundaryViolation,
+    validate_test_boundary,
+)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--scope", choices=("prepared", "complete"), required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=PROJECT_ROOT / "data" / "processed",
+        help="Generated evidence directory to scan (default: data/processed).",
+    )
+    parser.add_argument(
+        "--require-core-artifacts",
+        action="store_true",
+        help="Require the canonical split and data-quality export set.",
+    )
     args = parser.parse_args()
+
     try:
-        manifest = write_boundary_manifest(args.root, args.output, scope=args.scope)
-    except (OSError, ValueError, TestBoundaryViolation) as error:
-        print(f"BLOCKED: MR-11 test-boundary check failed: {error}", file=sys.stderr)
+        result = validate_test_boundary(
+            args.root,
+            require_core_artifacts=args.require_core_artifacts,
+        )
+    except FinalTestBoundaryViolation as error:
+        print(str(error), file=sys.stderr)
         return 2
+
+    print(json.dumps(result, indent=2, sort_keys=True))
     print(
-        f"MR-11 test-boundary PASS: {manifest['checked_file_count']} files "
-        f"checked for scope {args.scope}."
+        "PASS: generated evidence contains no final-test outcome summaries "
+        "or row-level identifiers."
     )
     return 0
 

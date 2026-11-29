@@ -7,14 +7,15 @@ import logging
 import sys
 from pathlib import Path
 
+import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from common.test_boundary import validate_test_boundary  # noqa: E402
 from development.data import load_and_split_data  # noqa: E402
 from development.dq01 import export_dq01_training_evidence  # noqa: E402
 from development.sidecars import export_training_validation_sidecars  # noqa: E402
-from common.test_boundary import write_preparation_boundary_manifest  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,13 +35,11 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     splits = load_and_split_data()
-    LOGGER.info("Train/validation-only split distribution; test outcomes are not exported.")
-    LOGGER.info("\n%s", splits.summary.to_string(index=False))
+    print("SPLIT_DISTRIBUTION")
+    print(splits.summary.to_string(index=False))
+    print("MULTI_SEED_DIAGNOSTICS")
     if splits.seed_diagnostics_path is not None:
-        LOGGER.info(
-            "Train/validation-only seed diagnostics:\n%s",
-            splits.seed_diagnostics_path.read_text(encoding="utf-8"),
-        )
+        print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))
 
     manifest_path = export_training_validation_sidecars(
         splits,
@@ -53,11 +52,18 @@ def main() -> int:
     LOGGER.info("Sidecar manifest: %s", manifest_path)
     LOGGER.info("DQ-01 group profiles: %s", profile_path)
     LOGGER.info("DQ-01 training summary: %s", summary_path)
-    boundary = write_preparation_boundary_manifest(PROJECT_ROOT)
-    LOGGER.info(
-        "MR-11 test-boundary PASS: %d prepared artifacts checked.",
-        boundary["checked_file_count"],
+
+    # Enforce the boundary after all upstream split/sidecar/DQ exporters have
+    # written their outputs and before CI can upload a shareable artifact.
+    boundary = validate_test_boundary(
+        PROJECT_ROOT / "data" / "processed",
+        require_core_artifacts=True,
     )
+    report_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "tables")
+    figure_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "figures")
+    LOGGER.info("Final-test data-export boundary passed: %s", boundary)
+    LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
+    LOGGER.info("Final-test report-figure boundary passed: %s", figure_boundary)
     return 0
 
 

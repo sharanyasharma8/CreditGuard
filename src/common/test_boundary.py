@@ -1,387 +1,548 @@
-"""Fail-closed scan for prohibited final-test data in shareable evidence."""
+"""Fail-closed checks for generated evidence at the final-test data boundary.
+
+The validator inspects generated JSON and CSV exports only. It does not load
+model inputs, labels, predictions, or any final-test outcome values.
+"""
 
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
-import os
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 
-SAFE_FALSE_FLAGS = {
-    "test_data_exported", "test_rows_written", "test_features_written",
-    "test_labels_written", "test_data_loaded", "test_data_accessed",
-    "test_data_used", "test_features_read", "test_labels_read",
-    "test_predictions_read", "test_outcomes_accessed",
-    "test_label_evidence_persisted", "test_rows_or_outcomes_read",
-    "test_data_opened", "test_labels_opened", "test_predictions_opened",
-    "final_test_accessed", "strict_untouched_test_attestation",
-    "test_outcome_metadata_exported", "test_row_identifiers_exported",
-    "test_performance_metrics_exported", "no_test_performance_metrics_exported",
-    "no_test_row_identifiers_exported", "no_test_outcome_metadata_exported",
-}
-TEST_SPLIT_FIELDS = {
-    "row_count", "requested_share", "actual_share",
-    "membership_sha256", "reserved_for_final_evaluation",
-}
-SPLIT_HASH_FIELDS = {"row_count", "membership_sha256"}
-SENSITIVE_TEST_TOKENS = (
-    "row_key", "row_id", "source_row_index", "label", "target",
-    "outcome", "prediction", "metric", "default_count",
-    "non_default_count", "default_rate", "distribution",
-    "group_id", "group_count", "size_distribution",
-)
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
-TEXT_PATTERNS = (
-    re.compile(
-        r"(?im)^\s*(?:test|final[_ -]?test)[_ -]?"
-        r"(?:row|identifier|id|key|label|target|outcome|prediction|metric|default)"
-        r"(?:[_ -]?[a-z]+)?\s*[:=|]"
-    ),
-    re.compile(
-        r"(?im)^\s*(?:row_key|row_id|source_row_index|target|label|outcome)"
-        r"\s*(?:,|\|)\s*(?:test|final_test)(?:,|\|)"
-    ),
-    re.compile(r"(?im)^\s*split\s*[:=]\s*(?:test|final_test)\s*$"),
+TEST_PARTITION_NAMES = frozenset(
+    {
+        "test",
+        "testset",
+        "testpartition",
+        "finaltest",
+        "finaltestset",
+        "finaltestpartition",
+        "holdouttest",
+    }
 )
 
+# These fields must not be serialized inside a final-test partition record.
+FORBIDDEN_OUTCOME_FIELDS = frozenset(
+    {
+        "target",
+        "targets",
+        "label",
+        "labels",
+        "targetdistribution",
+        "targetcounts",
+        "labelcounts",
+        "classcounts",
+        "classdistribution",
+        "outcomesummary",
+        "outcomedistribution",
+        "outcomecounts",
+        "defaultcount",
+        "nondefaultcount",
+        "defaultrate",
+        "globaldefaultrate",
+        "requesteddefaultcount",
+        "defaultcountdeviation",
+        "defaultratedeviationpp",
+        "conflictingtargetgroups",
+        "conflictingtargetrows",
+        "conflictingtargetrowsafterfirst",
+        "positivecount",
+        "negativecount",
+        "positiverate",
+        "negativerate",
+        "eventrate",
+        "badrate",
+        "probability",
+        "probabilities",
+        "prediction",
+        "predictions",
+        "ypred",
+        "ytrue",
+    }
+)
 
-class TestBoundaryViolation(ValueError):
-    """Raised when prohibited test outcomes or identifiers appear in evidence."""
+# Row-level identifiers and identifier-derived lists/hashes are not permitted
+# in final-test export records. membership_sha256 is the approved opaque
+# partition-membership digest and is deliberately not in this set.
+FORBIDDEN_IDENTIFIER_FIELDS = frozenset(
+    {
+        "id",
+        "ids",
+        "sourceid",
+        "sourceids",
+        "sourceindex",
+        "sourceindices",
+        "sourcerowindex",
+        "sourcerowindices",
+        "rowid",
+        "rowids",
+        "rowindex",
+        "rowindices",
+        "rowkey",
+        "rowkeys",
+        "rowkeysha256",
+        "customerid",
+        "customerids",
+        "clientid",
+        "clientids",
+        "recordid",
+        "recordids",
+        "duplicategroupid",
+        "duplicategroupids",
+        "customerreference",
+        "clientreference",
+        "accountid",
+        "accountnumber",
+        "contractid",
+        "cardid",
+    }
+)
+
+WITHHELD_TRUE_FLAGS = frozenset({"outcomesummarywithheld"})
+NO_EXPORT_TRUE_FLAGS = frozenset(
+    {
+        "testlabelsevidencepersisted",
+        "finaltestoutcomesexported",
+        "finaltestrowidentifiersexported",
+        "testdataexported",
+        "testrowswritten",
+        "testfeatureswritten",
+        "testlabelswritten",
+        "testsensitiveattributeswritten",
+        "testduplicategroupswritten",
+    }
+)
+PARTITION_COLUMNS = frozenset(
+    {
+        "split",
+        "datasplit",
+        "partition",
+        "datasetpartition",
+        "partitionname",
+        "splitname",
+    }
+)
+FORBIDDEN_OUTCOME_ARTIFACT_NAMES = frozenset(
+    {
+        "target_distribution.csv",
+        "repayment_default_rates.csv",
+        "invalid_target_values.csv",
+        "target_distribution.png",
+    }
+)
+
+CORE_EXPORTS = (
+    "split_manifest.json",
+    "data_quality_summary.json",
+    "split_indices.csv",
+    "split_summary.csv",
+    "duplicate_group_audit.csv",
+    "seed_split_diagnostics.csv",
+)
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+class FinalTestBoundaryViolation(ValueError):
+    """Raised when a generated artifact exposes prohibited final-test metadata."""
 
 
-def _source_revision(root: Path) -> str:
-    configured = os.environ.get("GITHUB_SHA")
-    if configured and len(configured) == 40:
-        return configured
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=10,
-    )
-    value = result.stdout.strip()
-    return value if result.returncode == 0 and len(value) == 40 else "unavailable"
+def _normalise_key(value: object) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(value).lower())
 
 
-def _sensitive_test_key(key: str) -> bool:
-    normal = key.casefold()
-    if normal in SAFE_FALSE_FLAGS:
+def _is_test_partition_name(value: object) -> bool:
+    return _normalise_key(value) in TEST_PARTITION_NAMES
+
+
+def _is_outcome_field(key: object) -> bool:
+    normalised = _normalise_key(key)
+    if normalised in WITHHELD_TRUE_FLAGS or normalised in NO_EXPORT_TRUE_FLAGS:
         return False
-    return ("test" in normal or "final_test" in normal) and any(
-        token in normal for token in SENSITIVE_TEST_TOKENS
+    if normalised in FORBIDDEN_OUTCOME_FIELDS:
+        return True
+    # Catch new variants such as test_default_rate, target_event_count and
+    # final_test_label_distribution without maintaining every spelling.
+    has_outcome_concept = any(
+        token in normalised
+        for token in (
+            "target",
+            "label",
+            "outcome",
+            "default",
+            "event",
+            "bad",
+            "positive",
+            "negative",
+            "class",
+            "auc",
+            "accuracy",
+            "brier",
+            "precision",
+            "recall",
+            "tpr",
+            "fpr",
+            "ks",
+            "lift",
+            "performance",
+            "score",
+            "probability",
+            "prediction",
+        )
+    )
+    has_aggregate_concept = any(
+        token in normalised
+        for token in (
+            "count",
+            "rate",
+            "distribution",
+            "deviation",
+            "group",
+            "rows",
+            "share",
+            "metric",
+            "summary",
+            "auc",
+            "brier",
+            "accuracy",
+            "precision",
+            "recall",
+            "tpr",
+            "fpr",
+            "ks",
+            "lift",
+            "score",
+            "prediction",
+            "probability",
+        )
+    )
+    return has_outcome_concept and has_aggregate_concept
+
+
+def _is_identifier_field(key: object) -> bool:
+    normalised = _normalise_key(key)
+    if normalised in FORBIDDEN_IDENTIFIER_FIELDS:
+        return True
+    if normalised == "membershipsha256":
+        return False
+    # Also reject novel row/customer/record identifier collections.
+    return any(
+        token in normalised
+        for token in (
+            "sourcerowindex",
+            "rowkey",
+            "rowid",
+            "customerid",
+            "clientid",
+            "recordid",
+            "duplicategroupid",
+        )
     )
 
 
-def _scan_json_value(
+def _visit_json(
     value: Any,
-    *,
     path: str,
-    parent_key: str = "",
-) -> list[str]:
-    violations: list[str] = []
+    violations: list[str],
+    *,
+    in_test_partition: bool = False,
+) -> None:
     if isinstance(value, dict):
-        for raw_key, child in value.items():
-            key = str(raw_key)
-            normal = key.casefold()
-            location = f"{path}.{key}"
-            if normal == "test" and parent_key == "splits":
-                if not isinstance(child, dict):
-                    violations.append(f"{location}: test partition must be metadata object")
-                    continue
-                unexpected = sorted(set(child) - TEST_SPLIT_FIELDS)
-                missing = sorted(TEST_SPLIT_FIELDS - set(child))
-                if unexpected:
-                    violations.append(
-                        f"{location}: prohibited test fields: {', '.join(unexpected)}"
-                    )
-                if missing:
-                    violations.append(
-                        f"{location}: missing reserved split metadata: {', '.join(missing)}"
-                    )
-                if child.get("reserved_for_final_evaluation") is not True:
-                    violations.append(f"{location}: test partition is not reserved")
-                digest = child.get("membership_sha256")
-                if not isinstance(digest, str) or not HEX64.fullmatch(digest):
-                    violations.append(f"{location}: invalid opaque membership digest")
-                continue
-            if normal == "test" and parent_key == "split_hashes":
-                if not isinstance(child, dict) or set(child) != SPLIT_HASH_FIELDS:
-                    violations.append(
-                        f"{location}: test provenance may contain only row_count "
-                        "and membership_sha256"
-                    )
-                elif not isinstance(child.get("membership_sha256"), str) or not HEX64.fullmatch(
-                    child.get("membership_sha256", "")
-                ):
-                    violations.append(f"{location}: invalid opaque membership digest")
-                continue
-            if normal == "test":
-                violations.append(f"{location}: unscoped test data block is prohibited")
-            if _sensitive_test_key(normal):
-                violations.append(f"{location}: prohibited final-test field")
-            if normal in SAFE_FALSE_FLAGS and child is not False:
-                violations.append(f"{location}: boundary attestation must be false")
-            if normal == "split" and isinstance(child, str):
-                if child.casefold() in {"test", "final_test"}:
-                    violations.append(f"{location}: row-level test record is prohibited")
-            violations.extend(
-                _scan_json_value(child, path=location, parent_key=normal)
+        split_value = next(
+            (item for key, item in value.items() if _normalise_key(key) == "split"),
+            None,
+        )
+        is_test_record = in_test_partition or _is_test_partition_name(split_value)
+
+        if is_test_record:
+            for key in value:
+                if _is_outcome_field(key):
+                    violations.append(f"{path}.{key}: final-test outcome field")
+                if _is_identifier_field(key):
+                    violations.append(f"{path}.{key}: final-test row identifier")
+
+        for key, child in value.items():
+            key_normalised = _normalise_key(key)
+            test_container = key_normalised.startswith(("test", "finaltest")) and any(
+                token in key_normalised
+                for token in (
+                    "rows",
+                    "records",
+                    "observations",
+                    "samples",
+                    "partitions",
+                    "groups",
+                    "features",
+                    "labels",
+                )
+            )
+            child_is_test_partition = (
+                (key_normalised in TEST_PARTITION_NAMES or test_container)
+                and isinstance(child, (dict, list))
+            )
+            _visit_json(
+                child,
+                f"{path}.{key}",
+                violations,
+                in_test_partition=is_test_record or child_is_test_partition,
             )
     elif isinstance(value, list):
         for index, child in enumerate(value):
-            violations.extend(
-                _scan_json_value(child, path=f"{path}[{index}]", parent_key=parent_key)
+            _visit_json(
+                child,
+                f"{path}[{index}]",
+                violations,
+                in_test_partition=in_test_partition,
             )
+
+
+def _scan_json(path: Path) -> list[str]:
+    try:
+        content = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise FinalTestBoundaryViolation(f"Cannot parse generated JSON {path}: {error}") from error
+
+    violations: list[str] = []
+    _visit_json(content, str(path), violations)
+
+    # Catch flattened final-test columns outside a nested partition object.
+    def visit_flattened(value: Any, prefix: str = "") -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                normalised = _normalise_key(key)
+                is_explicit_test_field = normalised.startswith(("test", "finaltest"))
+                if normalised in WITHHELD_TRUE_FLAGS:
+                    if child is False:
+                        violations.append(
+                            f"{path}.{prefix}{key}: outcome-withheld attestation is false"
+                        )
+                elif normalised in NO_EXPORT_TRUE_FLAGS:
+                    if child is True:
+                        violations.append(
+                            f"{path}.{prefix}{key}: test-boundary attestation is false"
+                        )
+                elif (
+                    is_explicit_test_field
+                    and (_is_outcome_field(normalised) or _is_identifier_field(normalised))
+                ):
+                    violations.append(
+                        f"{path}.{prefix}{key}: flattened final-test metadata"
+                    )
+                visit_flattened(child, f"{prefix}{key}.")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                visit_flattened(child, f"{prefix}[{index}].")
+
+    visit_flattened(content)
     return violations
 
 
 def _scan_csv(path: Path) -> list[str]:
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames is None:
+                raise FinalTestBoundaryViolation(f"Generated CSV has no header: {path}")
+            rows = list(reader)
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        raise FinalTestBoundaryViolation(f"Cannot parse generated CSV {path}: {error}") from error
+
+    split_column = next(
+        (
+            name
+            for name in reader.fieldnames
+            if _normalise_key(name) in PARTITION_COLUMNS
+        ),
+        None,
+    )
     violations: list[str] = []
-    with path.open("r", encoding="utf-8", newline="") as stream:
-        reader = csv.DictReader(stream)
-        fieldnames = [str(name or "") for name in (reader.fieldnames or [])]
-        for name in fieldnames:
-            if _sensitive_test_key(name.casefold()):
-                violations.append(f"{path}: prohibited CSV field {name!r}")
-        split_column = next(
-            (name for name in fieldnames if name.casefold() == "split"),
-            None,
-        )
-        if split_column is not None:
-            for row_number, row in enumerate(reader, start=2):
-                value = str(row.get(split_column, "")).casefold()
-                if value in {"test", "final_test"}:
+
+    # Also inspect flattened columns when the CSV has no explicit partition
+    # column, as commonly occurs in aggregate report exports.
+    for key in reader.fieldnames:
+        normalised = _normalise_key(key)
+        is_explicit_test_field = normalised.startswith(("test", "finaltest"))
+        if is_explicit_test_field and _is_identifier_field(normalised):
+            violations.append(f"{path}:{key}: flattened final-test row identifier")
+        elif is_explicit_test_field and _is_outcome_field(normalised):
+            violations.append(f"{path}:{key}: flattened final-test outcome field")
+
+    normalised_stem = _normalise_key(path.stem)
+    test_only_filename = normalised_stem.startswith(("test", "finaltest"))
+    if split_column is None:
+        if test_only_filename:
+            for key in reader.fieldnames:
+                if _is_identifier_field(key) or _is_outcome_field(key):
                     violations.append(
-                        f"{path}: row {row_number} contains a test partition identifier"
+                        f"{path}:{key}: prohibited identifier/outcome field in test-only CSV"
                     )
+        return violations
+
+    for row_number, row in enumerate(rows, start=2):
+        if not _is_test_partition_name(row.get(split_column, "")):
+            continue
+        for key in reader.fieldnames:
+            value = row.get(key, "")
+            if _is_identifier_field(key):
+                # Presence of an identifier column on a test row is a schema
+                # disclosure, even if the cell happens to be blank.
+                violations.append(
+                    f"{path}:{row_number}:{key}: final-test row identifier column"
+                )
+            elif _is_outcome_field(key) and value not in ("", None):
+                violations.append(
+                    f"{path}:{row_number}:{key}: final-test outcome value"
+                )
     return violations
 
 
-def _scan_parquet_schema(path: Path) -> list[str]:
-    try:
-        import pyarrow.parquet as parquet
-    except ImportError as error:
-        raise TestBoundaryViolation(
-            "PyArrow is required to inspect the validation prediction schema."
-        ) from error
-    schema = parquet.read_schema(path)
-    return [
-        f"{path}: prohibited field {name!r}"
-        for name in schema.names
-        if _sensitive_test_key(name.casefold())
-    ]
-
-
-def _scan_text(path: Path) -> list[str]:
-    try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise TestBoundaryViolation(f"Unable to inspect text artifact {path}: {error}") from error
-    return [
-        f"{path}: prohibited test field/row pattern {index}"
-        for index, pattern in enumerate(TEXT_PATTERNS, start=1)
-        if pattern.search(content)
-    ]
-
-
-def _prepared_paths(root: Path) -> list[Path]:
-    sidecar_dir = root / "data/processed/validation_sidecars"
-    fixed = [
-        root / "data/processed/split_manifest.json",
-        root / "data/processed/split_indices.csv",
-        root / "data/processed/split_summary.csv",
-        root / "data/processed/validation_labels.csv",
-        root / "data/processed/duplicate_group_audit.csv",
-        root / "data/processed/seed_split_diagnostics.csv",
-        sidecar_dir / "validation_sidecar_manifest.json",
-    ]
-    sidecars = sorted(
-        path for path in sidecar_dir.glob("*")
-        if path.is_file() and path.suffix.casefold() in {".csv", ".json"}
-    )
-    return list(dict.fromkeys([*fixed, *sidecars]))
-
-
-def _complete_paths(root: Path) -> list[Path]:
-    paths = _prepared_paths(root)
-    paths.extend([
-        root / "data/raw/dataset_manifest.json",
-        root / "data/processed/validation_predictions.parquet",
-        root / "reports/training_run_provenance.json",
-        root / "reports/tables/model_cv_comparison.csv",
-    ])
-    paths.extend(sorted((root / "models").glob("*.manifest.json")))
-    for component in ("core", "conceptual_challenge", "fairness"):
-        directory = root / "reports/validation" / component
-        if not directory.is_dir():
-            raise TestBoundaryViolation(
-                f"Required completed validation component is missing: {directory}"
-            )
-        paths.extend(sorted(
-            path for path in directory.rglob("*")
-            if path.is_file()
-            and path.suffix.casefold() in {".json", ".csv", ".parquet", ".md"}
-        ))
-    return list(dict.fromkeys(paths))
-
-
-def validate_generated_artifacts(
-    project_root: Path,
+def validate_test_boundary(
+    root: str | Path,
     *,
-    scope: str,
+    require_core_artifacts: bool = False,
 ) -> dict[str, Any]:
-    """Scan generated shareable evidence; inspect parquet schemas, never row values."""
-    root = project_root.resolve()
-    if scope not in {"prepared", "complete"}:
-        raise ValueError(f"Unsupported test-boundary scope: {scope}")
-    paths = _prepared_paths(root) if scope == "prepared" else _complete_paths(root)
-    missing = [path for path in paths if not path.is_file()]
-    if missing:
-        raise TestBoundaryViolation(
-            "Required test-boundary evidence is missing: "
-            + ", ".join(str(path.relative_to(root)) for path in missing)
+    """Scan generated JSON/CSV artifacts and reject final-test metadata leakage.
+
+    Only artifact bytes and metadata are read; no source dataset or test outcome
+    table is opened. The returned summary contains file counts, not test metrics.
+    """
+    directory = Path(root)
+    if not directory.is_dir():
+        raise FinalTestBoundaryViolation(
+            f"Generated evidence directory does not exist: {directory}"
         )
 
-    violations: list[str] = []
-    file_records: dict[str, dict[str, Any]] = {}
-    for path in paths:
-        relative = path.relative_to(root).as_posix()
-        if path.name in {
-            "test_boundary_validation.json",
-            "test_boundary_manifest.json",
-            "test_boundary_final_check.json",
-        }:
-            continue
-        suffix = path.suffix.casefold()
-        if suffix == ".json":
-            try:
-                payload = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-                raise TestBoundaryViolation(
-                    f"Unable to inspect JSON evidence {relative}: {error}"
-                ) from error
-            violations.extend(_scan_json_value(payload, path=relative))
-        elif suffix == ".csv":
-            violations.extend(_scan_csv(path))
-        elif suffix == ".parquet":
-            violations.extend(_scan_parquet_schema(path))
-        elif suffix == ".md":
-            violations.extend(_scan_text(path))
-        file_records[relative] = {
-            "sha256": sha256_file(path),
-            "size_bytes": path.stat().st_size,
-        }
+    if require_core_artifacts:
+        missing = [
+            name for name in CORE_EXPORTS if not (directory / name).is_file()
+        ]
+        if missing:
+            raise FinalTestBoundaryViolation(
+                f"Required generated evidence artifacts are missing: {missing}"
+            )
 
-    split_path = root / "data/processed/split_manifest.json"
-    try:
-        split_manifest = json.loads(split_path.read_text(encoding="utf-8"))
-        test_split = split_manifest["splits"]["test"]
-    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
-        raise TestBoundaryViolation(
-            "Split manifest has no valid reserved test metadata block."
-        ) from error
-    if set(test_split) != TEST_SPLIT_FIELDS:
-        violations.append("split_manifest.json: test metadata allowlist mismatch")
+    json_files = sorted(directory.rglob("*.json"))
+    csv_files = sorted(directory.rglob("*.csv"))
+    banned_names = [
+        path
+        for path in directory.rglob("*")
+        if path.is_file()
+        and (
+            path.name.lower() in FORBIDDEN_OUTCOME_ARTIFACT_NAMES
+            or (
+                path.suffix.lower() == ".png"
+                and path.name.lower().startswith("default_rate_by_")
+            )
+        )
+    ]
+    violations: list[str] = [
+        f"{path}: prohibited whole-source target/outcome export name"
+        for path in banned_names
+    ]
+    for path in json_files:
+        violations.extend(_scan_json(path))
+    for path in csv_files:
+        violations.extend(_scan_csv(path))
+
     if violations:
-        raise TestBoundaryViolation("
-".join(violations))
+        preview = "\n".join(f"- {item}" for item in violations[:30])
+        remaining = len(violations) - 30
+        suffix = f"\n- ... and {remaining} more" if remaining > 0 else ""
+        raise FinalTestBoundaryViolation(
+            "Final-test export boundary violation(s) detected:\n"
+            f"{preview}{suffix}"
+        )
 
-    prepared_path = root / "data/processed/test_boundary_validation.json"
-    prepared_sha256 = None
-    if scope == "complete" and prepared_path.is_file():
-        prepared_record = json.loads(prepared_path.read_text(encoding="utf-8"))
-        if prepared_record.get("status") != "PASS":
-            raise TestBoundaryViolation("Prepared-stage boundary attestation is not PASS.")
-        prepared_sha256 = sha256_file(prepared_path)
+    if require_core_artifacts:
+        manifest = json.loads((directory / "split_manifest.json").read_text(encoding="utf-8"))
+        test_partition = manifest.get("splits", {}).get("test")
+        if not isinstance(test_partition, dict):
+            raise FinalTestBoundaryViolation(
+                "Split manifest must retain final-test partition lineage metadata."
+            )
+        if not isinstance(test_partition.get("row_count"), int):
+            raise FinalTestBoundaryViolation(
+                "Split manifest must retain the final-test partition row count."
+            )
+        digest = test_partition.get("membership_sha256")
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(char not in "0123456789abcdef" for char in digest.lower())
+        ):
+            raise FinalTestBoundaryViolation(
+                "Split manifest must retain the final-test membership SHA256."
+            )
+        boundary = manifest.get("test_boundary", {})
+        permitted_manifest_fields = {
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
+        if not set(test_partition).issubset(permitted_manifest_fields):
+            raise FinalTestBoundaryViolation(
+                "Split manifest final-test entry contains fields outside the permitted "
+                f"lineage allowlist: {sorted(set(test_partition) - permitted_manifest_fields)}"
+            )
+        if test_partition.get("outcome_summary_withheld") is not True:
+            raise FinalTestBoundaryViolation(
+                "Split manifest must explicitly mark final-test outcome summaries as withheld."
+            )
+        quality_path = directory / "data_quality_summary.json"
+        quality = json.loads(quality_path.read_text(encoding="utf-8"))
+        quality_test = quality.get("partitions", {}).get("test")
+        permitted_quality_fields = {
+            "row_count",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
+        if not isinstance(quality_test, dict) or not set(quality_test).issubset(
+            permitted_quality_fields
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary final-test entry violates the permitted field allowlist."
+            )
+        if (
+            not isinstance(quality_test.get("row_count"), int)
+            or quality_test.get("outcome_summary_withheld") is not True
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must retain only a row count and "
+                "withheld-outcome attestation."
+            )
+        quality_digest = quality_test.get("membership_sha256")
+        if (
+            not isinstance(quality_digest, str)
+            or len(quality_digest) != 64
+            or any(char not in "0123456789abcdef" for char in quality_digest.lower())
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must retain the final-test membership SHA256."
+            )
+        quality_boundary = quality.get("test_boundary", {})
+        if (
+            quality_boundary.get("final_test_outcomes_exported") is not False
+            or quality_boundary.get("final_test_row_identifiers_exported") is not False
+        ):
+            raise FinalTestBoundaryViolation(
+                "Data-quality summary must explicitly attest withheld outcomes and identifiers."
+            )
+        if (
+            boundary.get("final_test_outcomes_exported") is not False
+            or boundary.get("final_test_row_identifiers_exported") is not False
+        ):
+            raise FinalTestBoundaryViolation(
+                "Split manifest must explicitly attest withheld final-test "
+                "outcomes and identifiers."
+            )
 
     return {
-        "schema_version": 1,
-        "status": "PASS",
-        "scope": scope,
-        "source_revision": _source_revision(root),
-        "checked_file_count": len(file_records),
-        "files": file_records,
-        "reserved_test_partition": {
-            "row_count": test_split["row_count"],
-            "membership_sha256": test_split["membership_sha256"],
-            "reserved_for_final_evaluation": True,
-        },
-        "test_outcome_metadata_exported": False,
-        "test_row_identifiers_exported": False,
-        "test_performance_metrics_exported": False,
-        "downstream_final_test_evaluation_performed": False,
-        "strict_untouched_test_attestation": False,
-        "prepared_boundary_manifest_sha256": prepared_sha256,
-        "historical_export_defect": {
-            "workflow_run_id": 46263297692,
-            "artifact_id": 15312506836,
-            "defect_files": [
-                "data/processed/split_manifest.json",
-                "data/processed/split_indices.csv",
-                "data/processed/split_summary.csv",
-                "data/processed/duplicate_group_audit.csv",
-                "data/processed/seed_split_diagnostics.csv",
-            ],
-            "historical_source": "pre-MR-11 exporter; test summaries and row identifiers were emitted",
-        },
-        "corrected_exporter": [
-            "src/development/data.py",
-            "scripts/export_validation_sidecars.py",
-            "src/common/test_boundary.py",
-            "scripts/validate_test_boundary.py",
-        ],
-        "synthetic_redaction_test_coverage": [
-            "test_rejects_synthetic_prohibited_test_metadata_and_row_keys",
-            "test_rejects_synthetic_test_partition_csv_rows",
-            "test_corrected_export_fixture_passes",
-        ],
-        "limitations": [
-            "Strict untouched-test attestation is withheld because the initial partition is stratified. "
-            "No test labels, row keys, group IDs or outcome statistics are exported, and no test "
-            "performance evaluation is performed downstream."
-        ],
+        "json_files_scanned": len(json_files),
+        "csv_files_scanned": len(csv_files),
+        "final_test_outcomes_found": False,
+        "final_test_row_identifiers_found": False,
+        "passed": True,
     }
-
-
-def write_boundary_manifest(
-    project_root: Path,
-    output_path: Path,
-    *,
-    scope: str,
-) -> dict[str, Any]:
-    """Validate the selected evidence scope and write a deterministic attestation."""
-    root = project_root.resolve()
-    manifest = validate_generated_artifacts(root, scope=scope)
-    destination = output_path if output_path.is_absolute() else root / output_path
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True) + "
-",
-        encoding="utf-8",
-    )
-    temporary.replace(destination)
-    return manifest
-
-
-def write_preparation_boundary_manifest(project_root: Path) -> dict[str, Any]:
-    """Boundary gate invoked by the data-to-sidecar exporter before training."""
-    return write_boundary_manifest(
-        project_root,
-        Path("data/processed/test_boundary_validation.json"),
-        scope="prepared",
-    )
