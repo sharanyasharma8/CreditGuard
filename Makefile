@@ -17,7 +17,7 @@ help:
 	@echo "  data         Acquire UCI data, generate EDA and prepare split/sidecar evidence"
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
-	@echo "  validate    Run candidate comparison and subgroup fairness diagnostics from local pipeline outputs"
+	@echo "  validate    Run core, conceptual-challenge and candidate/fairness local validation stages"
 	@echo "  report      Build the governance report from a verified evidence bundle"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
@@ -66,10 +66,8 @@ preflight:
 	@PYTHONPATH=src $(PYTHON) scripts/run_validation.py
 
 validate:
-	@test -f scripts/run_model_decision_diagnostics.py || { echo "BLOCKED: local-input validation CLI is not integrated. Integrate its reviewed interface from PR #38."; exit 2; }
-	@test -f src/validation/decision_diagnostics.py || { echo "BLOCKED: decision-diagnostics module from PR #38 is not integrated."; exit 2; }
-	@test -f src/validation/fairness.py || { echo "BLOCKED: validation fairness module is missing."; exit 2; }
-	$(DVC) repro validate
+	$(PYTHON) scripts/run_validation_pipeline.py check
+	$(DVC) repro validate-core validate-challenge validate-fairness
 
 report:
 	@echo "BLOCKED: the reviewable governance report CLI and refreshed evidence bundle are not integrated."
