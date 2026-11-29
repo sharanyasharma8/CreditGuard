@@ -197,3 +197,17 @@ Run the load check locally after installing serving dependencies:
 ~~~bash
 PYTHONPATH=src python scripts/run_serving_load_test.py --requests 160 --concurrency 8 --output reports/serving-synthetic-load.json
 ~~~
+
+
+## Serving branch synchronization and verification handoff
+
+On 29 November 2026, the serving branch was synchronized with the then-current integrated release after PR #11 had merged:
+
+- PR #11 merged into `release/creditguard-integrated` at `1094273b7a628d592d6ada38e2beed3442c2ae3e`.
+- Release head at synchronization: `5d4e37ac82b4b46651bd14ad5b9a340d0139b0f1`.
+- Serving head before synchronization: `fd1a4e2bf20e3812548be53c1725be7b42b1404b`.
+- Account 4 created normal two-parent merge commit `da11de981c3d8ef664ae0928ba0268cdf84cedeb`, with parents ordered as the previous serving head and the current release head. Its tree is the release tree `8bb8df4cb973c647c1f4a0b250fcf91a0a3cec31`; the branch was updated without force.
+
+The existing serving suite covers authenticated concurrent predictions, batch sizes 1/999/1,000 and rejection at 1,001, empty/malformed JSON, per-client rate-limit isolation and HTTP 429, authentication and schema validation failures, reload fail-closed behavior, concurrent metadata-only prediction logging, bounded Prometheus paths/error counters, and recovery after transient inference errors. The 29 November follow-up adds concurrent batch/request-context isolation, explicit startup-load fail-closed behavior, and metric assertions for 429/413. All tests use disposable synthetic models and inputs.
+
+PR #10 was merged by Account 1 at `744659baf9eadb54b2648c324040c158f683b61e`; Account 4 did not merge it. This handoff does not create trusted supervisor keys, approve a real model, enable real serving, or deploy.
