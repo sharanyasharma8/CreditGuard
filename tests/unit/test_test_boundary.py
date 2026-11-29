@@ -354,3 +354,43 @@ def test_validator_rejects_identifiers_in_test_rows_json_container(
     )
     with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
         validate_test_boundary(tmp_path)
+
+
+def test_sidecar_manifest_negative_identifier_attestation_is_accepted(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "validation_sidecar_manifest.json").write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": False,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = validate_test_boundary(tmp_path)
+    assert result["passed"] is True
+    assert result["final_test_row_identifiers_found"] is False
+
+
+@pytest.mark.parametrize("invalid_value", [True, "false", 0, None])
+def test_sidecar_manifest_duplicate_group_attestation_must_be_boolean_false(
+    tmp_path: Path,
+    invalid_value: object,
+) -> None:
+    (tmp_path / "validation_sidecar_manifest.json").write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": invalid_value,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation must be the boolean false",
+    ):
+        validate_test_boundary(tmp_path)
