@@ -249,11 +249,12 @@ def _visit_json(
     in_test_partition: bool = False,
 ) -> None:
     if isinstance(value, dict):
-        split_value = next(
-            (item for key, item in value.items() if _normalise_key(key) == "split"),
-            None,
+        has_test_partition_marker = any(
+            _is_test_partition_name(item)
+            for key, item in value.items()
+            if _normalise_key(key) in PARTITION_COLUMNS
         )
-        is_test_record = in_test_partition or _is_test_partition_name(split_value)
+        is_test_record = in_test_partition or has_test_partition_marker
 
         if is_test_record:
             for key in value:
