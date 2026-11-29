@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from common.test_boundary import (  # noqa: E402
-    TestBoundaryViolation,
+    FinalTestBoundaryViolation,
     validate_test_boundary,
 )
 
@@ -37,7 +37,7 @@ def main() -> int:
             args.root,
             require_core_artifacts=args.require_core_artifacts,
         )
-    except TestBoundaryViolation as error:
+    except FinalTestBoundaryViolation as error:
         print(str(error), file=sys.stderr)
         return 2
 
