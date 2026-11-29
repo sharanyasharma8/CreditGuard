@@ -56,6 +56,12 @@ pytest -q tests/unit/test_test_boundary.py tests/unit/test_data_pipeline.py
 - Artifact: `creditguard-mr11-synthetic-boundary-46271173221`, ID `15314142626`, SHA256 `42f94eb2bd387ed437687e0b36723e9eb115a21ad15fa8874a1a3dc6128e0182`. The ZIP contains 23 generated evidence files plus `attestation.json`; the attestation confirms that the UCI dataset was not downloaded/opened and real final-test outcomes/metrics were not accessed or calculated.
 - CI intentionally skipped official UCI acquisition, real split/sidecar export and the real-data EDA notebook on the MR-11 PR branch. Those regenerated real-data outputs have not yet received independent inspection.
 
+## Workflow-log and sidecar attestation controls
+
+- The sidecar export command does not print full split-summary or seed-diagnostic tables to workflow logs. It logs only the permitted final-test partition row count; detailed diagnostics remain in generated files subject to the evidence validator.
+- The validator recognises `test_duplicate_group_ids_written` as a no-export attestation. A value of `false` is permitted; a value of `true` is rejected. A synthetic regression test covers both cases.
+- The first post-merge release push run [46271475976](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46271475976) reached sidecar export but failed because this negative attestation was misclassified as leaked identifier metadata. The allowlist correction and console-output reduction are in follow-up PR [#54](https://github.com/sharanyasharma8/CreditGuard/pull/54); its exact-head workflow result is the verification gate for these follow-up changes.
+
 ## Historical provenance and limitation
 
 Pre-remediation reports, CI artifacts and historical manifests are not edited or deleted by this change. They remain evidence of the earlier export behavior and must not be represented as sanitized. The new outputs are a distinct regeneration under the corrected exporter code, with their own run IDs and checksums.
