@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from common.test_boundary import (
+    _scan_json,
     FinalTestBoundaryViolation,
     validate_test_boundary,
-    _scan_json,
 )
 
 _IDENTIFIERS = ("rowkey", "rowid", "rowindex", "sourcerowindex",
@@ -305,8 +305,14 @@ def create_test_boundary_manifest(
             "whole-source target/outcome EDA export names are rejected",
         ],
         "limitations": [
-            "The original split allocator uses stratification; strict untouched-test attestation is withheld.",
-            "No final-test performance metrics are generated or inspected in the data-to-report pipeline.",
+            (
+                "The original split allocator uses stratification; "
+                "strict untouched-test attestation is withheld."
+            ),
+            (
+                "No final-test performance metrics are generated or inspected "
+                "in the data-to-report pipeline."
+            ),
             "Historical pre-remediation reports and artifacts are not retroactively sanitized.",
             "No DVC remote is configured; DVC cache outputs remain local to the runner.",
         ],
