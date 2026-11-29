@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -221,3 +222,150 @@ def test_training_provenance_rejects_model_dataset_lineage_mismatch(
 
     with pytest.raises(RuntimeError, match="Source dataset lineage mismatch"):
         capture_training_provenance(tmp_path)
+
+
+
+def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path) -> None:
+    """Exercise DVC in a fresh, network-free fixture with no test outcomes."""
+    project = tmp_path / "synthetic-project"
+    project.mkdir()
+    subprocess.run(
+        ["dvc", "init", "--no-scm", "--quiet"],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    subprocess.run(
+        ["dvc", "config", "core.analytics", "false"],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    (project / "scripts").mkdir()
+    (project / "params.yaml").write_text(
+        "reproducibility:\n  random_seed: 42\n", encoding="utf-8"
+    )
+    (project / "scripts/stage.py").write_text(
+        "from __future__ import annotations\n"
+        "import hashlib\n"
+        "import json\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "import yaml\n"
+        "root = Path(__file__).resolve().parents[1]\n"
+        "stage = sys.argv[1]\n"
+        "seed = yaml.safe_load((root / 'params.yaml').read_text())"
+        "['reproducibility']['random_seed']\n"
+        "if stage == 'acquire':\n"
+        "    target = root / 'data/raw/input.txt'\n"
+        "    target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    target.write_text('synthetic fixture only\\n')\n"
+        "elif stage == 'prepare':\n"
+        "    source = (root / 'data/raw/input.txt').read_text()\n"
+        "    target = root / 'data/processed/prepared.txt'\n"
+        "    target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    target.write_text(source + f'seed={seed}\\n')\n"
+        "elif stage == 'train':\n"
+        "    source = (root / 'data/processed/prepared.txt').read_bytes()\n"
+        "    record = {'input_sha256': hashlib.sha256(source).hexdigest(), "
+        "'seed': seed, 'test_data_accessed': False}\n"
+        "    target = root / 'models/synthetic-provenance.json'\n"
+        "    target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    target.write_text(json.dumps(record, sort_keys=True) + '\\n')\n"
+        "else:\n"
+        "    raise SystemExit(f'unknown stage: {stage}')\n",
+        encoding="utf-8",
+    )
+    (project / "dvc.yaml").write_text(
+        "stages:\n"
+        "  acquire:\n"
+        "    cmd: python scripts/stage.py acquire\n"
+        "    deps: [scripts/stage.py]\n"
+        "    outs: [data/raw/input.txt]\n"
+        "  prepare:\n"
+        "    cmd: python scripts/stage.py prepare\n"
+        "    deps: [scripts/stage.py, data/raw/input.txt]\n"
+        "    params: [reproducibility.random_seed]\n"
+        "    outs: [data/processed/prepared.txt]\n"
+        "  train:\n"
+        "    cmd: python scripts/stage.py train\n"
+        "    deps: [scripts/stage.py, data/processed/prepared.txt]\n"
+        "    params: [reproducibility.random_seed]\n"
+        "    outs: [models/synthetic-provenance.json]\n",
+        encoding="utf-8",
+    )
+
+    subprocess.run(
+        ["dvc", "repro", "train"],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert (project / "dvc.lock").is_file()
+    model_record = json.loads(
+        (project / "models/synthetic-provenance.json").read_text(encoding="utf-8")
+    )
+    assert model_record["test_data_accessed"] is False
+    assert model_record["seed"] == 42
+
+    clean_checkout = tmp_path / "clean-checkout"
+    clean_checkout.mkdir()
+    for relative in (
+        ".dvc/config",
+        ".dvc/.gitignore",
+        "dvc.yaml",
+        "dvc.lock",
+        "params.yaml",
+        "scripts/stage.py",
+    ):
+        source = project / relative
+        destination = clean_checkout / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
+    subprocess.run(
+        ["dvc", "repro", "train"],
+        cwd=clean_checkout,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    clean_record = json.loads(
+        (clean_checkout / "models/synthetic-provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert clean_record["test_data_accessed"] is False
+    assert clean_record["seed"] == 42
+
+    params_path = clean_checkout / "params.yaml"
+    params_path.write_text(
+        "reproducibility:\n  random_seed: 43\n", encoding="utf-8"
+    )
+    changed = subprocess.run(
+        ["dvc", "status", "--json"],
+        cwd=clean_checkout,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert changed.returncode == 0, changed.stderr
+    changed_stages = json.loads(changed.stdout or "{}")
+    assert {"prepare", "train"}.issubset(changed_stages), changed_stages
+
+    params_path.write_text(
+        "reproducibility:\n  random_seed: 42\n", encoding="utf-8"
+    )
+    restored = subprocess.run(
+        ["dvc", "status", "--json"],
+        cwd=clean_checkout,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    restored_stages = json.loads(restored.stdout or "{}")
+    assert not {"prepare", "train"}.intersection(restored_stages), restored_stages
