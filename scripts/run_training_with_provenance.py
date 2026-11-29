@@ -7,7 +7,6 @@ existing test-data safeguards in one machine-readable run record.
 
 from __future__ import annotations
 
-import hashlib
 import importlib.metadata
 import json
 import logging
@@ -22,11 +21,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
+from train_models import main as run_training  # noqa: E402
 from common.test_boundary import (  # noqa: E402
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
-from train_models import main as run_training  # noqa: E402
 from common.test_boundary_manifest import sha256_file, source_revision  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
@@ -75,7 +74,9 @@ def verify_prepared_boundary(project_root: Path) -> tuple[Path, dict[str, Any]]:
     if boundary.get("status") != "PASS" or boundary.get("scope") != "prepared":
         raise RuntimeError("MR-11 prepared export boundary has not passed.")
     if boundary.get("source_revision") != revision:
-        raise RuntimeError("Prepared MR-11 boundary manifest is tied to a different source revision.")
+        raise RuntimeError(
+            "Prepared MR-11 boundary manifest is tied to a different source revision."
+        )
     evidence = boundary.get("files")
     if not isinstance(evidence, dict) or not evidence:
         raise RuntimeError("Prepared MR-11 boundary manifest has no evidence hash map.")
@@ -194,7 +195,9 @@ def capture_training_provenance(
         if name in {"train", "validation"}:
             split_hashes[name]["row_key_sha256"] = record.get("row_key_sha256")
     if set(split_hashes.get("test", {})) != {"membership_sha256", "row_count"}:
-        raise RuntimeError("Test split provenance must contain only its membership digest and row count.")
+        raise RuntimeError(
+            "Test split provenance must contain only its membership digest and row count."
+        )
     package_names = (
         "numpy",
         "pandas",
@@ -273,7 +276,13 @@ def main() -> int:
     )
     try:
         verify_prepared_boundary(PROJECT_ROOT)
-    except (FileNotFoundError, FinalTestBoundaryViolation, OSError, RuntimeError, ValueError) as error:
+    except (
+        FileNotFoundError,
+        FinalTestBoundaryViolation,
+        OSError,
+        RuntimeError,
+        ValueError,
+    ) as error:
         LOGGER.error("Training blocked by MR-11 prepared evidence boundary: %s", error)
         return 2
 
