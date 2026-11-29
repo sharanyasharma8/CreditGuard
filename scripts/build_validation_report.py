@@ -311,10 +311,16 @@ def verify_cross_component_lineage(
         expected = metadata.get("source_index_membership_sha256")
         challenge_expected = challenge_metadata.get("source_index_membership_sha256")
         fairness_expected = fairness_provenance.get(fairness_key)
-        values = (expected, challenge_expected, fairness_expected)
-        if any(not isinstance(value, str) or len(value) != 64 for value in values):
+        if (
+            not isinstance(expected, str)
+            or len(expected) != 64
+            or not isinstance(challenge_expected, str)
+            or len(challenge_expected) != 64
+            or not isinstance(fairness_expected, str)
+            or len(fairness_expected) != 64
+        ):
             raise ReportBuildError(f"Incomplete {split} membership SHA256 lineage.")
-        if len(set(values)) != 1:
+        if len({expected, challenge_expected, fairness_expected}) != 1:
             raise ReportBuildError(f"Core, challenge and fairness {split} split hashes differ.")
         split_hashes[split] = expected
 
@@ -649,7 +655,7 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
 
     manifest_path = output_md.with_name("validation_report_manifest.json")
-    manifest = {
+    manifest: dict[str, Any] = {
         "schema_version": 1,
         "generated_at_utc": generated,
         "source_revision": revision,
