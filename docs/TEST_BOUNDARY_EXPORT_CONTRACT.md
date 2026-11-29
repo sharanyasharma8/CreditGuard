@@ -70,3 +70,12 @@ Inspection confirmed:
 - The data-export validator passed on 2 JSON and 5 CSV files; the report-table validator passed on 7 CSV files; the figure directory passed the prohibited-filename check.
 
 This verifies the new synthetic export path and the scanner against the uploaded artifact. It does not prove that historical artifact copies have been withdrawn or sanitized, nor does it replace an independent reviewer’s approval of the untouched-test attestation. MR-11 remains open.
+
+
+## Latest strict synthetic verification (follow-up PR #56)
+
+The strict CSV schema refinement is verified on follow-up head `4a26ee4a7bd66d3a749e7232ea53fee98419d54e` by [CI run 46272766409](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46272766409): Ruff passed; **577 passed, 3 skipped, 4 warnings**; synthetic split/report generation and all boundary gates passed. Real UCI download, real-data EDA, real split export and notebook execution were skipped.
+
+Uploaded artifact **15315450247**, SHA-256 `d38017acb106357886745c3631f3df24af6208de1a41ec4b1907f0d5e7ac70e5`, was downloaded and inspected. The 300-row synthetic fixture allocated 60 rows to its synthetic test partition, including **12 repeated feature groups**. The final exported `split_summary.csv` and `seed_split_diagnostics.csv` contain **no outcome-derived columns**; the final-test row is limited to non-outcome partition lineage and a withheld flag. `split_indices.csv` has train/validation rows only, and `duplicate_group_audit.csv` contains no test group rows/IDs. The manifest and DQ JSON final-test entries retain only count/hash/withheld metadata. The synthetic validator reports no final-test outcomes or row identifiers in split evidence, report tables or figures.
+
+Artifact digest matches the GitHub Actions artifact metadata. No actual final-test values were accessed. MR-11 remains open pending independent reviewer sign-off and a decision on historic distributed artifacts.
