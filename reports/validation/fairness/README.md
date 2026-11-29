@@ -8,6 +8,8 @@ The specialist GitHub Actions workflow generates this directory from the pinned 
 | `threshold_fairness_validation.json`, `threshold_fairness_validation.csv` | Fixed 17-threshold subgroup selection rate, TPR, FPR and precision with class counts, flags and duplicate-group bootstrap intervals |
 | `threshold_fairness_gaps.csv` | Per-metric subgroup ranges plus demographic-parity and equalized-odds differences and cluster-bootstrap intervals |
 | `subgroup_risk_profiles.json`, `subgroup_risk_profiles.csv` | SEX, all four AGE_BAND groups, and MARRIAGE supplemental profiles: n, defaults/non-defaults, AUC, Brier score, mean predicted default rate and observed default rate with cluster-bootstrap intervals |
+| subgroup_calibration_assessment.csv / .json | Validation-only calibration by SEX, AGE_BAND, MARRIAGE and pairwise SEX×AGE_BAND / SEX×MARRIAGE intersections: observed/predicted event rates, Brier score, diagnostic GLM intercept/slope, subgroup-minus-overall paired duplicate-group-bootstrap intervals, support and instability flags |
+| threshold_gap_sensitivity.csv | Minimum and maximum maximum-subgroup gap and range across the registered 17-threshold diagnostic grid, including unstable-threshold counts |
 | `age_ablation_comparison.json`, `age_ablation_comparison.csv` | Validation-only comparison of frozen AGE-included models and AGE-excluded refits trained on the training partition only |
 | `age_ablation_gap_comparison.csv` | Per-threshold subgroup gap comparison between AGE-included and AGE-excluded model predictions |
 | `bootstrap_metadata.json` | Resampling unit, duplicate-group counts, seed, confidence and fixed threshold grid |
@@ -49,8 +51,4 @@ Pinned mode retains the immutable controlled upstream artifact IDs, archive SHA2
 
 Artifact bundle: `creditguard-model-decision-diagnostics` from the Account 5 specialist workflow.
 
-
-| \`subgroup_calibration_assessment.csv\`, \`.json\` | Validation-only calibration by SEX, AGE_BAND, MARRIAGE and pairwise SEX×AGE_BAND / SEX×MARRIAGE intersections: observed/predicted event rates, Brier score, diagnostic GLM intercept/slope, subgroup-minus-overall paired duplicate-group-bootstrap intervals, support and instability flags |
-| \`threshold_gap_sensitivity.csv\` | Minimum and maximum maximum-subgroup gap and range across the registered 17-threshold diagnostic grid, including unstable-threshold counts |
-
-Calibration GLMs are diagnostic fits of observed outcomes on the logit of raw model probabilities. They do not transform probabilities or create a serving calibrator. Fits are withheld unless a cell contains at least 100 rows, 20 observations in each outcome class and 30 duplicate-group clusters. Paired subgroup-minus-overall confidence intervals reuse the same duplicate-group bootstrap draws. Intersections are pairwise only; a three-way intersection is not emitted. Interval exclusion of zero is descriptive and not adjusted for the number of comparisons. Small or unstable cells remain in the machine-readable output with explicit flags rather than being interpreted as reliable.
+Calibration GLMs are diagnostic fits of observed outcomes on the logit of raw model probabilities. They do not transform probabilities or create a serving calibrator. Fits are withheld unless a cell contains at least 100 rows, 20 observations in each outcome class and 30 duplicate-group clusters. Paired subgroup-minus-overall confidence intervals reuse the same duplicate-group bootstrap draws. Intersections are pairwise only; a three-way intersection is not emitted. Interval exclusion of zero is descriptive and not adjusted for the number of comparisons. Small or unstable cells remain in the machine-readable output with explicit flags rather than being interpreted as reliable estimates.

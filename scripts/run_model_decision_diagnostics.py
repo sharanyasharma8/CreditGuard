@@ -1215,7 +1215,6 @@ def build_report(
     age_gaps = frames["age_gaps"]
     calibration = frames["calibration"]
     gap_sensitivity = frames["gap_sensitivity"]
-    calibration_metadata = bootstrap["subgroup_calibration_assessment"]
     metadata = bootstrap["threshold_sweep"]
     if provenance.get("execution_mode") == "local":
         provenance_lines = [
@@ -1366,17 +1365,49 @@ def build_report(
     for row in calibration_table.sort_values(
         ["model", "grouping", "subgroup"]
     ).to_dict(orient="records"):
+        observed_ci = calibration_ci(
+            row["observed_event_rate"],
+            row["observed_event_rate_ci_95_lower"],
+            row["observed_event_rate_ci_95_upper"],
+        )
+        predicted_ci = calibration_ci(
+            row["predicted_event_rate"],
+            row["predicted_event_rate_ci_95_lower"],
+            row["predicted_event_rate_ci_95_upper"],
+        )
+        brier_ci = calibration_ci(
+            row["brier_score"],
+            row["brier_score_ci_95_lower"],
+            row["brier_score_ci_95_upper"],
+        )
+        brier_delta_ci = calibration_ci(
+            row["brier_score_delta_vs_overall"],
+            row["brier_score_delta_ci_95_lower"],
+            row["brier_score_delta_ci_95_upper"],
+        )
+        intercept_ci = calibration_ci(
+            row["calibration_intercept"],
+            row["calibration_intercept_ci_95_lower"],
+            row["calibration_intercept_ci_95_upper"],
+        )
+        slope_ci = calibration_ci(
+            row["calibration_slope"],
+            row["calibration_slope_ci_95_lower"],
+            row["calibration_slope_ci_95_upper"],
+        )
+        slope_delta_ci = calibration_ci(
+            row["calibration_slope_delta_vs_overall"],
+            row["calibration_slope_delta_ci_95_lower"],
+            row["calibration_slope_delta_ci_95_upper"],
+        )
         calibration_lines.append(
             f"| {row['model']} | {row['grouping']} | {row['subgroup']} | "
-            f"{row['sample_size']} | {row['positive_count']} / {row['negative_count']} | "
-            f"{calibration_ci(row['observed_event_rate'], row['observed_event_rate_ci_95_lower'], row['observed_event_rate_ci_95_upper'])} | "
-            f"{calibration_ci(row['predicted_event_rate'], row['predicted_event_rate_ci_95_lower'], row['predicted_event_rate_ci_95_upper'])} | "
-            f"{calibration_ci(row['brier_score'], row['brier_score_ci_95_lower'], row['brier_score_ci_95_upper'])} | "
-            f"{calibration_ci(row['brier_score_delta_vs_overall'], row['brier_score_delta_ci_95_lower'], row['brier_score_delta_ci_95_upper'])} | "
-            f"{calibration_ci(row['calibration_intercept'], row['calibration_intercept_ci_95_lower'], row['calibration_intercept_ci_95_upper'])} | "
-            f"{calibration_ci(row['calibration_slope'], row['calibration_slope_ci_95_lower'], row['calibration_slope_ci_95_upper'])} | "
-            f"{calibration_ci(row['calibration_slope_delta_vs_overall'], row['calibration_slope_delta_ci_95_lower'], row['calibration_slope_delta_ci_95_upper'])} | "
-            f"{row['calibration_fit_status']}; unstable={row['unstable_estimate_flag']} |"
+            f"{row['sample_size']} | {row['positive_count']} / "
+            f"{row['negative_count']} | "
+            f"{observed_ci} | {predicted_ci} | {brier_ci} | "
+            f"{brier_delta_ci} | {intercept_ci} | {slope_ci} | "
+            f"{slope_delta_ci} | {row['calibration_fit_status']}; "
+            f"unstable={row['unstable_estimate_flag']} |"
         )
     sensitivity_lines = [
         "| Model | Grouping | Gap metric | Cutoffs | Defined | Gap min–max | "
@@ -1486,8 +1517,14 @@ def build_report(
             "intervals.",
             "- Subgroup calibration adds Brier score, observed/predicted rates, raw "
             "diagnostic GLM intercept/slope and paired subgroup-versus-overall intervals.",
-            "- Diagnostic GLMs are suppressed below declared row/class/cluster support "
-            "(100 rows, 20 observations per class, 30 duplicate-group clusters).",
+            (
+                "- Diagnostic GLMs require at least "
+                f"{bootstrap['subgroup_calibration_assessment']['minimum_group_n']} rows, "
+                f"{bootstrap['subgroup_calibration_assessment']['minimum_class_n']} "
+                "observations in each class, and "
+                f"{bootstrap['subgroup_calibration_assessment']['minimum_cluster_n']} "
+                "duplicate-group clusters."
+            ),
             "- Pairwise SEX×AGE_BAND and SEX×MARRIAGE intersections are assessed; no "
             "three-way intersection is emitted.",
             "- DP difference is the range of subgroup selection rates. EO difference is "
