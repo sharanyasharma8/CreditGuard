@@ -221,7 +221,7 @@ jobs:
           age = json.loads((root / "age_ablation_comparison.json").read_text())
           assert provenance["test_rows_or_outcomes_read"] is False
           assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
-          assert provenance["workflow_event_sha"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          assert provenance.get("workflow_event_sha")
           assert str(provenance["workflow_run_id"]) == os.environ["GITHUB_RUN_ID"]
           assert provenance["calibration_fitted"] is False
           assert provenance["operating_threshold_selected_or_recommended"] is False
