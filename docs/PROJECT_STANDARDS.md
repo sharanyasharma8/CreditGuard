@@ -55,3 +55,27 @@ Use focused conventional commits (`feat`, `fix`, `test`, `docs`, `build`). Do no
 ## Regulatory discipline
 
 Verify primary sources before citing legal or regulatory requirements. Distinguish evidence, assumptions, limitations and recommendations. Do not imply legal compliance, regulatory approval or suitability for real lending decisions.
+
+
+## Branch and pull-request presentation
+
+Use branch names that describe the technical responsibility and intended change, not people, task allocations or private coordination labels.
+
+Preferred patterns:
+- feat/<area>-<purpose>
+- fix/<area>-<purpose>
+- docs/<area>-<purpose>
+- test/<area>-<purpose>
+- review/<area>-<purpose>
+
+Use a short, lowercase, hyphenated purpose. Examples include:
+- feat/independent-validation
+- feat/model-risk-reporting
+- fix/serving-input-validation
+- docs/model-inventory-and-risk-register
+
+Pull-request titles should use a conventional prefix and a specific technical scope. A pull-request description should state the problem, implementation scope, exact source revision, relevant test/workflow evidence, limitations, integration status and any approval boundary. Do not use role labels that imply separate contributors where the work is maintained by one project owner.
+
+## Public presentation
+
+Public project material should explain the architecture and evidence, not internal planning mechanics. Keep responsibility labels aligned to genuine engineering/model-risk disciplines. Do not imply external reviewers, customer engagements, employment, regulatory approval or production use unless those events occurred.
