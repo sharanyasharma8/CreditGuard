@@ -64,3 +64,8 @@ Verified from the downloaded official UCI workbook by the automated EDA workflow
 - No suitable observation-date field exists for an out-of-time split.
 
 These are data-audit observations, not cleaning decisions. The original workbook is preserved unchanged. Duplicate handling and treatment of undocumented codes must be decided and documented in the development pipeline.
+
+
+## MR-11 notice — historical aggregate outcome metadata
+
+The “Measured source audit snapshot” above is retained as a **historical pre-MR-11 record**. Its whole-source target counts are not a current distributable evidence output and must not be combined with train/validation outcome summaries to infer a final-test count or rate. The current EDA exporter no longer emits whole-source target prevalence, repayment-by-outcome summaries, target-inclusive numeric summaries/correlations, or outcome plots. The split exporter retains only the final-test partition count and opaque membership SHA256. Existing copies of this document, prior reports, generated tables/figures and CI artifacts are not retroactively sanitized; see [the MR-11 export contract](../docs/TEST_BOUNDARY_EXPORT_CONTRACT.md). The untouched-test attestation remains withheld pending a successful exact-head workflow and independent review of regenerated outputs.
