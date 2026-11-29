@@ -113,6 +113,7 @@ NO_EXPORT_TRUE_FLAGS = frozenset(
         "testlabelswritten",
         "testsensitiveattributeswritten",
         "testduplicategroupswritten",
+        "testduplicategroupidswritten",
     }
 )
 PARTITION_COLUMNS = frozenset(
@@ -319,9 +320,10 @@ def _scan_json(path: Path) -> list[str]:
                             f"{path}.{prefix}{key}: outcome-withheld attestation is false"
                         )
                 elif normalised in NO_EXPORT_TRUE_FLAGS:
-                    if child is True:
+                    if child is not False:
                         violations.append(
-                            f"{path}.{prefix}{key}: test-boundary attestation is false"
+                            f"{path}.{prefix}{key}: test-boundary attestation is false "
+                            "or is not the boolean false"
                         )
                 elif (
                     is_explicit_test_field

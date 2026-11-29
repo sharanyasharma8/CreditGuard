@@ -40,7 +40,10 @@ def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
             row[f"BILL_AMT{month}"] = 1_000 + index * month
             row[f"PAY_AMT{month}"] = 100 + index * month
         records.append(row)
-    return pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    source = pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    repeated = source.iloc[:60].copy()
+    repeated["ID"] = range(rows + 1, rows + len(repeated) + 1)
+    return pd.concat([source, repeated], ignore_index=True)
 
 
 def make_splits(output_dir: Path):
@@ -84,7 +87,13 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
     assert manifest["test_boundary"] == {
         "final_test_outcomes_exported": False,
         "final_test_row_identifiers_exported": False,
-        "permitted_final_test_fields": ["row_count", "membership_sha256"],
+        "permitted_final_test_fields": [
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        ],
     }
 
     split_indices = pd.read_csv(tmp_path / "split_indices.csv")
@@ -94,6 +103,14 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
     group_audit = pd.read_csv(tmp_path / "duplicate_group_audit.csv")
     assert "split" in group_audit.columns
     assert not group_audit["split"].eq("test").any()
+    synthetic_test_groups = splits.duplicate_group_ids_test.value_counts()
+    synthetic_repeated_test_ids = set(
+        synthetic_test_groups[synthetic_test_groups > 1].index
+    )
+    assert synthetic_repeated_test_ids
+    assert not synthetic_repeated_test_ids.intersection(
+        set(group_audit["duplicate_group_id"].astype(str))
+    )
 
     summary = pd.read_csv(tmp_path / "split_summary.csv")
     test_row = summary.loc[summary["split"] == "test"].iloc[0]
@@ -157,6 +174,39 @@ def test_validator_rejects_json_partition_alias_outcome_fields(
     )
 
     with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome field"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_accepts_false_duplicate_group_id_attestation(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sidecars.json"
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": False,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert validate_test_boundary(tmp_path)["passed"] is True
+
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": True,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation is false",
+    ):
         validate_test_boundary(tmp_path)
 
 
@@ -353,4 +403,27 @@ def test_validator_rejects_identifiers_in_test_rows_json_container(
         encoding="utf-8",
     )
     with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
+        validate_test_boundary(tmp_path)
+
+
+@pytest.mark.parametrize("invalid_value", [True, "false", 0, None])
+def test_no_export_attestation_rejects_non_boolean_false_values(
+    tmp_path: Path,
+    invalid_value: object,
+) -> None:
+    path = tmp_path / "sidecars.json"
+    path.write_text(
+        json.dumps(
+            {
+                "security_boundary": {
+                    "test_duplicate_group_ids_written": invalid_value,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation is false",
+    ):
         validate_test_boundary(tmp_path)

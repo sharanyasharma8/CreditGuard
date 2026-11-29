@@ -48,7 +48,10 @@ def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
             row[f"BILL_AMT{month}"] = 1_000 + index * month
             row[f"PAY_AMT{month}"] = 100 + index * month
         records.append(row)
-    return pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    source = pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    repeated = source.iloc[:60].copy()
+    repeated["ID"] = range(rows + 1, rows + len(repeated) + 1)
+    return pd.concat([source, repeated], ignore_index=True)
 
 
 def sha256(path: Path) -> str:
@@ -94,7 +97,7 @@ def main() -> int:
             "save_hashes": True,
         },
     }
-    create_data_splits(
+    splits = create_data_splits(
         prepared,
         params=params,
         output_dir=data_dir,
@@ -124,6 +127,10 @@ def main() -> int:
         "purpose": "MR-11 synthetic exporter regression and boundary gate",
         "source_data": "deterministic synthetic fixture only",
         "synthetic_rows": len(synthetic),
+        "synthetic_test_repeated_group_count": int(
+            (splits.duplicate_group_ids_test.value_counts() > 1).sum()
+        ),
+        "test_duplicate_group_identifiers_exported": False,
         "real_dataset_downloaded_or_opened": False,
         "actual_final_test_outcomes_accessed": False,
         "actual_final_test_metrics_calculated": False,

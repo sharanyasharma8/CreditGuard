@@ -2,7 +2,7 @@
 
 ## Status
 
-The remediation is implemented on `fix/mr11-test-boundary-exporters`. The strict untouched-test attestation remains **withheld** until the exact branch head passes CI and a reviewer independently verifies the regenerated outputs.
+The remediation is implemented on `fix/mr11-test-boundary-exporters`. Exact-head synthetic-only CI passed on implementation commit `79ef56e1795b34a11d803e317d172cd789040f84` (workflow run [46271173221](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46271173221)): Ruff passed; 557 tests passed and 3 were skipped; synthetic split/EDA generation, boundary validation and artifact upload passed. Real-data acquisition, real split/sidecar export and the real-data EDA notebook were intentionally skipped on that PR branch. The strict untouched-test attestation remains **withheld** pending independent inspection of regenerated real-data outputs.
 
 ## Permitted final-test lineage
 
@@ -48,8 +48,22 @@ python scripts/validate_test_boundary.py --root data/processed --require-core-ar
 pytest -q tests/unit/test_test_boundary.py tests/unit/test_data_pipeline.py
 ```
 
+## Verified CI evidence
+
+- Implementation commit: `79ef56e1795b34a11d803e317d172cd789040f84`.
+- Workflow: [CreditGuard CI run 46271173221](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46271173221), conclusion: success.
+- Checks: Ruff passed; complete applicable suite **557 passed, 3 skipped**; synthetic-only split/EDA generation passed; all three synthetic export-boundary checks passed; the synthetic evidence artifact uploaded.
+- Artifact: `creditguard-mr11-synthetic-boundary-46271173221`, ID `15314142626`, SHA256 `42f94eb2bd387ed437687e0b36723e9eb115a21ad15fa8874a1a3dc6128e0182`. The ZIP contains 23 generated evidence files plus `attestation.json`; the attestation confirms that the UCI dataset was not downloaded/opened and real final-test outcomes/metrics were not accessed or calculated.
+- CI intentionally skipped official UCI acquisition, real split/sidecar export and the real-data EDA notebook on the MR-11 PR branch. Those regenerated real-data outputs have not yet received independent inspection.
+
+## Workflow-log and sidecar attestation controls
+
+- The sidecar export command does not print full split-summary or seed-diagnostic tables to workflow logs. It logs only the permitted final-test partition row count; detailed diagnostics remain in generated files subject to the evidence validator.
+- The validator recognises `test_duplicate_group_ids_written` as a no-export attestation. A value of `false` is permitted; a value of `true` is rejected. A synthetic regression test covers both cases.
+- The first post-merge release push run [46271475976](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46271475976) reached sidecar export but failed because this negative attestation was misclassified as leaked identifier metadata. The allowlist correction and console-output reduction are in follow-up PR [#54](https://github.com/sharanyasharma8/CreditGuard/pull/54); its exact-head workflow result is the verification gate for these follow-up changes.
+
 ## Historical provenance and limitation
 
 Pre-remediation reports, CI artifacts and historical manifests are not edited or deleted by this change. They remain evidence of the earlier export behavior and must not be represented as sanitized. The new outputs are a distinct regeneration under the corrected exporter code, with their own run IDs and checksums.
 
-A passing synthetic regression suite proves the exporter behavior for the constructed fixtures; it does not retroactively erase previous metadata exposure, prove that all existing copies have been deleted from downstream systems, or replace independent review of a newly generated artifact. MR-11 therefore remains open until exact-head workflow evidence and independent output inspection support a new attestation.
+A passing synthetic regression suite and workflow prove the corrected exporter behavior for the constructed fixtures; they do not retroactively erase previous metadata exposure, prove that all existing copies have been deleted from downstream systems, or replace independent review of regenerated real-data artifacts. MR-11 therefore remains **Open** and the strict untouched-test attestation remains withheld until an independent reviewer verifies the regenerated real-data outputs.
