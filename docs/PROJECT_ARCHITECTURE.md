@@ -61,7 +61,7 @@ The diagram describes the target assessment lifecycle. It does not assert that e
 - **Conceptual challenge:** PR #45 contains additional grouped permutation, repayment-direction, ablation and sensitivity work. It remains open.
 - **Governance/report generation:** PR #43 contains a report-generation and governance pack. It remains open; integration and exact-head CI must be assessed before it is treated as release capability.
 - **Reproducibility orchestration:** PR #42 adds DVC/Make stages, local CLI adapters and a report builder. Its regular CI passed on head 96496d6, but the dependent fresh-checkout data-to-report job 141348986602 in run 46263297692 failed when `make train` returned exit status 2. The published pytest traceback does not expose the captured subprocess diagnostic, so the underlying cause remains undetermined. A DVC remote is not configured.
-- **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. The release baseline should not be described as containing that additional runner unless it is separately integrated.
+- **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. It remains separate from the release baseline and must not be described as integrated unless ported and verified.
 
 ## 5. Evidence and data contracts
 
@@ -71,7 +71,7 @@ The source is the UCI Default of Credit Card Clients dataset, comprising 30,000 
 
 Model manifests, split manifests and validation-sidecar manifests bind different evidence layers. Their hashes should retain their distinct meanings rather than being collapsed into an unexplained single provenance value.
 
-The test partition remains reserved. No final-test outcomes or performance results are claimed.
+The test partition remains reserved and was not evaluated. No row-level final-test records or performance metrics were used. A governance review found aggregate final-test outcome-summary metadata and test row identifiers in upstream split/data-quality exports; those fields were redacted from distributable evidence. Strict untouched-test attestation remains withheld pending MR-11 exporter remediation and independent verification.
 
 ## 6. Independent validation boundary
 
@@ -90,7 +90,7 @@ The independent validation package uses separate validation code and does not im
 
 The current candidate predictions are raw and uncalibrated. The trusted approver key store is empty and no approved signed calibration handoff exists. No real calibrator, operating threshold, risk band or production champion has been approved.
 
-Missingness stress is blocked pending the serving-owned missing-value policy. The final-test partition has not been evaluated. No serving approval, formal model-risk sign-off, regulatory approval or real-lending use is claimed.
+Missingness stress is blocked pending the serving-owned missing-value policy. The final-test partition has not been evaluated. MR-11 remains open because aggregate final-test outcome-summary metadata and test row identifiers were present in upstream exports; the distributable copy is redacted, but the upstream exporters still require correction and independent verification. No serving approval, formal model-risk sign-off, regulatory approval or real-lending use is claimed.
 
 The historical source does not support out-of-time validation. DQ-01 identifies concentration of larger repeated-feature groups in training; the practical metric impact has not been established. Random Forest has a material train/held-out-CV performance gap whose cause is unknown. Subgroup evidence is descriptive and small-sample/cluster uncertainty limitations remain.
 
