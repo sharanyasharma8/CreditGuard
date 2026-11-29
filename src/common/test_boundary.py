@@ -127,7 +127,7 @@ def _is_test_partition_name(value: object) -> bool:
 
 def _is_outcome_field(key: object) -> bool:
     normalised = _normalise_key(key)
-    if normalised in SAFE_WITHHELD_FLAGS:
+    if normalised in WITHHELD_TRUE_FLAGS or normalised in NO_EXPORT_TRUE_FLAGS:
         return False
     if normalised in FORBIDDEN_OUTCOME_FIELDS:
         return True
@@ -328,8 +328,16 @@ def validate_test_boundary(
     json_files = sorted(directory.rglob("*.json"))
     csv_files = sorted(directory.rglob("*.csv"))
     banned_names = [
-        path for path in directory.rglob("*")
-        if path.is_file() and path.name.lower() in FORBIDDEN_OUTCOME_ARTIFACT_NAMES
+        path
+        for path in directory.rglob("*")
+        if path.is_file()
+        and (
+            path.name.lower() in FORBIDDEN_OUTCOME_ARTIFACT_NAMES
+            or (
+                path.suffix.lower() == ".png"
+                and path.name.lower().startswith("default_rate_by_")
+            )
+        )
     ]
     violations: list[str] = [
         f"{path}: prohibited whole-source target/outcome export name"
