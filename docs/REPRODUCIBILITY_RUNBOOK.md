@@ -46,7 +46,7 @@ The install-dev target installs requirements-dev.txt, requirements-validation.tx
 | make report | Verify the three local component evidence sets and build `reports/validation_report.md`, `reports/validation_report.pdf` and `reports/validation_report_manifest.json` |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
-| make integration | Networked clean-checkout test covering acquisition, preparation, training, preflight, all three local validation stages and Markdown/PDF report generation; runs automatically on this assigned PR branch and is manually dispatchable elsewhere |
+| make integration | Networked clean-checkout test covering acquisition, preparation, training, preflight, all three local validation stages and Markdown/PDF report generation; runs automatically on the dedicated clean-checkout integration branch and is manually dispatchable elsewhere |
 | make all | Run check, data, train, preflight, validation and report; exits non-zero if validation or reporting is unavailable |
 
 For the integrated path:
@@ -102,11 +102,11 @@ On a fresh checkout with network access to the UCI repository:
     make install-dev
     make integration
 
-The CreditGuard CI workflow automatically enables this full clean-checkout job for `account6/reproducibility-pipeline-final`. On other branches it remains manually dispatchable through the workflow's `run_full_pipeline` input.
+The CreditGuard CI workflow automatically enables this full clean-checkout job for `integration/clean-checkout-current-release`. On other branches it remains manually dispatchable through the workflow's `run_full_pipeline` input.
 
 This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle. It also runs an offline synthetic DVC graph from a clean checkout and verifies parameter-based downstream invalidation; that fixture tests pipeline mechanics only, not CreditGuard model methodology.
 
-The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The clean-checkout integration remains separate from make check because it is networked and computationally expensive; it is automatically enabled on this assigned PR branch. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The clean-checkout job now runs all three local validation stages and the report stage after training and preflight. It uploads the component evidence and generated Markdown/PDF/report manifest as a single CI artifact.
+The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The clean-checkout integration remains separate from make check because it is networked and computationally expensive; it is automatically enabled on the dedicated clean-checkout integration branch. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The clean-checkout job now runs all three local validation stages and the report stage after training and preflight. It uploads the component evidence and generated Markdown/PDF/report manifest as a single CI artifact.
 
 ## DVC remote limitation
 
