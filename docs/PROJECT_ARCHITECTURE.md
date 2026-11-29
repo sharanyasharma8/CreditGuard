@@ -50,6 +50,7 @@ The diagram describes the target assessment lifecycle. It does not assert that e
 - Source acquisition, EDA, canonical 21-feature preparation, deterministic duplicate-aware partitions and train/validation sidecars.
 - Three fitted candidate pipelines and portable model artifact contract.
 - Core independent validation foundation and controlled train/validation evidence checks.
+- Conceptual-soundness and effective-challenge diagnostics integrated through PR #58, including a separately scoped training-only statsmodels comparator and validation-only diagnostic analyses.
 - Calibration authorization controls and fail-closed security boundaries.
 - Serving API/Docker components and serving verification extensions.
 - Governed monitoring input contract and simulated monitoring scenarios.
@@ -58,7 +59,7 @@ The diagram describes the target assessment lifecycle. It does not assert that e
 ### Under active review or integration
 
 - **Candidate comparison and fairness diagnostics:** integrated through PR #48. Its registered comparison and validation-only subgroup diagnostics are development evidence; they do not declare a production champion, approve a threshold or certify fairness.
-- **Conceptual challenge:** PR #58 ports grouped/individual permutation, repayment-direction, ablation, explainability and sensitivity work onto the post-MR-11 release baseline. Exact-head CI and evidence reproduction are in progress; do not describe it as release-integrated until merged.
+- **Conceptual challenge:** integrated through PR #58. Its evidence is exploratory and diagnostic, not causal, not a candidate-selection decision and not model approval. Exact-head artifact 15315963626 and workflow run 46275798494 document the challenge.
 - **Governance/report generation:** PR #43's report-builder implementation is not adopted because it reconstructs executable Python from a split base64/gzip payload. PR #42 contains a maintainable builder interface, but its clean-checkout training stage has not yet passed.
 - **Reproducibility orchestration:** PR #42 adds DVC/Make stages, local CLI adapters and a report builder. The clean-checkout test failed at `make train` in run 46263297692; the test helper used `capture_output=True` with `check=True` and did not expose the child's stdout/stderr, so the underlying training/DVC cause remains undetermined. A review comment requests visible diagnostics, integration onto the current release, and a fresh rerun. No DVC remote is configured.
 - **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. It remains separate from the release baseline and must not be described as integrated unless ported and verified.
