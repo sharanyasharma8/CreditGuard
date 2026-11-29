@@ -14,7 +14,9 @@ from common.test_boundary import (
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
+from common.test_boundary_manifest import sha256_file
 from development.data import create_data_splits, prepare_dataset
+from scripts.run_training_with_provenance import verify_prepared_boundary
 
 
 def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
@@ -474,16 +476,15 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from scripts import run_training_with_provenance as provenance
-    from common.test_boundary_manifest import sha256_file
-
     processed = tmp_path / "data" / "processed"
     processed.mkdir(parents=True)
     splits = make_splits(processed)
     eda = tmp_path / "reports" / "eda"
     eda.mkdir(parents=True)
     revision = "a" * 40
-    monkeypatch.setattr(provenance, "source_revision", lambda _root: revision)
+    import scripts.run_training_with_provenance as provenance_module
+
+    monkeypatch.setattr(provenance_module, "source_revision", lambda _root: revision)
 
     evidence = {}
     for path in sorted(processed.rglob("*")):
@@ -523,11 +524,11 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     attestation_path = processed / "test_boundary_validation.json"
     attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    verified_path, verified = provenance.verify_prepared_boundary(tmp_path)
+    verified_path, verified = verify_prepared_boundary(tmp_path)
     assert verified_path == attestation_path
     assert verified["status"] == "PASS"
 
     manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] = True
     attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(RuntimeError, match="boundary scan did not pass"):
-        provenance.verify_prepared_boundary(tmp_path)
+        verify_prepared_boundary(tmp_path)
