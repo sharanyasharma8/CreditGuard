@@ -15,8 +15,10 @@ from scripts.run_conceptual_challenge import (
     DATASET_SHA,
     FEATURES,
     RAW_DATASET_SHA,
+    attach_ablation_auc_impact,
     load_models,
     load_sidecars,
+    sensitive_feature_association_screen,
 )
 from serving.schemas import PredictionRequest
 from validation.challenge import fit_statsmodels_logistic_challenger
@@ -482,3 +484,65 @@ def test_archive_verification_does_not_crc_scan_unrelated_members(monkeypatch, t
     )
     expected = hashlib.sha256(archive_path.read_bytes()).hexdigest()
     assert runner.verify_archive(archive_path, expected, "test") == expected
+
+
+
+def test_ablation_auc_impact_is_signed_against_frozen_full_model_auc() -> None:
+    ablation = pd.DataFrame({
+        "model": ["candidate", "candidate"],
+        "ablation": ["repayment_status", "statement_amounts"],
+        "validation_auc": [0.70, 0.80],
+    })
+    baseline = pd.DataFrame({"model": ["candidate"], "roc_auc": [0.82]})
+    result = attach_ablation_auc_impact(ablation, baseline)
+    np.testing.assert_allclose(result["baseline_validation_auc"], [0.82, 0.82])
+    np.testing.assert_allclose(result["auc_drop_vs_full_model"], [0.12, 0.02])
+    np.testing.assert_allclose(result["auc_change_vs_full_model"], [-0.12, -0.02])
+    assert result["interpretation"].str.contains("not a causal effect").all()
+
+
+def test_ablation_auc_impact_rejects_duplicate_or_missing_baseline() -> None:
+    ablation = pd.DataFrame({
+        "model": ["candidate"], "ablation": ["repayment_status"], "validation_auc": [0.70],
+    })
+    with pytest.raises(ValueError, match="exactly one row"):
+        attach_ablation_auc_impact(
+            ablation,
+            pd.DataFrame({"model": ["candidate", "candidate"], "roc_auc": [0.82, 0.81]}),
+        )
+    with pytest.raises(ValueError, match="without a frozen baseline"):
+        attach_ablation_auc_impact(
+            ablation, pd.DataFrame({"model": ["other"], "roc_auc": [0.82]}),
+        )
+
+
+def test_sensitive_feature_association_is_train_only_aligned_and_descriptive() -> None:
+    X, _ = _synthetic_features(200, seed=33)
+    sensitive = pd.DataFrame({
+        "SEX": np.where(np.arange(len(X)) % 2, 1, 2),
+        "MARRIAGE": np.where(np.arange(len(X)) % 3, 1, 2),
+    }, index=X.index)
+    original_X = X.copy(deep=True)
+    original_sensitive = sensitive.copy(deep=True)
+    result = sensitive_feature_association_screen(X, sensitive)
+    assert len(result) == len(X.columns) * 2
+    assert set(result["sensitive_attribute"]) == {"SEX", "MARRIAGE"}
+    assert result["association_strength"].between(0, 1).all()
+    assert result["partition"].eq("train").all()
+    assert result["interpretation"].str.contains("not proof").all()
+    pd.testing.assert_frame_equal(X, original_X)
+    pd.testing.assert_frame_equal(sensitive, original_sensitive)
+
+
+def test_sensitive_feature_association_rejects_misaligned_or_incomplete_inputs() -> None:
+    X, _ = _synthetic_features(80, seed=44)
+    sensitive = pd.DataFrame({
+        "SEX": [1, 2] * 40,
+        "MARRIAGE": [1, 2, 3, 1] * 20,
+    }, index=np.arange(80))
+    with pytest.raises(ValueError, match="align by index"):
+        sensitive_feature_association_screen(X, sensitive)
+    sensitive.index = X.index
+    sensitive.loc[X.index[0], "SEX"] = np.nan
+    with pytest.raises(ValueError, match="complete"):
+        sensitive_feature_association_screen(X, sensitive)

@@ -159,12 +159,20 @@ def load_sidecars(directory: Path) -> tuple[pd.DataFrame, np.ndarray, pd.DataFra
                 raise RuntimeError(f"{split} {name} row keys do not align.")
             frame.set_index("row_key", inplace=True)
         X = features.loc[keys, FEATURES].copy()
-        y = labels.loc[keys, "target"].to_numpy(dtype=int)
-        group_ids = groups.loc[keys, "duplicate_group_id"].astype(str)
+        raw_target = pd.to_numeric(labels.loc[keys, "target"], errors="coerce")
+        raw_groups = groups.loc[keys, "duplicate_group_id"]
+        if (
+            raw_target.isna().any()
+            or not np.isfinite(raw_target.to_numpy(dtype=float)).all()
+            or not raw_target.isin([0, 1]).all()
+            or raw_groups.isna().any()
+            or raw_groups.astype(str).str.strip().eq("").any()
+        ):
+            raise RuntimeError(f"{split} labels/groups are invalid.")
+        y = raw_target.to_numpy(dtype=int)
+        group_ids = raw_groups.astype(str)
         if X.isna().any().any() or not np.isfinite(X.to_numpy(dtype=float)).all():
             raise RuntimeError(f"{split} features must be complete and finite.")
-        if set(np.unique(y)) != {0, 1} or group_ids.isna().any():
-            raise RuntimeError(f"{split} labels/groups are invalid.")
         if sensitive[["SEX", "MARRIAGE"]].isna().any().any():
             raise RuntimeError(f"{split} sensitive attributes contain missing values.")
         partition = manifest.get("partitions", {}).get(split, {})
@@ -320,7 +328,7 @@ def run(args: argparse.Namespace) -> dict:
 
     feature_metadata = {
         "LIMIT_BAL": ("Credit limit, NT dollars", "April–September 2005 profile", "Continuous amount", "No operational as-of cutoff is available."),
-        "EDUCATION": ("Education category", "Profile attribute; collection time unavailable", "Categorical code 1–4 in sidecars", "Raw workbook also had undocumented 0/5/6 codes; sidecar transformation lineage is incomplete."),
+        "EDUCATION": ("Education category", "Profile attribute; collection time unavailable", "Categorical code 1–4 in the verified model sidecars", "Sidecar source-to-model recoding lineage is not included in the training artifact."),
         "AGE": ("Age in years", "Profile attribute; collection time unavailable", "Integer years", "No monotonic age assumption is imposed."),
         "PAY_1": ("Latest repayment status; raw name PAY_0", "September 2005", "Ordinal repayment code", "UCI describes -1 and delay codes 1–9; -2/0 are undefined."),
         **{f"PAY_{i}": ("Repayment status", month, "Ordinal repayment code", "UCI describes -1 and delay codes 1–9; -2/0 are undefined.") for i, month in zip(range(2, 7), ["August 2005", "July 2005", "June 2005", "May 2005", "April 2005"])},
@@ -363,18 +371,6 @@ def run(args: argparse.Namespace) -> dict:
                 "code": str(code),
                 "count": int(count),
                 "provenance": "verified sensitive-attribute sidecar; not a model predictor",
-            })
-    for feature, raw_counts in {
-        "EDUCATION": {"0": 14, "5": 280, "6": 51},
-        "MARRIAGE": {"0": 54},
-    }.items():
-        for code, count in raw_counts.items():
-            code_rows.append({
-                "split": "raw_workbook_audit",
-                "feature": feature,
-                "code": code,
-                "count": count,
-                "provenance": "previously checksum-verified raw-workbook audit; not fitted sidecar rows",
             })
     write_table(tables / "feature_code_frequencies.csv", pd.DataFrame(code_rows))
 
