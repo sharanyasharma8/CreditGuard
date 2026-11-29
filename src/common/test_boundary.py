@@ -116,6 +116,8 @@ NO_EXPORT_TRUE_FLAGS = frozenset(
         "testduplicategroupidswritten",
         "testdataaccessed",
         "testdataaccessedforperformance",
+        "testpredictionsopened",
+        "testrowsoroutcomesread",
     }
 )
 PARTITION_COLUMNS = frozenset(
