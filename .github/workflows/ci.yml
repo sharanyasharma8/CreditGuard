@@ -62,6 +62,52 @@ jobs:
           )
           PY
 
+      - name: Export integrity-checked report builder source for review
+        run: |
+          python - <<'PY'
+          import base64
+          import gzip
+          import hashlib
+          import json
+          from pathlib import Path
+
+          payload_dir = Path("scripts/report_builder_payload")
+          parts = [payload_dir / f"part{i:02d}.b64" for i in range(15)]
+          if any(not path.is_file() for path in parts):
+              raise SystemExit("Report builder payload parts are incomplete.")
+          encoded = "".join(path.read_text(encoding="ascii").strip() for path in parts)
+          source = gzip.decompress(base64.b64decode(encoded, validate=True))
+          expected = "173998179693b62aa1ab321a3c89fecb71fe312783c3e02568bcc00c4c18b082"
+          observed = hashlib.sha256(source).hexdigest()
+          if observed != expected:
+              raise SystemExit(f"Report builder source hash mismatch: {observed}")
+          output = Path("reports/ci/report_builder_source")
+          output.mkdir(parents=True, exist_ok=True)
+          target = output / "build_validation_report_impl.py"
+          target.write_bytes(source)
+          (output / "source_manifest.json").write_text(
+              json.dumps(
+                  {
+                      "source_sha256": observed,
+                      "source_bytes": len(source),
+                      "parts": len(parts),
+                      "entrypoint": "scripts/build_validation_report.py",
+                  },
+                  indent=2,
+                  sort_keys=True,
+              ) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload inspectable report builder source
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-report-builder-source-${{ github.run_id }}
+          path: reports/ci/report_builder_source/*
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Lint
         run: ruff check .
 
