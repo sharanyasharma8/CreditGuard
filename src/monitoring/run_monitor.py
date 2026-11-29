@@ -190,17 +190,16 @@ def _range_alert(
 
 
 def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
-    """Return max-minus-min TPR across groups when outcomes and decisions are present."""
-    if group_column not in frame or "y_true" not in frame:
+    """Return max-minus-min TPR only from the decisions actually applied.
+
+    A probability-only batch is insufficient: the monitor must not invent a
+    0.5 cutoff when the serving threshold is model-specific or owner-approved.
+    """
+    if group_column not in frame or "y_true" not in frame or "decision" not in frame:
         return None
-    if "decision" in frame:
-        predicted_positive = frame["decision"].astype(str).eq("flag")
-    elif "predicted_probability" in frame:
-        predicted_positive = pd.to_numeric(
-            frame["predicted_probability"], errors="coerce"
-        ) >= 0.5
-    else:
-        return None
+    predicted_positive = (
+        frame["decision"].astype("string").str.strip().str.lower().eq("flag")
+    )
     labels = pd.to_numeric(frame["y_true"], errors="coerce")
     data = pd.DataFrame(
         {
@@ -264,6 +263,41 @@ def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
     available = _timezone_aware_utc_series(frame["label_available_at"])
     mask &= available.notna() & (available <= pd.Timestamp(as_of))
     return frame.loc[mask].copy()
+
+
+def _load_operational_metrics(path: Path | str) -> dict[str, float]:
+    """Load a bounded, finite API metrics summary for alert evaluation."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("Operational metrics must be a readable JSON object.") from error
+
+    if not isinstance(payload, dict):
+        raise ValueError("Operational metrics must be a JSON object.")
+    allowed = {"error_rate", "p95_latency_ms"}
+    unexpected = set(payload) - allowed
+    if unexpected:
+        raise ValueError(
+            f"Operational metrics contain unsupported fields: {sorted(unexpected)}."
+        )
+    if not payload:
+        raise ValueError(
+            "Operational metrics must include error_rate, p95_latency_ms or both."
+        )
+
+    validated: dict[str, float] = {}
+    for name, raw_value in payload.items():
+        if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+            raise ValueError(f"Operational metric {name} must be a numeric value.")
+        value = float(raw_value)
+        if not np.isfinite(value):
+            raise ValueError(f"Operational metric {name} must be finite.")
+        if name == "error_rate" and not 0.0 <= value <= 1.0:
+            raise ValueError("Operational metric error_rate must be within [0, 1].")
+        if name == "p95_latency_ms" and value < 0.0:
+            raise ValueError("Operational metric p95_latency_ms must be non-negative.")
+        validated[name] = value
+    return validated
 
 
 def _write_evidently_report(
@@ -576,7 +610,7 @@ def run_monitor(
                     )
 
     if operational_metrics_path:
-        ops = json.loads(Path(operational_metrics_path).read_text(encoding="utf-8"))
+        ops = _load_operational_metrics(operational_metrics_path)
         api_config = config["api"]
         if "error_rate" in ops:
             _alert(

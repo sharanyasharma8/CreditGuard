@@ -79,6 +79,8 @@ The exporter sidecar manifest contains model_name, model_version, original_model
 
 PR #4's `persist_calibrator` currently writes `serving_approved: false` by design. The serving loader requires this marker to be exactly true, so the artifact exactly as exported is not ready to serve until an authorized reviewer approves the exact model/calibrator pairing and changes the sidecar approval marker. The integration test sets approval true only in its disposable fixture to exercise the serving success path; a separate test proves the exporter's default false value fails closed. Never flip this field merely to make the service start. See `docs/SERVING_CALIBRATION_COMPATIBILITY.md` for the verified handoff details.
 
+The runtime's check is a local self-consistency check: the expected artifact and manifest hashes are read from the same calibration manifest being checked. It does not independently verify a detached approval signature or compare the manifest digest with a separately protected owner-approved digest. A production deployment must therefore enforce a separate trusted approval gate (for example, signature verification or an externally pinned manifest digest) and restrict artifact-directory write access. The boolean alone is not a cryptographic trust anchor.
+
 ## Threshold and risk bands
 
 selected_threshold is read from the approved calibration manifest. No threshold is invented or selected in the serving process.
