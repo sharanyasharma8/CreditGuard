@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -55,7 +56,7 @@ def _fixture(root: Path) -> Path:
     )
     _write_json(sidecar_path, sidecar_manifest)
     relative_sidecar_path = Path(
-        __import__("os").path.relpath(sidecar_path, core)
+        os.path.relpath(sidecar_path, core)
     ).as_posix()
     _write_json(core / "manifest.json", {
         "schema_version": 1,
