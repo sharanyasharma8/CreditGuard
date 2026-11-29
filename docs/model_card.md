@@ -88,7 +88,7 @@ Subgroup intervals in the current no-refit validation package use within-group r
 
 ## Intended use and approval status
 
-**Permitted use:** educational analysis, model-development demonstrations, validation-method demonstrations and interview discussion of model-risk reasoning.
+**Permitted use:** educational analysis, model-development demonstrations, validation-method demonstrations and technical portfolio review.
 
 **Prohibited use:** real credit decisions, customer eligibility assessment, underwriting, pricing, limits, collections or any other production decision.
 
