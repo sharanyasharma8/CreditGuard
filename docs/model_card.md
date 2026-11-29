@@ -63,6 +63,12 @@ The following results are from raw, uncalibrated validation predictions. Group-b
 
 **Interpretation:** XGBoost has the highest point estimates for ROC-AUC and PR-AUC; Random Forest is close. The estimates do not establish a statistically decisive ranking or justify production selection.
 
+## Registered development-candidate disposition
+
+A separate candidate-assessment workstream (PR #38, still open) applies the registered rule: training-CV negative log loss is primary; validation ROC-AUC must be within 0.005 of the leading candidate; the raw calibration-slope diagnostic must converge and lie in [0.9, 1.1]; the registered simplicity order breaks the remaining tie. That assessment identifies **Random Forest as the development candidate**: XGBoost has the highest point estimates, but Random Forest is within the stated validation tolerance and is preferred by the simplicity rule.
+
+This is a development-candidate disposition only. It is not a production champion decision, operating-threshold recommendation or approval for lending use. PR #38 remains under review; its analysis workflow evidence belongs to the identified analysis revision and does not automatically verify later documentation commits.
+
 **Metric provenance:** the original raw-metric calculations are preserved from historical frozen validation review run 46069817208. The later corrected-artifact refresh verified identical frozen prediction, label and split-membership hashes; it did not claim to recalculate the original raw metrics. The group-bootstrap assessment provides a separate uncertainty sensitivity analysis.
 
 ## Independent challenge and subgroup evidence
