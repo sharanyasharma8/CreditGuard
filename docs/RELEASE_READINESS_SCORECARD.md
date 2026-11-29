@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. The latest clean-checkout attempt failed at the training stage.**
+**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #42's latest recorded clean-checkout attempt failed at the training stage. The release branch itself does not yet include that pipeline integration.**
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
 
@@ -17,7 +17,7 @@ The project is relevant to an entry-level Model Risk Management role because it 
 
 | Capability | Current position | Evidence and boundary |
 |---|---|---|
-| Data acquisition and quality | Implemented in release | UCI acquisition, EDA, 21-feature contract, deterministic duplicate-aware split, row-keyed train/validation sidecars and DQ-01 evidence. The larger repeated-group allocation remains an accepted representativeness limitation. |
+| Data acquisition and quality | Implemented in release, with an open export-control finding | UCI acquisition, EDA, 21-feature contract, deterministic duplicate-aware split, row-keyed train/validation sidecars and DQ-01 evidence. The larger repeated-group allocation remains an accepted representativeness limitation. MR-11: aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports; distributable evidence was redacted, but strict untouched-test attestation remains withheld pending exporter remediation. |
 | Candidate development | Implemented in release; controlled artifacts verified | Logistic Regression, Random Forest and XGBoost were trained under controlled workflow 46134589735 (artifact 15260620104). Clean-process verification 46135028121 (artifact 15260038480) loaded each fitted pipeline and reproduced 6,000 validation predictions per candidate. |
 | Independent validation | Core implementation integrated; further runner integration under review | PR #11 validation foundation is merged. Exact-head checks include CI 46159379563, independent checks 46159379555, sidecar assessment 46159379571 and group-bootstrap review 46159379686. PR #9 is a separate manifest/runner follow-up targeting main and is not part of the release baseline. |
 | Candidate comparison and fairness | Substantial analysis under review | PR #38 contains registered candidate comparison and subgroup diagnostics, including a local-input mode. Its analytical evidence is from a verified earlier analysis head; the final documentation head does not inherit those workflow results automatically. No fairness certification or operating threshold is claimed. |
@@ -50,11 +50,12 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 4. Group-bootstrap intervals are not uniformly wider than row-bootstrap intervals; the small number of repeated pairs limits dependence conclusions.
 5. Missingness stress is blocked until the serving missing-value policy is defined and tested.
 6. Probabilities remain raw and uncalibrated. There is no approved calibrator, operating threshold, risk band or production champion.
-7. The final-test partition has not been evaluated. No final-test result is claimed.
+7. The final-test partition has not been evaluated. No row-level test records or final-test performance metrics were used; aggregate test outcome-summary metadata and test row identifiers were present in upstream exports and redacted from the distributable evidence copy. Strict untouched-test attestation remains withheld under MR-11.
 8. The full fresh-checkout chain from acquisition through training, independent validation and governance report generation has not yet passed as one integrated run.
 
 ## Required next steps
 
+- Correct and independently verify the upstream split/data-quality exporters under MR-11; demonstrate prohibited test metadata is rejected using synthetic regression fixtures without opening final-test outcomes.
 - Diagnose the `make train` failure in clean-checkout run 46263297692, then rerun and inspect the complete data-to-report workflow.
 - Complete the consolidated report-builder integration and ensure its outputs bind to exact source, split, model, validation and report hashes.
 - Resolve the serving missing-value contract before interpreting missingness stress results.
