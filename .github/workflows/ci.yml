@@ -39,6 +39,28 @@ jobs:
       - name: Install the documented development environment
         run: make install-dev
 
+      - name: Format integrated report and challenge sources for review
+        run: |
+          ruff format \
+            scripts/build_validation_report.py \
+            scripts/run_conceptual_challenge.py \
+            tests/integration/test_build_contracts.py \
+            tests/unit/test_pipeline_report_builder.py
+
+      - name: Upload formatted integration sources
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-formatted-integration-sources-${{ github.run_id }}
+          path: |
+            scripts/build_validation_report.py
+            scripts/run_conceptual_challenge.py
+            tests/integration/test_build_contracts.py
+            tests/unit/test_pipeline_report_builder.py
+          if-no-files-found: error
+          retention-days: 7
+
+
       - name: Record resolved dependency and runtime versions
         id: record-env
         run: |
