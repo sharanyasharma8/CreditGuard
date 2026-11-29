@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import subprocess
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,25 @@ def _sha(path: Path) -> str:
 
 
 def _fixture(root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "--quiet"], cwd=root, check=True)
+    subprocess.run(
+        ["git", "config", "user.name", "CreditGuard test"],
+        cwd=root,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.email", "creditguard-test@example.invalid"],
+        cwd=root,
+        check=True,
+    )
+    (root / ".fixture-root").write_text("test fixture\\n", encoding="utf-8")
+    subprocess.run(["git", "add", ".fixture-root"], cwd=root, check=True)
+    subprocess.run(
+        ["git", "commit", "--quiet", "-m", "test fixture"],
+        cwd=root,
+        check=True,
+    )
     evidence = root / "reports/validation"
     core = evidence / "core"
     core_evidence = core / "evidence"
@@ -227,6 +247,26 @@ def _fixture(root: Path) -> Path:
         "test_rows_or_outcomes_read": False,
         "production_champion_declared": False,
         "fairness_certification": False,
+    })
+    boundary_path = evidence / "test_boundary_validation.json"
+    boundary_files = {
+        path.relative_to(root).as_posix(): {
+            "sha256": _sha(path),
+            "size_bytes": path.stat().st_size,
+        }
+        for path in root.rglob("*")
+        if path.is_file() and ".git" not in path.parts and path != boundary_path
+    }
+    _write_json(boundary_path, {
+        "schema_version": 1,
+        "status": "PASS",
+        "scope": "complete",
+        "source_revision": source_revision,
+        "files": boundary_files,
+        "final_test_outcomes_exported": False,
+        "final_test_row_identifiers_exported": False,
+        "test_data_accessed_for_performance": False,
+        "strict_untouched_test_attestation": False,
     })
     boundary_path = evidence / "test_boundary_validation.json"
     boundary_files = {
