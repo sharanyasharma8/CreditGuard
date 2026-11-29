@@ -179,14 +179,14 @@ The authorization key must be provisioned outside this repository by the project
 
 | Blocker | Evidence required to close |
 |---|---|
-| Data-preparation interface is not integrated on main | Reviewed/merged split interface, split manifest and split-index CSV; independent row/group/hash verification |
+| Data-preparation sidecars are reproducibly exported as a pinned workflow artifact, but the implementation is not integrated on the release branch | Reviewed/merged split interface, split manifest and split-index CSV; independent row/group/hash verification |
 | Model-development PR #5 not integrated | Reviewed/merged candidate artifacts and manifests; resolved XGBoost portability issue |
 | Calibration PR #4 not integrated | Frozen calibrator and manifest, source artifact link/hash, validation hash and frozen threshold |
 | Persisted validation input contract | Feature/label/sensitive/group export with stable row keys and hashes bound to split manifest |
-| Serving missing-value behavior | Serving-owner documented rule and synthetic contract tests; no assumed imputation |
+| Serving missing-value behavior | The current request schema rejects missing required fields and the challenge verifies fail-closed behavior; serving-owner approval and production-policy evidence remain outstanding |
 | Full 25-page specification unavailable in repository | Authoritative copy or signed requirements-to-config mapping |
 | Acceptance criteria still draft | Supervisor-approved registered criteria; no post-test changes |
-| No real candidate artifacts or validation predictions | Real train/validation outputs only after dependencies integrate; final test remains separately gated |
+| No governance-frozen champion/calibrator/threshold package | Candidate model artifacts and train/validation sidecars have been verified as pinned workflow artifacts; a frozen champion, calibrator, registered criteria and operating threshold remain unavailable, so final-test access remains blocked |
 
 ## 12. Reproducible synthetic verification
 
@@ -221,3 +221,22 @@ PYTHONPATH=src python scripts/run_validation_examples.py \
 Every generated CSV and its JSON manifest is labelled `SYNTHETIC_SIMULATION_ONLY`. The run contains no UCI observations, model-development artifacts, production batches or final test records. The script does not create findings, since synthetic demonstrations are not evidence of project defects.
 
 A complete CI run also executes the existing repository EDA pipeline. EDA source-data acquisition and notebook execution do not constitute final model test evaluation. Actual commands and results must be copied from the relevant CI run; do not treat this document as a record of a passing run until that run completes.
+
+
+## 13. Conceptual-challenge execution evidence (2026-11-29)
+
+The real-data conceptual challenge completed on branch `phase2/conceptual-challenge`, commit `f590c534766c6c7b6678508a6e63b6b8016371fa`, in PR [#45](https://github.com/sharanyasharma8/CreditGuard/pull/45). The three relevant GitHub Actions runs completed successfully:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| CreditGuard CI | 46259557417 | Success: lint, complete applicable test suite, reproducible synthetic example and EDA/sidecar evidence |
+| Independent train-validation sidecar assessment | 46259557442 | Success: artifact/provenance checks, independent diagnostics and conceptual challenge |
+| Independent validation checks | 46259557455 | Success: validation lint, synthetic validation tests and reproducible synthetic example |
+
+The sidecar workflow executed `python scripts/run_conceptual_challenge.py` against the pinned model archive (training run `46134589735`, artifact `15260620104`, SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`) and train/validation sidecar archive (sidecar run `46147611839`, artifact `15264840781`, SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`). It verified the raw workbook and canonical parsed-dataframe checksums, model and sidecar manifests, the 21-feature order, row-key alignment and train/validation disjointness. It opened only the allowlisted model assets, provenance/manifests and train/validation sidecars.
+
+The primary evidence bundle is GitHub artifact `creditguard-conceptual-challenge-46259557442` (artifact ID `15308929343`, ZIP SHA256 `e35cd76d0bc79d3c61c3acb3c4fb724ec11516a9ff738c0fe3f0068f6f477537`). Its evidence manifest lists 61 generated files; the file sizes and SHA256 values were independently checked against the archived contents with no mismatches. Supplemental independent-validation outputs are in artifact `creditguard-independent-validation-extension-46134589735` (artifact ID `15309228812`, ZIP SHA256 `788fe01a41daf722208ba091d57a47991e3cc770fb2dbc0de32d977ecbafc087`). The conceptual artifact is retained by GitHub Actions until its configured expiry; preserve it outside the workflow retention window if longer-term evidence retention is required.
+
+The report records validation-set baseline AUCs of 0.7162 (Logistic Regression), 0.7836 (Random Forest) and 0.7884 (XGBoost), each on 6,000 validation rows. Training-only repayment-status ablation reduced validation AUC by 0.0625, 0.0433 and 0.0521 respectively. Adjacent positive repayment-code response checks reported 3/21, 10/21 and 9/21 directional violations respectively. The independent Logit challenge found six terms with VIF above 10 (maximum 26.43), while the findings register records seven open observations, including intended-use, prediction-time, undocumented-code, source-provenance and Random Forest generalization-gap limitations. Detailed tables and figure captions are in the evidence bundle rather than copied into this methodology page.
+
+This evidence is a completed independent challenge of frozen candidate artifacts, not a champion selection, deployment decision, fairness certification or approval for operational reliance. No final-test data, labels or predictions were opened; no calibrator, threshold or champion decision was changed. The final-test access gate and the remaining integration/governance blockers in this document continue to apply.
