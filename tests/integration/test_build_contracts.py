@@ -195,7 +195,7 @@ def test_training_provenance_rejects_missing_required_input(tmp_path: Path) -> N
 def test_training_provenance_rejects_non_object_manifest(tmp_path: Path) -> None:
     _training_fixture(tmp_path)
     manifest_path = tmp_path / "data/raw/dataset_manifest.json"
-    manifest_path.write_text("[]\\n", encoding="utf-8")
+    manifest_path.write_text("[]\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="Expected a JSON object"):
         capture_training_provenance(tmp_path)
