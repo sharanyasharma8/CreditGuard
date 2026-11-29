@@ -52,6 +52,8 @@ ROC-AUC measures ranking discrimination. PR-AUC is relevant to the imbalanced va
 
 XGBoost has the highest point estimates; Random Forest is close. The intervals overlap. These descriptive results do not establish a decisive candidate ranking, a calibrated probability estimate or a production choice.
 
+A separate registered candidate-assessment analysis (PR #38, still open) identifies Random Forest as the **development candidate**. Its rule uses training-CV negative log loss, a 0.005 validation ROC-AUC tolerance, a converged raw calibration-slope diagnostic in [0.9, 1.1], and a registered simplicity order. XGBoost's ROC-AUC point estimate is higher, but Random Forest falls within the registered tolerance and is preferred by the simplicity rule. This remains a development disposition—not a production champion, approved threshold or model-use decision. The analysis evidence is tied to its identified PR revision, not automatically to later documentation commits.
+
 ## 5. Uncertainty and dependence
 
 A separate assessment performed 1,000 duplicate-group bootstrap resamples with seed 42, sampling 5,977 validation groups while keeping all rows in each selected group. The validation partition contains 5,954 singleton groups and 23 repeated pairs (46 rows); six pairs have conflicting labels.
