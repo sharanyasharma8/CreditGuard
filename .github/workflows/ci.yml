@@ -146,7 +146,7 @@ jobs:
       - name: Install the documented environment
         run: make install-dev
 
-      - name: Run clean-checkout acquisition, training and preflight integration
+      - name: Run clean-checkout data, training, core validation, challenge, fairness and report integration
         run: make integration
 
       - name: Upload clean-checkout provenance and generated evidence
@@ -160,6 +160,10 @@ jobs:
             data/processed/split_manifest.json
             data/processed/validation_predictions.parquet
             models/*.manifest.json
+            reports/validation/
+            reports/validation_report.md
+            reports/validation_report.pdf
+            reports/validation_report_manifest.json
             reports/eda/
           if-no-files-found: warn
           retention-days: 30
