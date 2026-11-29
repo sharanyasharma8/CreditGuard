@@ -294,3 +294,28 @@ def test_validator_rejects_partition_alias_and_known_legacy_eda_export(
     historical.write_text("target_value,count,percentage\\n0,1,50\\n1,1,50\\n", encoding="utf-8")
     with pytest.raises(FinalTestBoundaryViolation, match="prohibited whole-source target/outcome export name"):
         validate_test_boundary(tmp_path)
+
+def test_validator_rejects_flattened_test_csv_fields_without_partition_column(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "aggregate.csv"
+    path.write_text(
+        "metric,test_default_rate,test_positive_count\\n"
+        "candidate,0.42,20\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="flattened final-test outcome field"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_identifiers_in_test_only_csv_without_partition_column(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "final_test_rows.csv"
+    path.write_text(
+        "row_key,source_row_index,feature_count\\n"
+        "synthetic-00001,1,21\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="test-only CSV"):
+        validate_test_boundary(tmp_path)
