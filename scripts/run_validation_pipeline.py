@@ -213,19 +213,12 @@ def build_validation_commands(
     if stage not in {"core", "challenge", "fairness", "report"}:
         raise ValueError(f"Unknown validation stage: {stage}")
 
-    blockers = discover_local_interface_blockers(root, stages=(stage,))
-    if blockers:
-        raise FileNotFoundError(
-            "BLOCKED: required local validation interfaces are not integrated:\n- "
-            + "\n- ".join(blockers)
-        )
-
     if stage == "report":
         blockers = discover_report_interface_blockers(root)
         if blockers:
             raise FileNotFoundError(
-                "BLOCKED: the reviewed local governance-report interface is not integrated:\\n- "
-                + "\\n- ".join(blockers)
+                "BLOCKED: the reviewed local governance-report interface is not integrated:\n- "
+                + "\n- ".join(blockers)
             )
         return [[
             sys.executable,
@@ -237,6 +230,13 @@ def build_validation_commands(
             "--output-pdf",
             "reports/validation_report.pdf",
         ]]
+
+    blockers = discover_local_interface_blockers(root, stages=(stage,))
+    if blockers:
+        raise FileNotFoundError(
+            "BLOCKED: required local validation interfaces are not integrated:\n- "
+            + "\n- ".join(blockers)
+        )
 
     seed, resamples = _read_parameters(root)
     if stage == "core":
@@ -304,7 +304,6 @@ def build_validation_commands(
         str(seed),
     ]]
 
-
 def execute_commands(root: Path, commands: Sequence[Sequence[str]]) -> int:
     """Run an owner's commands in order and propagate the first non-zero status."""
     environment = os.environ.copy()
@@ -346,14 +345,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 else discover_report_interface_blockers(root)
             )
             if blockers:
-                label = (
-                    "required local validation interfaces"
+                label, verb = (
+                    ("required local validation interfaces", "are")
                     if args.stage == "check"
-                    else "reviewed local governance-report interface"
+                    else ("reviewed local governance-report interface", "is")
                 )
                 print(
-                    f"BLOCKED: {label} are not integrated:\\n- "
-                    + "\\n- ".join(blockers),
+                    f"BLOCKED: {label} {verb} not integrated:\n- "
+                    + "\n- ".join(blockers),
                     file=sys.stderr,
                 )
                 return 2
