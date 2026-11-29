@@ -195,7 +195,9 @@ def verify_challenge(challenge: Path) -> dict[str, Any]:
     for relative, record in files.items():
         rel = Path(relative)
         if rel.is_absolute() or ".." in rel.parts or not isinstance(record, dict):
-            raise ReportBuildError("Conceptual challenge evidence manifest contains an unsafe path.")
+            raise ReportBuildError(
+                "Conceptual challenge evidence manifest contains an unsafe path."
+            )
         expected = record.get("sha256")
         path = require_file(challenge / rel, f"challenge evidence {relative}")
         if not isinstance(expected, str) or sha256(path) != expected:
@@ -234,7 +236,10 @@ def verify_fairness(fairness: Path) -> dict[str, Any]:
         "subgroup calibration diagnostics",
     )
     if summary.get("status") != "completed":
-        raise ReportBuildError(f"Candidate/fairness diagnostics are incomplete: {summary.get('status')!r}.")
+        raise ReportBuildError(
+            "Candidate/fairness diagnostics are incomplete: "
+            f"{summary.get('status')!r}."
+        )
     require_false(summary, "final_test_accessed", "Fairness summary")
     require_false(summary, "production_champion_declared", "Fairness summary")
     require_false(summary, "fairness_certification", "Fairness summary")
@@ -322,7 +327,9 @@ def verify_cross_component_lineage(
     if any(not isinstance(value, str) or len(value) != 40 for value in revisions.values()):
         raise ReportBuildError("A validation component is missing its source Git revision.")
     if len(set(revisions.values())) != 1:
-        raise ReportBuildError("Core, challenge and fairness evidence use different source revisions.")
+        raise ReportBuildError(
+            "Core, challenge and fairness evidence use different source revisions."
+        )
 
     return {
         "dataset_sha256": next(iter(dataset_hashes.values())),
@@ -395,6 +402,9 @@ def build_markdown(
         ])
     fairness_candidate = fairness["candidate"]
     selected = fairness_candidate.get("selected_development_candidate", "not stated")
+    criteria_applied = core_summary.get("registered_criteria", {}).get(
+        "criteria_applied_to_select_candidate"
+    )
     groups = fairness_summary.get("groupings", [])
     challenge_ablation = challenge_summary.get("feature_ablation", [])
     direction = challenge_summary.get("repayment_direction_summary", [])
@@ -471,7 +481,7 @@ def build_markdown(
         f"- Core integrity checks: **{core['checks'].get('status')}**.",
         (
             "- Criteria applied to select a candidate: "
-            f"{core_summary.get('registered_criteria', {}).get('criteria_applied_to_select_candidate')}."
+            f"{criteria_applied}."
         ),
         (
             "- Calibration intercept/slope are diagnostics on raw probabilities; no "
