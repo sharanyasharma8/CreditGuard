@@ -64,7 +64,46 @@ def verify_core(core: Path) -> dict[str, Any]:
     require_file(evidence / "candidate_metrics.csv", "core candidate metrics")
     require_file(evidence / "calibration_diagnostics.csv", "core calibration diagnostics")
     require_file(evidence / "candidate_comparisons.csv", "core candidate comparisons")
-    require_file(core / "manifest.json", "independent-validation input manifest")
+    input_manifest_path = require_file(
+        core / "manifest.json", "independent-validation input manifest"
+    )
+    input_manifest = read_json(input_manifest_path, "Core input manifest")
+    manifest_record = provenance.get("input_manifest")
+    if not isinstance(manifest_record, dict):
+        raise ReportBuildError("Core provenance lacks the input manifest hash.")
+    if (
+        manifest_record.get("path") != input_manifest_path.name
+        or manifest_record.get("sha256") != sha256(input_manifest_path)
+    ):
+        raise ReportBuildError("Core input manifest hash does not match provenance.")
+
+    sidecar_record = input_manifest.get("sidecar_manifest")
+    if not isinstance(sidecar_record, dict):
+        raise ReportBuildError("Core input manifest lacks its sidecar manifest reference.")
+    sidecar_value = sidecar_record.get("path")
+    if not isinstance(sidecar_value, str) or not sidecar_value.strip():
+        raise ReportBuildError("Core sidecar manifest path is invalid.")
+    sidecar_path = Path(sidecar_value)
+    if sidecar_path.is_absolute():
+        raise ReportBuildError("Core sidecar manifest path must be relative.")
+    project_root = core.resolve().parents[2]
+    resolved_sidecar = (core / sidecar_path).resolve()
+    try:
+        resolved_sidecar.relative_to(project_root)
+    except ValueError as error:
+        raise ReportBuildError("Core sidecar manifest path escapes the project root.") from error
+    sidecar_manifest = read_json(
+        require_file(resolved_sidecar, "core sidecar manifest"), "Core sidecar manifest"
+    )
+    expected_sidecar_hash = sidecar_record.get("sha256")
+    provenance_sidecar = provenance.get("sidecar_manifest")
+    if (
+        not isinstance(expected_sidecar_hash, str)
+        or sha256(resolved_sidecar) != expected_sidecar_hash
+        or not isinstance(provenance_sidecar, dict)
+        or provenance_sidecar.get("sha256") != expected_sidecar_hash
+    ):
+        raise ReportBuildError("Core sidecar manifest hash does not match provenance.")
 
     if summary.get("status") != "completed":
         raise ReportBuildError(f"Core independent validation is not completed: {summary.get('status')!r}.")
@@ -89,7 +128,14 @@ def verify_core(core: Path) -> dict[str, Any]:
         path = require_file(evidence / name, f"core output {name}")
         if sha256(path) != digest:
             raise ReportBuildError(f"Core evidence hash mismatch: {name}")
-    return {"summary": summary, "checks": checks, "provenance": provenance, "data_quality": data_quality}
+    return {
+        "summary": summary,
+        "checks": checks,
+        "provenance": provenance,
+        "data_quality": data_quality,
+        "input_manifest": input_manifest,
+        "sidecar_manifest": sidecar_manifest,
+    }
 
 
 def verify_challenge(challenge: Path) -> dict[str, Any]:
@@ -108,6 +154,12 @@ def verify_challenge(challenge: Path) -> dict[str, Any]:
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
         raise ReportBuildError("Conceptual challenge evidence manifest is empty.")
+    manifest_hash = sha256(challenge / "evidence_manifest.json")
+    if (
+        summary.get("evidence_manifest_sha256") != manifest_hash
+        or provenance.get("evidence_manifest_sha256") != manifest_hash
+    ):
+        raise ReportBuildError("Conceptual challenge evidence manifest hash is stale.")
     for relative, record in files.items():
         rel = Path(relative)
         if rel.is_absolute() or ".." in rel.parts or not isinstance(record, dict):
@@ -149,6 +201,76 @@ def verify_fairness(fairness: Path) -> dict[str, Any]:
         if not isinstance(digest, str) or sha256(path) != digest:
             raise ReportBuildError(f"Fairness output hash mismatch: {relative}")
     return {"summary": summary, "provenance": provenance, "candidate": candidate, "findings": findings, "manifest": manifest}
+
+
+def verify_cross_component_lineage(
+    core: dict[str, Any],
+    challenge: dict[str, Any],
+    fairness: dict[str, Any],
+) -> dict[str, str]:
+    """Require all evidence components to refer to the same source and split."""
+    sidecar = core["sidecar_manifest"]
+    challenge_provenance = challenge["provenance"]
+    challenge_sidecars = challenge_provenance.get("sidecars")
+    if not isinstance(challenge_sidecars, dict):
+        raise ReportBuildError("Conceptual challenge provenance lacks sidecar lineage.")
+    challenge_manifest = challenge_sidecars.get("manifest")
+    if not isinstance(challenge_manifest, dict):
+        raise ReportBuildError("Conceptual challenge has no sidecar manifest lineage.")
+
+    fairness_provenance = fairness["provenance"]
+    dataset_hashes = {
+        "core_summary": core["summary"].get("source_dataset_sha256"),
+        "core_sidecar": sidecar.get("source_dataset_sha256"),
+        "challenge": challenge_provenance.get("dataset_sha256"),
+        "challenge_sidecar": challenge_manifest.get("source_dataset_sha256"),
+        "fairness": fairness_provenance.get("dataset_sha256"),
+    }
+    if any(not isinstance(value, str) or len(value) != 64 for value in dataset_hashes.values()):
+        raise ReportBuildError("A validation component is missing its dataset SHA256 lineage.")
+    if len(set(dataset_hashes.values())) != 1:
+        raise ReportBuildError("Core, challenge and fairness evidence use different datasets.")
+
+    partitions = sidecar.get("partitions")
+    challenge_partitions = challenge_manifest.get("partitions")
+    if not isinstance(partitions, dict) or not isinstance(challenge_partitions, dict):
+        raise ReportBuildError("Sidecar partition lineage is missing.")
+    split_hashes: dict[str, str] = {}
+    for split, fairness_key in (
+        ("train", "training_split_sha256"),
+        ("validation", "validation_split_sha256"),
+    ):
+        metadata = partitions.get(split)
+        challenge_metadata = challenge_partitions.get(split)
+        if not isinstance(metadata, dict) or not isinstance(challenge_metadata, dict):
+            raise ReportBuildError(f"Missing {split} split provenance.")
+        expected = metadata.get("source_index_membership_sha256")
+        challenge_expected = challenge_metadata.get("source_index_membership_sha256")
+        fairness_expected = fairness_provenance.get(fairness_key)
+        values = (expected, challenge_expected, fairness_expected)
+        if any(not isinstance(value, str) or len(value) != 64 for value in values):
+            raise ReportBuildError(f"Incomplete {split} membership SHA256 lineage.")
+        if len(set(values)) != 1:
+            raise ReportBuildError(f"Core, challenge and fairness {split} split hashes differ.")
+        split_hashes[split] = expected
+
+    revisions = {
+        "core": core["summary"].get("validation_source_revision"),
+        "challenge": challenge["summary"].get("source_revision"),
+        "challenge_provenance": challenge_provenance.get("source_revision"),
+        "fairness": fairness_provenance.get("source_commit"),
+    }
+    if any(not isinstance(value, str) or len(value) != 40 for value in revisions.values()):
+        raise ReportBuildError("A validation component is missing its source Git revision.")
+    if len(set(revisions.values())) != 1:
+        raise ReportBuildError("Core, challenge and fairness evidence use different source revisions.")
+
+    return {
+        "dataset_sha256": next(iter(dataset_hashes.values())),
+        "training_split_sha256": split_hashes["train"],
+        "validation_split_sha256": split_hashes["validation"],
+        "source_revision": revisions["core"],
+    }
 
 
 def csv_rows(path: Path) -> list[dict[str, str]]:
@@ -282,6 +404,13 @@ def build_markdown(
         "",
         md_table(["Evidence file", "SHA-256"], evidence_rows),
         "",
+        "Cross-component lineage verified:",
+        "",
+        md_table(
+            ["Lineage item", "SHA-256 / Git revision"],
+            [[name, value] for name, value in sorted(lineage.items())],
+        ),
+        "",
         "The component-level manifests remain alongside their evidence outputs under `reports/validation/core`, `reports/validation/conceptual_challenge` and `reports/validation/fairness`.",
         "",
         "**Disposition: NOT APPROVED FOR REAL LENDING USE.**",
@@ -300,6 +429,7 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
     core = verify_core(core_dir)
     challenge = verify_challenge(challenge_dir)
     fairness = verify_fairness(fairness_dir)
+    lineage = verify_cross_component_lineage(core, challenge, fairness)
     core["provenance"]["_core_evidence"] = str(core_evidence)
 
     input_hashes: dict[str, str] = {}
@@ -344,6 +474,7 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
             "conceptual_challenge": challenge["summary"].get("status"),
             "candidate_fairness": fairness["summary"].get("status"),
         },
+        "cross_component_lineage": lineage,
         "test_data_loaded": False,
         "calibrator_fitted": False,
         "production_champion_selected": False,
