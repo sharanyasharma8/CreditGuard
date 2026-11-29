@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from common.test_boundary import (
-    _scan_json,
     FinalTestBoundaryViolation,
+    _scan_json,
     validate_test_boundary,
 )
 
