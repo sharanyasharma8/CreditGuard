@@ -112,9 +112,7 @@ jobs:
 
   clean-checkout-integration:
     name: Clean-checkout data-to-report integration
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) ||
-      (github.event_name == 'pull_request' && github.head_ref == 'build/reproducible-local-pipeline-release')
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'build/reproducible-local-pipeline-release') }}
     needs: project-checks
     runs-on: ubuntu-latest
     timeout-minutes: 360
