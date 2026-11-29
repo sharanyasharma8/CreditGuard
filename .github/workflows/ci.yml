@@ -79,11 +79,12 @@ jobs:
           CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: PYTHONPATH=src python scripts/export_validation_sidecars.py
 
-      - name: Enforce final-test evidence export boundary
-        run: >-
-          python scripts/validate_test_boundary.py
-          --root data/processed
-          --require-core-artifacts
+      - name: Enforce final-test data and report export boundaries
+        run: |
+          python scripts/validate_test_boundary.py \
+            --root data/processed \
+            --require-core-artifacts
+          python scripts/validate_test_boundary.py --root reports/tables
 
       - name: Execute EDA notebook
         run: >-
