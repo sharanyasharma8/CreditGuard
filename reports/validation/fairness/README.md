@@ -18,7 +18,7 @@ This directory contains the implementation and evidence contract for CreditGuard
 | `provenance_manifest.json` | Exact source/run/artifact lineage, hashes, split identity, runtime and execution-boundary flags |
 | `findings.json` | Evidence-linked descriptive findings and diagnostic limitations |
 
-The current verified full output package is attached to [workflow run 46255815084](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46255815084), artifact `15307488361`. Its ZIP SHA-256 is recorded in the [candidate assessment report](../../MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md).
+The current verified full output package is attached to [workflow run 46256881637](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46256881637), artifact `15308104630`. Its ZIP SHA-256 is recorded in the [candidate assessment report](../../MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md).
 
 ## Execution modes
 
