@@ -47,6 +47,6 @@ The strongest discussion topics are the duplicate-group split design, training-v
 
 - [Federal Reserve, Revised Guidance on Model Risk Management (SR 26-2, 17 April 2026)](https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm)
 - [Federal Reserve, Supervisory Guidance on Model Risk Management](https://www.federalreserve.gov/frrs/guidance/supervisory-guidance-on-model-risk-management.htm)
-- [American Express, Analyst – Data Science, Gurugram](https://careers.americanexpress.com/de/sites/CX_1/job/26016183/)
+- [American Express, Analyst – Data Science, Gurugram](https://careers.americanexpress.com/en/sites/CX_1/job/26016185/)
 
 The supervisory materials are reference points for model-risk principles, not a statement that this educational project is compliant with a bank's policies or applicable regulations.
