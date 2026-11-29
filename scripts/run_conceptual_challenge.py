@@ -16,6 +16,9 @@ from typing import Any
 
 import joblib
 import matplotlib
+
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -47,8 +50,6 @@ from validation.sensitivity import (
     prior_shift_probability_scenarios,
     seed_stability,
 )
-
-matplotlib.use("Agg")
 
 FEATURES = [
     "LIMIT_BAL", "EDUCATION", "AGE", "PAY_1", "PAY_2", "PAY_3", "PAY_4",
@@ -390,10 +391,7 @@ def sensitive_feature_association_screen(
                 "observations": int(len(values)),
                 "sensitive_groups": int(groups.nunique()),
                 "interpretation": (
-                "interpretation": (
                     "Univariate association screen only; not proof of proxy use, "
-                    "discrimination or causality."
-                ),
                     "discrimination or causality."
                 ),
             })
