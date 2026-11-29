@@ -56,15 +56,15 @@ The guarded calibration implementation is not an approved calibration result: th
 
 ### Separately verified component work
 
-- **Candidate and fairness diagnostics:** PR #38 at `dd4b459daf1b6f4e1bf6b12bfaf8592d315fa144`. Four exact-head workflows passed. Diagnostic artifact: `15281888781`. The PR is open/unmerged; its committed report still needs current provenance and content reconciliation.
+- **Candidate and fairness diagnostics:** the previous PR #38 head `dd4b459` passed four exact-head workflows. The latest head is `8599919a8d85747ea0a4f0bcacb2d3c86b7c3652`; it adds subgroup calibration, AGE ablation and local-input mode. Its specialist diagnostics workflow failed at lint, while three other exact-head checks were still in progress at the last refresh. The committed report remains on older provenance and must not be presented as the latest successful output.
 - **Serving verification:** PR #44 at `90971ffbde1f888ff3f2edcd8b44fe6d1cf90ab7`. Exact-head general CI and serving/API workflows passed, including synthetic API, artifact-parity and Docker/Compose checks. The PR is open/unmerged; this is supporting engineering, not the MRMG centrepiece.
 
 ### Components requiring further verification
 
-- **Independent validation:** `feature/core-independent-validation` at `f6110a1c38479a4f7fd376ef70626dcfd7a29b1d`. The implementation contains a substantial validation runner, but no workflow run was found for this exact head. The runner is tied to pinned artifact IDs/hashes; a reusable local-input contract is still needed.
-- **Conceptual challenge:** `phase2/conceptual-challenge` at `0e45bd4fb1b041d5274cd2fe15a8bdc8ffd654f6`. The branch contains a runner, challenge/explainability/sensitivity modules and regression tests. No workflow run was found for this exact head; generated summary/provenance evidence still needs to be verified.
-- **Governance/reporting:** PR #43 at `7981b131320918a0412740671f9df2453e9719ab`. CI failed at lint. The report and manifest still cite an older candidate/fairness state. The report builder is wrapped around a base64/gzip source payload, which should be replaced with maintainable, reviewable Python modules.
-- **Reproducibility:** PR #42 at `cb915b01dccce8afc91e02a9269423e29bf528c9`. CI failed in the reproducibility/test gate. Docker and DVC stages were skipped. `make validate` and `make report` remain blocked until actual interfaces are integrated; no DVC remote is configured.
+- **Independent validation:** `feature/core-independent-validation` at `f6110a1c38479a4f7fd376ef70626dcfd7a29b1d`. The implementation contains a substantial validation runner, but no workflow run was found for this exact head. The runner is pinned to known artifact IDs/hashes; it needs a stable, documented local-input contract and exact-head execution.
+- **Conceptual challenge:** `phase2/conceptual-challenge` at `0e45bd4fb1b041d5274cd2fe15a8bdc8ffd654f6`. The branch contains a runner, challenge/explainability/sensitivity modules and regression tests. No workflow run was found for this exact head; generated summary/provenance evidence still needs verification.
+- **Governance/reporting:** PR #43 at `7981b131320918a0412740671f9df2453e9719ab`. CI failed at lint. The report and manifest cite an older candidate/fairness state. The report builder is wrapped around a base64/gzip source payload and should be refactored into maintainable, reviewable modules.
+- **Reproducibility:** PR #42's latest head is `a69577dad38ccbee8acbc847909ae7ee438215f1`. Its updated CI run was in progress at the last refresh; the previous head failed before downstream checks. `make validate` and `make report` still intentionally fail closed until the real interfaces are integrated. No DVC remote is configured.
 
 The full component-by-component evidence is in [INTEGRATION_REGISTER.md](INTEGRATION_REGISTER.md).
 
