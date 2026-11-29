@@ -160,7 +160,7 @@ Safety disposition from the current run: calibration not performed; champion not
 | [Independent train-validation sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) | 46159379571 | **Success** — selected upstream artifacts, clean-process portability, sidecar integrity, validation diagnostics and singleton/repeated-pair challenge passed | Artifact **15268697904**, SHA256 `0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016` |
 | [Group-aware validation uncertainty](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686) | 46159379686 | **Success** — frozen duplicate-group bootstrap passed | Artifact **15268583012**, SHA256 `1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b` |
 
-The sidecar and group-bootstrap artifact metadata both bind their `head_sha` to `fec48fe6149de2f5f2bd3437bcc345802b4562f4`; both artifacts were unexpired at verification. Each workflow's job and all listed steps completed successfully. The PR has no submitted reviews or inline review threads at this check; merge/integration authorization remains with Account 1.
+The sidecar and group-bootstrap artifact metadata both bind their `head_sha` to `fec48fe6149de2f5f2bd3437bcc345802b4562f4`; both artifacts were unexpired at verification. Each workflow's job and all listed steps completed successfully. The PR has no submitted reviews or inline review threads at this check; merge and integration authorization remains with the project owner.
 
 ### Controlled input provenance and boundary
 
