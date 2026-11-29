@@ -1,168 +1,356 @@
-"""Synthetic MR-11 tests for the corrected evidence exporter boundary."""
+"""Synthetic exporter regression tests for the untouched final-test boundary."""
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+from common.data_schemas import SOURCE_COLUMNS, TARGET_COLUMN
 from common.test_boundary import (
-    TestBoundaryViolation,
-    validate_generated_artifacts,
-    write_preparation_boundary_manifest,
+    FinalTestBoundaryViolation,
+    validate_test_boundary,
 )
+from development.data import create_data_splits, prepare_dataset
 
 
-def _fixture(root: Path, *, prohibited: bool = False) -> None:
-    processed = root / "data" / "processed"
-    sidecars = processed / "validation_sidecars"
-    sidecars.mkdir(parents=True)
-    split = {
-        "source_dataframe_sha256": "a" * 64,
-        "splits": {
-            "train": {
-                "row_count": 3,
-                "membership_sha256": "b" * 64,
-                "row_keys": ["train-1", "train-2", "train-3"],
-            },
-            "validation": {
-                "row_count": 2,
-                "membership_sha256": "c" * 64,
-                "row_keys": ["validation-1", "validation-2"],
-            },
-            "test": {
-                "row_count": 2,
-                "requested_share": 0.2,
-                "actual_share": 0.2,
-                "membership_sha256": "d" * 64,
-                "reserved_for_final_evaluation": True,
-            },
-        },
-    }
-    if prohibited:
-        split["splits"]["test"]["target_distribution"] = {
-            "0": {"count": 1, "proportion": 0.5},
-            "1": {"count": 1, "proportion": 0.5},
+def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
+    """Build deterministic synthetic rows; no historical data is loaded."""
+    records: list[dict[str, int]] = []
+    for index in range(rows):
+        row = {
+            "ID": index + 1,
+            "LIMIT_BAL": 10_000 + (index % 50) * 1_000,
+            "SEX": 1 + (index % 2),
+            "EDUCATION": 1 + (index % 4),
+            "MARRIAGE": 1 + (index % 3),
+            "AGE": 21 + (index % 45),
+            "PAY_0": (index % 6) - 2,
+            "PAY_2": ((index + 1) % 6) - 2,
+            "PAY_3": ((index + 2) % 6) - 2,
+            "PAY_4": ((index + 3) % 6) - 2,
+            "PAY_5": ((index + 4) % 6) - 2,
+            "PAY_6": ((index + 5) % 6) - 2,
+            TARGET_COLUMN: int(index % 4 == 0),
         }
-        split["splits"]["test"]["row_keys"] = ["uci-999998", "uci-999999"]
-    (processed / "split_manifest.json").write_text(
-        json.dumps(split, indent=2) + "
-",
-        encoding="utf-8",
-    )
-    (processed / "split_indices.csv").write_text(
-        "source_row_index,row_key,split,duplicate_group_id
-"
-        "1,train-1,train,g1
-2,train-2,train,g1
-"
-        "3,validation-1,validation,g2
-",
-        encoding="utf-8",
-    )
-    (processed / "split_summary.csv").write_text(
-        "split,row_count,default_count
-train,3,1
-validation,2,1
-",
-        encoding="utf-8",
-    )
-    (processed / "validation_labels.csv").write_text(
-        "row_key,target
-validation-1,1
-validation-2,0
-",
-        encoding="utf-8",
-    )
-    (processed / "duplicate_group_audit.csv").write_text(
-        "duplicate_group_id,split,group_size,default_count
-g1,train,2,1
-",
-        encoding="utf-8",
-    )
-    (processed / "seed_split_diagnostics.csv").write_text(
-        "seed,split,row_count
-42,train,3
-42,validation,2
-",
-        encoding="utf-8",
-    )
-    sidecar_manifest = {
-        "partitions": {"train": {"row_count": 3}, "validation": {"row_count": 2}},
-        "security_boundary": {
-            "test_data_exported": False,
-            "test_rows_written": False,
-            "test_features_written": False,
-            "test_labels_written": False,
+        for month in range(1, 7):
+            row[f"BILL_AMT{month}"] = 1_000 + index * month
+            row[f"PAY_AMT{month}"] = 100 + index * month
+        records.append(row)
+    return pd.DataFrame(records, columns=SOURCE_COLUMNS)
+
+
+def make_splits(output_dir: Path):
+    prepared = prepare_dataset(make_synthetic_source())
+    params = {
+        "reproducibility": {"random_seed": 42},
+        "split": {
+            "train_size": 0.60,
+            "validation_size": 0.20,
+            "test_size": 0.20,
+            "stratify": True,
+            "save_indices": True,
+            "save_hashes": True,
         },
     }
-    (sidecars / "validation_sidecar_manifest.json").write_text(
-        json.dumps(sidecar_manifest, indent=2) + "
-",
+    return create_data_splits(prepared, params=params, output_dir=output_dir)
+
+
+def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
+    tmp_path: Path,
+) -> None:
+    splits = make_splits(tmp_path)
+
+    manifest = json.loads(
+        (tmp_path / "split_manifest.json").read_text(encoding="utf-8")
+    )
+    test_partition = manifest["splits"]["test"]
+
+    assert test_partition["row_count"] == len(splits.X_test)
+    assert test_partition["membership_sha256"] == splits.hashes["test"]
+    assert set(test_partition).issubset(
+        {
+            "row_count",
+            "requested_share",
+            "actual_share",
+            "membership_sha256",
+            "outcome_summary_withheld",
+        }
+    )
+    assert test_partition["outcome_summary_withheld"] is True
+    assert manifest["test_boundary"] == {
+        "final_test_outcomes_exported": False,
+        "final_test_row_identifiers_exported": False,
+        "permitted_final_test_fields": ["row_count", "membership_sha256"],
+    }
+
+    split_indices = pd.read_csv(tmp_path / "split_indices.csv")
+    assert set(split_indices["split"]) == {"train", "validation"}
+    assert not split_indices["split"].eq("test").any()
+
+    group_audit = pd.read_csv(tmp_path / "duplicate_group_audit.csv")
+    assert "split" in group_audit.columns
+    assert not group_audit["split"].eq("test").any()
+
+    summary = pd.read_csv(tmp_path / "split_summary.csv")
+    test_row = summary.loc[summary["split"] == "test"].iloc[0]
+    assert pd.isna(test_row.get("default_count"))
+    assert pd.isna(test_row.get("non_default_count"))
+    assert pd.isna(test_row.get("default_rate"))
+    assert pd.isna(test_row.get("conflicting_target_groups"))
+    assert bool(test_row["outcome_summary_withheld"]) is True
+    assert "global_default_rate" not in summary.columns
+    assert "requested_default_count" not in summary.columns
+
+    seed_diagnostics = pd.read_csv(tmp_path / "seed_split_diagnostics.csv")
+    test_seed_rows = seed_diagnostics.loc[seed_diagnostics["split"] == "test"]
+    assert len(test_seed_rows) > 0
+    assert test_seed_rows["default_count"].isna().all()
+    assert test_seed_rows["default_rate"].isna().all()
+    assert test_seed_rows["outcome_summary_withheld"].all()
+
+    quality = json.loads(
+        (tmp_path / "data_quality_summary.json").read_text(encoding="utf-8")
+    )
+    quality_test = quality["partitions"]["test"]
+    assert quality_test == {
+        "row_count": len(splits.X_test),
+        "membership_sha256": splits.hashes["test"],
+        "outcome_summary_withheld": True,
+    }
+
+    result = validate_test_boundary(tmp_path, require_core_artifacts=True)
+    assert result["passed"] is True
+    assert result["final_test_outcomes_found"] is False
+    assert result["final_test_row_identifiers_found"] is False
+
+
+def test_validator_rejects_final_test_outcome_summary_in_json(tmp_path: Path) -> None:
+    (tmp_path / "split_manifest.json").write_text(
+        json.dumps(
+            {
+                "splits": {
+                    "test": {
+                        "row_count": 2,
+                        "membership_sha256": "a" * 64,
+                        "target_distribution": {"0": 1, "1": 1},
+                    }
+                }
+            }
+        ),
         encoding="utf-8",
     )
-    for partition in ("train", "validation"):
-        (sidecars / f"{partition}_features.csv").write_text(
-            "row_key,feature
-" + f"{partition}-1,1
-",
-            encoding="utf-8",
-        )
-        (sidecars / f"{partition}_labels.csv").write_text(
-            "row_key,target
-" + f"{partition}-1,1
-",
-            encoding="utf-8",
-        )
-        (sidecars / f"{partition}_sensitive_attributes.csv").write_text(
-            "row_key,SEX,MARRIAGE
-" + f"{partition}-1,1,1
-",
-            encoding="utf-8",
-        )
-        (sidecars / f"{partition}_duplicate_groups.csv").write_text(
-            "row_key,duplicate_group_id
-" + f"{partition}-1,g1
-",
-            encoding="utf-8",
-        )
-    (sidecars / "dq01_large_training_groups.csv").write_text(
-        "duplicate_group_id,split,group_size
-g1,train,2
-",
-        encoding="utf-8",
-    )
-    (sidecars / "dq01_training_group_summary.json").write_text(
-        '{"analysis_scope":"training partition only","test_data_used":false}
-',
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome field"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_json_partition_alias_outcome_fields(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "evidence.json").write_text(
+        json.dumps({"partition": "final-test", "default_rate": 0.42}),
         encoding="utf-8",
     )
 
-
-def test_rejects_synthetic_prohibited_test_metadata_and_row_keys(tmp_path: Path) -> None:
-    _fixture(tmp_path, prohibited=True)
-    with pytest.raises(TestBoundaryViolation, match="prohibited test fields"):
-        validate_generated_artifacts(tmp_path, scope="prepared")
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome field"):
+        validate_test_boundary(tmp_path)
 
 
-def test_rejects_synthetic_test_partition_csv_rows(tmp_path: Path) -> None:
-    _fixture(tmp_path)
-    path = tmp_path / "data/processed/split_indices.csv"
+def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) -> None:
+    (tmp_path / "data_quality_summary.json").write_text(
+        json.dumps(
+            {
+                "partitions": {
+                    "test": {
+                        "row_count": 2,
+                        "membership_sha256": "b" * 64,
+                        "row_keys": ["synthetic-1", "synthetic-2"],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> None:
+    path = tmp_path / "split_indices.csv"
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["source_row_index", "row_key", "split", "duplicate_group_id"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "source_row_index": 5,
+                "row_key": "synthetic-00005",
+                "split": "test",
+                "duplicate_group_id": "synthetic-group",
+            }
+        )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier column"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> None:
+    path = tmp_path / "split_summary.csv"
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["split", "row_count", "default_count", "default_rate"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "split": "test",
+                "row_count": 2,
+                "default_count": 1,
+                "default_rate": 0.5,
+            }
+        )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_false_test_boundary_attestation(tmp_path: Path) -> None:
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                "test_boundary": {
+                    "final_test_outcomes_exported": True,
+                    "final_test_row_identifiers_exported": False,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="attestation is false"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_requires_count_and_membership_hash_for_test_lineage(
+    tmp_path: Path,
+) -> None:
+    for name in (
+        "data_quality_summary.json",
+        "split_indices.csv",
+        "split_summary.csv",
+        "duplicate_group_audit.csv",
+        "seed_split_diagnostics.csv",
+    ):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    (tmp_path / "split_manifest.json").write_text(
+        json.dumps(
+            {
+                "splits": {"test": {"row_count": 10}},
+                "test_boundary": {
+                    "final_test_outcomes_exported": False,
+                    "final_test_row_identifiers_exported": False,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="membership SHA256"):
+        validate_test_boundary(tmp_path, require_core_artifacts=True)
+
+def test_validator_accepts_explicit_withheld_flag_and_rejects_false_flag(
+    tmp_path: Path,
+) -> None:
+    withheld = tmp_path / "withheld.json"
+    withheld.write_text(
+        json.dumps({"splits": {"test": {"outcome_summary_withheld": True}}}),
+        encoding="utf-8",
+    )
+    assert validate_test_boundary(tmp_path)["passed"] is True
+
+    withheld.write_text(
+        json.dumps({"splits": {"test": {"outcome_summary_withheld": False}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="outcome-withheld attestation is false"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_partition_alias_and_known_legacy_eda_export(
+    tmp_path: Path,
+) -> None:
+    partitioned = tmp_path / "partitioned.csv"
+    with partitioned.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["partition", "row_count", "default_rate"],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {"partition": "final-test", "row_count": 2, "default_rate": 0.5}
+        )
+
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
+        validate_test_boundary(tmp_path)
+
+    partitioned.unlink()
+    historical = tmp_path / "target_distribution.csv"
+    historical.write_text("target_value,count,percentage\\n0,1,50\\n1,1,50\\n", encoding="utf-8")
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="prohibited whole-source target/outcome export name",
+    ):
+        validate_test_boundary(tmp_path)
+
+def test_validator_rejects_flattened_test_csv_fields_without_partition_column(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "aggregate.csv"
     path.write_text(
-        path.read_text(encoding="utf-8") + "9,uci-999999,test,g9
-",
+        "metric,test_default_rate,test_positive_count\\n"
+        "candidate,0.42,20\\n",
         encoding="utf-8",
     )
-    with pytest.raises(TestBoundaryViolation, match="test partition identifier"):
-        validate_generated_artifacts(tmp_path, scope="prepared")
+    with pytest.raises(FinalTestBoundaryViolation, match="flattened final-test outcome field"):
+        validate_test_boundary(tmp_path)
 
 
-def test_corrected_export_fixture_passes(tmp_path: Path) -> None:
-    _fixture(tmp_path)
-    manifest = write_preparation_boundary_manifest(tmp_path)
-    assert manifest["status"] == "PASS"
-    assert manifest["test_outcome_metadata_exported"] is False
-    assert manifest["test_row_identifiers_exported"] is False
-    assert manifest["reserved_test_partition"]["reserved_for_final_evaluation"] is True
-    assert (tmp_path / "data/processed/test_boundary_validation.json").is_file()
+def test_validator_rejects_identifiers_in_test_only_csv_without_partition_column(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "final_test_rows.csv"
+    path.write_text(
+        "row_key,source_row_index,feature_count\\n"
+        "synthetic-00001,1,21\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="test-only CSV"):
+        validate_test_boundary(tmp_path)
+
+def test_validator_rejects_identifiers_in_test_rows_json_container(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "evidence.json").write_text(
+        json.dumps(
+            {
+                "test_rows": [
+                    {
+                        "row_key": "synthetic-00001",
+                        "source_row_index": 1,
+                        "feature_count": 21,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
+        validate_test_boundary(tmp_path)
