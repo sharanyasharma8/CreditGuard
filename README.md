@@ -22,8 +22,6 @@ This project is designed to showcase skills relevant to model risk management: d
 | Core controls | Group-aware splitting and cross-validation, fold-local preprocessing, artifact manifests, row-keyed sidecars and checksum verification |
 | Current use disposition | **Not approved for real lending use** |
 
-> **Repository navigation:** GitHub's default branch is `main`; the fuller integrated implementation baseline is `release/creditguard-integrated`. These branches have diverged and should not be treated as identical snapshots. Use the release branch to inspect the current integrated application components and this README on either branch as the portfolio entry point. Open pull requests and component branches are not represented as merged release functionality.
-
 ## What the project demonstrates
 
 | Model-risk capability | Evidence in the repository |
