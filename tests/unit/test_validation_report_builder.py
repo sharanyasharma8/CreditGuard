@@ -209,13 +209,22 @@ def make_evidence(root: Path) -> None:
         path.write_text(content, encoding="utf-8")
     (root / "governance").mkdir(parents=True, exist_ok=True)
     (root / "governance/validation_criteria.yaml").write_text(
-        "status: registered\nacceptance:\n  minimum_test_roc_auc: null\n  maximum_train_test_auc_gap: null\n  maximum_subgroup_tpr_gap: null\n",
+        (
+            "status: registered\n"
+            "acceptance:\n"
+            "  minimum_test_roc_auc: null\n"
+            "  maximum_train_test_auc_gap: null\n"
+            "  maximum_subgroup_tpr_gap: null\n"
+        ),
         encoding="utf-8",
     )
     (root / "governance/trusted_supervisor_keys.json").write_text(
         '{"schema_version":1,"trusted_supervisor_keys":[]}\n', encoding="utf-8"
     )
-    (root / "governance/monitoring_thresholds.yaml").write_text("status: provisional\n", encoding="utf-8")
+    (root / "governance/monitoring_thresholds.yaml").write_text(
+        "status: provisional\n",
+        encoding="utf-8",
+    )
 
     files = {rel: digest(root / rel) for rel in REQUIRED}
     manifest = {
