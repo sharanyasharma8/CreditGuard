@@ -66,10 +66,9 @@ The DVC graph separates three local validation stages after model training and a
       ├── eda
       └── prepare
             └── train
-                  ├── validate-core
-                  ├── validate-challenge
-                  └── validate-fairness
-                        └── report
+                  ├── validate-core ──────┐
+                  ├── validate-challenge ──┼── report
+                  └── validate-fairness ───┘
 
 - acquire invokes the existing scripts/download_data.py. It writes the original XLS workbook and dataset_manifest.json.
 - eda invokes scripts/run_eda.py and stores its output beneath reports/eda/.
@@ -107,7 +106,7 @@ The CreditGuard CI workflow automatically enables this full clean-checkout job f
 
 This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle. It also runs an offline synthetic DVC graph from a clean checkout and verifies parameter-based downstream invalidation; that fixture tests pipeline mechanics only, not CreditGuard model methodology.
 
-The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The opt-in clean-checkout test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The clean-checkout training job does not run independent validation or report generation; those stages are run only when the respective local owner CLIs become available.
+The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The clean-checkout integration remains separate from make check because it is networked and computationally expensive; it is automatically enabled on this assigned PR branch. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The clean-checkout training job does not run independent validation or report generation; those stages are run only when the respective local owner CLIs become available.
 
 ## DVC remote limitation
 
