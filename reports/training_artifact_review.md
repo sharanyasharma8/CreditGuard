@@ -1,4 +1,4 @@
-# CreditGuard — Real-Data Training and Integration Supervisory Review
+# CreditGuard — Controlled Model Artifact and Integration Review
 
 **Review date:** 28 November 2026  
 **Repository:** `sharanyasharma8/CreditGuard`  
@@ -11,7 +11,7 @@
 **Monitoring PR:** [#12](https://github.com/sharanyasharma8/CreditGuard/pull/12)  
 **Release engineering PR:** [#16](https://github.com/sharanyasharma8/CreditGuard/pull/16)
 
-## Supervisory disposition
+## Review disposition
 
 **HOLD** for real calibration, champion selection, final-test evaluation, real serving and release approval.
 
