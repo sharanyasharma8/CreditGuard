@@ -695,7 +695,12 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
     )
     markdown = markdown.replace(
         "- Final-test rows, labels, predictions and outcomes were not read by these components.",
-        "- No final-test performance metrics were generated or inspected. The reserved final-test partition is never supplied to training, core validation, conceptual challenge, fairness diagnostics or reporting. The split is stratified, so strict untouched-test attestation is not claimed.",
+        (
+            "- No final-test performance metrics were generated or inspected. The reserved "
+            "final-test partition is never supplied to training, core validation, conceptual "
+            "challenge, fairness diagnostics or reporting. The split is stratified, so "
+            "strict untouched-test attestation is not claimed."
+        ),
     )
     markdown_issues = scan_markdown_text(markdown, source="validation_report.md")
     if markdown_issues:
