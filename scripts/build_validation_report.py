@@ -21,6 +21,11 @@ from typing import Any
 import mistune
 from weasyprint import HTML
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from common.test_boundary_manifest import scan_markdown_text  # noqa: E402
+
 
 class ReportBuildError(ValueError):
     """Raised when required evidence is incomplete, altered, or unsafe."""
@@ -693,7 +698,12 @@ def build_report(evidence_dir: Path, output_md: Path, output_pdf: Path) -> dict[
     )
     markdown = markdown.replace(
         "- Final-test rows, labels, predictions and outcomes were not read by these components.",
-        "- No final-test performance metrics were generated or inspected. The reserved final-test partition is never supplied to training, core validation, conceptual challenge, fairness diagnostics or reporting. The split is stratified, so strict untouched-test attestation is not claimed.",
+        (
+            "- No final-test performance metrics were generated or inspected. The reserved "
+            "final-test partition is never supplied to training, core validation, conceptual "
+            "challenge, fairness diagnostics or reporting. The split is stratified, so strict "
+            "untouched-test attestation is not claimed."
+        ),
     )
     markdown_issues = scan_markdown_text(markdown, source="validation_report.md")
     if markdown_issues:
