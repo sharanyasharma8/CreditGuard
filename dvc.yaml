@@ -1,2 +1,196 @@
-# DVC stages will be added once their scripts are implemented.
-stages: {}
+# Validation is split across three local CLIs with separate DVC stages. The
+# adapter verifies each interface and supplies arguments only; analytical
+# methodology remains in its owning component. Reporting is hash-gated on all
+# three component evidence sets and the report-level lineage contract.
+vars:
+  - params.yaml
+stages:
+  acquire:
+    cmd: python scripts/download_data.py
+    deps:
+      - scripts/download_data.py
+      - requirements-dev.txt
+    outs:
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+
+  eda:
+    cmd: >-
+      python scripts/run_eda.py
+      --dataset "data/raw/default of credit card clients.xls"
+      --tables reports/eda/tables
+      --figures reports/eda/figures
+    deps:
+      - scripts/run_eda.py
+      - src/common
+      - pyproject.toml
+      - requirements-dev.txt
+      - requirements-serve.txt
+      - data/raw/default of credit card clients.xls
+    outs:
+      - reports/eda
+
+  prepare:
+    cmd: python scripts/export_validation_sidecars.py
+    deps:
+      - scripts/export_validation_sidecars.py
+      - src/common
+      - src/development
+      - scripts/validate_test_boundary.py
+      - pyproject.toml
+      - requirements-dev.txt
+      - requirements-serve.txt
+      - data/raw/default of credit card clients.xls
+    params:
+      - reproducibility.random_seed
+      - data.raw_path
+      - data.processed_path
+      - split.train_size
+      - split.validation_size
+      - split.test_size
+      - split.stratify
+      - split.save_indices
+      - split.save_hashes
+    outs:
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/split_summary.csv
+      - data/processed/validation_labels.csv
+      - data/processed/duplicate_group_audit.csv
+      - data/processed/seed_split_diagnostics.csv
+      - data/processed/test_boundary_validation.json
+      - data/processed/validation_sidecars
+
+  train:
+    cmd: python scripts/run_training_with_provenance.py
+    deps:
+      - scripts/run_training_with_provenance.py
+      - scripts/train_models.py
+      - src/common
+      - src/development
+      - pyproject.toml
+      - requirements-dev.txt
+      - requirements-serve.txt
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_labels.csv
+      - data/processed/test_boundary_validation.json
+    params:
+      - project
+      - reproducibility.random_seed
+      - models
+    outs:
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+      - data/processed/validation_predictions.parquet
+      - reports/tables/model_cv_comparison.csv
+      - reports/training_run_provenance.json
+
+  validate-core:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py core
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/create_validation_manifest.py
+      - scripts/run_independent_validation.py
+      - docs/schemas/independent_validation_manifest.schema.json
+      - requirements-validation.txt
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars/validation_sidecar_manifest.json
+      - data/processed/validation_sidecars/train_features.csv
+      - data/processed/validation_sidecars/train_labels.csv
+      - data/processed/validation_sidecars/train_duplicate_groups.csv
+      - data/processed/validation_sidecars/validation_features.csv
+      - data/processed/validation_sidecars/validation_labels.csv
+      - data/processed/validation_sidecars/validation_duplicate_groups.csv
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    outs:
+      - reports/validation/core
+
+  validate-challenge:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py challenge
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/run_conceptual_challenge.py
+      - requirements-validation.txt
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars
+      - reports/training_run_provenance.json
+      - requirements-dev.txt
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    params:
+      - reproducibility.random_seed
+    outs:
+      - reports/validation/conceptual_challenge
+
+  validate-fairness:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py fairness
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/run_model_decision_diagnostics.py
+      - requirements-validation.txt
+      - requirements-dev.txt
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars
+      - data/processed/validation_predictions.parquet
+      - reports/tables/model_cv_comparison.csv
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    params:
+      - reproducibility.random_seed
+      - validation.bootstrap_resamples
+    outs:
+      - reports/validation/fairness
+
+
+  report:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py report
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/build_validation_report.py
+      - requirements-reporting.txt
+      - reports/validation/core
+      - reports/validation/conceptual_challenge
+      - reports/validation/fairness
+      - config/validation_criteria.yaml
+      - scripts/validate_test_boundary.py
+      - src/common
+    outs:
+      - reports/validation/test_boundary_validation.json
+      - reports/validation_report.md
+      - reports/validation_report.pdf
+      - reports/validation_report_manifest.json

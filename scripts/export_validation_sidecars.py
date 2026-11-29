@@ -7,7 +7,6 @@ import logging
 import sys
 from pathlib import Path
 
-import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -15,6 +14,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from development.data import load_and_split_data  # noqa: E402
 from development.dq01 import export_dq01_training_evidence  # noqa: E402
 from development.sidecars import export_training_validation_sidecars  # noqa: E402
+from common.test_boundary import write_preparation_boundary_manifest  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,13 +34,13 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     splits = load_and_split_data()
-    print("FEATURE_GROUP_AUDIT")
-    print(splits.duplicate_summary)
-    print("SPLIT_DISTRIBUTION")
-    print(splits.summary.to_string(index=False))
-    print("MULTI_SEED_DIAGNOSTICS")
+    LOGGER.info("Train/validation-only split distribution; test outcomes are not exported.")
+    LOGGER.info("\n%s", splits.summary.to_string(index=False))
     if splits.seed_diagnostics_path is not None:
-        print(pd.read_csv(splits.seed_diagnostics_path).to_string(index=False))
+        LOGGER.info(
+            "Train/validation-only seed diagnostics:\n%s",
+            splits.seed_diagnostics_path.read_text(encoding="utf-8"),
+        )
 
     manifest_path = export_training_validation_sidecars(
         splits,
@@ -53,6 +53,11 @@ def main() -> int:
     LOGGER.info("Sidecar manifest: %s", manifest_path)
     LOGGER.info("DQ-01 group profiles: %s", profile_path)
     LOGGER.info("DQ-01 training summary: %s", summary_path)
+    boundary = write_preparation_boundary_manifest(PROJECT_ROOT)
+    LOGGER.info(
+        "MR-11 test-boundary PASS: %d prepared artifacts checked.",
+        boundary["checked_file_count"],
+    )
     return 0
 
 

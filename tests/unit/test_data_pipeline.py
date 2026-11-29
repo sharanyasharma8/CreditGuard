@@ -269,10 +269,19 @@ def test_exact_duplicate_rows_are_retained_and_kept_in_one_split(
     )
     csv = pd.read_csv(splits.split_indices_path)
     duplicate_group_id = prepared.duplicate_group_ids.iloc[0]
-    assigned = csv.loc[
-        csv["duplicate_group_id"] == duplicate_group_id, "split"
-    ].unique()
-    assert len(assigned) == 1
+    assigned_splits = [
+        name
+        for name in ("train", "validation", "test")
+        if duplicate_group_id in getattr(
+            splits, f"duplicate_group_ids_{name}"
+        ).values
+    ]
+    assert len(assigned_splits) == 1
+    exported = csv.loc[csv["duplicate_group_id"] == duplicate_group_id, "split"].unique()
+    if assigned_splits[0] == "test":
+        assert len(exported) == 0
+    else:
+        assert exported.tolist() == assigned_splits
     assert splits.strategy == "stratified_group_allocation"
 
 
@@ -333,8 +342,11 @@ def test_feature_identical_rows_with_conflicting_targets_stay_together(
     assert len(group_splits) == 1
     assigned = pd.read_csv(splits.split_indices_path)
     members = assigned.loc[assigned["duplicate_group_id"] == group_id]
-    assert len(members) == 2
-    assert members["split"].nunique() == 1
+    if group_splits[0] == "test":
+        assert members.empty
+    else:
+        assert len(members) == 2
+        assert members["split"].nunique() == 1
 
 
 def test_category_recoding_can_create_a_conflicting_feature_group(
