@@ -2,7 +2,7 @@
 
 **Review date:** 29 November 2026  
 **Scope:** integrated serving API, operational monitoring interface, and the serving verification follow-up  
-**Review status:** implementation changes are isolated pending exact-head verification and release integration.
+**Review status:** integrated into `release/creditguard-integrated` through PR #46 at merge commit `bf3151084f1deef092306597e8ac5a3f067f75b8`; exact-head checks passed.
 
 ## Disposition
 
@@ -48,11 +48,10 @@ The serving follow-up PR #44 is a test/documentation-only change over the integr
 
 The API lint/test suite, canonical corrected-artifact parity check, synthetic Docker Compose smoke and whole-repository CI passed at that exact head. The 160-request load result is a bounded synthetic workflow measurement, not a production SLO or capacity guarantee. The artifact compatibility and Docker tests are not approvals of a real calibrator or deployment.
 
-This review's monitoring changes are isolated pending their exact-head CI and release integration. No owner-controlled keys, trust-store files, approval flags, production secrets, model artifacts or final-test data were changed.
+The monitoring corrections were merged through PR #46 at `bf3151084f1deef092306597e8ac5a3f067f75b8`. The final PR head `c0699e077ef54ac43e6c37531daeacaf7ca0d879` passed [CreditGuard CI — 46264499847](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46264499847) and [Serving API validation — 46264499822](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46264499822). No owner-controlled keys, trust-store files, approval flags, production secrets, model artifacts or final-test data were changed.
 
 ## Release recommendation
 
-- Accept the serving verification follow-up only after its updated hand-off text and exact-head CI complete.
-- Merge these monitoring corrections after lint and focused/full test workflows pass on the exact review head.
 - Keep real scoring disabled until a reviewer-approved, cryptographically anchored model/calibration handoff and risk-band policy exist.
 - Keep live monitoring claims blocked until a governed feature/score/outcome feed, external metrics export, access control, retention, alert routing and incident ownership are implemented and tested.
+- Keep monitoring thresholds explicitly provisional and retain the simulated marker on all scenario demonstrations.
