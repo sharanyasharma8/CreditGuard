@@ -82,7 +82,7 @@ The predictive input comprises 21 prepared features: `LIMIT_BAL`, `EDUCATION`, `
 
 ## Critical integration boundary
 
-The PR #42 DVC `validate` stage currently invokes PR #38's candidate/fairness local-input CLI. It does not invoke the separate core independent-validation runner on `feature/core-independent-validation`. The independent-validation manifest schema/builder/runner referred to in a PR #42 comment was not found in the accessible branch tree or PR #42 diff. Treat these as separate capabilities until the local core-validation interface is committed, tested and wired into the pipeline.
+The PR #42 DVC validation stage now declares three distinct local CLIs: core independent validation (PR #9), conceptual challenge (PR #45) and candidate/fairness diagnostics (PR #38). The pipeline adapter probes each interface and fails closed when files or required CLI flags are missing. PR #9 contains the local manifest schema/builder/runner but targets the highly diverged `main` branch (479 commits behind release) and has no exact-head CI. PR #45's local conceptual runner has passing exact-head CI/validation/sidecar checks but is on a diverged, unintegrated branch. The report CLI is also missing from the pipeline branch; PR #43 remains unintegrated. The orchestration therefore documents and protects the integration boundary but does not yet complete a clean-checkout validation/report lifecycle.
 
 ## 5. Reproducibility boundary
 
