@@ -35,6 +35,7 @@ def run_eda(
     # EDA tables are upstream report inputs. Validate them before downstream
     # report generation or CI artifact upload.
     validate_test_boundary(table_dir)
+    validate_test_boundary(figure_dir)
 
     overview = tables["dataset_overview"].set_index("metric")["value"]
     LOGGER.info(
