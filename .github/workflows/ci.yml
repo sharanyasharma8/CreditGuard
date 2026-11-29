@@ -123,8 +123,10 @@ jobs:
           retention-days: 30
 
   clean-checkout-integration:
-    name: Optional clean-checkout data-to-training integration
-    if: github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline
+    name: Clean-checkout data-to-training integration
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) ||
+      (github.event_name == 'pull_request' && github.head_ref == 'account6/reproducibility-pipeline-final')
     needs: project-checks
     runs-on: ubuntu-latest
     timeout-minutes: 360
