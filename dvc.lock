@@ -14,7 +14,7 @@ stages:
     outs:
     - path: data/raw/dataset_manifest.json
       hash: md5
-      md5: 706520d7892209c64e23785eb1e34675
+      md5: 1c9bdd3f5d54390ae6a2cafd0e347cf0
       size: 1182
     - path: data/raw/default of credit card clients.xls
       hash: md5
@@ -46,7 +46,7 @@ stages:
       size: 3562
     - path: src/common
       hash: md5
-      md5: 0e8904945f1a2ddb4eebad08fa9f4a86.dir
+      md5: 3bca201597f6a35390543d7f0d347e62.dir
       size: 60140
       nfiles: 11
     outs:
@@ -80,12 +80,12 @@ stages:
       size: 1835
     - path: src/common
       hash: md5
-      md5: 0e8904945f1a2ddb4eebad08fa9f4a86.dir
+      md5: 3bca201597f6a35390543d7f0d347e62.dir
       size: 60140
       nfiles: 11
     - path: src/development
       hash: md5
-      md5: d8c5bb4c7f57b25461118f2add159223.dir
+      md5: 83966379f9711909e0725559a94ac36f.dir
       size: 520274
       nfiles: 19
     params:
@@ -126,6 +126,6 @@ stages:
       size: 72015
     - path: data/processed/validation_sidecars
       hash: md5
-      md5: b17d3e45348cf98fb69beb0564d8ba6b.dir
+      md5: fb8f203f4648c37d59132f361d0d5cc7.dir
       size: 4692782
       nfiles: 11
