@@ -235,7 +235,10 @@ def test_validator_rejects_false_test_boundary_attestation(tmp_path: Path) -> No
         encoding="utf-8",
     )
 
-    with pytest.raises(FinalTestBoundaryViolation, match="attestation is false"):
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="test-boundary attestation must be the boolean false",
+    ):
         validate_test_boundary(tmp_path)
 
 
