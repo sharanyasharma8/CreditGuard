@@ -39,7 +39,10 @@ The calibration workflow is verifier-gated. The trust store is intentionally emp
 | Conceptual challenge | [PR #45](https://github.com/sharanyasharma8/CreditGuard/pull/45), head `f590c53` | Prior code head generated artifact `15309616488`; current CI/independent checks passed and sidecar run remains in progress |
 | Governance/report generation | [PR #43](https://github.com/sharanyasharma8/CreditGuard/pull/43) | CI fails at lint; report and evidence manifest are stale |
 | Reproducibility orchestration | [PR #42](https://github.com/sharanyasharma8/CreditGuard/pull/42): head `cc83023` | Core validation/challenge files now present in PR branch; fairness CLI and governance report CLI remain missing, so full DVC lifecycle is not yet executable; exact-head CI reruns queued |
-| Serving follow-up verification | [PR #44](https://github.com/sharanyasharma8/CreditGuard/pull/44) | Exact-head CI and synthetic API/Docker checks passed; PR remains open/unmerged |
+| Serving follow-up verification | [PR #44](https://github.com/sharanyasharma8/CreditGuard/pull/44), merged as `caf7212` | Exact-head API tests, corrected-artifact parity, synthetic Docker/Compose smoke and full CI passed; no real calibration or deployment approval |
+| Serving and monitoring controls | [PR #46](https://github.com/sharanyasharma8/CreditGuard/pull/46), merged as `bf31510` | Subgroup TPR uses recorded decisions; operational metrics are validated; trust, privacy and live-monitoring blockers are documented |
+
+For the detailed API and monitoring control assessment, exact verification evidence and remaining owner/deployment gates, see the [serving and monitoring control review](docs/SERVING_MONITORING_REVIEW.md).
 
 Component success must not be represented as a fully integrated end-to-end model-risk lifecycle. The release does not yet have a verified clean-checkout run that executes data acquisition, training, independent validation and governance report generation together.
 
