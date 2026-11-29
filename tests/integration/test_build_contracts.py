@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from scripts import run_training_with_provenance as provenance_runner
+from scripts import run_validation_pipeline as validation_pipeline
 from scripts.run_training_with_provenance import capture_training_provenance
 from scripts.run_validation import run_preflight
 from scripts.run_validation_pipeline import build_validation_command
@@ -422,3 +423,31 @@ def test_validation_command_uses_tracked_seed_and_bootstrap_parameters(
     assert command[command.index("--bootstrap-resamples") + 1] == "250"
     assert command[command.index("--seed") + 1] == "17"
     assert command[command.index("--project-root") + 1] == str(tmp_path.resolve())
+
+
+
+def test_validation_cli_failure_status_propagates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for relative in (
+        "scripts/run_model_decision_diagnostics.py",
+        "src/validation/decision_diagnostics.py",
+        "src/validation/fairness.py",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# synthetic interface fixture\\n", encoding="utf-8")
+    (tmp_path / "params.yaml").write_text(
+        "reproducibility:\\n  random_seed: 42\\n"
+        "validation:\\n  bootstrap_resamples: 1000\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(validation_pipeline, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(
+        validation_pipeline.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args=[], returncode=17),
+    )
+
+    assert validation_pipeline.main() == 17
