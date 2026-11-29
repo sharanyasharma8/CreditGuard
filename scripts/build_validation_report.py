@@ -21,6 +21,8 @@ from typing import Any
 import mistune
 from weasyprint import HTML
 
+from common.test_boundary_manifest import scan_markdown_text
+
 
 class ReportBuildError(ValueError):
     """Raised when required evidence is incomplete, altered, or unsafe."""
