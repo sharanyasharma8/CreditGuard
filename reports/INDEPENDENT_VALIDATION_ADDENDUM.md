@@ -40,7 +40,7 @@ Threshold-free diagnostics were calculated separately for SEX, MARRIAGE and AGE 
 | AGE | 40–49 | 1,261 | 290 | 23.00% | 20.76–25.40% |
 | AGE | 50+ | 573 | 155 | 27.05% | 23.58–30.83% |
 
-MARRIAGE category 3 is flagged small-sample (n=91); its subgroup ROC-AUC intervals are wide (for example, 0.520–0.834 for Logistic Regression). These are subgroup performance descriptions, not a fairness pass/fail or causal disparity claim. No decision threshold was supplied, so selection-rate, TPR/FPR, demographic-parity and equalized-odds metrics were **not run**. Record-bootstrap subgroup intervals do not preserve duplicate clusters; they should be read alongside the cluster-bootstrap review and not as cluster-adjusted fairness intervals.
+MARRIAGE category 3 is flagged small-sample (n=91); its subgroup ROC-AUC intervals are wide (for example, 0.520–0.834 for Logistic Regression). These are subgroup performance descriptions, not a fairness pass/fail or causal disparity claim. No decision threshold was supplied, so selection-rate, TPR/FPR, demographic-parity and equalized-odds metrics were **not run**. Record-bootstrap subgroup intervals do not preserve duplicate clusters; they should be read alongside the cluster-bootstrap review and not as cluster-adjusted fairness intervals. The statement that threshold-dependent metrics were not run refers specifically to this Account 3 independent no-refit assessment; it does not describe the separate Account 5 diagnostic supplement appended below.
 
 ## Historical independent challenger baseline (not run in current no-refit refresh)
 
@@ -209,3 +209,42 @@ The current PR head is **fec48fe6149de2f5f2bd3437bcc345802b4562f4** on `phase2/v
 Both specialist output artifacts are bound by GitHub metadata to the exact head above and were unexpired at verification. The sidecar workflow verifies controlled training run 46134589735/artifact 15260620104 and Data Engineering run 46147611839/artifact 15264840781 before downloading; excluded duplicate training run 46135031900/artifact 15260665457 is not used. No raw validation calculations were repeated, no model was fitted or refitted in this no-refit pass, and no calibration, threshold selection, champion selection, serving approval or final-test evaluation was performed. The independent Logistic Regression challenger results elsewhere in this addendum are explicitly historical and not current-refresh evidence.
 
 **Final disposition: PASS WITH LIMITATIONS.** Missingness stress, approved calibration/threshold work and the final-test gate remain blocked or not run as described above. This is not production approval or fairness certification; the project owner retains the integration decision.
+
+## Candidate selection and threshold-dependent fairness supplement — Account 5
+
+This is a separate development-stage validation supplement integrated through [replacement PR #48](https://github.com/sharanyasharma8/CreditGuard/pull/48). It supplements the Account 3 no-refit assessment above; it does not revise Account 3's workflow scope, independently rerun its subgroup diagnostics, or turn any diagnostic cutoff into an operating policy.
+
+### Registered candidate disposition
+
+The registered rule in `config/validation_criteria.yaml` is unchanged:
+- training-only cross-validation negative log-loss as the primary tuning/ranking metric;
+- candidates within 0.005 of the best validation ROC-AUC;
+- converged raw validation calibration slope in [0.90, 1.10];
+- the registered simplicity order Logistic Regression → Random Forest → XGBoost.
+
+The controlled comparison identifies **Random Forest as the development candidate**. Random Forest and XGBoost are inside the AUC tolerance and pass the raw calibration-slope range; Random Forest ranks ahead by the registered simplicity order. This is not a production champion or final approval.
+
+### Diagnostic threshold sweep
+
+The fixed grid contains 17 cutoffs from **0.10 to 0.90** in 0.05 increments. Selection rate, TPR, FPR, precision, demographic-parity differences and equalized-odds differences are calculated over the candidate and AGE-ablation variants. The grid is explicitly diagnostic only.
+
+The maximum observed demographic-parity difference was **0.2284** and the maximum equalized-odds difference was **0.2093**. These are maxima across model variants and diagnostic cutoffs, not findings at an approved operating threshold. DP and EO differences are descriptive comparisons; they do not prove discrimination or the absence of discrimination, and are not a fairness pass/fail test.
+
+Uncertainty uses 1,000 duplicate-group bootstrap resamples with seed 42 across 5,977 validation clusters (23 repeated groups). These are duplicate-cluster resamples, not record-bootstrap intervals.
+
+### Subgroup calibration and support withholding
+
+The calibration assessment contains **138 profiles**: **120 estimable diagnostic fits** and **18 withheld** under the minimum support screen (at least 100 rows, at least 20 observations in each outcome class and at least 30 duplicate-group clusters). In particular, MARRIAGE category 3 has **91 validation observations** and its calibration GLM remains withheld; the SEX×MARRIAGE cells with 43 and 48 observations are also withheld across the six model variants. Their observed rates and Brier estimates remain descriptive only.
+
+Pairwise SEX×AGE_BAND and SEX×MARRIAGE profiles are included; no three-way intersection is emitted. Exploratory paired intervals are not multiplicity-adjusted.
+
+### Exact source and artifact binding
+
+The exact integrated code SHA, workflow run ID, upstream artifact identities and generated output SHA256 values are recorded in `provenance_manifest.json` inside the `creditguard-model-decision-diagnostics` artifact attached to PR #48's exact-head workflow. The `source_commit` field identifies the precise integration revision; `input_sha256` and `output_sha256` bind the frozen inputs and generated report/tables. The archive digest is available from GitHub Actions artifact metadata and is recorded in PR #48. Do not substitute the historical PR #38 source SHA or historical ZIP digest as the integrated-code evidence reference.
+
+The full machine-readable and narrative results are in [MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md) and `reports/validation/fairness/`.
+
+### Boundaries
+
+No final-test data/outcomes were accessed; no frozen candidate models were refit; no calibrator was fitted; no operating threshold was selected or recommended; no production champion was declared; and no fairness certification or production-use approval is made. The grid-wide DP/EO maxima and subgroup contrasts remain descriptive development diagnostics only.
+

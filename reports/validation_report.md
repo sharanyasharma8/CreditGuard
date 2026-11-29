@@ -74,7 +74,7 @@ A historical fixed Logistic Regression challenger fit used training rows only an
 
 Threshold-free subgroup descriptions are available for SEX, MARRIAGE and age bands. MARRIAGE category 3 contains 91 validation observations and is flagged as a small sample. These results describe observed subgroup rates and performance; they do not establish fairness or absence of disparate impact.
 
-Threshold-dependent selection rate, TPR/FPR, demographic-parity and equalized-odds assessment is not an approved operating-policy evaluation. No operational threshold was selected or recommended. Small-sample estimates and record-bootstrap intervals require cautious interpretation.
+Threshold-dependent assessment is not an approved operating-policy evaluation, and no operational threshold was selected or recommended. A separate Account 5 development-stage supplement now reports a fixed 17-cutoff diagnostic grid (0.10–0.90, step 0.05), with selection rate, TPR, FPR, precision, descriptive DP/EO gaps and duplicate-group uncertainty. Its grid-wide maximum DP and EO differences are 0.2284 and 0.2093 across model variants and diagnostic cutoffs; these are not findings at an approved threshold. See [candidate selection and fairness diagnostics](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md). This does not change the scope or result of the Account 3 no-refit checks above. Small-sample estimates and record-bootstrap intervals in this independent review remain subject to the limitations described here.
 
 ### Explainability and feature challenge
 
@@ -95,7 +95,7 @@ Missingness stress remains blocked pending a defined and tested serving missing-
 | IV-001 | Historical source has no suitable observation timestamp; out-of-time generalisation is unavailable. | Medium — open limitation |
 | IV-002 | All 17 size-three/size-four repeated-feature groups (55 rows) are assigned to training; their model impact is unmeasured. | Medium — accepted limitation |
 | IV-003 | Missingness stress requires a serving-owned missing-value policy. | Medium — blocked |
-| IV-004 | Calibration and threshold-dependent fairness assessment have not been performed; descriptive subgroup results are not fairness certification. | Medium — owner-controlled work not run |
+| IV-004 | Account 5 has completed a fixed diagnostic threshold sweep and subgroup calibration supplement; no owner-approved operating threshold, serving calibrator or fairness certification exists. | Medium — diagnostic evidence completed; policy approval remains open |
 | IV-005 | Only 23 repeated-pair groups exist in validation; group-bootstrap interval widths are not uniformly wider, and subgroup intervals are not cluster-adjusted. | Medium — open interpretation limitation |
 | IV-006 | Random Forest has a material train/held-out-CV gap; its cause is not established. | Medium — monitor; no tuning performed |
 
@@ -123,6 +123,7 @@ It does **not** support real lending use, production deployment, regulatory appr
 
 - [Current validation artifact refresh](current_artifact_validation_refresh.md)
 - [Independent validation addendum](INDEPENDENT_VALIDATION_ADDENDUM.md)
+- [Candidate selection and fairness diagnostics](MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md)
 - [Model card](../docs/model_card.md)
 - [Findings register](../docs/findings_register.csv)
 - [Risk register](../docs/risk_register.csv)

@@ -13,6 +13,9 @@ on:
       - "reports/validation/fairness/README.md"
       - "reports/validation/fairness/current_evidence_provenance.json"
       - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
+      - "reports/independent_validation_addendum.json"
+      - "reports/validation_report.md"
       - ".github/workflows/model-decision-diagnostics.yml"
   pull_request:
     branches: [release/creditguard-integrated]
@@ -25,6 +28,9 @@ on:
       - "tests/validation/test_model_decision_local_mode.py"
       - "reports/validation/fairness/README.md"
       - "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md"
+      - "reports/INDEPENDENT_VALIDATION_ADDENDUM.md"
+      - "reports/independent_validation_addendum.json"
+      - "reports/validation_report.md"
       - ".github/workflows/model-decision-diagnostics.yml"
 
 permissions:
@@ -202,6 +208,7 @@ jobs:
           CREDITGUARD_SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           python - <<'PY'
+          import hashlib
           import json
           import os
           from pathlib import Path
@@ -218,6 +225,27 @@ jobs:
           assert provenance["operating_threshold_selected_or_recommended"] is False
           assert provenance["production_champion_declared"] is False
           assert provenance["fairness_certification"] is False
+          assert provenance["source_commit"] == os.environ["CREDITGUARD_SOURCE_HEAD_SHA"]
+          output_hashes = provenance.get("output_sha256", {})
+          input_hashes = provenance.get("input_sha256", {})
+          assert output_hashes and input_hashes
+          required_hashed_outputs = {
+              "reports/validation/fairness/candidate_comparison.csv",
+              "reports/validation/fairness/candidate_comparison.json",
+              "reports/validation/fairness/subgroup_calibration_assessment.csv",
+              "reports/validation/fairness/subgroup_calibration_assessment.json",
+              "reports/validation/fairness/threshold_gap_sensitivity.csv",
+              "reports/validation/fairness/provenance_manifest.json",
+              "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md",
+          }
+          # The manifest cannot hash itself; its archive digest is recorded by GitHub.
+          required_hashed_outputs.remove("reports/validation/fairness/provenance_manifest.json")
+          assert required_hashed_outputs.issubset(output_hashes)
+          for relative_path, expected_digest in output_hashes.items():
+              path = Path(relative_path)
+              assert not path.is_absolute()
+              assert path.is_file(), relative_path
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == expected_digest, relative_path
           assert candidate["production_champion_declared"] is False
           assert candidate["threshold_selected_or_recommended"] is False
           assert fairness["metadata"]["threshold_grid_is_diagnostic_only"] is True
@@ -316,5 +344,8 @@ jobs:
           path: |
             reports/validation/fairness/
             reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md
+            reports/INDEPENDENT_VALIDATION_ADDENDUM.md
+            reports/independent_validation_addendum.json
+            reports/validation_report.md
           if-no-files-found: error
           retention-days: 30

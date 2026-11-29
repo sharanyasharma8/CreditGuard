@@ -1961,22 +1961,45 @@ def write_outputs(
         encoding="utf-8",
     )
     if input_mode == "local":
-        project_root = Path(local_provenance.pop("_project_root")).resolve()
-        output_hashes = {}
-        for generated in sorted(output.rglob("*")):
-            if generated.is_file() and generated.name not in {
-                "provenance.json",
-                "provenance_manifest.json",
-            }:
-                output_hashes[str(generated.relative_to(project_root))] = sha256(
-                    generated
-                )
-        if report_path.is_file():
-            output_hashes[str(report_path.relative_to(project_root))] = sha256(
-                report_path
-            )
-        provenance["output_sha256"] = output_hashes
-        write_json(output / "provenance_manifest.json", provenance)
+        hash_root = Path(local_provenance.pop("_project_root")).resolve()
+    else:
+        hash_root = Path.cwd().resolve()
+
+    output_hashes: dict[str, str] = {}
+    for generated in sorted(output.rglob("*")):
+        if generated.is_file() and generated.name not in {
+            "provenance.json",
+            "provenance_manifest.json",
+        }:
+            try:
+                key = str(generated.relative_to(hash_root))
+            except ValueError:
+                key = generated.name
+            output_hashes[key] = sha256(generated)
+    if report_path.is_file():
+        try:
+            report_key = str(report_path.relative_to(hash_root))
+        except ValueError:
+            report_key = report_path.name
+        output_hashes[report_key] = sha256(report_path)
+
+    provenance["output_sha256"] = output_hashes
+    if input_mode == "pinned":
+        provenance["input_sha256"] = {
+            "training_artifact_archive": TRAINING_ARCHIVE_SHA256,
+            "data_engineering_artifact_archive": DATA_ENGINEERING_ARCHIVE_SHA256,
+            "prepared_dataset": DATASET_SHA256,
+            "training_split_membership": TRAIN_SPLIT_SHA256,
+            "validation_split_membership": VALIDATION_SPLIT_SHA256,
+            "split_manifest": SPLIT_MANIFEST_SHA256,
+            "split_indices": SPLIT_INDICES_SHA256,
+            **{
+                f"candidate_model:{name}": digest
+                for name, digest in MODEL_SHA256.items()
+            },
+        }
+    write_json(output / "provenance_manifest.json", provenance)
+    if input_mode == "local":
         write_json(output / "provenance.json", provenance)
 
 
