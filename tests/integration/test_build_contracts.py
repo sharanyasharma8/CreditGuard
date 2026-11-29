@@ -437,10 +437,10 @@ def test_validation_cli_failure_status_propagates(
     ):
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# synthetic interface fixture\\n", encoding="utf-8")
+        path.write_text("# synthetic interface fixture\n", encoding="utf-8")
     (tmp_path / "params.yaml").write_text(
-        "reproducibility:\\n  random_seed: 42\\n"
-        "validation:\\n  bootstrap_resamples: 1000\\n",
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(validation_pipeline, "PROJECT_ROOT", tmp_path)
