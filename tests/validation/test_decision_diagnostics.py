@@ -289,3 +289,33 @@ def test_raw_calibration_diagnostics_reject_invalid_or_single_class_inputs():
         raw_calibration_diagnostics(np.zeros(40, dtype=int), np.linspace(0.1, 0.9, 40))
     with pytest.raises(ValueError):
         raw_calibration_diagnostics(labels, np.full(40, 1.2))
+
+
+
+def test_threshold_sweep_results_depend_on_diagnostic_cutoff():
+    labels, probabilities, groupings, group_ids = fairness_fixture()
+    low_threshold = threshold_fairness_sweep(
+        labels, probabilities, groupings, group_ids,
+        thresholds=[0.3], bootstrap_resamples=100, random_seed=13,
+    )
+    high_threshold = threshold_fairness_sweep(
+        labels, probabilities, groupings, group_ids,
+        thresholds=[0.7], bootstrap_resamples=100, random_seed=13,
+    )
+    low = low_threshold[0].loc[
+        (low_threshold[0]["model"] == "random_forest")
+        & (low_threshold[0]["grouping"] == "SEX")
+        & (low_threshold[0]["group"] == "1")
+        & (low_threshold[0]["metric"] == "selection_rate"),
+        "value",
+    ].iloc[0]
+    high = high_threshold[0].loc[
+        (high_threshold[0]["model"] == "random_forest")
+        & (high_threshold[0]["grouping"] == "SEX")
+        & (high_threshold[0]["group"] == "1")
+        & (high_threshold[0]["metric"] == "selection_rate"),
+        "value",
+    ].iloc[0]
+    assert low != high
+    assert low_threshold[2]["threshold_grid_is_diagnostic_only"] is True
+    assert high_threshold[2]["threshold_grid_is_diagnostic_only"] is True
