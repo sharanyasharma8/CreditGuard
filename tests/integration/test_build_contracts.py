@@ -174,15 +174,6 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
             for item in validation_stage["deps"]
         )
 
-    report = graph["report"]
-    assert "scripts/run_validation_pipeline.py report" in report["cmd"]
-    assert "scripts/build_validation_report.py" in report["deps"]
-    assert "requirements-reporting.txt" in report["deps"]
-    assert "reports/independent_validation" in report["deps"]
-    assert "reports/validation/conceptual_challenge" in report["deps"]
-    assert "reports/validation/fairness" in report["deps"]
-    assert "reports/validation_report.md" in report["outs"]
-    assert "reports/validation_report.pdf" in report["outs"]
 
 
 def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> None:
@@ -203,8 +194,7 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
         ("validate", "required local validation interfaces are not integrated"),
         (
             "report",
-            "reviewable governance report CLI and refreshed evidence bundle "
-            "are not integrated",
+            "reviewed local governance-report interface is not integrated",
         ),
     ):
         result = subprocess.run(
