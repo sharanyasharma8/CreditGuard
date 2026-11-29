@@ -129,6 +129,7 @@ def load_sidecars(
     actual_files = {item.name for item in directory.iterdir() if item.is_file()}
     extras = actual_files - expected_files - {manifest_path.name}
     if not extras.issubset(AUDIT_SIDECAR_FILES):
+        raise RuntimeError(
             "Unexpected sidecar directory contents: "
             f"{sorted(extras - AUDIT_SIDECAR_FILES)}"
         )
