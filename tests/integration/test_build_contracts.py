@@ -316,7 +316,6 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     clean_checkout.mkdir()
     for relative in (
         ".dvc/config",
-        ".dvc/.gitignore",
         "dvc.yaml",
         "dvc.lock",
         "params.yaml",
