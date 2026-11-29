@@ -90,71 +90,82 @@ def _require_help_contract(
     return []
 
 
-def discover_local_interface_blockers(project_root: Path) -> list[str]:
-    """Return missing/unsupported owner CLIs before DVC attempts any validation."""
+def discover_local_interface_blockers(
+    project_root: Path,
+    stages: Sequence[str] | None = None,
+) -> list[str]:
+    """Return missing/unsupported owner CLIs for selected stage(s).
+
+    With no stage filter, all local owner interfaces are checked before
+    `make validate` starts the aggregate DVC run. A direct DVC stage invocation
+    checks only the interface it is responsible for.
+    """
     root = project_root.resolve()
+    stage_files = {
+        "core": ("core independent validation", CORE_FILES),
+        "challenge": ("conceptual-soundness challenge", CHALLENGE_FILES),
+        "fairness": ("candidate/fairness diagnostics", FAIRNESS_FILES),
+    }
+    selected = tuple(stage_files) if stages is None else tuple(stages)
+    unknown = sorted(set(selected) - set(stage_files))
+    if unknown:
+        raise ValueError(f"Unknown validation interface stage(s): {unknown}")
+
     blockers: list[str] = []
-    for label, required_files in (
-        ("core independent validation", CORE_FILES),
-        ("conceptual-soundness challenge", CHALLENGE_FILES),
-        ("candidate/fairness diagnostics", FAIRNESS_FILES),
-    ):
+    for stage in selected:
+        label, required_files = stage_files[stage]
         missing = [str(path) for path in required_files if not (root / path).is_file()]
         if missing:
-            blockers.append(
-                f"{label}: missing " + ", ".join(missing)
-            )
+            blockers.append(f"{label}: missing " + ", ".join(missing))
+            continue
 
-    if not any(item.startswith("core independent validation:") for item in blockers):
-        blockers.extend(
-            _require_help_contract(
-                root,
-                Path("scripts/create_validation_manifest.py"),
-                (
-                    "--source-revision",
-                    "--target-description",
-                    "--sidecar-manifest",
-                    "--candidate",
-                    "--criteria",
-                    "--output",
-                ),
+        if stage == "core":
+            blockers.extend(
+                _require_help_contract(
+                    root,
+                    Path("scripts/create_validation_manifest.py"),
+                    (
+                        "--source-revision",
+                        "--target-description",
+                        "--sidecar-manifest",
+                        "--candidate",
+                        "--criteria",
+                        "--output",
+                    ),
+                )
             )
-        )
-        blockers.extend(
-            _require_help_contract(
-                root,
-                Path("scripts/run_independent_validation.py"),
-                ("--manifest", "--output-dir"),
+            blockers.extend(
+                _require_help_contract(
+                    root,
+                    Path("scripts/run_independent_validation.py"),
+                    ("--manifest", "--output-dir"),
+                )
             )
-        )
-
-    if not any(item.startswith("conceptual-soundness challenge:") for item in blockers):
-        blockers.extend(
-            _require_help_contract(
-                root,
-                Path("scripts/run_conceptual_challenge.py"),
-                ("--project-root", "--output-dir", "--input-mode", "local"),
+        elif stage == "challenge":
+            blockers.extend(
+                _require_help_contract(
+                    root,
+                    Path("scripts/run_conceptual_challenge.py"),
+                    ("--project-root", "--output-dir", "--input-mode", "local", "--seed"),
+                )
             )
-        )
-
-    if not any(item.startswith("candidate/fairness diagnostics:") for item in blockers):
-        blockers.extend(
-            _require_help_contract(
-                root,
-                Path("scripts/run_model_decision_diagnostics.py"),
-                (
-                    "--project-root",
-                    "--output-dir",
-                    "--report-path",
-                    "--input-mode",
-                    "local",
-                    "--bootstrap-resamples",
-                    "--seed",
-                ),
+        else:
+            blockers.extend(
+                _require_help_contract(
+                    root,
+                    Path("scripts/run_model_decision_diagnostics.py"),
+                    (
+                        "--project-root",
+                        "--output-dir",
+                        "--report-path",
+                        "--input-mode",
+                        "local",
+                        "--bootstrap-resamples",
+                        "--seed",
+                    ),
+                )
             )
-        )
     return blockers
-
 
 def _source_revision(root: Path) -> str:
     completed = subprocess.run(
@@ -184,7 +195,7 @@ def build_validation_commands(
     if stage not in {"core", "challenge", "fairness"}:
         raise ValueError(f"Unknown validation stage: {stage}")
 
-    blockers = discover_local_interface_blockers(root)
+    blockers = discover_local_interface_blockers(root, stages=(stage,))
     if blockers:
         raise FileNotFoundError(
             "BLOCKED: required local validation interfaces are not integrated:\n- "
