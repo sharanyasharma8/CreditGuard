@@ -18,6 +18,7 @@ from scripts.run_validation import run_preflight
 from scripts.run_validation_pipeline import (
     build_validation_commands,
     discover_local_interface_blockers,
+    discover_report_interface_blockers,
     execute_commands,
 )
 
@@ -109,7 +110,7 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
     graph = yaml.safe_load((ROOT / "dvc.yaml").read_text(encoding="utf-8"))["stages"]
     assert set(graph) == {
         "acquire", "eda", "prepare", "train",
-        "validate-core", "validate-challenge", "validate-fairness",
+        "validate-core", "validate-challenge", "validate-fairness", "report",
     }
     assert "scripts/download_data.py" in graph["acquire"]["cmd"]
     assert "scripts/run_eda.py" in graph["eda"]["cmd"]
@@ -163,6 +164,16 @@ def test_dvc_graph_uses_existing_stage_interfaces() -> None:
             for item in validation_stage["deps"]
         )
 
+    report = graph["report"]
+    assert "scripts/run_validation_pipeline.py report" in report["cmd"]
+    assert "scripts/build_validation_report.py" in report["deps"]
+    assert "requirements-reporting.txt" in report["deps"]
+    assert "reports/independent_validation" in report["deps"]
+    assert "reports/validation/conceptual_challenge" in report["deps"]
+    assert "reports/validation/fairness" in report["deps"]
+    assert "reports/validation_report.md" in report["outs"]
+    assert "reports/validation_report.pdf" in report["outs"]
+
 
 def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> None:
     data = subprocess.run(
@@ -175,6 +186,8 @@ def test_makefile_exposes_available_pipeline_and_blocks_unavailable_stages() -> 
     assert "$(PYTHON) scripts/run_validation_pipeline.py check" in makefile_text
     assert "-r requirements-validation.txt" in makefile_text
     assert "$(DVC) repro validate-core validate-challenge validate-fairness" in makefile_text
+    assert "$(PYTHON) scripts/run_validation_pipeline.py report-check" in makefile_text
+    assert "$(DVC) repro report" in makefile_text
 
     for target, expected in (
         ("validate", "required local validation interfaces are not integrated"),
@@ -647,6 +660,36 @@ def test_validation_commands_follow_the_three_owner_local_cli_contracts(
     assert fairness[0][fairness[0].index("--input-mode") + 1] == "local"
     assert fairness[0][fairness[0].index("--bootstrap-resamples") + 1] == "250"
     assert fairness[0][fairness[0].index("--seed") + 1] == "17"
+
+
+def test_report_interface_is_gated_on_reviewed_local_cli_contract(
+    tmp_path: Path,
+) -> None:
+    blockers = discover_report_interface_blockers(tmp_path)
+    assert blockers
+    assert "scripts/build_validation_report.py" in blockers[0]
+    assert "requirements-reporting.txt" in blockers[0]
+
+    _write_cli_help_fixture(
+        tmp_path,
+        "scripts/build_validation_report.py",
+        "--evidence-dir --output-md --output-pdf",
+    )
+    (tmp_path / "requirements-reporting.txt").write_text(
+        "# synthetic report dependency fixture\\n", encoding="utf-8"
+    )
+    assert discover_report_interface_blockers(tmp_path) == []
+
+    report_commands = build_validation_commands(tmp_path, "report")
+    assert report_commands[0][report_commands[0].index("--evidence-dir") + 1] == (
+        "reports/validation"
+    )
+    assert report_commands[0][report_commands[0].index("--output-md") + 1] == (
+        "reports/validation_report.md"
+    )
+    assert report_commands[0][report_commands[0].index("--output-pdf") + 1] == (
+        "reports/validation_report.pdf"
+    )
 
 
 def test_validation_command_failure_status_propagates(
