@@ -89,19 +89,63 @@ stages:
       - reports/tables/model_cv_comparison.csv
       - reports/training_run_provenance.json
 
-  validate:
-    cmd: >-
-      PYTHONPATH=src python scripts/run_validation_pipeline.py
+  validate-core:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py core
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/create_validation_manifest.py
+      - scripts/run_independent_validation.py
+      - docs/schemas/independent_validation_manifest.schema.json
+      - requirements-validation.txt
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    outs:
+      - reports/independent_validation_manifest.json
+      - reports/independent_validation
+
+  validate-challenge:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py challenge
+    deps:
+      - scripts/run_validation_pipeline.py
+      - scripts/run_conceptual_challenge.py
+      - requirements-validation.txt
+      - src/common
+      - src/validation
+      - config/validation_criteria.yaml
+      - data/raw/dataset_manifest.json
+      - data/processed/split_manifest.json
+      - data/processed/split_indices.csv
+      - data/processed/validation_sidecars
+      - models/logistic_regression.joblib
+      - models/logistic_regression.manifest.json
+      - models/random_forest.joblib
+      - models/random_forest.manifest.json
+      - models/xgboost.joblib
+      - models/xgboost.manifest.json
+    params:
+      - reproducibility.random_seed
+    outs:
+      - reports/validation/conceptual_challenge
+
+  validate-fairness:
+    cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py fairness
     deps:
       - scripts/run_validation_pipeline.py
       - scripts/run_model_decision_diagnostics.py
       - src/common
       - src/validation
       - config/validation_criteria.yaml
-      - pyproject.toml
-      - requirements-dev.txt
-      - requirements-serve.txt
-      - data/raw/default of credit card clients.xls
       - data/raw/dataset_manifest.json
       - data/processed/split_manifest.json
       - data/processed/split_indices.csv
