@@ -54,6 +54,10 @@ The same named columns are required in Parquet. Column order may follow the head
 
 The runner rejects undeclared columns rather than silently accepting arbitrary metadata. Recognised optional columns are `y_true` and `label_available_at` for delayed outcomes; `SEX`, `MARRIAGE`, `age_band` or `subgroup` only when an approved subgroup analysis requires them; `decision` when the scored decision is supplied; and `simulation_source` / `simulation_scenario` for explicitly simulated batches. The legacy score alias `probability` is accepted only when `predicted_probability` is absent. Do not include row IDs, request IDs, customer references, HMAC reference digests, account identifiers or arbitrary log fields.
 
+**Subgroup decision requirement:** the `decision` column must contain the actual decision emitted by the serving policy (`flag` or `no_flag`) for the same scoring threshold used for that row. The monitor does not infer decisions from probabilities and does not assume a 0.5 cutoff. If the column is absent, subgroup TPR-gap metrics are omitted; probability-only batches must not be presented as subgroup decision-performance evidence.
+
+**Optional API operational metrics:** when `--operational-metrics` is supplied, it must point to a JSON object containing one or both of `error_rate` and `p95_latency_ms`. `error_rate` is a finite numeric fraction in [0, 1]; `p95_latency_ms` is a finite, non-negative number of milliseconds. Booleans, NaN/infinity, out-of-range values, empty objects and undeclared keys are rejected before reports are written. This file is a separately prepared aggregate input; the monitor does not scrape Prometheus or derive these values automatically from API logs.
+
 ## Privacy boundary
 
 Do **not** add raw feature values to the API SQLite prediction log. The current serving logger creates `predictions` with exactly these columns:
