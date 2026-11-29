@@ -16,6 +16,7 @@ from common.test_boundary import (
 )
 from common.test_boundary_manifest import sha256_file
 from development.data import create_data_splits, prepare_dataset
+from scripts import run_training_with_provenance as provenance_module
 from scripts.run_training_with_provenance import verify_prepared_boundary
 
 
@@ -482,8 +483,6 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     eda = tmp_path / "reports" / "eda"
     eda.mkdir(parents=True)
     revision = "a" * 40
-    import scripts.run_training_with_provenance as provenance_module
-
     monkeypatch.setattr(provenance_module, "source_revision", lambda _root: revision)
 
     evidence = {}
