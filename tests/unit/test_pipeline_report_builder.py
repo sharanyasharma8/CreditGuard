@@ -231,7 +231,9 @@ def test_integrated_report_is_generated_with_hash_manifest_and_boundaries(tmp_pa
     assert "not a production champion" in report.lower()
 
 
-def test_report_refuses_test_data_attestation_and_preserves_existing_outputs(tmp_path: Path) -> None:
+def test_report_refuses_test_data_attestation_and_preserves_existing_outputs(
+    tmp_path: Path,
+) -> None:
     evidence = _fixture(tmp_path)
     challenge_summary = evidence / "conceptual_challenge/summary.json"
     payload = json.loads(challenge_summary.read_text(encoding="utf-8"))
