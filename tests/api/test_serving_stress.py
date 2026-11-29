@@ -287,7 +287,7 @@ def test_transient_inference_dependency_failure_recovers(api_client, monkeypatch
     assert client.get("/ready").status_code == 200
 
 
-def test_initial_model_load_failure_keeps_readiness_and_prediction_closed(test_bundle) -> None:
+def test_initial_model_load_failure_keeps_readiness_and_prediction_closed() -> None:
     def loader():
         raise RuntimeError("synthetic startup model load failure")
 
@@ -308,7 +308,7 @@ def test_initial_model_load_failure_keeps_readiness_and_prediction_closed(test_b
     assert response.json()["error"]["code"] == "model_not_ready"
 
 
-def test_rate_limit_and_oversized_batch_errors_are_counted(api_client, test_bundle) -> None:
+def test_rate_limit_and_oversized_batch_errors_are_counted() -> None:
     app = create_app(
         model_bundle=test_bundle,
         settings=AppSettings(api_key="metrics-rate-key", rate_limit="1/minute"),
