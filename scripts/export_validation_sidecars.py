@@ -59,11 +59,20 @@ def main() -> int:
         PROJECT_ROOT / "data" / "processed",
         require_core_artifacts=True,
     )
-    report_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "tables")
-    figure_boundary = validate_test_boundary(PROJECT_ROOT / "reports" / "figures")
     LOGGER.info("Final-test data-export boundary passed: %s", boundary)
-    LOGGER.info("Final-test report-table boundary passed: %s", report_boundary)
-    LOGGER.info("Final-test report-figure boundary passed: %s", figure_boundary)
+    # The DVC EDA stage writes beneath reports/eda/, while the legacy local
+    # pipeline may write reports/tables and reports/figures. Scan every output
+    # directory that exists; the complete report-stage manifest rescans all
+    # current JSON/CSV/Markdown evidence before publication.
+    for relative in (
+        Path("reports/eda"),
+        Path("reports/tables"),
+        Path("reports/figures"),
+    ):
+        directory = PROJECT_ROOT / relative
+        if directory.is_dir():
+            result = validate_test_boundary(directory)
+            LOGGER.info("Final-test boundary passed for %s: %s", relative, result)
     boundary_manifest = create_test_boundary_manifest(
         PROJECT_ROOT,
         Path("data/processed/test_boundary_validation.json"),
