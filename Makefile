@@ -7,8 +7,6 @@ SERVING_ENV_FILE ?= .env
 MONITOR_REFERENCE ?=
 MONITOR_CURRENT ?=
 MONITOR_OUTPUT ?= reports/monitoring
-REPORT_EVIDENCE ?= reports/validation_evidence_bundle.zip
-REPORT_OUTPUT ?= .
 
 .PHONY: help install-dev lint format typecheck test check acquire eda prepare data train preflight validate report serve monitor integration all
 
@@ -68,14 +66,15 @@ preflight:
 	@PYTHONPATH=src $(PYTHON) scripts/run_validation.py
 
 validate:
-	@echo "BLOCKED: no stable local-input independent-validation CLI is integrated."
-	@echo "The existing preflight command checks inputs only; it is not independent model validation."
-	@exit 2
+	@test -f scripts/run_model_decision_diagnostics.py || { echo "BLOCKED: local-input validation CLI is not integrated. Integrate its reviewed interface from PR #38."; exit 2; }
+	@test -f src/validation/decision_diagnostics.py || { echo "BLOCKED: decision-diagnostics module from PR #38 is not integrated."; exit 2; }
+	@test -f src/validation/fairness.py || { echo "BLOCKED: validation fairness module is missing."; exit 2; }
+	$(DVC) repro validate
 
 report:
-	@test -f scripts/build_validation_report.py || { echo "BLOCKED: the verified report-builder interface is not present in this checkout."; exit 2; }
-	@test -f "$(REPORT_EVIDENCE)" || { echo "BLOCKED: manifest-verified report evidence bundle not found at $(REPORT_EVIDENCE)."; exit 2; }
-	$(PYTHON) scripts/build_validation_report.py --evidence-root "$(REPORT_EVIDENCE)" --output-root "$(REPORT_OUTPUT)"
+	@echo "BLOCKED: the reviewable governance report CLI and refreshed evidence bundle are not integrated."
+	@echo "PR #43 still requires a maintainable source implementation and an evidence manifest refreshed to current verified inputs."
+	@exit 2
 
 serve:
 	@test -f "$(SERVING_ENV_FILE)" || { echo "Create $(SERVING_ENV_FILE) from .env.example and configure the serving model/API settings."; exit 2; }
