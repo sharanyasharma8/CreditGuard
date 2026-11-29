@@ -1,5 +1,8 @@
 # CreditGuard Data Pipeline Contract
 
+> **MR-11 historical-evidence notice:** The original measured split tables and file descriptions in this handoff are retained as pre-remediation provenance. They include aggregate final-test outcome fields and historical test row/group lineage. Do not treat those historical tables or referenced artifacts as sanitized current outputs, and do not combine their test aggregates with train/validation summaries. The current exporter contract is documented in [Final-test evidence export contract](TEST_BOUNDARY_EXPORT_CONTRACT.md); newly generated shareable split/DQ/EDA artifacts follow that boundary. Historical content is intentionally not deleted or silently rewritten.
+
+
 This document defines the current interface between data preparation and the downstream modelling, assessment and serving components. The function and artifact contracts below are the reference for consumers of the prepared dataset.
 
 ## 1. Entry point and responsibilities
