@@ -29,7 +29,7 @@ Use Python 3.11 and run commands from the repository root. A DVC installation is
 
     make install-dev
 
-The install-dev target installs requirements-dev.txt, additionally installs requirements-validation.txt when the independent-validation owner supplies it, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
+The install-dev target installs requirements-dev.txt, additionally installs requirements-validation.txt and requirements-reporting.txt when their respective owners supply them, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
 
 ## Make targets
 
@@ -130,6 +130,6 @@ A red alert is intentionally returned as a non-zero exit status by the monitorin
 - **Core independent validation:** the PR #42 comment handoff specifies `create_validation_manifest.py` and `run_independent_validation.py`, including a registered-criteria hash. Neither script/schema nor `requirements-validation.txt` is present on the accessible validation branches. The older `run_core_validation.py` is archive-pinned and is not a local-input substitute.
 - **Conceptual challenge:** PR #45's current runner is still archive-based and does not advertise `--input-mode local`; a clean-clone interface is not yet available.
 - **Candidate/fairness:** PR #38 has a local-input CLI and its current code branch is independently tested, but that PR remains unmerged and is not part of this checkout.
-- **Final report:** PR #43's current builder wraps compressed source, uses a different evidence-archive CLI and has unresolved evidence-provenance tests. It must be refactored into reviewable modules and regenerated from current verified inputs before the report target can safely execute.
+- **Final report:** the DVC report stage expects a reviewable CLI accepting `--evidence-dir`, `--output-md` and `--output-pdf`. PR #43's current builder wraps compressed source, uses a different evidence-archive CLI and has unresolved evidence-provenance tests. It must be refactored into reviewable modules and regenerated from current verified inputs before the report target can safely execute.
 - **Final test:** this runbook never reads or evaluates the reserved test data for model performance, calibration, threshold selection or reporting.
 - **Candidate status:** training all three candidates is not champion selection, approval or deployment authorization.
