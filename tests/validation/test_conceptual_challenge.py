@@ -543,7 +543,7 @@ def test_sensitive_feature_association_rejects_misaligned_or_incomplete_inputs()
     sensitive = pd.DataFrame({
         "SEX": [1, 2] * 40,
         "MARRIAGE": [1, 2, 3, 1] * 20,
-    }, index=np.arange(80))
+    }, index=np.arange(1, 81))
     with pytest.raises(ValueError, match="align by index"):
         sensitive_feature_association_screen(X, sensitive)
     sensitive.index = X.index
