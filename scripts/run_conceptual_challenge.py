@@ -1183,8 +1183,10 @@ def run(args: argparse.Namespace) -> dict:
         "association screens are descriptive; marginal PDP/ICE may be off-manifold "
         "and neither SHAP nor direction probes are causal explanations. See "
         "summary.json, provenance.json, evidence_manifest.json and the indexed "
-        "tables for machine-readable evidence. This evidence is an exploratory validation challenge, not model approval.\n\n"
-        "**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** No champion, calibrator or operating threshold is selected.\n",
+        "tables for machine-readable evidence. This evidence is an exploratory "
+        "validation challenge, not model approval.\n\n"
+        "**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** "
+        "No champion, calibrator or operating threshold is selected.\n",
         encoding="utf-8",
     )
     output_files = sorted(
