@@ -341,6 +341,22 @@ def attach_ablation_auc_impact(
     return result
 
 
+def high_vif_summary(
+    vif: pd.DataFrame, threshold: float = 10.0
+) -> dict[str, int | float] | None:
+    """Return the count and true maximum of VIF values above a threshold."""
+    if "vif" not in vif.columns:
+        raise ValueError("VIF diagnostics must contain a 'vif' column.")
+    values = pd.to_numeric(vif["vif"], errors="coerce")
+    high_values = values.loc[values > threshold]
+    if high_values.empty:
+        return None
+    return {
+        "high_vif_terms": int(high_values.size),
+        "maximum_vif": float(high_values.max()),
+    }
+
+
 def sensitive_feature_association_screen(
     X_train: pd.DataFrame,
     sensitive_train: pd.DataFrame,
@@ -998,15 +1014,15 @@ def run(args: argparse.Namespace) -> dict:
                 ),
                 "status": "Open",
             })
-    high_vif = stats["vif"].loc[stats["vif"]["vif"] > 10]
-    if not high_vif.empty:
+    vif_challenge = high_vif_summary(stats["vif"])
+    if vif_challenge is not None:
         findings.append({
             "finding_id": "CS-05",
             "area": "independent_logistic_multicollinearity",
             "severity": "Medium",
             "finding": (
-                f"{len(high_vif)} independent Logit terms have VIF > 10; "
-                f"largest VIF is {high_vif.iloc[0]['vif']:.2f}."
+                f"{vif_challenge['high_vif_terms']} independent Logit terms have VIF > 10; "
+                f"largest VIF is {vif_challenge['maximum_vif']:.2f}."
             ),
             "evidence_reference": "tables/statsmodels_vif.csv",
             "recommendation": (

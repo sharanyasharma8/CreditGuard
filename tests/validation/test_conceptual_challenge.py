@@ -15,6 +15,7 @@ from scripts.run_conceptual_challenge import (
     FEATURES,
     RAW_DATASET_SHA,
     attach_ablation_auc_impact,
+    high_vif_summary,
     load_models,
     load_sidecars,
     sensitive_feature_association_screen,
@@ -538,6 +539,15 @@ def test_sensitive_feature_association_is_train_only_aligned_and_descriptive() -
     assert result["interpretation"].str.contains("not proof").all()
     pd.testing.assert_frame_equal(X, original_X)
     pd.testing.assert_frame_equal(sensitive, original_sensitive)
+
+
+def test_high_vif_summary_uses_maximum_not_first_row() -> None:
+    vif = pd.DataFrame({
+        "feature": ["BILL_AMT1", "BILL_AMT2", "BILL_AMT3"],
+        "vif": [13.50, 26.43, 22.24],
+    })
+    result = high_vif_summary(vif)
+    assert result == {"high_vif_terms": 3, "maximum_vif": 26.43}
 
 
 def test_write_json_serializes_nonfinite_diagnostics_as_null(tmp_path: Path) -> None:
