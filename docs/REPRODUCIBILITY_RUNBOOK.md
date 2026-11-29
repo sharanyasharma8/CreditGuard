@@ -7,12 +7,13 @@ The current supported path is:
 
 1. acquire the original UCI workbook and record byte-level SHA256 hashes;
 2. generate EDA evidence;
-3. prepare deterministic train/validation/test membership and row-keyed sidecars;
+3. prepare deterministic train/validation/test membership and row-keyed train/validation sidecars;
 4. train the three configured candidate models and record output provenance;
 5. run the existing read-only input-integrity preflight;
-6. run local-input candidate disposition and validation-only fairness diagnostics when the reviewed validation interface is integrated.
+6. run separate local-input core independent-validation, conceptual-challenge and candidate/fairness stages when each owner-maintained CLI is integrated;
+7. generate the evidence-driven governance report when its reviewed builder and current evidence contract are integrated.
 
-The preflight is an input-integrity check only. The local-input candidate/fairness validation stage is defined in DVC and Make, but its reviewed CLI/domain implementation is supplied by the open PR #38 and is not yet integrated into this branch. The Make target checks that dependency and fails clearly until it is present. The governance report CLI and refreshed evidence bundle are also not integrated; PR #43 remains under review. `make all` attempts both stages after training/preflight and exits non-zero until both execute successfully; it must not be described as a completed validation/reporting lifecycle.
+The preflight is an input-integrity check only. Full validation is three separate owner-maintained stages: core performance/integrity validation, conceptual-soundness challenge, and candidate/fairness diagnostics. The local core manifest-builder/runner described in the PR #42 handoff comments and the conceptual-challenge local mode are not present on the accessible integration branches. PR #38 supplies the local candidate/fairness CLI but remains a separate, unmerged PR. The orchestration checks each CLI's actual `--help` contract and fails before DVC runs when a local interface is missing or unsupported. The governance report CLI/evidence are also not ready; PR #43 has unresolved evidence-provenance test failures and its implementation remains packed source. `make all` exits non-zero until all validation stages and reporting genuinely execute.
 
 No stage in this runbook authorizes final-test evaluation. Training uses the training partition for candidate search, exports raw validation predictions, and leaves test observations untouched. Synthetic validation and missingness runs are explicitly synthetic evidence, not substitutes for real-data independent validation.
 
@@ -41,7 +42,7 @@ The install-dev target installs requirements-dev.txt, installs the project in ed
 | make data | Run acquisition, EDA and preparation (dvc repro eda prepare) |
 | make train | Train Logistic Regression, Random Forest and XGBoost; verify manifests and capture provenance |
 | make preflight | Run scripts/run_validation.py in preflight-only mode |
-| make validate | Run the DVC local-input validation stage using the reviewed CLI contract from PR #38; fail clearly until the CLI and domain modules are integrated |
+| make validate | Run the DVC core, conceptual-challenge and candidate/fairness stages; fail clearly until all three local owner CLIs are available |
 | make report | Fails closed until a reviewable report CLI and an evidence bundle with refreshed provenance are integrated |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
@@ -55,17 +56,19 @@ For the integrated path:
     make train
     make preflight
 
-Run `make all` for the full requested lifecycle. On this revision it intentionally exits non-zero after preflight because the validation and report interfaces are not yet integrated. The full training search can take considerably longer than the unit suite.
+Run `make all` for the requested lifecycle. On this revision it intentionally exits non-zero after preflight because the independent-validation/challenge interfaces and report builder are not fully integrated. The full training search can take considerably longer than the unit suite.
 
 ## DVC pipeline
 
-The DVC graph defines acquisition, EDA, preparation, training and a local-input validation stage. The validation stage consumes the local DVC-produced models, manifests, validation predictions and row-keyed sidecars; it writes the candidate/fairness diagnostic tables, provenance and Markdown assessment. Its command delegates to the reviewed validation CLI, while a small wrapper supplies tracked random-seed/bootstrap parameters. The command fails closed until PR #38's CLI and domain modules are integrated. No report stage is declared until PR #43 supplies a maintainable report CLI and refreshed evidence manifest.
+The DVC graph separates three local validation stages after model training. `validate-core` uses the PR #42 handoff contract: build a hash-bound manifest from the three model artifacts/manifests, train/validation sidecar manifest and registered criteria, then run the owner-maintained independent validator. It deliberately does not depend on saved prediction parquet or sensitive-attribute sidecars. `validate-challenge` delegates to the conceptual-soundness CLI in local mode. `validate-fairness` delegates to PR #38's candidate/fairness CLI in local mode and depends on validation predictions, CV metrics and sensitive-attribute sidecars. The adapter only verifies the CLI contracts, constructs arguments and propagates exit codes; it contains no validation methodology. Missing or pinned-only owner interfaces fail closed. No report DVC stage is declared until PR #43 supplies a maintainable report CLI and refreshed evidence manifest.
 
     acquire
       ├── eda
       └── prepare
             └── train
-                  └── validate
+                  ├── validate-core
+                  ├── validate-challenge
+                  └── validate-fairness
 
 - acquire invokes the existing scripts/download_data.py. It writes the original XLS workbook and dataset_manifest.json.
 - eda invokes scripts/run_eda.py and stores its output beneath reports/eda/.
@@ -103,7 +106,7 @@ The CreditGuard CI workflow automatically enables this full clean-checkout job f
 
 This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle. It also runs an offline synthetic DVC graph from a clean checkout and verifies parameter-based downstream invalidation; that fixture tests pipeline mechanics only, not CreditGuard model methodology.
 
-The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The opt-in clean-checkout test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The integration test does not run the networked independent-validation CLI or final governance-report CLI; the validation interface is separately gated on PR #38 integration and reporting remains gated on PR #43.
+The regular CI workflow runs the read-only preflight after data preparation and confirms that the split evidence is readable without loading test data. The opt-in clean-checkout test is intentionally separate from make check: it is networked and computationally expensive. It does not invoke historical evidence-review scripts that pin specific archived workflow artifacts and source hashes (including the historical group-bootstrap, group-type challenge and real-data review runners). Those artifacts are not reproduced merely by running the current pipeline. The clean-checkout training job does not run independent validation or report generation; those stages are run only when the respective local owner CLIs become available.
 
 ## DVC remote limitation
 
@@ -123,7 +126,9 @@ A red alert is intentionally returned as a non-zero exit status by the monitorin
 
 ## Known handoff gates
 
-- **Preflight vs validation:** scripts/run_validation.py remains a read-only preflight checker. The DVC validation stage calls the local-input CLI contract from PR #38, which validates DVC-produced artifacts rather than pinned archive IDs. The CLI and its domain modules are not yet integrated into this branch; `make validate` fails with an explicit dependency message until then.
-- **Final report:** PR #43 currently contains a compressed source-payload wrapper and evidence tied to stale component revisions. It must be made reviewable and regenerated from current verified outputs before the report target can safely execute. The target remains blocked.
+- **Core independent validation:** the PR #42 comment handoff specifies `create_validation_manifest.py` and `run_independent_validation.py`, including a registered-criteria hash. Neither script/schema nor `requirements-validation.txt` is present on the accessible validation branches. The older `run_core_validation.py` is archive-pinned and is not a local-input substitute.
+- **Conceptual challenge:** PR #45's current runner is still archive-based and does not advertise `--input-mode local`; a clean-clone interface is not yet available.
+- **Candidate/fairness:** PR #38 has a local-input CLI and its current code branch is independently tested, but that PR remains unmerged and is not part of this checkout.
+- **Final report:** PR #43's current builder wraps compressed source and its current CI has failing evidence-provenance tests. It must be refactored into reviewable modules and regenerated from current verified inputs before the report target can safely execute.
 - **Final test:** this runbook never reads or evaluates the reserved test data for model performance, calibration, threshold selection or reporting.
 - **Candidate status:** training all three candidates is not champion selection, approval or deployment authorization.
