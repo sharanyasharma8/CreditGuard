@@ -303,7 +303,9 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
 
     (project / "scripts").mkdir()
     (project / "params.yaml").write_text(
-        "reproducibility:\n  random_seed: 42\n", encoding="utf-8"
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
+        encoding="utf-8",
     )
     (project / "scripts/stage.py").write_text(
         "from __future__ import annotations\n"
@@ -314,24 +316,34 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "import yaml\n"
         "root = Path(__file__).resolve().parents[1]\n"
         "stage = sys.argv[1]\n"
-        "seed = yaml.safe_load((root / 'params.yaml').read_text())"
-        "['reproducibility']['random_seed']\n"
+        "params = yaml.safe_load((root / 'params.yaml').read_text())\n"
+        "seed = params['reproducibility']['random_seed']\n"
+        "resamples = params['validation']['bootstrap_resamples']\n"
         "if stage == 'acquire':\n"
         "    target = root / 'data/raw/input.txt'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text('synthetic fixture only\\n')\n"
+        "    target.write_text('synthetic fixture only\n')\n"
         "elif stage == 'prepare':\n"
         "    source = (root / 'data/raw/input.txt').read_text()\n"
         "    target = root / 'data/processed/prepared.txt'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text(source + f'seed={seed}\\n')\n"
+        "    target.write_text(source + f'seed={seed}\n')\n"
         "elif stage == 'train':\n"
         "    source = (root / 'data/processed/prepared.txt').read_bytes()\n"
         "    record = {'input_sha256': hashlib.sha256(source).hexdigest(), "
         "'seed': seed, 'test_data_accessed': False}\n"
         "    target = root / 'models/synthetic-provenance.json'\n"
         "    target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "    target.write_text(json.dumps(record, sort_keys=True) + '\\n')\n"
+        "    target.write_text(json.dumps(record, sort_keys=True) + '\n')\n"
+        "elif stage == 'validate':\n"
+        "    model_path = root / 'models/synthetic-provenance.json'\n"
+        "    model = json.loads(model_path.read_text())\n"
+        "    if model.get('test_data_accessed') is not False: raise ValueError('test boundary')\n"
+        "    summary = {'model_sha256': hashlib.sha256(model_path.read_bytes()).hexdigest(), "
+        "'bootstrap_resamples': resamples, 'test_data_accessed': False, 'synthetic_only': True}\n"
+        "    target = root / 'reports/validation/summary.json'\n"
+        "    target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    target.write_text(json.dumps(summary, sort_keys=True) + '\n')\n"
         "else:\n"
         "    raise SystemExit(f'unknown stage: {stage}')\n",
         encoding="utf-8",
@@ -351,12 +363,17 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         "    cmd: python scripts/stage.py train\n"
         "    deps: [scripts/stage.py, data/processed/prepared.txt]\n"
         "    params: [reproducibility.random_seed]\n"
-        "    outs: [models/synthetic-provenance.json]\n",
+        "    outs: [models/synthetic-provenance.json]\n"
+        "  validate:\n"
+        "    cmd: python scripts/stage.py validate\n"
+        "    deps: [scripts/stage.py, models/synthetic-provenance.json]\n"
+        "    params: [validation.bootstrap_resamples]\n"
+        "    outs: [reports/validation/summary.json]\n",
         encoding="utf-8",
     )
 
     subprocess.run(
-        ["dvc", "repro", "train"],
+        ["dvc", "repro", "validate"],
         cwd=project,
         check=True,
         capture_output=True,
@@ -368,6 +385,12 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     )
     assert model_record["test_data_accessed"] is False
     assert model_record["seed"] == 42
+    project_summary = json.loads(
+        (project / "reports/validation/summary.json").read_text(encoding="utf-8")
+    )
+    assert project_summary["bootstrap_resamples"] == 1000
+    assert project_summary["test_data_accessed"] is False
+    assert project_summary["synthetic_only"] is True
 
     clean_checkout = tmp_path / "clean-checkout"
     clean_checkout.mkdir()
@@ -384,7 +407,7 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         shutil.copy2(source, destination)
 
     subprocess.run(
-        ["dvc", "repro", "train"],
+        ["dvc", "repro", "validate"],
         cwd=clean_checkout,
         check=True,
         capture_output=True,
@@ -397,10 +420,20 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     )
     assert clean_record["test_data_accessed"] is False
     assert clean_record["seed"] == 42
+    clean_summary = json.loads(
+        (clean_checkout / "reports/validation/summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert clean_summary["bootstrap_resamples"] == 1000
+    assert clean_summary["test_data_accessed"] is False
+    assert clean_summary["synthetic_only"] is True
 
     params_path = clean_checkout / "params.yaml"
     params_path.write_text(
-        "reproducibility:\n  random_seed: 43\n", encoding="utf-8"
+        "reproducibility:\n  random_seed: 43\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
+        encoding="utf-8",
     )
     changed = subprocess.run(
         ["dvc", "status", "--json"],
@@ -411,10 +444,12 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
     )
     assert changed.returncode == 0, changed.stderr
     changed_stages = json.loads(changed.stdout or "{}")
-    assert {"prepare", "train"}.issubset(changed_stages), changed_stages
+    assert {"prepare", "train", "validate"}.issubset(changed_stages), changed_stages
 
     params_path.write_text(
-        "reproducibility:\n  random_seed: 42\n", encoding="utf-8"
+        "reproducibility:\n  random_seed: 42\n"
+        "validation:\n  bootstrap_resamples: 1000\n",
+        encoding="utf-8",
     )
     restored = subprocess.run(
         ["dvc", "status", "--json"],
@@ -424,7 +459,44 @@ def test_synthetic_dvc_clean_checkout_and_parameter_invalidation(tmp_path: Path)
         text=True,
     )
     restored_stages = json.loads(restored.stdout or "{}")
-    assert not {"prepare", "train"}.intersection(restored_stages), restored_stages
+    assert not {"prepare", "train", "validate"}.intersection(
+        restored_stages
+    ), restored_stages
+
+    params_path.write_text(
+        "reproducibility:\\n  random_seed: 42\\n"
+        "validation:\\n  bootstrap_resamples: 500\\n",
+        encoding="utf-8",
+    )
+    bootstrap_changed = subprocess.run(
+        ["dvc", "status", "--json"],
+        cwd=clean_checkout,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    bootstrap_changed_stages = json.loads(bootstrap_changed.stdout or "{}")
+    assert "validate" in bootstrap_changed_stages, bootstrap_changed_stages
+    assert not {"acquire", "prepare", "train"}.intersection(
+        bootstrap_changed_stages
+    ), bootstrap_changed_stages
+
+    params_path.write_text(
+        "reproducibility:\\n  random_seed: 42\\n"
+        "validation:\\n  bootstrap_resamples: 1000\\n",
+        encoding="utf-8",
+    )
+    bootstrap_restored = subprocess.run(
+        ["dvc", "status", "--json"],
+        cwd=clean_checkout,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    bootstrap_restored_stages = json.loads(bootstrap_restored.stdout or "{}")
+    assert not {"acquire", "prepare", "train", "validate"}.intersection(
+        bootstrap_restored_stages
+    ), bootstrap_restored_stages
 
 
 
