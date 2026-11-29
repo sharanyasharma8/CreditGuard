@@ -8,7 +8,7 @@ The project is intentionally centred on model assessment and governance rather t
 
 | Model Risk Management capability | CreditGuard evidence | Honest boundary |
 |---|---|---|
-| Independent oversight and effective challenge | Validation code separated from model-development code; train/validation integrity checks; raw performance review; grouped uncertainty; challenger baseline; documented findings | A single-owner portfolio can demonstrate independent-methodology discipline, but it is not an external second-line review or an institutionally independent validation function. |
+| Independent oversight and effective challenge | Validation code separated from model-development code; train/validation integrity checks; raw performance review; grouped uncertainty; documented findings; independent-challenger provenance remains under reconciliation | A single-owner portfolio can demonstrate independent-methodology discipline, but it is not an external second-line review or an institutionally independent validation function. |
 | Conceptual soundness | Repayment-direction probes, grouped permutation, partial dependence, training-only ablations and sensitivity analysis | Some extended challenge work remains on an open review branch. These analyses are diagnostic, not causal evidence. |
 | Quantitative model assessment | ROC-AUC, PR-AUC, Brier score, group-bootstrap intervals, train-versus-held-out-CV gaps and subgroup performance descriptions | The raw metric calculations are preserved historical results; a later refresh verified input lineage but did not recalculate those raw results. |
 | Data and model controls | Source audit, 21-feature contract, duplicate-aware partitions, fold-local preprocessing, row-keyed sidecars, model manifests and SHA-256 checks | The source is a historical Taiwan 2005 cohort and cannot support out-of-time validation. |
@@ -26,7 +26,7 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap of 0.1422 is a materia
 
 The subgroup analysis is descriptive and includes a small MARRIAGE category with 91 validation records. Group-bootstrap intervals were not uniformly wider than row-bootstrap intervals. Missingness testing is blocked pending a defined serving policy.
 
-These limitations are valuable interview material: they show why a reviewer should not confuse a high AUC with a safe or approved model.
+These limitations show why a reviewer should not confuse a high AUC with a safe or approved model.
 
 ## What CreditGuard does not claim
 
@@ -34,14 +34,8 @@ These limitations are valuable interview material: they show why a reviewer shou
 - It is not a production credit decision system or a formal regulatory validation.
 - It does not provide an external institutional second-line opinion.
 - It does not claim a fairness certification, approved calibrator, operating threshold or production champion.
-- It has not accessed or evaluated the reserved final-test outcomes.
+- No row-level final-test records or final-test performance metrics were used. Aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable evidence copy; strict untouched-test attestation remains withheld pending MR-11 remediation.
 - It does not demonstrate GenAI, LLM or agentic-model validation; the current scope is supervised tabular ML.
-
-## Suggested interview narrative
-
-“I built CreditGuard as a model-risk assessment case study around a public credit-default dataset. I developed a controlled candidate-model and evidence workflow, then focused on the questions an independent reviewer should ask: are the inputs and splits reliable, how stable are the performance estimates, what do subgroup results actually support, where does the model show signs of overfitting, and what limitations should restrict use? The project deliberately keeps calibration, threshold approval and final-test evaluation gated. Its current disposition is not approved for real lending use.”
-
-The strongest discussion topics are the duplicate-group split design, training-versus-held-out performance gap, uncertainty resampling, raw-versus-calibrated probabilities, subgroup sample-size limitations, provenance integrity and the distinction between component test success and end-to-end verification.
 
 ## Professional references
 
