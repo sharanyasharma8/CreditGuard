@@ -113,6 +113,7 @@ NO_EXPORT_TRUE_FLAGS = frozenset(
         "testlabelswritten",
         "testsensitiveattributeswritten",
         "testduplicategroupswritten",
+        "testduplicategroupidswritten",
     }
 )
 PARTITION_COLUMNS = frozenset(
