@@ -28,6 +28,7 @@ install-dev:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements-dev.txt
 	@if [ -f requirements-validation.txt ]; then $(PYTHON) -m pip install -r requirements-validation.txt; fi
+	@if [ -f requirements-reporting.txt ]; then $(PYTHON) -m pip install -r requirements-reporting.txt; fi
 	$(PYTHON) -m pip install -e .
 	$(PYTHON) -m pip check
 
