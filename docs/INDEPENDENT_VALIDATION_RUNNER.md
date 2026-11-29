@@ -63,8 +63,24 @@ The manifest creator checks file presence, candidate identity and artifact hashe
 
 Uncertainty uses paired duplicate-group cluster bootstrap CIs; candidate deltas share the same draws. The 0.5 cut is a reporting-only diagnostic, not an operating threshold. Calibration intercept/slope come from a diagnostic regression of outcomes on raw-probability logits; no fitted calibration model is applied or persisted.
 
-## Approved artifact interface trial (29 November 2026)
+## Verified real-data execution (29 November 2026)
 
-The sidecar archive SHA256 was `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`; the candidate-model archive SHA256 was `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. Only permitted train/validation sidecars and candidate artifacts/manifests were opened. No test-side input, sensitive attribute or saved validation-prediction file was opened.
+The frozen training artifact was retrieved from successful workflow run `46134589735`, artifact `15260620104` (`creditguard-real-data-model-training`; archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`). The approved data package was retrieved from successful workflow run `46147611839`, artifact `15264840781` (`creditguard-data-eda`; archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`). The CI job verified both run identities, branch/revision, artifact names, SHA256 digests and expiry state before download.
 
-The real-artifact run stopped before deserialization: this execution container is Python 3.13.5 / scikit-learn 1.8.0, while supplied model manifests record Python 3.11.18 / scikit-learn 1.9.1 and different NumPy, pandas and joblib versions. No real-data metrics are reported. Re-run under the compatible pinned runtime. Synthetic clean-fixture and failure-case regressions are in `tests/unit/test_independent_validation_runner.py`.
+Only 13 allow-listed files were extracted: three frozen model artifacts, their three model manifests, six row-keyed train/validation sidecars and the sidecar manifest. Sensitive-attribute sidecars, saved validation predictions, split-index files and any final-test inputs were not extracted or read. The model and dataset archive hashes and per-file hashes are preserved in `approved_input_archives.json`.
+
+The actual independent runner completed in the recorded runtime: Python 3.11.18, NumPy 2.4.6, pandas 3.1.1, scikit-learn 1.9.1, SciPy 1.17.1, statsmodels 0.15.0 and joblib 1.6.0. The source dataset SHA256 was `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`. The run covered 18,000 training rows and 6,000 validation rows with 21 features; no feature/target missingness or non-finite feature values were found. The validation default rate was 22.12%.
+
+| Candidate | ROC-AUC (95% cluster-bootstrap CI) | PR-AUC | Brier | Log loss | Raw calibration slope | ECE |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic regression | 0.7162 (0.6979–0.7342) | 0.4976 | 0.1457 | 0.4681 | 0.9697 | 0.0603 |
+| Random forest | 0.7836 (0.7681–0.7982) | 0.5504 | 0.1345 | 0.4282 | 1.0094 | 0.0129 |
+| XGBoost | 0.7884 (0.7732–0.8027) | 0.5567 | 0.1332 | 0.4249 | 1.0157 | 0.0123 |
+
+All three raw calibration regressions converged. Candidate comparisons used paired duplicate-group cluster bootstrap with 1,000 valid draws and 95% intervals. The random-forest minus XGBoost ROC-AUC difference is 0.00484 in favour of XGBoost, with the corresponding paired interval for random forest minus XGBoost of -0.00997 to 0.00062; the interval includes zero. These are descriptive validation results, not a candidate-selection conclusion. The 0.5 classification cut is a reporting-only diagnostic and is not an operating-threshold recommendation.
+
+All 13 validation checks passed (12 PASS plus final-test access recorded as NOT_ACCESSED). The run explicitly records `test_data_loaded=false`, `sensitive_attribute_files_read=false`, `candidate_selection_performed=false`, `production_champion_selected=false`, `calibrator_fitted=false`, `operating_threshold_changed=false` and `acceptance_checks_evaluated=false`. Registered criteria remain status `draft`; no acceptance gate or champion rule was applied.
+
+Exact-head CI run [46263129020](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46263129020) completed successfully on commit `e2da4982452cead08ae35115f00a2f9e5047bdf8`. Ruff and compile checks passed, 14 focused independent-validation/archive-safety tests passed, the full repository suite passed (48 tests), UCI data acquisition and EDA generation/notebook execution passed, and the real-data diagnostics and governance assertions passed. The uploaded real-data evidence artifact is `15310144402` (`creditguard-independent-validation-real-data-46263129020`; ZIP SHA256 `8bc927d3bce27aaf97fe29ee44c69b3d5dadbea70fc103c05ef2c1b4e49351c4`; 30-day retention from 29 November 2026).
+
+Synthetic clean-fixture and failure-case regressions remain in `tests/unit/test_independent_validation_runner.py`; archive allow-list and checksum-failure regressions are in `tests/unit/test_validation_input_archive.py`.
