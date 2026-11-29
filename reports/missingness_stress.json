@@ -1,0 +1,863 @@
+{
+  "assessment_scope": "synthetic validation-shaped input quality only",
+  "assessment_version": "1.0",
+  "baseline": {
+    "accepted_rows": 600,
+    "per_feature": {
+      "AGE": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT1": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT2": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT3": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT4": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT5": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "BILL_AMT6": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "EDUCATION": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "LIMIT_BAL": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_1": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_2": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_3": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_4": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_5": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_6": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT1": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT2": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT3": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT4": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT5": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      },
+      "PAY_AMT6": {
+        "affected_rows": 0,
+        "invalid_cells": 0,
+        "nan": 0,
+        "negative_infinity": 0,
+        "non_integer": 0,
+        "non_numeric": 0,
+        "null": 0,
+        "out_of_range": 0,
+        "positive_infinity": 0
+      }
+    },
+    "rejected_rows": 0,
+    "rejection_rate_percent": 0,
+    "row_count": 600
+  },
+  "data_boundary": {
+    "final_test_accessed": false,
+    "model_retrained_or_refit": false,
+    "predictions_generated": false,
+    "real_validation_labels_used": false,
+    "split_allocator_modified": false,
+    "synthetic_inputs_only": true
+  },
+  "dq01": {
+    "allocator_changed": false,
+    "classification": "repeated-group profile representativeness limitation, not cross-split leakage",
+    "model_performance_or_fairness_impact_established": false,
+    "severity": "Medium",
+    "status": "accepted limitation"
+  },
+  "duplicate_group_preservation_pass_count": 55,
+  "duplicate_group_summary": {
+    "duplicate_group_count": 500,
+    "group_ids_are_source_feature_hashes": true,
+    "repeated_group_count": 100,
+    "row_count": 600,
+    "rows_in_repeated_groups": 200
+  },
+  "feature_columns": [
+    "LIMIT_BAL",
+    "EDUCATION",
+    "AGE",
+    "PAY_1",
+    "PAY_2",
+    "PAY_3",
+    "PAY_4",
+    "PAY_5",
+    "PAY_6",
+    "BILL_AMT1",
+    "BILL_AMT2",
+    "BILL_AMT3",
+    "BILL_AMT4",
+    "BILL_AMT5",
+    "BILL_AMT6",
+    "PAY_AMT1",
+    "PAY_AMT2",
+    "PAY_AMT3",
+    "PAY_AMT4",
+    "PAY_AMT5",
+    "PAY_AMT6"
+  ],
+  "feature_count": 21,
+  "predictive_robustness_claim": false,
+  "release_base_sha": "d34845259f0f356c250f0e87843ae93997a20446",
+  "scenario_count": 55,
+  "scenarios": [
+    {
+      "accepted_rows": 600,
+      "category": "baseline",
+      "group_lineage_preserved": true,
+      "injected_rows": 0,
+      "name": "clean_baseline",
+      "rejected_rows": 0,
+      "rejection_rate_percent": 0
+    },
+    {
+      "accepted_rows": 594,
+      "category": "row_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 6,
+      "name": "row_missingness_01pct",
+      "rejected_rows": 6,
+      "rejection_rate_percent": 1,
+      "target_row_percentage": 1
+    },
+    {
+      "accepted_rows": 570,
+      "category": "row_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 30,
+      "name": "row_missingness_05pct",
+      "rejected_rows": 30,
+      "rejection_rate_percent": 5,
+      "target_row_percentage": 5
+    },
+    {
+      "accepted_rows": 540,
+      "category": "row_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 60,
+      "name": "row_missingness_10pct",
+      "rejected_rows": 60,
+      "rejection_rate_percent": 10,
+      "target_row_percentage": 10
+    },
+    {
+      "accepted_rows": 480,
+      "category": "row_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 120,
+      "name": "row_missingness_20pct",
+      "rejected_rows": 120,
+      "rejection_rate_percent": 20,
+      "target_row_percentage": 20
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "LIMIT_BAL",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__LIMIT_BAL",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "EDUCATION",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__EDUCATION",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "AGE",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__AGE",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_1",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_1",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_2",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_2",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_3",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_3",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_4",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_4",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_5",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_5",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_6",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_6",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT1",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT1",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT2",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT2",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT3",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT3",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT4",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT4",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT5",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT5",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "BILL_AMT6",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__BILL_AMT6",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT1",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT1",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT2",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT2",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT3",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT3",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT4",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT4",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT5",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT5",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "individual_feature_deletion",
+      "feature": "PAY_AMT6",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "individual_feature_all_missing__PAY_AMT6",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 540,
+      "category": "combined_feature_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 60,
+      "name": "repayment_status_block_10pct",
+      "rejected_rows": 60,
+      "rejection_rate_percent": 10
+    },
+    {
+      "accepted_rows": 570,
+      "category": "combined_feature_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 30,
+      "name": "billing_and_payment_amounts_05pct",
+      "rejected_rows": 30,
+      "rejection_rate_percent": 5
+    },
+    {
+      "accepted_rows": 570,
+      "category": "combined_feature_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 30,
+      "name": "core_feature_combination_05pct",
+      "rejected_rows": 30,
+      "rejection_rate_percent": 5
+    },
+    {
+      "accepted_rows": 0,
+      "category": "combined_feature_missingness",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "all_repayment_status_features_nan",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 579,
+      "category": "invalid_value_types",
+      "group_lineage_preserved": true,
+      "injected_rows": 21,
+      "issue_type": "null",
+      "name": "invalid_value_type__null__all_features",
+      "rejected_rows": 21,
+      "rejection_rate_percent": 3.5
+    },
+    {
+      "accepted_rows": 579,
+      "category": "invalid_value_types",
+      "group_lineage_preserved": true,
+      "injected_rows": 21,
+      "issue_type": "nan",
+      "name": "invalid_value_type__nan__all_features",
+      "rejected_rows": 21,
+      "rejection_rate_percent": 3.5
+    },
+    {
+      "accepted_rows": 579,
+      "category": "invalid_value_types",
+      "group_lineage_preserved": true,
+      "injected_rows": 21,
+      "issue_type": "positive_infinity",
+      "name": "invalid_value_type__positive_infinity__all_features",
+      "rejected_rows": 21,
+      "rejection_rate_percent": 3.5
+    },
+    {
+      "accepted_rows": 579,
+      "category": "invalid_value_types",
+      "group_lineage_preserved": true,
+      "injected_rows": 21,
+      "issue_type": "negative_infinity",
+      "name": "invalid_value_type__negative_infinity__all_features",
+      "rejected_rows": 21,
+      "rejection_rate_percent": 3.5
+    },
+    {
+      "accepted_rows": 579,
+      "category": "invalid_value_types",
+      "group_lineage_preserved": true,
+      "injected_rows": 21,
+      "issue_type": "non_numeric",
+      "name": "invalid_value_type__non_numeric__all_features",
+      "rejected_rows": 21,
+      "rejection_rate_percent": 3.5
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "limit_balance_zero",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "education_code_5",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "age_below_minimum",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_above_maximum",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_non_integer",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_1",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_1",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_2",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_2",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_3",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_3",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_4",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_4",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_5",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_5",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_out_of_range__PAY_6",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 599,
+      "category": "range_and_domain_checks",
+      "group_lineage_preserved": true,
+      "injected_rows": 1,
+      "name": "repayment_status_malformed__PAY_6",
+      "rejected_rows": 1,
+      "rejection_rate_percent": 0.166667
+    },
+    {
+      "accepted_rows": 0,
+      "category": "schema_drift",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "schema_missing_required_feature",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "schema_drift",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "schema_unexpected_sensitive_field",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    },
+    {
+      "accepted_rows": 0,
+      "category": "schema_drift",
+      "group_lineage_preserved": true,
+      "injected_rows": 600,
+      "name": "schema_feature_order_drift",
+      "rejected_rows": 600,
+      "rejection_rate_percent": 100
+    }
+  ],
+  "seed": 42,
+  "serving_contract_review": {
+    "branch": "phase2/serving-api",
+    "branch_head": "fd1a4e2bf20e3812548be53c1725be7b42b1404b",
+    "pr": 10,
+    "release_merge_commit": "744659baf9eadb54b2648c324040c158f683b61e",
+    "response_behavior": "HTTP 422 with error code validation_error for invalid request payloads",
+    "serving_branch_modified": false,
+    "verification_scope": "Full Serving API validation on the exact serving branch head, including API tests, canonical trained-artifact parity and Docker/Compose; this branch head is included in the release merge commit.",
+    "workflow_run_id": 46182682971,
+    "workflow_url": "https://github.com/sharanyasharma8/CreditGuard/actions/runs/46182682971"
+  },
+  "serving_policy": {
+    "api_error_code": "validation_error",
+    "api_status_code": 422,
+    "imputation_applied": false,
+    "missing_or_invalid_feature_behavior": "reject_input",
+    "numeric_string_coercion": false,
+    "required_prediction_features": [
+      "LIMIT_BAL",
+      "EDUCATION",
+      "AGE",
+      "PAY_1",
+      "PAY_2",
+      "PAY_3",
+      "PAY_4",
+      "PAY_5",
+      "PAY_6",
+      "BILL_AMT1",
+      "BILL_AMT2",
+      "BILL_AMT3",
+      "BILL_AMT4",
+      "BILL_AMT5",
+      "BILL_AMT6",
+      "PAY_AMT1",
+      "PAY_AMT2",
+      "PAY_AMT3",
+      "PAY_AMT4",
+      "PAY_AMT5",
+      "PAY_AMT6"
+    ]
+  },
+  "synthetic_validation_rows": 600
+}
