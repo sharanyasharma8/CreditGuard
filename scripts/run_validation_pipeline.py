@@ -276,14 +276,14 @@ def build_validation_commands(
                     f"models/{model_name}.manifest.json",
                 ]
             )
-        builder.extend(["--output", "reports/independent_validation_manifest.json"])
+        builder.extend(["--output", "reports/validation/core/manifest.json"])
         runner = [
             sys.executable,
             str(root / "scripts/run_independent_validation.py"),
             "--manifest",
-            "reports/independent_validation_manifest.json",
+            "reports/validation/core/manifest.json",
             "--output-dir",
-            "reports/independent_validation",
+            "reports/validation/core/evidence",
         ]
         return [builder, runner]
 
@@ -314,7 +314,7 @@ def build_validation_commands(
         "--output-dir",
         "reports/validation/fairness",
         "--report-path",
-        "reports/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md",
+        "reports/validation/fairness/MODEL_DECISION_AND_FAIRNESS_DIAGNOSTICS.md",
         "--input-mode",
         "local",
         "--bootstrap-resamples",
