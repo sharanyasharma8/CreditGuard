@@ -21,7 +21,7 @@ help:
 	@echo "  report      Build the governance report from a verified evidence bundle"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
-	@echo "  integration Run the opt-in clean-checkout end-to-end integration test"
+	@echo "  integration Run the networked clean-checkout data-to-training integration"
 	@echo "  all          Run every stage; exits non-zero when validation or reporting is blocked"
 
 install-dev:
