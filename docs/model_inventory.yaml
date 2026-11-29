@@ -1,2 +1,101 @@
-# Model inventory template. Populate from actual model manifests.
-models: []
+inventory_version: 1
+as_of: "2026-11-29"
+project: CreditGuard
+inventory_scope: "Fitted development candidates in the controlled training artifact; no production champion is selected."
+model_use_disposition: "NOT_APPROVED_FOR_REAL_LENDING_USE"
+dataset:
+  name: "UCI Default of Credit Card Clients"
+  source: "UCI Machine Learning Repository, dataset 350"
+  citation: "Yeh and Lien (2009)"
+  geography: "Taiwan"
+  observation_period: "Historical 2005"
+  source_rows: 30000
+  split:
+    method: "Stratified, duplicate-feature-group-aware"
+    seed: 42
+    train_rows: 18000
+    validation_rows: 6000
+    reserved_test_rows: 6000
+  temporal_validation: "Unavailable; no suitable observation timestamp in the source"
+feature_contract:
+  predictive_feature_count: 21
+  excluded_from_scoring:
+    - ID
+    - SEX
+    - MARRIAGE
+  sensitive_attributes_for_descriptive_review:
+    - SEX
+    - MARRIAGE
+  preprocessing: "Fitted inside training folds; fitted pipeline preserved with each candidate"
+controlled_training:
+  workflow_run: 46134589735
+  artifact_id: 15260620104
+  archive_sha256: "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+  paired_clean_process_verification_run: 46135028121
+  paired_clean_process_artifact_id: 15260038480
+  verification_status: "Verified clean-process load and reproduction of 6,000 validation predictions per candidate"
+models:
+  - model_id: "CG-LR-001"
+    name: "Logistic Regression"
+    model_type: "Regularised linear classifier"
+    version: "0.1.0"
+    lifecycle_status: "Fitted development baseline"
+    artifact_file: "models/logistic_regression.joblib"
+    artifact_sha256: "aeed79ba3d1c6683494fcab68e4b83781b1669d13f194eaed6000205c0b6d9cd"
+    manifest_file: "models/logistic_regression.manifest.json"
+    manifest_sha256: "f08e8af804b1b5b7750f69dabe8a81eaa645c99f71e49a9332d4526affbf2538"
+    validation:
+      prediction_status: "Frozen raw predictions"
+      roc_auc: 0.7162
+      group_bootstrap_95_ci: [0.6979, 0.7342]
+      pr_auc: 0.4976
+      brier_score: 0.1457
+      calibrated: false
+    approval:
+      production_champion: false
+      approved_for_real_lending: false
+      final_test_evaluated: false
+  - model_id: "CG-RF-001"
+    name: "Random Forest"
+    model_type: "Bagged tree ensemble"
+    version: "0.1.0"
+    lifecycle_status: "Fitted development candidate"
+    artifact_file: "models/random_forest.joblib"
+    artifact_sha256: "cc480384984b7ae739e1763260eeea3056bbdcf7a61a7dac45ff97eaff0eff82"
+    manifest_file: "models/random_forest.manifest.json"
+    manifest_sha256: "38f465197395fd74ea65bc96fc11062eda90175a9ca1c1efff92c35f961912f8"
+    validation:
+      prediction_status: "Frozen raw predictions"
+      roc_auc: 0.7836
+      group_bootstrap_95_ci: [0.7681, 0.7982]
+      pr_auc: 0.5504
+      brier_score: 0.1345
+      calibrated: false
+    approval:
+      production_champion: false
+      approved_for_real_lending: false
+      final_test_evaluated: false
+  - model_id: "CG-XGB-001"
+    name: "XGBoost"
+    model_type: "Gradient-boosted tree ensemble"
+    version: "0.1.0"
+    lifecycle_status: "Fitted development candidate"
+    artifact_file: "models/xgboost.joblib"
+    artifact_sha256: "448033486bc968cd60498acad9002e3db6be9ba30c6efa771734fed65f3e0b7e"
+    manifest_file: "models/xgboost.manifest.json"
+    manifest_sha256: "79437d2c3be214879b28454f599b2a142c109aec02dd539cde38fa24d533d0dc"
+    validation:
+      prediction_status: "Frozen raw predictions"
+      roc_auc: 0.7884
+      group_bootstrap_95_ci: [0.7732, 0.8027]
+      pr_auc: 0.5567
+      brier_score: 0.1332
+      calibrated: false
+    approval:
+      production_champion: false
+      approved_for_real_lending: false
+      final_test_evaluated: false
+notes:
+  - "Performance values are preserved from the historical raw-validation metric calculation; later refreshes verified the frozen prediction, label and split hashes but did not claim to recompute those metrics."
+  - "Group-bootstrap intervals use 1,000 duplicate-group resamples with seed 42."
+  - "The separate candidate-disposition workstream identifies a development candidate under registered criteria; no production champion is approved."
