@@ -252,3 +252,21 @@ GitHub Actions [run 46136914549](https://github.com/sharanyasharma8/CreditGuard/
 - EDA notebook execution and CI artifact upload: passed.
 
 The uploaded `creditguard-data-eda` artifact has SHA256 `8622bf7b926043371ceb93f04690ba9ad6fb24e6f61719829cffdfb86981cd6a`. The sidecar manifest contains the individual file hashes and membership hashes. The first export CI attempt exposed two lint-only issues; both were corrected before this successful run.
+
+## 11. MR-11 final-test export boundary — current implementation
+
+The preceding split tables, example file descriptions and workflow references above document the **historical pre-remediation contract**. They are intentionally retained as historical project evidence and must not be treated as proof that earlier exports were sanitized. In particular, the prior `split_indices.csv` included test row keys/source indices, and pre-remediation split summaries/manifests contained test outcome-derived aggregates.
+
+The MR-11 remediation changes the current exporter behavior:
+
+- `split_manifest.json` retains the final-test `row_count` and `membership_sha256`; it no longer writes the test target distribution, source-row indices, row keys or row-key digest.
+- `split_indices.csv` now contains only train and validation rows. Test membership remains represented by the manifest count and membership digest.
+- `split_summary.csv` and `seed_split_diagnostics.csv` withhold final-test default counts/rates and target-conflict counts. Non-outcome row/group allocation fields and the opaque test membership digest remain.
+- `duplicate_group_audit.csv` omits final-test group rows and identifiers.
+- `data_quality_summary.json` is a sanitized current export containing train/validation outcome summaries and only final-test count/membership lineage.
+- The export entry point runs the reusable final-test boundary validator after writing all artifacts; CI runs it again before artifact upload.
+
+See [Final-test evidence export contract](TEST_BOUNDARY_EXPORT_CONTRACT.md) for the exact field rules and verification evidence. The remediation and sidecar correction are merged through PRs #51 and #54. Release-head workflow [46275575811](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46275575811) passed on `f254efdaff9cb4454267fcc6cc170f42984739c3`: Ruff passed; 582 tests passed, 3 were skipped; UCI acquisition, EDA, split/sidecar and DQ-01 export, all boundary validators, notebook execution and artifact upload passed. The uploaded real-data artifact was independently checked at the metadata-structure level: final-test manifest/DQ entries contain only permitted lineage, split-index and duplicate-group exports contain no test rows, outcome-summary cells are empty, and sidecar no-export attestations are false. Historical reports, prior CI artifacts, old manifests and previously shared copies have not been rewritten or deleted; those remain pre-remediation records. The current MR-11 exporter/control remediation is recorded as Remediated. A strict untouched-test attestation is not claimed because aggregate metadata had previously been emitted.
+
+
+The MR-11 control also applies to the pre-split EDA/report inputs. Current EDA exports no longer include a whole-source target-distribution table, repayment-code default-rate table, target-inclusive numeric summary/correlation, raw row preview, or target-derived figures. The target column is still checked by the canonical raw data schema during preparation; that validation does not export target totals/rates. Old EDA tables/figures, reports and CI artifacts are historical evidence and are not deleted or silently rewritten. Regeneration into a directory containing known legacy outcome-summary filenames fails the boundary validator; regenerate into a clean output location when producing a new shareable evidence package.

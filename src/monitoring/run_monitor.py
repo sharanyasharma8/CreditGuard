@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from monitoring.psi import population_stability_index
+from monitoring.distribution import build_distribution_diagnostics
 
 LOGGER = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +42,10 @@ OPTIONAL_BATCH_COLUMNS = {
 
 
 def _validate_batch_schema(frame: pd.DataFrame, label: str) -> None:
-    """Reject undeclared columns, including identifiers and API-log payloads."""
+    """Reject duplicate or undeclared columns, including identifiers and API-log payloads."""
+    if not frame.columns.is_unique:
+        duplicates = frame.columns[frame.columns.duplicated()].astype(str).tolist()
+        raise ValueError(f"{label} batch contains duplicate column names: {duplicates}.")
     if {"probability", "predicted_probability"}.issubset(frame.columns):
         raise ValueError(
             f"{label} batch must contain only one score column: "
@@ -104,6 +107,46 @@ def _load_thresholds(path: Path | str | None) -> dict[str, Any]:
             "Monitoring thresholds must be explicitly marked status: provisional; "
             "approved operational thresholds are not accepted by this prototype."
         )
+    psi = config.get("psi")
+    diagnostics = config.get("distribution_diagnostics")
+    if not isinstance(diagnostics, dict) or diagnostics.get("status") != "provisional":
+        raise ValueError("Distribution diagnostic settings must remain explicitly provisional.")
+    if not isinstance(psi, dict) or not isinstance(diagnostics, dict):
+        raise ValueError(
+            "Monitoring configuration requires psi and distribution_diagnostics objects."
+        )
+    for name in ("amber", "red"):
+        value = psi.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
+            raise ValueError(f"PSI threshold {name} must be finite and numeric.")
+    if float(psi["amber"]) < 0 or float(psi["red"]) <= float(psi["amber"]):
+        raise ValueError("PSI thresholds must satisfy 0 <= amber < red.")
+    if isinstance(psi.get("bins"), bool) or not isinstance(psi.get("bins"), int) or psi["bins"] < 2:
+        raise ValueError("PSI bins must be an integer of at least 2.")
+    epsilon = psi.get("epsilon")
+    if (
+        isinstance(epsilon, bool)
+        or not isinstance(epsilon, (int, float))
+        or not np.isfinite(epsilon)
+        or epsilon <= 0
+    ):
+        raise ValueError("PSI epsilon must be a finite positive number.")
+    for name in ("minimum_reference_samples", "minimum_current_samples"):
+        value = diagnostics.get(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer.")
+    categorical = diagnostics.get("categorical_features")
+    if (
+        not isinstance(categorical, list)
+        or not categorical
+        or len(categorical) != len(set(categorical))
+        or not set(categorical).issubset(set(FEATURE_COLUMNS))
+    ):
+        raise ValueError(
+            "distribution_diagnostics.categorical_features must be unique model features."
+        )
+    if diagnostics.get("ks_method") not in {"auto", "exact", "asymp"}:
+        raise ValueError("distribution_diagnostics.ks_method must be auto, exact or asymp.")
     return config
 
 
@@ -130,6 +173,9 @@ def _alert(
             "status": status,
             "recommended_action": action,
             "timestamp": timestamp,
+            "decision_impact": (
+                "advisory_only; no model approval/rejection, policy change or retraining"
+            ),
         }
     )
     return status
@@ -184,23 +230,54 @@ def _range_alert(
             "status": status,
             "recommended_action": action,
             "timestamp": timestamp,
+            "decision_impact": (
+                "advisory_only; no model approval/rejection, policy change or retraining"
+            ),
         }
     )
     return status
 
 
+def _append_inconclusive_psi_alert(
+    alerts: list[dict[str, Any]],
+    *,
+    metric: str,
+    diagnostic: dict[str, Any],
+    amber: float,
+    red: float,
+    action: str,
+    timestamp: str,
+) -> None:
+    """Record unavailable PSI without substituting an artificial metric value."""
+    alerts.append(
+        {
+            "metric": metric,
+            "value": None,
+            "threshold": {"amber": float(amber), "red": float(red), "status": "provisional"},
+            "status": "inconclusive",
+            "diagnostic_status": diagnostic["status"],
+            "reference_sample_size": diagnostic["reference_sample_size"],
+            "current_sample_size": diagnostic["current_sample_size"],
+            "recommended_action": action,
+            "timestamp": timestamp,
+            "decision_impact": (
+                "advisory_only; no model approval/rejection, policy change or retraining"
+            ),
+        }
+    )
+
+
 def _tpr_gap(frame: pd.DataFrame, group_column: str) -> float | None:
-    """Return max-minus-min TPR across groups when outcomes and decisions are present."""
-    if group_column not in frame or "y_true" not in frame:
+    """Return max-minus-min TPR only from the decisions actually applied.
+
+    A probability-only batch is insufficient: the monitor must not invent a
+    0.5 cutoff when the serving threshold is model-specific or owner-approved.
+    """
+    if group_column not in frame or "y_true" not in frame or "decision" not in frame:
         return None
-    if "decision" in frame:
-        predicted_positive = frame["decision"].astype(str).eq("flag")
-    elif "predicted_probability" in frame:
-        predicted_positive = pd.to_numeric(
-            frame["predicted_probability"], errors="coerce"
-        ) >= 0.5
-    else:
-        return None
+    predicted_positive = (
+        frame["decision"].astype("string").str.strip().str.lower().eq("flag")
+    )
     labels = pd.to_numeric(frame["y_true"], errors="coerce")
     data = pd.DataFrame(
         {
@@ -248,6 +325,8 @@ def _validate_batch_metadata(frame: pd.DataFrame, label: str) -> str:
             f"{label} batch must contain one non-empty model_version for all rows."
         )
 
+    # Duplicate timestamps are accepted as provenance metadata. The monitor does
+    # not use scored_at_utc as an observation-time series or infer temporal drift.
     timestamps = _timezone_aware_utc_series(frame["scored_at_utc"])
     if timestamps.isna().any():
         raise ValueError(
@@ -264,6 +343,41 @@ def _labelled_rows(frame: pd.DataFrame, as_of: datetime) -> pd.DataFrame:
     available = _timezone_aware_utc_series(frame["label_available_at"])
     mask &= available.notna() & (available <= pd.Timestamp(as_of))
     return frame.loc[mask].copy()
+
+
+def _load_operational_metrics(path: Path | str) -> dict[str, float]:
+    """Load a bounded, finite API metrics summary for alert evaluation."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("Operational metrics must be a readable JSON object.") from error
+
+    if not isinstance(payload, dict):
+        raise ValueError("Operational metrics must be a JSON object.")
+    allowed = {"error_rate", "p95_latency_ms"}
+    unexpected = set(payload) - allowed
+    if unexpected:
+        raise ValueError(
+            f"Operational metrics contain unsupported fields: {sorted(unexpected)}."
+        )
+    if not payload:
+        raise ValueError(
+            "Operational metrics must include error_rate, p95_latency_ms or both."
+        )
+
+    validated: dict[str, float] = {}
+    for name, raw_value in payload.items():
+        if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+            raise ValueError(f"Operational metric {name} must be a numeric value.")
+        value = float(raw_value)
+        if not np.isfinite(value):
+            raise ValueError(f"Operational metric {name} must be finite.")
+        if name == "error_rate" and not 0.0 <= value <= 1.0:
+            raise ValueError("Operational metric error_rate must be within [0, 1].")
+        if name == "p95_latency_ms" and value < 0.0:
+            raise ValueError("Operational metric p95_latency_ms must be non-negative.")
+        validated[name] = value
+    return validated
 
 
 def _write_evidently_report(
@@ -372,59 +486,75 @@ def run_monitor(
         raise ValueError("Monitoring evaluation time must be timezone-aware.")
     alerts: list[dict[str, Any]] = []
     psi_config = config["psi"]
-
+    diagnostic_config = config["distribution_diagnostics"]
+    statistical_diagnostics = build_distribution_diagnostics(
+        reference,
+        current,
+        feature_columns=FEATURE_COLUMNS,
+        categorical_features=diagnostic_config["categorical_features"],
+        score_column=score_column,
+        minimum_reference_samples=diagnostic_config["minimum_reference_samples"],
+        minimum_current_samples=diagnostic_config["minimum_current_samples"],
+        psi_bins=psi_config["bins"],
+        epsilon=float(psi_config["epsilon"]),
+        ks_method=diagnostic_config["ks_method"],
+        psi_thresholds={"amber": float(psi_config["amber"]), "red": float(psi_config["red"])},
+    )
+    diagnostic_lookup = {
+        (item["feature"], item["metric"]): item
+        for item in statistical_diagnostics
+    }
+    psi_action = "Investigate the input population and pipeline; escalation remains owner-reviewed."
     for feature in FEATURE_COLUMNS:
-        try:
-            value = population_stability_index(reference[feature], current[feature])
-            action = "Investigate the input population and pipeline; red requires owner escalation."
-        except ValueError as error:
-            reference_values = pd.to_numeric(
-                reference[feature], errors="coerce"
-            ).to_numpy(dtype=float)
-            if not np.isfinite(reference_values).any():
-                raise ValueError(
-                    f"Reference baseline has no finite values for feature {feature}."
-                ) from error
-            value = float(psi_config["red"]) + 1.0
-            action = (
-                "PSI could not be calculated because the current feature has no finite values; "
-                "treat as red and repair the input pipeline."
+        diagnostic = diagnostic_lookup[(feature, "psi")]
+        if diagnostic["value"] is None:
+            _append_inconclusive_psi_alert(
+                alerts,
+                metric=f"feature_psi:{feature}",
+                diagnostic=diagnostic,
+                amber=float(psi_config["amber"]),
+                red=float(psi_config["red"]),
+                action=(
+                    "PSI is inconclusive at the available finite sample support; "
+                    "review the separate input-quality diagnostic."
+                ),
+                timestamp=timestamp,
             )
-        _alert(
+        else:
+            _alert(
+                alerts,
+                metric=f"feature_psi:{feature}",
+                value=float(diagnostic["value"]),
+                amber=float(psi_config["amber"]),
+                red=float(psi_config["red"]),
+                action=psi_action,
+                timestamp=timestamp,
+            )
+
+    score_diagnostic = diagnostic_lookup[(score_column, "psi")]
+    score_action = (
+        "Investigate score distribution changes and assess calibration/revalidation with an owner."
+    )
+    if score_diagnostic["value"] is None:
+        _append_inconclusive_psi_alert(
             alerts,
-            metric=f"feature_psi:{feature}",
-            value=value,
+            metric="score_psi",
+            diagnostic=score_diagnostic,
             amber=float(psi_config["amber"]),
             red=float(psi_config["red"]),
-            action=action,
+            action="Score PSI is inconclusive at the available finite sample support.",
             timestamp=timestamp,
         )
-
-    try:
-        score_psi = population_stability_index(reference[score_column], current[score_column])
-        score_action = (
-            "Investigate score distribution changes and assess recalibration or revalidation."
+    else:
+        _alert(
+            alerts,
+            metric="score_psi",
+            value=float(score_diagnostic["value"]),
+            amber=float(psi_config["amber"]),
+            red=float(psi_config["red"]),
+            action=score_action,
+            timestamp=timestamp,
         )
-    except ValueError as error:
-        reference_scores = pd.to_numeric(
-            reference[score_column], errors="coerce"
-        ).to_numpy(dtype=float)
-        if not np.isfinite(reference_scores).any():
-            raise ValueError("Reference baseline has no finite model scores.") from error
-        score_psi = float(psi_config["red"]) + 1.0
-        score_action = (
-            "Score PSI could not be calculated because current scores have no finite values; "
-            "treat as red and investigate model scoring."
-        )
-    _alert(
-        alerts,
-        metric="score_psi",
-        value=score_psi,
-        amber=float(psi_config["amber"]),
-        red=float(psi_config["red"]),
-        action=score_action,
-        timestamp=timestamp,
-    )
     reference_scores = pd.to_numeric(reference[score_column], errors="coerce").to_numpy(dtype=float)
     current_scores = pd.to_numeric(current[score_column], errors="coerce").to_numpy(dtype=float)
     reference_scores = reference_scores[np.isfinite(reference_scores)]
@@ -576,7 +706,7 @@ def run_monitor(
                     )
 
     if operational_metrics_path:
-        ops = json.loads(Path(operational_metrics_path).read_text(encoding="utf-8"))
+        ops = _load_operational_metrics(operational_metrics_path)
         api_config = config["api"]
         if "error_rate" in ops:
             _alert(
@@ -617,6 +747,58 @@ def run_monitor(
         else:
             report_html = banner + report_html
         report_path.write_text(report_html, encoding="utf-8")
+    statistical_statuses = {item["status"] for item in statistical_diagnostics}
+    if statistical_statuses.issubset({"calculated", "calculated_with_nonfinite_exclusions"}):
+        statistical_status = "calculated"
+    elif statistical_statuses.intersection({"calculated", "calculated_with_nonfinite_exclusions"}):
+        statistical_status = "partially_inconclusive"
+    else:
+        statistical_status = "inconclusive"
+    statistical_path = destination / "statistical_diagnostics.json"
+    statistical_payload = {
+        "schema_version": "1.0",
+        "scenario": scenario,
+        "simulated": bool(simulated),
+        "diagnostic_status": statistical_status,
+        "decision_impact": "advisory_only",
+        "reference_batch_rows": int(len(reference)),
+        "current_batch_rows": int(len(current)),
+        "model_version": reference_version,
+        "configuration": {
+            "threshold_status": config["status"],
+            "psi": {
+                "bins": int(psi_config["bins"]),
+                "epsilon": float(psi_config["epsilon"]),
+                "amber": float(psi_config["amber"]),
+                "red": float(psi_config["red"]),
+                "threshold_interpretation": "provisional existing PSI alert conventions only",
+            },
+            "distribution_diagnostics": {
+                "status": diagnostic_config["status"],
+                "minimum_reference_samples": int(diagnostic_config["minimum_reference_samples"]),
+                "minimum_current_samples": int(diagnostic_config["minimum_current_samples"]),
+                "categorical_features": list(diagnostic_config["categorical_features"]),
+                "ks_method": diagnostic_config["ks_method"],
+            },
+        },
+        "limitations": [
+            "No suitable observation timestamp exists for temporal-drift inference; "
+            "scored_at_utc is validated provenance only.",
+            "Reference/current batches are cross-sectional distributions, not an ordered "
+            "time series.",
+            "Synthetic scenarios demonstrate calculation behavior and do not establish "
+            "real temporal drift.",
+            "No live customer telemetry, automatic production alerting or model action "
+            "is implemented.",
+            "Diagnostic values and any provisional PSI alert are advisory; they cannot "
+            "approve/reject a model, change decision policy or trigger retraining.",
+        ],
+        "diagnostics": statistical_diagnostics,
+    }
+    statistical_path.write_text(
+        json.dumps(statistical_payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     alert_path = destination / "alerts.json"
     alert_payload = {
         "scenario": scenario,
@@ -624,6 +806,9 @@ def run_monitor(
         "threshold_status": config.get("status", "unknown"),
         "generated_at": timestamp,
         "as_of": evaluation_time.isoformat(),
+        "statistical_diagnostics_file": str(statistical_path),
+        "statistical_diagnostic_status": statistical_status,
+        "decision_impact": "advisory_only",
         "alerts": alerts,
     }
     alert_path.write_text(
@@ -640,6 +825,9 @@ def run_monitor(
         "red": red_count,
         "evidently_report": str(report_path),
         "alerts_file": str(alert_path),
+        "statistical_diagnostics_file": str(statistical_path),
+        "statistical_diagnostic_status": statistical_status,
+        "decision_impact": "advisory_only",
     }
     (destination / "summary.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True) + "\n",
@@ -649,7 +837,7 @@ def run_monitor(
 
 
 def main() -> int:
-    """CLI entry point; exit non-zero when any red condition is detected."""
+    """CLI entry point; non-zero exit is reserved for execution/input failures."""
     parser = argparse.ArgumentParser(description="Run CreditGuard operational monitoring.")
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument(
@@ -684,7 +872,8 @@ def main() -> int:
         operational_metrics_path=args.operational_metrics,
     )
     LOGGER.info("Monitoring summary: %s", json.dumps(result, sort_keys=True))
-    return 2 if result["red"] else 0
+    # Amber/red values are advisory report content, never CI/deployment/policy gates.
+    return 0
 
 
 if __name__ == "__main__":

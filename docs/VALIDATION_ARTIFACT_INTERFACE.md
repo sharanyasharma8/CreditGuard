@@ -4,7 +4,7 @@
 
 The validation package is deliberately independent of `src/development/`, `src/serving/` and `src/monitoring/`. Validation functions accept DataFrames, Series, arrays and explicitly supplied persisted artifact paths. They do not import developer-side preprocessing, training or calibration utilities.
 
-The data, training and calibration implementations are currently available through open upstream pull requests rather than the `main` branch. The files inspected on those branches are interfaces under review, not integrated production contracts.
+The integrated implementation baseline is `release/creditguard-integrated`. The default branch `main` is the public landing page and is not identical to the integrated release. Always identify the exact release commit and workflow evidence when describing an implementation; neither branch is an American Express production system.
 
 ## Current verified upstream interfaces
 
@@ -16,7 +16,7 @@ The data-preparation implementation proposes:
 - `data/processed/split_indices.csv`
 - `data/processed/split_summary.csv`
 
-The JSON manifest contains a source-dataframe SHA256, seed, requested split shares, source-row membership and membership SHA256 for train, validation and test, duplicate-group policy and duplicate-group overlap assertions. The CSV contains source row index, split name and duplicate group ID.
+The shareable JSON manifest contains the source-dataframe SHA256, seed, requested split shares, duplicate-group policy and overlap assertions. Train/validation entries carry row-level lineage and membership hashes; the final-test entry is limited to row count, requested/actual share, an opaque membership SHA256 and an outcome-summary-withheld flag. The shareable split-index CSV contains train/validation rows only; it does not export final-test row indices, row keys or duplicate-group identifiers.
 
 `validation.data_checks.validate_split_manifest` independently recomputes each split membership hash and checks the manifest's split and duplicate-group declarations. `validate_split_memberships` can also independently check actual in-memory row indices and group IDs supplied by a caller.
 
@@ -24,7 +24,7 @@ The JSON manifest contains a source-dataframe SHA256, seed, requested split shar
 
 The controlled training artifact exports fitted estimators as `models/{model_name}.joblib`, with `models/{model_name}.manifest.json` alongside them. Logistic Regression and Random Forest are fitted sklearn pipelines. XGBoost uses `GroupAwareXGBClassifier` only during training; `_portable_inference_estimator` exports its already-fitted preprocessor and XGBClassifier as a standard sklearn `Pipeline` with steps `preprocessor` and `model`. The serialized XGBoost artifact therefore does not require importing `development.train`. This was verified against controlled training run 46134589735 / artifact 15260620104 and paired clean-process verification run 46135028121 / artifact 15260038480. The model manifest records fitted-artifact SHA256, model identity, dependency versions, split hashes, training configuration, CV metrics and `test_data_accessed: false`. The current model branch still requires its own exact-head CI and release review; see the dated update in `reports/model_development_audit.md`.
 
-The training branch also proposes `reports/tables/model_cv_comparison.csv` and `data/processed/validation_predictions.parquet`. Its current prediction writer emits `model_name`, `row_key`, `target_label`, `validation_position`, `raw_probability` and data/split hashes.
+The controlled training implementation writes `reports/tables/model_cv_comparison.csv` and `data/processed/validation_predictions.parquet`. The frozen training artifact and clean-process verifier are documented in the model inventory and validation report. The prediction export is validation-only and is bound to the controlled data/split provenance.
 
 The current training implementation's manifest and prediction schema must be reconciled with the calibration reader before integration. The validator does not assume those proposed files are already present on `main`.
 
@@ -60,7 +60,7 @@ The data-preparation implementation exposes features, labels, sensitive attribut
 | Sidecar | Exact columns | Notes |
 |---|---|---|
 | Predictive features | `row_key` followed by the 21 model features in canonical order | Keep AGE here; exclude ID, SEX and MARRIAGE |
-| Target labels | `row_key,target` | Training labels are not yet persisted; validation labels already exist |
+| Target labels | `row_key,target` | Both train and validation labels are persisted as row-keyed sidecars |
 | Sensitive attributes | `row_key,SEX,MARRIAGE` | Do not join these fields into the predictive feature matrix |
 | Duplicate groups | `row_key,duplicate_group_id` | Values must match split-index group membership |
 
@@ -77,7 +77,7 @@ The feature, label, sensitive and group files may be shuffled independently, but
 
 A per-split sidecar manifest must bind the exact four project-relative file paths to their SHA256 digests and repeat all three provenance digests: `dataset_sha256`, `training_split_sha256` and `validation_split_sha256`. Validation checks file hashes before parsing, then compares the provenance digests with the reviewed dataset/split manifest and model/prediction provenance. The independent implementation is `validation.sidecars.verify_sidecar_artifact_hashes` plus `validation.sidecars.validate_split_sidecars`; it does not import `src/development`.
 
-**Current delivery state (verified 2026-11-28):** Data Engineering run 46147611839 / artifact 15264840781 (archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`) supplies all eight train/validation sidecars: feature matrix, target labels, SEX/MARRIAGE attributes and duplicate-group IDs for both partitions. Training exports contain 18,000 rows; validation exports contain 6,000 rows. The sidecar manifest binds every file digest to dataset SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, training membership SHA256 `cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8` and validation membership SHA256 `c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b`. All eight file hashes and row-key alignments were independently recomputed and matched the manifest. The sidecar artifact does not export test features, test labels, test-sensitive attributes or test predictions; it records `test_data_exported: false`. The training artifact separately records `test_data_accessed: false`. Fairness, sensitivity and explainability can now be calculated on frozen validation predictions and fitted candidate artifacts. Independent challenger fitting remains deliberately not run under the current no-retraining instruction.
+**Current delivery state (verified 2026-11-28):** Data Engineering run 46147611839 / artifact 15264840781 (archive SHA256 `16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca`) supplies all eight train/validation sidecars: feature matrix, target labels, SEX/MARRIAGE attributes and duplicate-group IDs for both partitions. Training exports contain 18,000 rows; validation exports contain 6,000 rows. The sidecar manifest binds every file digest to dataset SHA256 `e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2`, training membership SHA256 `cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8` and validation membership SHA256 `c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b`. All eight file hashes and row-key alignments were independently recomputed and matched the manifest. The sidecar artifact does not export test features, test labels, test-sensitive attributes or test predictions; it records `test_data_exported: false`. The training artifact separately records `test_data_accessed: false`. Fairness, sensitivity and explainability can now be calculated on frozen validation predictions and fitted candidate artifacts. The core independent no-refit assessment did not fit a challenger. A separately scoped, training-only statsmodels Logistic Regression comparator was fitted and evaluated on validation rows in the conceptual-challenge workstream; its provenance is documented in `reports/conceptual_challenge_integration.md`.
 
 The split manifest and split-index artifacts must still preserve train/validation/test membership and group isolation. Test feature, label and prediction sidecars must not be supplied to this pre-test validation runner.
 
@@ -150,3 +150,10 @@ The eventual approved final evaluator must call `authorize_final_test_evaluation
 6. `config/validation_criteria.yaml` still contains unresolved acceptance thresholds. The final-test gate remains closed until all required values are registered and supervisor authorization is supplied.
 7. Prediction, label, split-index and model-manifest provenance is checked by the independent verifier; the controlled validation-label file is independently joined by `row_key`.
 8. The independent validation pass does not fit a challenger or change candidate models. Calibration, threshold selection, champion selection, serving approval and final-test evaluation remain unperformed.
+
+
+## Supplemental conceptual-challenge fit boundary
+
+The statement above that the independent validation pass does not fit a challenger describes the core no-refit artifact-validation/diagnostic path. It must not be generalized to the separate task-scoped conceptual-challenge conceptual-challenge execution. PR #45 explicitly included an independently preprocessed statsmodels Logistic Regression challenger, which was fitted on the 18,000-row training sidecar and scored on the 6,000-row validation sidecar; the exact execution is documented in [the conceptual-challenge integration report](../reports/conceptual_challenge_integration.md).
+
+This supplemental fit used only training rows to derive preprocessing and coefficients; validation data were used only for scoring. It did not modify the frozen development candidates and did not authorize tuning, calibration, threshold selection, champion selection, final-test access or serving approval. The core no-refit refresh remains a separate run and its no-fit statement remains accurate. **Model use remains NOT APPROVED FOR REAL LENDING USE.**

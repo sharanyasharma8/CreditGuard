@@ -1,8 +1,8 @@
 # Independent validation addendum
 
 **Status:** PASS WITH LIMITATIONS — controlled frozen-artifact compatibility, no-refit train/validation diagnostics, subgroup and feature challenges, and validation-only singleton/pair challenge completed. The separate challenger-fit baseline below is historical and was not repeated in the current no-refit pass; missingness stress and approval-dependent work remain blocked or not run.  
-**Branch:** `phase2/validation-foundation`  
-**Scope:** persisted training and validation partitions only. No test features, labels, predictions, or metrics were loaded or analysed.
+**Original core no-refit source branch:** `phase2/validation-foundation` (historical provenance; not the current integrated release branch)  
+**Scope:** persisted training and validation partitions only. No row-level final-test features, labels, predictions, or performance metrics were used in this assessment. MR-11 qualification: aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Strict untouched-test attestation remains withheld until corrected real-data exports are independently inspected.
 
 ## Provenance and continuity with the raw review
 
@@ -208,4 +208,11 @@ The current PR head is **fec48fe6149de2f5f2bd3437bcc345802b4562f4** on `phase2/v
 
 Both specialist output artifacts are bound by GitHub metadata to the exact head above and were unexpired at verification. The sidecar workflow verifies controlled training run 46134589735/artifact 15260620104 and Data Engineering run 46147611839/artifact 15264840781 before downloading; excluded duplicate training run 46135031900/artifact 15260665457 is not used. No raw validation calculations were repeated, no model was fitted or refitted in this no-refit pass, and no calibration, threshold selection, champion selection, serving approval or final-test evaluation was performed. The independent Logistic Regression challenger results elsewhere in this addendum are explicitly historical and not current-refresh evidence.
 
-**Final disposition: PASS WITH LIMITATIONS.** Missingness stress, approved calibration/threshold work and the final-test gate remain blocked or not run as described above. This is not production approval or fairness certification; Account 1 retains the integration decision.
+**Final disposition: PASS WITH LIMITATIONS.** Missingness stress, approved calibration/threshold work and the final-test gate remain blocked or not run as described above. This is not production approval or fairness certification; the project owner retains the integration decision.
+
+
+## Supplemental effective-challenge challenger — separate from the no-refit refresh
+
+The no-refit refresh described above remains accurately reported: that particular run did not fit or refit a model. A separate conceptual-challenge conceptual-challenge task, declared in PR #45 to include an independently preprocessed statsmodels Logistic Regression challenger, did fit a separate comparator on training rows only. It is not the historical fixed C=1.0 group-aware-CV baseline described earlier in this addendum, and its results must not be attributed to the no-refit refresh. The exact source commit, run, model/data artifacts, evidence-manifest hashes, training/validation row counts and limitations are in [conceptual_challenge_integration.md](conceptual_challenge_integration.md).
+
+The fitted comparator used 18,000 train features/labels for fitting and training-only preprocessing and 6,000 validation features/labels for scoring only. The validation partition was not used for fitting or preprocessing; no row-level final-test data or metrics were used. Its release-based reproduction is recorded in PR #49 exact-head workflow 46268952149, artifact 15314025403, source revision 78a94878ffa83e42ccc80e4ee4ee9855c53c6572. It converged in seven iterations, without hyperparameter search or cross-validation. This task-level challenger scope is not an institutional approval or broad permission to tune/retrain the frozen development candidates. The original three candidate pipelines and their checksums remain unchanged; no calibrator, threshold, champion or serving decision was made. **NOT APPROVED FOR REAL LENDING USE** remains in force.

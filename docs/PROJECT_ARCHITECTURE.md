@@ -1,88 +1,117 @@
-# CreditGuard Architecture
+# CreditGuard — System Architecture and Integration Boundaries
 
-## Overview
+**Project:** Evidence-led credit-model risk assessment  
+**Implementation baseline:** release/creditguard-integrated  
+**Assessment snapshot:** 29 November 2026
 
-CreditGuard is organised as a reproducible workflow from source-data acquisition through model development and assessment to controlled scoring. Components exchange documented data and artifact contracts so that preparation, training, validation, calibration, serving and monitoring can be tested independently.
+## 1. Purpose
 
-The integrated release foundation contains source acquisition, data preparation, validation sidecars, DQ-01 review, model development, portable model artifacts and simulated monitoring. The calibration implementation is also present as a guarded validation-only workflow. Independent validation and the FastAPI serving implementation remain separate components until their current interfaces and verification are integrated on one release head.
+CreditGuard is an individually maintained educational portfolio project that demonstrates a controlled lifecycle for developing, challenging, assessing and governing credit-default prediction models.
 
-## Workflow
+Its emphasis is model-risk reasoning rather than deployment breadth: data integrity, model-development discipline, independent assessment, conceptual challenge, uncertainty, subgroup risk, traceable findings and conservative use decisions.
 
-```mermaid
-flowchart TD
-    A[UCI source workbook] --> B[Checksum and source audit]
-    B --> C[Exploratory analysis]
-    C --> D[21-feature preparation]
-    D --> E[Duplicate-aware stratified splits]
-    E --> F[Group-aware candidate training]
-    F --> G[Portable model artifacts and manifests]
-    G --> H[Independent train/validation assessment]
-    G --> I[Signed training handoff]
-    I --> J[Validation-only calibration]
-    H --> J
-    J --> K[Integrity-checked FastAPI scoring]
-    K --> L[Governed feature-and-score batches]
-    L --> M[Monitoring checks and simulations]
-```
+This is not an American Express project, an institutional second-line opinion, a regulatory validation or a production lending system. The architecture is designed to demonstrate independent challenge through separated responsibilities and evidence contracts; that separation should not be confused with external institutional independence.
 
-This diagram describes the intended component contracts. It is not evidence that the full path has completed in one release checkout. Monitoring scenarios currently run on deterministic synthetic batches, not live API telemetry.
+## 2. End-to-end assessment architecture
 
-## Data contract
+The intended lifecycle is:
 
-The original workbook contains 30,000 rows and 25 columns, including the identifier and target. The predictive matrix uses 21 features in a fixed order: credit limit, education and age; six repayment-status fields; six bill-amount fields; and six payment-amount fields.
+1. Acquire and audit the source dataset.
+2. Prepare the canonical feature matrix and deterministic grouped partitions.
+3. Develop candidate models using training-only fitting and group-aware cross-validation.
+4. Export fitted model artifacts with manifests, environment information and source/split hashes.
+5. Independently verify training/validation evidence and assess raw performance and uncertainty.
+6. Challenge conceptual behaviour, feature dependence, subgroup patterns and bounded sensitivity.
+7. Record findings, risks, limitations and model-use restrictions.
+8. Apply approval-controlled calibration, threshold and final-test gates only when the required authority and evidence exist.
+9. Serve only an approved, integrity-checked model bundle and monitor governed batches.
 
-The source `PAY_0` field is explicitly mapped to model feature `PAY_1`. `ID` is used for lineage, not prediction. `SEX` and `MARRIAGE` are excluded from the predictive matrix and preserved in row-aligned sidecars for subgroup analysis.
+The diagram describes the target assessment lifecycle. It does not assert that every stage currently executes together from one clean checkout.
 
-The configured split is stratified 60/20/20 with seed 42. Identical processed feature groups remain within one partition, including groups with conflicting target labels. Preprocessing is fitted on training data only. The split construction uses target values for stratification; test outcomes are not used for fitting, tuning, calibration, candidate selection or performance reporting. No final-test evaluation has been authorised or reported. The source has no suitable timestamp for an out-of-time split.
+## 3. Component responsibilities
 
-## Candidate training and artifact portability
-
-The model-development package trains Logistic Regression, Random Forest and XGBoost candidates using group-aware cross-validation. Preprocessing remains inside the fitted pipeline. XGBoost uses an inner group-isolated early-stopping partition within the outer training fold; the outer validation fold is not used for early stopping.
-
-The exported XGBoost inference artifact is a standard scikit-learn pipeline containing the exact already-fitted preprocessor and classifier, rather than the development-only training wrapper. All three candidate artifacts use the same two-step `preprocessor` / `model` interface. Their manifests bind the model file SHA256 to the model version, canonical feature order and data/training provenance.
-
-Controlled evidence:
-- Training run [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104.
-- Clean-process verifier [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
-
-The verifier loaded all three artifacts in fresh scoring processes with `src/development` imports blocked and reproduced 6,000 validation predictions per candidate. This verifies standalone model-file portability and prediction parity in the recorded environment; it does not establish full MLflow tracking-store replay, calibration, champion selection or serving approval.
-
-## Calibration security boundary
-
-The calibration workflow is designed to read real model scores and validation labels only after a signed handoff has passed verification. Before payload access, the runner checks the fixed project-relative handoff and trust-store paths, source-controlled trust-store digest, GitHub-issued OIDC identity, Ed25519 handoff signature, five declared producer artifact checksums, candidate model/manifest hashes, feature order and provenance. Public calibration entry points reject caller-supplied raw data, and public persistence rejects direct writes; internal work requires a verifier-issued capability bound to the signed artifacts.
-
-The checked-in supervisor trust store is intentionally empty and the current handoff is unsigned. Consequently, real calibration cannot run. No real calibration method, operating threshold, champion or serving approval is present. The owner must separately provision an approved trusted public key and protected environment, and sign the reviewed handoff. Synthetic security tests are not real-data approval.
-
-## Component boundaries
-
-| Package | Responsibility |
-|---|---|
-| `src/common/` | Shared configuration, schemas, source-data audit and I/O |
-| `src/development/` | Preparation, feature pipelines, candidate fitting and guarded calibration |
-| `src/validation/` | Independent checks against documented sidecars and serialized artifacts; it must not import development code |
-| `src/serving/` | Request validation, model integrity checks, scoring routes and metadata-only prediction logs |
-| `src/monitoring/` | Reference/current governed batches, data-quality/drift checks and delayed-label handling |
-| `scripts/` | Reproducible workflow entry points |
-| `notebooks/` | Exploration and presentation; reusable logic belongs in packages |
-
-Serving is designed to load the fitted preprocessing pipeline with the estimator instead of reimplementing transformations. Artifact manifests bind model files to hashes, versions and feature order. Readiness must fail closed unless explicit serving approval is present.
-
-## Verification status
-
-| Area | Verified capability | Boundary |
+| Component | Main location | Responsibility |
 |---|---|---|
-| Acquisition and EDA | UCI workbook download, local checksums, source audit and reproducible EDA | Historical source population; generated data remains outside Git |
-| Data preparation | 21-feature contract, grouped splits, row-keyed sidecars and DQ-01 review on the integrated release foundation | Larger repeated-feature groups are concentrated in training; impact is unmeasured |
-| Model development | Three controlled real-data candidates; group-aware CV; fitted pipeline export; clean-process load and 6,000-row prediction parity | No champion selected; full MLflow tracking-store replay remains unverified |
-| Calibration | Public API bypasses closed; verifier-issued capability, signed-handoff, OIDC and trust-store checks tested synthetically | Trust store empty; no signed real handoff, real calibration, selected threshold or approved champion |
-| Independent validation | Separate validation modules, synthetic suite and corrected-artifact real-data sidecar diagnostics available | Final integration review and current release-head report reconciliation remain outstanding |
-| Serving | FastAPI tests, corrected training-artifact parity and synthetic Docker Compose smoke have passed on a development branch | API code is not yet integrated into the release; no approved real calibrator or serving manifest |
-| Monitoring | Six deterministic scenarios and governed-batch input contract | Scenarios are simulated; no live feed or production alerts |
+| Shared contracts | src/common/ | Shared schemas, configuration, source-data checks and utilities |
+| Data engineering | src/development/data.py, features.py, sidecars.py, dq01.py | Source acquisition/audit, documented transformation, feature contract, duplicate-aware splits and lineage |
+| Model development | src/development/train.py and training scripts | Group-aware candidate training, fold-local preprocessing, model search and fitted artifact export |
+| Independent validation | src/validation/ and validation scripts | Performance, calibration diagnostics, input/split integrity, uncertainty and independent evidence checks |
+| Conceptual challenge | src/validation/challenge.py, explainability.py, sensitivity.py | Behavioural challenge, feature dependence, explanations and bounded robustness analysis |
+| Candidate and fairness diagnostics | validation decision/fairness modules and associated reports | Registered development-candidate comparison and subgroup analysis |
+| Calibration governance | src/development/calibrate.py and calibration contracts | Verifier-gated calibration, signed provenance, threshold policy and approval boundaries |
+| Serving | src/serving/ and Docker/API files | Request validation, artifact integrity, fail-closed readiness and prediction metadata |
+| Monitoring | src/monitoring/ and monitoring scripts | Governed reference/current batch checks and explicitly labelled simulations |
+| Governance and reporting | model card, inventory, registers, reports and report-builder | Findings, risks, limitations, evidence traceability and model-use disposition |
 
-## Reproducibility
+## 4. Integrated implementation and open review
 
-Python 3.11 is the target runtime. Use the repository's development manifest, run `python -m pip check`, Ruff and pytest before executing the data-acquisition/EDA scripts. The [local runbook](docs/LOCAL_DEMO_RUNBOOK.md) describes branch-specific commands and distinguishes real model artifacts from synthetic Docker fixtures.
+### Integrated into the release baseline
 
-## Intended use
+- Source acquisition, EDA, canonical 21-feature preparation, deterministic duplicate-aware partitions and train/validation sidecars.
+- Three fitted candidate pipelines and portable model artifact contract.
+- Core independent validation foundation and controlled train/validation evidence checks.
+- Conceptual-soundness and effective-challenge diagnostics integrated through PR #58, including a separately scoped training-only statsmodels comparator and validation-only diagnostic analyses.
+- Calibration authorization controls and fail-closed security boundaries.
+- Serving API/Docker components and serving verification extensions.
+- Governed monitoring input contract and simulated monitoring scenarios.
+- Data-quality and missingness/input-quality assessment foundations.
 
-The data is historical and geographically specific. CreditGuard is an educational portfolio project, not a production credit-decision system, lending policy, regulatory validation or recommendation for real-world lending. No performance claim should be generalised beyond the partition and evidence from which it was calculated.
+### Under active review or integration
+
+- **Candidate comparison and fairness diagnostics:** integrated through PR #48. Its registered comparison and validation-only subgroup diagnostics are development evidence; they do not declare a production champion, approve a threshold or certify fairness.
+- **Conceptual challenge:** integrated through PR #58. Its evidence is exploratory and diagnostic, not causal, not a candidate-selection decision and not model approval. Exact-head artifact 15315963626 and workflow run 46275798494 document the challenge.
+- **Governance/report generation:** PR #43's report-builder implementation is not adopted because it reconstructs executable Python from a split base64/gzip payload. PR #42 contains a maintainable builder interface, but its clean-checkout training stage has not yet passed.
+- **Reproducibility orchestration:** PR #42 adds DVC/Make stages, local CLI adapters and a report builder. The clean-checkout test failed at `make train` in run 46263297692; the test helper used `capture_output=True` with `check=True` and did not expose the child's stdout/stderr, so the underlying training/DVC cause remains undetermined. A review comment requests visible diagnostics, integration onto the current release, and a fresh rerun. No DVC remote is configured.
+- **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. It remains separate from the release baseline and must not be described as integrated unless ported and verified.
+
+## 5. Evidence and data contracts
+
+The model scoring matrix contains 21 ordered predictors. ID is retained for lineage only. SEX and MARRIAGE are retained in separate aligned sidecars for descriptive subgroup assessment and are excluded from predictive inputs.
+
+The source is the UCI Default of Credit Card Clients dataset, comprising 30,000 historical Taiwan observations from 2005. The split is 60/20/20 (18,000/6,000/6,000) with configured seed 42. Processed-feature duplicate groups are kept within one partition, including groups with conflicting target labels.
+
+Model manifests, split manifests and validation-sidecar manifests bind different evidence layers. Their hashes should retain their distinct meanings rather than being collapsed into an unexplained single provenance value.
+
+The test partition remains reserved and was not evaluated. No row-level final-test records or performance metrics were used. A governance review found aggregate final-test outcome-summary metadata and test row identifiers in upstream split/data-quality exports; those fields were redacted from distributable evidence. The upstream exporter remediation is merged in PRs #51/#54. Release run 46275575811 regenerated the real-data split/EDA/sidecar outputs and passed JSON/CSV boundary scans; artifact 15316430427 was hash-verified and inspected. Strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies.
+
+## 6. Independent validation boundary
+
+The command scripts/run_validation.py is a read-only preflight. It checks available input lineage and artifact integrity; it is not the complete independent validation assessment.
+
+The independent validation methods and reports provide broader train/validation diagnostics, but a reviewer should distinguish:
+- integrity checks from model-performance assessment;
+- historical raw metric calculations from later artifact-integrity refreshes;
+- synthetic unit-test evidence from controlled real-data evidence;
+- descriptive subgroup analysis from fairness certification;
+- validation-only challenge from model approval.
+
+The independent validation package uses separate validation code and does not import the development package. This supports methodological separation for the educational exercise; it does not create an actual institutional second line of defence.
+
+## 7. Model-use controls and limitations
+
+The current candidate predictions are raw and uncalibrated. The trusted approver key store is empty and no approved signed calibration handoff exists. No real calibrator, operating threshold, risk band or production champion has been approved.
+
+Missingness stress is blocked pending the serving-owned missing-value policy. The final-test partition has not been evaluated. MR-11 remains open because aggregate final-test outcome-summary metadata and test row identifiers were present in upstream exports; the distributable copy is redacted, but the upstream exporters still require correction and independent verification. No serving approval, formal model-risk sign-off, regulatory approval or real-lending use is claimed.
+
+The historical source does not support out-of-time validation. DQ-01 identifies concentration of larger repeated-feature groups in training; the practical metric impact has not been established. Random Forest has a material train/held-out-CV performance gap whose cause is unknown. Subgroup evidence is descriptive and small-sample/cluster uncertainty limitations remain.
+
+## 8. Reproducibility status
+
+Component workflows have demonstrated data acquisition, EDA, model training, clean-process artifact loading, independent train/validation assessment, serving and monitoring checks on their identified revisions.
+
+The full clean-checkout lifecycle—acquisition, preparation, training, independent validation, conceptual challenge, candidate/fairness diagnostics and consolidated reporting—must pass in one fresh environment before the repository claims complete end-to-end reproducibility. Component-level successes do not establish this.
+
+## 9. Primary documents
+
+- README.md — portfolio overview and current evidence summary.
+- docs/VALIDATION_METHODOLOGY.md — validation scope and methodology.
+- docs/MODEL_ARTIFACT_PORTABILITY.md — fitted artifact and manifest contract.
+- docs/DATA_PIPELINE_HANDOFF.md — data and split contract.
+- docs/model_card.md — candidate model family, performance and limitations.
+- docs/model_inventory.yaml — fitted candidate inventory.
+- docs/findings_register.csv — evidence-linked findings and dispositions.
+- docs/risk_register.csv — model-risk register.
+- reports/validation_report.md — consolidated train/validation assessment.
+- docs/RELEASE_READINESS_SCORECARD.md — current integration and verification status.
+
+**Current disposition: NOT APPROVED FOR REAL LENDING USE.**

@@ -1,67 +1,87 @@
 # CreditGuard
 
-CreditGuard is an educational credit-default modelling and assessment project using the UCI *Default of Credit Card Clients* dataset. The records describe credit-card customers in Taiwan during 2005.
+**Evidence-led model-risk assessment of credit-default prediction models.**
 
-The engineering focus is reproducible data preparation, leakage control, duplicate-feature groups, portable model artifacts, independent assessment and carefully governed scoring. It is not a production lending system, regulatory validation or recommendation for real credit decisions.
+CreditGuard is a single-owner educational portfolio project examining how credit-risk models should be developed, independently challenged, assessed and governed. It uses the public UCI *Default of Credit Card Clients* dataset (Taiwan, 2005) to demonstrate a model-risk review process—not simply a model-training exercise.
 
-## Current implementation
+This project is designed to showcase skills relevant to model risk management: data and feature controls, model development, independent performance assessment, uncertainty analysis, conceptual challenge, subgroup diagnostics, model-risk findings, reproducibility and clear communication of limitations.
 
-The integrated foundation provides UCI source acquisition and audit, exploratory analysis, a canonical 21-feature preparation pipeline, deterministic duplicate-aware splits, row-keyed train/validation sidecars, DQ-01 evidence and a deterministic monitoring prototype.
+> **Scope and independence:** CreditGuard is an independent educational case study. It is not affiliated with, endorsed by or sponsored by American Express; it uses no American Express customer data and is not an American Express model. It is not a production lending system, formal regulatory validation or an institutional second-line opinion. The project simulates independent challenge through separated code, evidence and review controls; it does not claim external institutional independence.
 
-Candidate development covers Logistic Regression, Random Forest and XGBoost. Training uses group-aware cross-validation and fold-local preprocessing. The exported inference artifacts are standard scikit-learn pipelines containing the already-fitted preprocessor and estimator; the custom XGBoost training wrapper is not serialized. Controlled training run **46134589735** (artifact **15260620104**) and paired clean-process verification **46135028121** confirmed that all three pipelines load without importing the development package and reproduce 6,000 validation predictions per candidate. This is artifact-portability evidence, not a champion selection or final-test result.
+> **Repository navigation:** GitHub's default branch is `main`; the fuller integrated implementation baseline is `release/creditguard-integrated`. These branches have diverged and should not be treated as identical snapshots. Use the release branch to inspect the current integrated application components and this README on either branch as the portfolio entry point. Open pull requests and component branches are not represented as merged release functionality.
 
-The codebase also contains a verifier-gated validation-only calibration workflow. It checks the signed training handoff, trusted Ed25519 key, OIDC runtime identity and artifact/model digests before any real score or label payload is used. The trust store is intentionally empty and no real signed handoff exists, so real calibration remains blocked; no calibrator, threshold or champion has been produced.
+## Project at a glance
 
-Independent validation and the model-backed FastAPI/Docker service are developed as separate components and are still being reconciled with the integrated release. The serving branch has passed corrected-artifact parity and a synthetic Docker/Compose smoke, but no owner-approved calibration or serving manifest exists. Monitoring scenarios are simulations, not live telemetry.
-
-See the [model artifact contract](docs/MODEL_ARTIFACT_PORTABILITY.md), [calibration security and handoff](docs/CALIBRATION_HANDOFF.md), [architecture](docs/PROJECT_ARCHITECTURE.md), [data-pipeline contract](docs/DATA_PIPELINE_HANDOFF.md), [project standards](docs/PROJECT_STANDARDS.md), [local runbook](docs/LOCAL_DEMO_RUNBOOK.md) and [verified release scorecard](docs/RELEASE_READINESS_SCORECARD.md).
-
-## Reproduce the data workflow
-
-Use Python 3.11 from the repository root:
-
-```bash
-python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell
-# .venv\Scripts\Activate.ps1
-
-python -m pip install -r requirements-dev.txt
-python -m pip check
-ruff check .
-pytest -q
-python scripts/download_data.py
-python scripts/run_eda.py
-PYTHONPATH=src python scripts/export_validation_sidecars.py
-```
-
-The original workbook and generated evidence are written under `data/` and `reports/`; raw and processed data are not committed. The controlled model-training workflow is retained as frozen evidence and should not be rerun merely to reproduce this documentation or increase a metric.
-
-## Data safeguards
-
-The predictive matrix contains 21 features. `ID` is used only for row lineage; `SEX` and `MARRIAGE` are retained separately for subgroup assessment and are not model inputs. The source field `PAY_0` is explicitly mapped to `PAY_1`. Identical processed feature groups remain within one data partition, including groups with conflicting target labels.
-
-The source has no suitable timestamp for out-of-time validation. The stratified split construction uses target labels; test outcomes are not used for model fitting, tuning, calibration, candidate selection or performance reporting. No final-test evaluation is authorised or claimed.
-
-## Dataset
-
-Yeh and Lien's *Default of Credit Card Clients* dataset is available from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients), DOI [10.24432/C55S3H](https://doi.org/10.24432/C55S3H). Findings from this historical dataset should not be assumed to generalise to current applicants, other markets or other financial institutions.
-
-## Project structure
-
-| Location | Purpose |
+| Item | Scope |
 |---|---|
-| `src/common/` | Shared schemas, configuration, source-data checks and utilities |
-| `src/development/` | Data preparation, feature processing, candidate training and calibration |
-| `src/validation/` | Independent assessment routines |
-| `src/serving/` | API schemas, model loading and prediction logging |
-| `src/monitoring/` | Governed-batch checks and simulated monitoring |
-| `scripts/` | Acquisition, EDA, sidecar export, training and calibration entry points |
-| `notebooks/` | Exploratory analysis and model-development entry point |
-| `docs/` | Architecture, data contracts, decisions and operating guidance |
-| `reports/` | Evidence, limitations and review outputs |
+| Dataset | UCI Default of Credit Card Clients; 30,000 historical observations |
+| Predictive inputs | 21 ordered model features; source ID is lineage-only |
+| Protected attributes | SEX and MARRIAGE retained outside the scoring matrix for descriptive subgroup analysis |
+| Development candidates | Logistic Regression, Random Forest and XGBoost |
+| Split | 18,000 training / 6,000 validation / 6,000 reserved test |
+| Core controls | Group-aware splitting and cross-validation, fold-local preprocessing, artifact manifests, row-keyed sidecars and checksum verification |
+| Current use disposition | **Not approved for real lending use** |
 
-## Scope
+## What the project demonstrates
 
-CreditGuard is an educational project. It is not affiliated with, endorsed by or sponsored by American Express; it does not use American Express customer data. No production deployment, lending decision, regulatory approval or institution-specific suitability is claimed.
+| Model-risk capability | Evidence in the repository |
+|---|---|
+| Data quality and lineage | Source audit, documented 21-feature contract, deterministic duplicate-aware splitting, row-keyed train/validation sidecars and DQ-01 review |
+| Model development | Three candidate pipelines, group-aware cross-validation, training-fold preprocessing and portable fitted artifacts |
+| Independent performance assessment | Frozen validation predictions, ROC-AUC, PR-AUC, Brier score, confidence intervals and provenance checks |
+| Effective challenge | Duplicate-group uncertainty analysis, grouped permutation, partial dependence and bounded input sensitivity are in the release evidence; the separately scoped statsmodels challenger and extended analysis are integrated through PR #58, with exact-head evidence in artifact 15315963626 |
+| Fairness and subgroup risk | Descriptive SEX, MARRIAGE and age-band analysis, small-sample flags and separate candidate/fairness diagnostics |
+| Model governance | Model card, model inventory, findings register, risk register, approval boundaries and evidence-linked reporting |
+| Reproducibility | Pinned artifact identities, SHA-256 manifests, clean-process model loading and CI-backed data/validation workflows |
+
+## Frozen validation performance snapshot
+
+The table below reports the raw, uncalibrated validation results for the three controlled candidate artifacts. Group-bootstrap intervals use 1,000 duplicate-group resamples with seed 42.
+
+| Candidate | ROC-AUC | Group-bootstrap 95% CI | PR-AUC | Brier |
+|---|---:|---:|---:|---:|
+| Logistic Regression | 0.7162 | 0.6979–0.7342 | 0.4976 | 0.1457 |
+| Random Forest | 0.7836 | 0.7681–0.7982 | 0.5504 | 0.1345 |
+| XGBoost | 0.7884 | 0.7732–0.8027 | 0.5567 | 0.1332 |
+
+These are descriptive results, not a production ranking or approval. The original raw-metric calculation is preserved from the historical frozen validation review; the later independent refresh verified that the corrected model artifact, validation predictions, labels and split-membership hashes matched the reviewed evidence. That refresh did not claim to recompute the original raw metrics. The group-bootstrap interval-width comparison is also retained as a sensitivity assessment: group-based intervals were not uniformly wider than row-bootstrap intervals.
+
+## Key assessment conclusions
+
+- XGBoost has the highest raw validation ROC-AUC and PR-AUC in this snapshot; Random Forest is close.
+- A separate registered candidate-assessment workstream identifies Random Forest as a **development candidate** under its documented simplicity rule. This is not a production champion decision.
+- The validation partition contains 6,000 observations, including 1,327 defaults (22.12%).
+- The Random Forest training-versus-held-out-CV gap is a material generalisation signal (mean ROC-AUC gap 0.1422 across five folds); its cause has not been established.
+- All larger repeated-feature groups in the reviewed split were assigned to training. This is a documented representativeness limitation, not observed cross-split leakage.
+- Subgroup results are descriptive and threshold-free. Small groups and record-bootstrap intervals limit fairness conclusions.
+- Missingness stress is blocked pending a defined serving missing-value policy. Calibration fitting, operating-threshold selection, champion approval and final-test evaluation have not been performed.
+
+## Model-use decision
+
+**Not approved for real lending use.** CreditGuard has no approved calibrator, operating threshold or production champion. No row-level final-test records or final-test performance metrics were used. However, aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Original source hashes are retained. The upstream split/EDA exporters were corrected in merged PRs #51 and #54. Release CI run 46275575811 regenerated the real UCI exports and passed the boundary scan; uploaded artifact 15316430427 (SHA-256 a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f) was inspected. It contained train/validation-only split-index rows, no test rows in the duplicate-group audit, and no test outcome values or identifiers in the boundary-scanned data/report exports. The strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies (MR-11). The dataset is historical and geographically specific, has no suitable observation timestamp for out-of-time validation, and cannot establish present-day or institution-specific performance.
+
+## Source baseline
+
+This branch is the current integrated implementation baseline. It contains the principal data-engineering, candidate-development, validation, calibration-security, serving and monitoring components. Candidate/fairness diagnostics (PR #48), statistical monitoring diagnostics (PR #50) and MR-11 exporter controls (PR #51/#54) are integrated. Extended conceptual-challenge work is integrated through PR #58; see `reports/conceptual_challenge_integration.md`. The full clean-checkout DVC/Make lifecycle remains unverified; PR #42's earlier run failed at `make train` and hid the subprocess diagnostic.
+
+## Repository map
+
+- [MRMG role capability mapping](docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
+- [Portfolio presentation and provenance standards](docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
+
+- [Integrated implementation baseline](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
+- [System architecture and integration status](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
+- [Independent validation report](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/validation_report.md)
+- [Independent validation evidence refresh](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/current_artifact_validation_refresh.md)
+- [Model card](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_card.md)
+- [Model inventory](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_inventory.yaml)
+- [Findings register](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/findings_register.csv)
+- [Risk register](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/risk_register.csv)
+- [Validation methodology](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/VALIDATION_METHODOLOGY.md)
+- [Assumptions and limitations](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/assumptions_and_limitations.md)
+
+## Reproducibility and release status
+
+The integrated release branch contains the principal data, development, validation, calibration-security, serving and monitoring components. Component-specific workflows have verified important parts of this work. The DVC/Make clean-checkout lifecycle and consolidated report-generation integration remain under review; a passing component workflow is not evidence that the complete lifecycle has passed from a fresh checkout. See the [release status assessment](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/RELEASE_READINESS_SCORECARD.md) for the current boundaries.
+
+The project intentionally distinguishes verified implementation, historical evidence, pending integration and owner-controlled approval. It does not turn a successful test run into a model-use approval.

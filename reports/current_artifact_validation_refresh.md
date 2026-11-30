@@ -2,6 +2,8 @@
 
 ## Scope
 
+**Historical snapshot qualification — MR-11:** this 28 November refresh predates upstream exporter remediation. A later governance review found aggregate final-test outcome-summary metadata and test row identifiers in upstream split/data-quality exports; these were redacted from the distributable governance evidence. This historical snapshot must not be used to attest to a strictly untouched final-test metadata boundary. No row-level final-test records or final-test performance metrics were used in the validation work described here. Independent inspection of newly generated real-data exports remains required.
+
 This is a provenance and input-integrity refresh for the independent validation workstream. It supersedes the older data-sidecar source identity in earlier reports. It does not replace the separately documented historical raw-validation metric tables.
 
 No model was fit or refit. The three frozen candidate estimators may be loaded for prediction parity and validation-only diagnostics. No calibration, threshold search, champion selection, tuning or final-test evaluation was performed.
@@ -56,6 +58,8 @@ The current Data Engineering manifest reports `test_data_exported: false`; the a
 - Clean-process artifact loading and prediction parity: the paired verifier workflow is recorded as **success** for the controlled artifact.
 - Validation-only subgroup, grouped uncertainty, feature explainability and bounded sensitivity: run only against the frozen candidates and validation partition in the updated workflow; the exact-head workflow result is recorded separately when available.
 - Independent challenger fitting: **not run** in this refresh because model fitting/retraining is outside the current authorization.
+
+**Scope clarification:** this statement is specific to this no-refit refresh and remains true for that run. A separate task-scoped conceptual-challenge workflow (PR #45; source revision `f590c534766c6c7b6678508a6e63b6b8016371fa`) did fit an independent statsmodels Logistic Regression comparator on the 18,000 training sidecar rows only and scored it on 6,000 validation rows only. That separate experiment is not being retroactively attributed to this refresh. Its fit scope and exact evidence hashes are documented in [conceptual_challenge_integration.md](conceptual_challenge_integration.md).
 - Missingness stress: **blocked** pending the serving missing-value policy.
 - Calibration, threshold-dependent fairness, threshold selection, champion selection, final-test evaluation and serving approval: **not run**.
 
@@ -160,7 +164,7 @@ Safety disposition from the current run: calibration not performed; champion not
 | [Independent train-validation sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) | 46159379571 | **Success** — selected upstream artifacts, clean-process portability, sidecar integrity, validation diagnostics and singleton/repeated-pair challenge passed | Artifact **15268697904**, SHA256 `0cdec0483544312571fbd8a1db08f90cfcf1b4e692ad1d038e0fa037e6af2016` |
 | [Group-aware validation uncertainty](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686) | 46159379686 | **Success** — frozen duplicate-group bootstrap passed | Artifact **15268583012**, SHA256 `1939bea8608d9ba5c251e7db02e26995fe64b7392a29f2b96215dc444ba3901b` |
 
-The sidecar and group-bootstrap artifact metadata both bind their `head_sha` to `fec48fe6149de2f5f2bd3437bcc345802b4562f4`; both artifacts were unexpired at verification. Each workflow's job and all listed steps completed successfully. The PR has no submitted reviews or inline review threads at this check; merge/integration authorization remains with Account 1.
+The sidecar and group-bootstrap artifact metadata both bind their `head_sha` to `fec48fe6149de2f5f2bd3437bcc345802b4562f4`; both artifacts were unexpired at verification. Each workflow's job and all listed steps completed successfully. The PR has no submitted reviews or inline review threads at this check; merge and integration authorization remains with the project owner.
 
 ### Controlled input provenance and boundary
 

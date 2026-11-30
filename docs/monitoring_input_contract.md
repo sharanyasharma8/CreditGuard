@@ -4,7 +4,7 @@
 
 The operational monitor reads two independently prepared files: a reference batch and a current batch. Each file is Parquet or CSV and contains one row per scored observation. The source owner supplies the already-prepared model inputs and the probability actually emitted by the model/serving path.
 
-This is a file contract for the existing `monitoring.run_monitor` interface. The CLI accepts only the governed reference/current CSV or Parquet pair; it has no SQLite prediction-log input. It does not add a collection service, database, queue, customer join, or production ingestion workflow. The six checked-in monitoring scenarios remain explicitly simulated and are not evidence of live traffic or model performance.
+This is a file contract for the existing `monitoring.run_monitor` interface. The CLI accepts only the governed reference/current CSV or Parquet pair; it has no SQLite prediction-log input. It does not add a collection service, database, queue, customer join, or production ingestion workflow. The seven checked-in monitoring scenarios remain explicitly simulated and are not evidence of live traffic or model performance.
 
 ## Required fields
 
@@ -50,9 +50,13 @@ A minimal CSV header is:
 LIMIT_BAL,EDUCATION,AGE,PAY_1,PAY_2,PAY_3,PAY_4,PAY_5,PAY_6,BILL_AMT1,BILL_AMT2,BILL_AMT3,BILL_AMT4,BILL_AMT5,BILL_AMT6,PAY_AMT1,PAY_AMT2,PAY_AMT3,PAY_AMT4,PAY_AMT5,PAY_AMT6,predicted_probability,model_version,scored_at_utc
 ```
 
-The same named columns are required in Parquet. Column order may follow the header above; the runner selects the model features by name.
+The same named columns are required in Parquet. Column order may follow the header above; the runner selects the model features by name. `scored_at_utc` values must be timezone-aware, but duplicate timestamps are accepted as provenance metadata: they are not used to order observations or estimate temporal drift.
 
 The runner rejects undeclared columns rather than silently accepting arbitrary metadata. Recognised optional columns are `y_true` and `label_available_at` for delayed outcomes; `SEX`, `MARRIAGE`, `age_band` or `subgroup` only when an approved subgroup analysis requires them; `decision` when the scored decision is supplied; and `simulation_source` / `simulation_scenario` for explicitly simulated batches. The legacy score alias `probability` is accepted only when `predicted_probability` is absent. Do not include row IDs, request IDs, customer references, HMAC reference digests, account identifiers or arbitrary log fields.
+
+**Subgroup decision requirement:** the `decision` column must contain the actual decision emitted by the serving policy (`flag` or `no_flag`) for the same scoring threshold used for that row. The monitor does not infer decisions from probabilities and does not assume a 0.5 cutoff. If the column is absent, subgroup TPR-gap metrics are omitted; probability-only batches must not be presented as subgroup decision-performance evidence.
+
+**Optional API operational metrics:** when `--operational-metrics` is supplied, it must point to a JSON object containing one or both of `error_rate` and `p95_latency_ms`. `error_rate` is a finite numeric fraction in [0, 1]; `p95_latency_ms` is a finite, non-negative number of milliseconds. Booleans, NaN/infinity, out-of-range values, empty objects and undeclared keys are rejected before reports are written. This file is a separately prepared aggregate input; the monitor does not scrape Prometheus or derive these values automatically from API logs.
 
 ## Privacy boundary
 
@@ -85,17 +89,21 @@ The monitor uses a row's outcome only when `y_true` is non-null and `label_avail
 
 If outcomes arrive in a separate source, the authorised data owner performs the prediction-to-outcome join within its governed environment using its existing protected key. The join key is not exported. The owner then publishes the same scored rows with nullable `y_true` and `label_available_at`; the monitor does not perform identity joins or need a customer identifier. A row can contribute to labelled metrics on a later run after its availability timestamp has elapsed.
 
-Without available labels, feature PSI, score PSI, predicted-rate and input-quality checks can still run. Discrimination, calibration and subgroup outcome metrics must not be inferred from unlabelled rows.
+Without available labels, feature PSI, score PSI, KS/Jensen–Shannon distribution diagnostics, predicted-rate and input-quality checks can still run. Discrimination, calibration and subgroup outcome metrics must not be inferred from unlabelled rows.
 
 ## Current data flow
 
 1. The API continues to write only its minimal SQLite prediction metadata; request middleware logs method/path/status/latency and request ID, not request bodies or feature values.
 2. A separately authorised source owner prepares a reference and current CSV/Parquet pair containing the 21 prepared features, actual probabilities, one model version and scoring timestamps, without customer or request identifiers.
 3. The existing runner validates the declared batch schema and calculates the existing operational metrics. Any supplied labels are gated by `label_available_at`.
-4. The runner writes its existing alerts, summary and HTML report. It does not read from or write features back to the API log.
+4. The runner writes `alerts.json`, `summary.json`, `statistical_diagnostics.json` and the Evidently HTML report. The statistical JSON includes each metric name/value, feature identity, raw and finite reference/current support, missing/infinite counts, applicability/status, configuration and explicit limitations. It does not read from or write features back to the API log.
 
 For local reproduction, see [the monitoring plan](monitoring_plan.md) and the existing `tests/unit/test_monitor_runner.py` tests.
 
-## Threshold and simulation status
+## Statistical diagnostic and threshold status
 
-No thresholds are changed here. `config/monitoring_thresholds.yaml` remains marked `status: provisional`; its values and inclusive/strict comparison semantics remain provisional conventions requiring evidence and review before production interpretation. The existing `stable`, `mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break` and `delayed_labels` scenarios remain simulated.
+The existing PSI calculation and PSI amber/red settings remain in place. PSI uses ten configurable quantile bins fitted on the reference batch and additive smoothing for empty bins. Continuous features and `predicted_probability` additionally receive a KS statistic; its p-value is descriptive only and has no alert cut-off. The ordinal input fields `EDUCATION` and `PAY_1` through `PAY_6` additionally receive base-2 Jensen–Shannon divergence over reference-defined categories plus an explicit unseen-category bucket. Reference/current support floors default to 100 finite observations per batch and are configurable provisional safeguards, not universal statistical thresholds.
+
+A metric below its sample-support floor, or with no finite current observations, is recorded with a null value and an `inconclusive` status; it is not imputed as zero or converted to a synthetic red PSI number. Current non-finite observations are excluded from the distribution calculation only when adequate finite support remains, with exclusion counts recorded and input-quality alerts kept separate. New KS/JS diagnostics are not mapped to alert colours. No p-value or distribution diagnostic can approve/reject a model, change decision policy or trigger retraining. The CLI returns success after report generation even when advisory alert statuses are amber/red; invalid inputs and configuration still fail execution.
+
+`config/monitoring_thresholds.yaml` remains marked `status: provisional`; its PSI values and other trigger settings are not approved operational limits. The `stable`, `mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break`, `delayed_labels` and `categorical_shift` scenarios are simulations only. The historical dataset has no suitable observation timestamp, so none of these scenarios establishes real temporal drift.

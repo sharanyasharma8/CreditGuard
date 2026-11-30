@@ -24,6 +24,7 @@ SCENARIOS = (
     "prior_shift",
     "pipeline_break",
     "delayed_labels",
+    "categorical_shift",
 )
 LOGGER = logging.getLogger(__name__)
 
@@ -196,6 +197,14 @@ def create_scenario(
         current = _sample(base, rng)
         current["AGE"] = 50
         current["LIMIT_BAL"] = pd.to_numeric(current["LIMIT_BAL"], errors="coerce") * 1000.0
+    elif scenario == "categorical_shift":
+        current = _sample(base, rng)
+        current["EDUCATION"] = rng.choice(
+            [1, 2, 3, 4], size=len(current), p=[0.08, 0.72, 0.15, 0.05]
+        )
+        current = current.drop(
+            columns=[name for name in ("y_true", "label_available_at") if name in current]
+        )
     else:
         current = _sample(base, rng)
         current["label_available_at"] = (
