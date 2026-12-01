@@ -323,7 +323,10 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
 
     _run(
         ["make", "report"],
-        stage="Run complete MR-11 boundary scan and build Markdown/PDF reports and evidence manifest",
+        stage=(
+            "Run complete MR-11 boundary scan and build Markdown/PDF "
+            "reports and evidence manifest"
+        ),
     )
     report_path = ROOT / "reports/validation_report.md"
     pdf_path = ROOT / "reports/validation_report.pdf"
