@@ -44,7 +44,7 @@ The PR #68 result deltas are reported only in the separate experimental subsecti
 ## 4. Relative-link checks
 
 - **Release branch:** 103 relative Markdown link targets across the README, reviewer materials, lifecycle/change/monitoring standards and templates resolved against the branch tree; no missing target was found.
-- **Main README branch:** 2 branch-local relative references resolved; 19 cross-branch links (18 unique documentation paths) are pinned to immutable commit `07cafa03fb7c31a68b68e0ad4a4282a94814f975` and all 18 targets were fetched successfully from that revision. The reviewer-memorandum link therefore does not depend on the documentation branch name remaining available.
+- **Main README branch:** 2 branch-local relative references resolved; 19 cross-branch links (18 unique documentation paths) are pinned to one immutable commit permalink, and all 18 targets were fetched successfully from that same revision. The reviewer-memorandum link therefore does not depend on the documentation branch name remaining available.
 - Directory links were checked against their README index where applicable.
 - The README's local relative references remain branch-sensitive. Cross-branch documentation permalinks are immutable; recheck them if their source paths or pinned revision are intentionally changed.
 
