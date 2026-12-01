@@ -158,6 +158,113 @@ def _normalise_key(value: object) -> str:
     return re.sub(r"[^a-z0-9]", "", str(value).lower())
 
 
+def _is_generated_boundary_summary(path: Path, value: Any) -> bool:
+    """Recognise only the two canonical locations and schema of generated boundary reports.
+
+    The two scan-result fields are not exempt merely because of their names.
+    They are diagnostics only inside a structurally valid prepared/complete
+    boundary manifest; all other JSON files remain subject to the normal scan.
+    """
+    if path.name != "test_boundary_validation.json":
+        return False
+
+    location = tuple(path.parts[-3:])
+    if location not in {
+        ("data", "processed", "test_boundary_validation.json"),
+        ("reports", "validation", "test_boundary_validation.json"),
+    }:
+        return False
+
+    if not isinstance(value, dict):
+        return False
+    version = value.get("schema_version")
+    if isinstance(version, bool) or version != 1:
+        return False
+    if value.get("status") != "PASS" or value.get("scope") not in {"prepared", "complete"}:
+        return False
+    revision = value.get("source_revision")
+    if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+        return False
+
+    checks = value.get("checks")
+    if not isinstance(checks, dict) or not checks:
+        return False
+    required_checks = (
+        {"data/processed", "reports/eda"}
+        if value["scope"] == "prepared"
+        else {
+            "data/processed",
+            "reports/eda",
+            "reports/tables",
+            "models",
+            "reports/validation",
+        }
+    )
+    if set(checks) != required_checks:
+        return False
+    for result in checks.values():
+        if not isinstance(result, dict) or result.get("passed") is not True:
+            return False
+        if not {
+            "final_test_outcomes_found",
+            "final_test_row_identifiers_found",
+        }.issubset(result):
+            return False
+        for key in ("json_files_scanned", "csv_files_scanned"):
+            count = result.get(key)
+            if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                return False
+
+    files = value.get("files")
+    if not isinstance(files, dict) or not files:
+        return False
+    for relative, record in files.items():
+        if (
+            not isinstance(relative, str)
+            or not relative
+            or Path(relative).is_absolute()
+            or ".." in Path(relative).parts
+            or not isinstance(record, dict)
+        ):
+            return False
+        digest = record.get("sha256")
+        size = record.get("size_bytes")
+        if (
+            not isinstance(digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            or not isinstance(size, int)
+            or isinstance(size, bool)
+            or size < 0
+        ):
+            return False
+
+    test_partition = value.get("test_partition")
+    if not isinstance(test_partition, dict) or set(test_partition) != {
+        "row_count", "membership_sha256", "outcome_summary_withheld"
+    }:
+        return False
+    row_count = test_partition.get("row_count")
+    digest = test_partition.get("membership_sha256")
+    if (
+        not isinstance(row_count, int)
+        or isinstance(row_count, bool)
+        or row_count < 0
+        or not isinstance(digest, str)
+        or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        or test_partition.get("outcome_summary_withheld") is not True
+    ):
+        return False
+    for flag in (
+        "final_test_outcomes_exported",
+        "final_test_row_identifiers_exported",
+        "test_data_accessed_for_performance",
+        "strict_untouched_test_attestation",
+    ):
+        if value.get(flag) is not False:
+            return False
+    return True
+
+
 def _is_test_partition_name(value: object) -> bool:
     return _normalise_key(value) in TEST_PARTITION_NAMES
 
@@ -312,15 +419,37 @@ def _scan_json(path: Path) -> list[str]:
 
     violations: list[str] = []
     _visit_json(content, str(path), violations)
+    is_boundary_summary = _is_generated_boundary_summary(path, content)
 
     # Catch flattened final-test columns outside a nested partition object.
+    # Only the exact scan-result fields beneath checks.<scope> in a structurally
+    # valid generated boundary manifest receive the boolean-false treatment.
+    allowed_scopes = (
+        {"data/processed", "reports/eda"}
+        if is_boundary_summary and content.get("scope") == "prepared"
+        else {
+            "data/processed",
+            "reports/eda",
+            "reports/tables",
+            "models",
+            "reports/validation",
+        }
+    ) if is_boundary_summary else set()
+    allowed_scan_result_prefixes = {
+        f"checks.{scope}." for scope in allowed_scopes
+    }
+
     def visit_flattened(value: Any, prefix: str = "") -> None:
         if isinstance(value, dict):
             for key, child in value.items():
                 normalised = _normalise_key(key)
                 is_explicit_test_field = normalised.startswith(("test", "finaltest"))
                 if normalised in SCAN_RESULT_FALSE_FLAGS:
-                    if child is not False:
+                    if prefix not in allowed_scan_result_prefixes:
+                        violations.append(
+                            f"{path}.{prefix}{key}: flattened final-test metadata"
+                        )
+                    elif child is not False:
                         violations.append(
                             f"{path}.{prefix}{key}: validator scan-result attestation "
                             "must be the boolean false"

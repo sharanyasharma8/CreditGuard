@@ -463,37 +463,43 @@ def test_no_export_attestation_rejects_non_boolean_false_values(
 
 
 
-def test_validator_accepts_generated_prepared_summary_and_is_deterministic(
+def make_prepared_boundary_summary(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-) -> None:
+) -> tuple[Path, dict[str, object]]:
     processed = tmp_path / "data" / "processed"
     processed.mkdir(parents=True)
     make_splits(processed)
     (tmp_path / "reports" / "eda").mkdir(parents=True)
-
-    revision = "a" * 40
     monkeypatch.setattr(
         boundary_manifest_module,
         "source_revision",
-        lambda _root: revision,
+        lambda _root: "a" * 40,
     )
-    attestation_path = processed / "test_boundary_validation.json"
+    path = processed / "test_boundary_validation.json"
     manifest = create_test_boundary_manifest(
         tmp_path,
         Path("data/processed/test_boundary_validation.json"),
         scope="prepared",
     )
+    return path, manifest
+
+
+def test_validator_accepts_generated_prepared_summary_and_is_deterministic(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation_path, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
 
     assert attestation_path.is_file()
     assert manifest["status"] == "PASS"
     assert manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] is False
     assert manifest["checks"]["data/processed"]["final_test_outcomes_found"] is False
 
-    result = validate_test_boundary(processed, require_core_artifacts=True)
+    result = validate_test_boundary(attestation_path.parent, require_core_artifacts=True)
     assert result["passed"] is True
     assert result["json_files_scanned"] == 3
-    assert validate_test_boundary(processed, require_core_artifacts=True) == result
+    assert validate_test_boundary(attestation_path.parent, require_core_artifacts=True) == result
 
 
 @pytest.mark.parametrize(
@@ -506,20 +512,51 @@ def test_validator_accepts_generated_prepared_summary_and_is_deterministic(
 )
 def test_validator_rejects_failed_or_malformed_scan_result_assertions(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     field: str,
     invalid_value: object,
 ) -> None:
-    attestation = tmp_path / "test_boundary_validation.json"
-    attestation.write_text(
-        json.dumps({"checks": {"data/processed": {field: invalid_value}}}),
-        encoding="utf-8",
-    )
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    manifest["checks"]["data/processed"][field] = invalid_value
+    attestation.write_text(json.dumps(manifest), encoding="utf-8")
 
     with pytest.raises(
         FinalTestBoundaryViolation,
         match="validator scan-result attestation must be the boolean false",
     ):
-        validate_test_boundary(tmp_path)
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
+
+
+def test_validator_does_not_trust_scan_result_fields_in_unrelated_json(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    unrelated = attestation.parent / "unrelated.json"
+    unrelated.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="flattened final-test metadata",
+    ):
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
+
+
+def test_validator_does_not_trust_nested_scan_result_fields(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    manifest["checks"]["data/processed"]["nested"] = {
+        "final_test_row_identifiers_found": False,
+    }
+    attestation.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="flattened final-test metadata",
+    ):
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
 
 
 def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
