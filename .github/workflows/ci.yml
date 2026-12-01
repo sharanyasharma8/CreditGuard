@@ -1,9 +1,8 @@
 name: CreditGuard CI
 
 on:
-  # The integration branch is exercised through its release-targeting PR to avoid duplicate workflows.
   push:
-    branches: [main, release/creditguard-integrated]
+    branches: [main, release/creditguard-integrated, integration/clean-checkout-current-release]
   pull_request:
     branches: [main, release/creditguard-integrated]
   workflow_dispatch:
@@ -19,6 +18,8 @@ permissions:
 
 jobs:
   project-checks:
+    # The integration branch runs once on push; its PR-triggered duplicate is skipped.
+    if: github.event_name != 'pull_request' || github.head_ref != 'integration/clean-checkout-current-release'
     name: Reproducibility, tests and data evidence
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -148,7 +149,7 @@ jobs:
     name: Clean-checkout data-to-report integration
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) ||
-      (github.event_name == 'pull_request' && github.head_ref == 'integration/clean-checkout-current-release')
+      (github.event_name == 'push' && github.ref_name == 'integration/clean-checkout-current-release')
     needs: project-checks
     runs-on: ubuntu-latest
     timeout-minutes: 360
