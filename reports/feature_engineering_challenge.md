@@ -146,4 +146,4 @@ The runner hash-checks each consumed sidecar against the manifest, requires the 
 - UCI Machine Learning Repository, [Default of Credit Card Clients — dataset 350](https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients), especially “Additional Variable Information”.
 - Yeh, I.-C. & Lien, C.-H. (2009), *The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients*, *Expert Systems with Applications*; UCI dataset DOI: [10.24432/C55S3H](https://doi.org/10.24432/C55S3H).
 
-**Test evidence:** the focused challenge test suite passed **8 tests** in the local Python environment. A clean repository-wide CI run on the committed branch head is still required for release-level verification.
+**Test evidence:** the focused challenge test suite passed **9 tests** in the local Python environment. A clean repository-wide CI run on the committed branch head is still required for release-level verification.

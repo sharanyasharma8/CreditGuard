@@ -121,7 +121,9 @@ def load_train_validation_sidecars(sidecar_dir: Path) -> dict[str, Any]:
         groups = aligned["groups"].set_index("row_key").loc[X.index, "duplicate_group_id"]
         sensitive = aligned["sensitive"].set_index("row_key").loc[X.index, ["SEX", "MARRIAGE"]]
         if y.isna().any() or set(y.unique()) != {0, 1}:
-            raise ValueError(f"{name} labels must contain both binary classes without missing values.")
+            raise ValueError(
+                f"{name} labels must contain both binary classes without missing values."
+            )
         if groups.isna().any() or groups.astype(str).str.strip().eq("").any():
             raise ValueError(f"{name} duplicate group IDs must be non-blank.")
         return X, y.rename("target"), groups.rename("duplicate_group_id"), sensitive
@@ -142,10 +144,16 @@ def load_train_validation_sidecars(sidecar_dir: Path) -> dict[str, Any]:
         "groups_validation": validation[2],
         "sensitive_validation": validation[3],
         "source_dataset_sha256": manifest.get("source_dataset_sha256"),
-        "train_source_index_sha256": manifest["partitions"]["train"].get("source_index_membership_sha256"),
-        "validation_source_index_sha256": manifest["partitions"]["validation"].get("source_index_membership_sha256"),
+        "train_source_index_sha256": manifest["partitions"]["train"].get(
+            "source_index_membership_sha256"
+        ),
+        "validation_source_index_sha256": manifest["partitions"]["validation"].get(
+            "source_index_membership_sha256"
+        ),
         "train_row_key_sha256": manifest["partitions"]["train"].get("row_key_membership_sha256"),
-        "validation_row_key_sha256": manifest["partitions"]["validation"].get("row_key_membership_sha256"),
+        "validation_row_key_sha256": manifest["partitions"]["validation"].get(
+            "row_key_membership_sha256"
+        ),
         "sidecar_manifest_sha256": sha256_file(manifest_path),
         "train_duplicate_group_count": int(train[2].nunique()),
         "validation_duplicate_group_count": int(validation[2].nunique()),
@@ -211,8 +219,12 @@ def run_grouped_cv(
                     "group_overlap": False,
                     **{f"val_{key}": value for key, value in heldout_metrics.items()},
                     **{f"train_{key}": value for key, value in train_metrics.items()},
-                    "roc_auc_generalisation_gap": train_metrics["roc_auc"] - heldout_metrics["roc_auc"],
-                    "log_loss_generalisation_gap": heldout_metrics["log_loss"] - train_metrics["log_loss"],
+                    "roc_auc_generalisation_gap": (
+                        train_metrics["roc_auc"] - heldout_metrics["roc_auc"]
+                    ),
+                    "log_loss_generalisation_gap": (
+                        heldout_metrics["log_loss"] - train_metrics["log_loss"]
+                    ),
                 }
             )
             if set_name == "repayment_two_feature":
@@ -252,6 +264,84 @@ def summarize_cv(fold_results: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
+def _rank_tie_groups(
+    probability: np.ndarray,
+    *,
+    descending: bool,
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Return a stable score order and contiguous indices for tied scores."""
+    score_key = -probability if descending else probability
+    order = np.argsort(score_key, kind="mergesort")
+    sorted_scores = score_key[order]
+    group_start = np.r_[True, np.diff(sorted_scores) != 0]
+    group_indices = np.cumsum(group_start, dtype=np.int64) - 1
+    return order, group_indices, int(group_indices[-1] + 1)
+
+
+def _weighted_roc_auc(
+    y: np.ndarray,
+    weights: np.ndarray,
+    order: np.ndarray,
+    tie_groups: np.ndarray,
+    n_tie_groups: int,
+) -> float:
+    """Compute weighted Mann–Whitney AUC, averaging within tied scores."""
+    ordered_y = y[order]
+    ordered_weights = weights[order]
+    positive_by_tie = np.bincount(
+        tie_groups,
+        weights=ordered_weights * ordered_y,
+        minlength=n_tie_groups,
+    )
+    negative_by_tie = np.bincount(
+        tie_groups,
+        weights=ordered_weights * (1 - ordered_y),
+        minlength=n_tie_groups,
+    )
+    negative_before = np.cumsum(negative_by_tie) - negative_by_tie
+    positive_total = positive_by_tie.sum()
+    negative_total = negative_by_tie.sum()
+    if positive_total <= 0 or negative_total <= 0:
+        raise ValueError("ROC-AUC requires positive and negative sample weight.")
+    concordant = positive_by_tie * (negative_before + 0.5 * negative_by_tie)
+    return float(concordant.sum() / (positive_total * negative_total))
+
+
+def _weighted_average_precision(
+    y: np.ndarray,
+    weights: np.ndarray,
+    order: np.ndarray,
+    tie_groups: np.ndarray,
+    n_tie_groups: int,
+) -> float:
+    """Compute weighted stepwise average precision, grouping tied scores."""
+    ordered_y = y[order]
+    ordered_weights = weights[order]
+    positive_by_tie = np.bincount(
+        tie_groups,
+        weights=ordered_weights * ordered_y,
+        minlength=n_tie_groups,
+    )
+    total_by_tie = np.bincount(
+        tie_groups,
+        weights=ordered_weights,
+        minlength=n_tie_groups,
+    )
+    positive_total = positive_by_tie.sum()
+    if positive_total <= 0:
+        raise ValueError("Average precision requires positive sample weight.")
+    true_positive = np.cumsum(positive_by_tie)
+    cumulative_total = np.cumsum(total_by_tie)
+    precision = np.divide(
+        true_positive,
+        cumulative_total,
+        out=np.zeros_like(true_positive),
+        where=cumulative_total > 0,
+    )
+    recall_increment = positive_by_tie / positive_total
+    return float(np.dot(recall_increment, precision))
+
+
 def paired_group_bootstrap(
     y: pd.Series,
     baseline_probability: np.ndarray,
@@ -261,23 +351,54 @@ def paired_group_bootstrap(
     n_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     random_seed: int = RANDOM_SEED,
 ) -> dict[str, Any]:
-    """Paired cluster bootstrap using group multiplicities as row weights.
+    """Estimate paired metric deltas with a duplicate-group cluster bootstrap.
 
     Sampling groups with replacement is equivalent to assigning each row the
-    multiplicity of its containing group. Weighted metrics avoid constructing a
-    6,000-row expanded sample on every draw while preserving the cluster design.
+    multiplicity of its containing group. Precomputed tied-score ranks avoid
+    sorting the same probability vectors on every resample.
     """
     if n_resamples < 100:
         raise ValueError("At least 100 valid group-bootstrap resamples are required.")
     if not y.index.equals(duplicate_groups.index):
         raise ValueError("Validation labels and duplicate groups must be row-key aligned.")
-    y_values = y.to_numpy(dtype=int)
+    y_values = y.to_numpy(dtype=np.int8)
     baseline = np.asarray(baseline_probability, dtype=float)
     challenger = np.asarray(challenger_probability, dtype=float)
     group_values = duplicate_groups.astype(str).to_numpy()
     if len(y_values) != len(baseline) or len(y_values) != len(challenger):
         raise ValueError("Bootstrap probability vectors must align with validation labels.")
+    for probability in (baseline, challenger):
+        if probability.ndim != 1 or not np.isfinite(probability).all():
+            raise ValueError("Bootstrap probabilities must be finite one-dimensional arrays.")
+        if np.any((probability < 0) | (probability > 1)):
+            raise ValueError("Bootstrap probabilities must lie in [0, 1].")
+
     unique_groups, inverse = np.unique(group_values, return_inverse=True)
+    baseline_roc_order, baseline_roc_ties, baseline_roc_n = _rank_tie_groups(
+        baseline, descending=False
+    )
+    challenger_roc_order, challenger_roc_ties, challenger_roc_n = _rank_tie_groups(
+        challenger, descending=False
+    )
+    baseline_pr_order, baseline_pr_ties, baseline_pr_n = _rank_tie_groups(
+        baseline, descending=True
+    )
+    challenger_pr_order, challenger_pr_ties, challenger_pr_n = _rank_tie_groups(
+        challenger, descending=True
+    )
+    epsilon = np.finfo(float).eps
+
+    def row_losses(probability: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        clipped = np.clip(probability, epsilon, 1.0 - epsilon)
+        brier = (probability - y_values) ** 2
+        logloss = -(
+            y_values * np.log(clipped)
+            + (1 - y_values) * np.log1p(-clipped)
+        )
+        return brier, logloss
+
+    baseline_brier, baseline_logloss = row_losses(baseline)
+    challenger_brier, challenger_logloss = row_losses(challenger)
     rng = np.random.default_rng(random_seed)
     metric_names = ("roc_auc", "pr_auc", "brier_score", "log_loss")
     differences: dict[str, list[float]] = {name: [] for name in metric_names}
@@ -287,31 +408,48 @@ def paired_group_bootstrap(
         if attempts > n_resamples * 50:
             raise RuntimeError("Unable to obtain the requested valid group-bootstrap draws.")
         selected = rng.integers(0, len(unique_groups), size=len(unique_groups))
-        group_multiplicity = np.bincount(selected, minlength=len(unique_groups))
-        row_weights = group_multiplicity[inverse].astype(float)
-        weighted_target_count = np.dot(row_weights, y_values)
-        if weighted_target_count <= 0 or weighted_target_count >= row_weights.sum():
+        multiplicity = np.bincount(selected, minlength=len(unique_groups))
+        weights = multiplicity[inverse].astype(float)
+        total_weight = weights.sum()
+        positive_weight = np.dot(weights, y_values)
+        negative_weight = total_weight - positive_weight
+        if positive_weight <= 0 or negative_weight <= 0:
             continue
 
-        def weighted_metrics(probability: np.ndarray) -> dict[str, float]:
-            return {
-                "roc_auc": float(roc_auc_score(y_values, probability, sample_weight=row_weights)),
-                "pr_auc": float(average_precision_score(y_values, probability, sample_weight=row_weights)),
-                "brier_score": float(np.average((probability - y_values) ** 2, weights=row_weights)),
-                "log_loss": float(log_loss(y_values, probability, sample_weight=row_weights, labels=[0, 1])),
-            }
+        base_auc = _weighted_roc_auc(
+            y_values, weights, baseline_roc_order, baseline_roc_ties, baseline_roc_n
+        )
+        challenger_auc = _weighted_roc_auc(
+            y_values,
+            weights,
+            challenger_roc_order,
+            challenger_roc_ties,
+            challenger_roc_n,
+        )
+        base_ap = _weighted_average_precision(
+            y_values, weights, baseline_pr_order, baseline_pr_ties, baseline_pr_n
+        )
+        challenger_ap = _weighted_average_precision(
+            y_values, weights, challenger_pr_order, challenger_pr_ties, challenger_pr_n
+        )
+        differences["roc_auc"].append(challenger_auc - base_auc)
+        differences["pr_auc"].append(challenger_ap - base_ap)
+        differences["brier_score"].append(
+            float(np.dot(weights, challenger_brier - baseline_brier) / total_weight)
+        )
+        differences["log_loss"].append(
+            float(np.dot(weights, challenger_logloss - baseline_logloss) / total_weight)
+        )
 
-        base_metrics = weighted_metrics(baseline)
-        challenger_metrics = weighted_metrics(challenger)
-        for name in metric_names:
-            differences[name].append(challenger_metrics[name] - base_metrics[name])
     point_base = calculate_metrics(y_values, baseline)
     point_challenger = calculate_metrics(y_values, challenger)
     summaries = {}
     for name, values in differences.items():
         array = np.asarray(values, dtype=float)
         summaries[name] = {
-            "point_difference_challenger_minus_baseline": point_challenger[name] - point_base[name],
+            "point_difference_challenger_minus_baseline": (
+                point_challenger[name] - point_base[name]
+            ),
             "bootstrap_mean_difference": float(array.mean()),
             "ci_2_5": float(np.quantile(array, 0.025)),
             "ci_97_5": float(np.quantile(array, 0.975)),
@@ -327,7 +465,6 @@ def paired_group_bootstrap(
         "random_seed": int(random_seed),
         "differences": summaries,
     }
-
 
 def subgroup_feature_summary(
     X: pd.DataFrame,
@@ -434,7 +571,9 @@ def run_challenge(
     cv_summary = summarize_cv(fold_results)
     fold_results.to_csv(output_dir / "tables" / "feature_screening_cv_folds.csv", index=False)
     cv_summary.to_csv(output_dir / "tables" / "feature_screening_cv_summary.csv", index=False)
-    coefficient_results.to_csv(output_dir / "tables" / "final_feature_coefficients_by_fold.csv", index=False)
+    coefficient_results.to_csv(
+        output_dir / "tables" / "final_feature_coefficients_by_fold.csv", index=False
+    )
 
     # The feature set is fixed from training-only CV and the predeclared simplicity rule.
     # The validation partition is used once, solely for this baseline/challenger pair.
@@ -466,7 +605,9 @@ def run_challenge(
             for name in baseline_metrics
         ]
     )
-    validation_metrics.to_csv(output_dir / "tables" / "final_validation_comparison.csv", index=False)
+    validation_metrics.to_csv(
+        output_dir / "tables" / "final_validation_comparison.csv", index=False
+    )
     uncertainty = paired_group_bootstrap(
         y_validation,
         baseline_probability,
@@ -480,16 +621,22 @@ def run_challenge(
     )
 
     subgroup_summary = subgroup_feature_summary(X_train, sidecars["sensitive_train"])
-    subgroup_summary.to_csv(output_dir / "tables" / "training_feature_summary_by_subgroup.csv", index=False)
+    subgroup_summary.to_csv(
+        output_dir / "tables" / "training_feature_summary_by_subgroup.csv", index=False
+    )
     _write_cv_figure(cv_summary, output_dir / "figures" / "training_cv_roc_auc_screening.svg")
-    _write_validation_figure(validation_metrics, output_dir / "figures" / "final_validation_metric_deltas.svg")
+    _write_validation_figure(
+        validation_metrics, output_dir / "figures" / "final_validation_metric_deltas.svg"
+    )
 
     coefficient_summary = coefficient_results.groupby("feature").agg(
         mean_standardized_coefficient=("standardized_coefficient", "mean"),
         sd_standardized_coefficient=("standardized_coefficient", "std"),
         positive_fold_share=("standardized_coefficient", lambda values: float((values > 0).mean())),
     ).reset_index()
-    coefficient_summary.to_csv(output_dir / "tables" / "final_feature_coefficient_stability.csv", index=False)
+    coefficient_summary.to_csv(
+        output_dir / "tables" / "final_feature_coefficient_stability.csv", index=False
+    )
     engineered_train = build_engineered_features(X_train)
     engineered_correlations = engineered_train.loc[:, list(FINAL_CHALLENGER_FEATURES)].corr()
 

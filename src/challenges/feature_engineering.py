@@ -107,7 +107,9 @@ def _validate_features(frame: pd.DataFrame) -> pd.DataFrame:
     allowed = np.asarray([-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9], dtype=float)
     if not np.isin(repayment, allowed).all():
         bad = np.unique(repayment[~np.isin(repayment, allowed)]).tolist()
-        raise FeatureEngineeringError(f"Unexpected repayment codes; observed invalid values: {bad}.")
+        raise FeatureEngineeringError(
+            f"Unexpected repayment codes; observed invalid values: {bad}."
+        )
     return frame
 
 

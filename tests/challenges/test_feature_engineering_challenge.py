@@ -23,6 +23,9 @@ from challenges.feature_engineering import (  # noqa: E402
     build_logistic_pipeline,
 )
 from scripts.run_feature_engineering_challenge import (  # noqa: E402
+    _rank_tie_groups,
+    _weighted_average_precision,
+    _weighted_roc_auc,
     paired_group_bootstrap,
 )
 
@@ -65,7 +68,9 @@ def test_documented_delay_summaries_do_not_recode_minus_two_or_zero() -> None:
     engineered = build_engineered_features(frame)
     assert engineered.loc[0, DELAY_COUNT] == 0
     assert engineered.loc[0, MAX_DELAY] == 0
-    assert frame.loc[0, ["PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]].tolist() == [0, 0, 0, -1, -2, 0]
+    assert frame.loc[
+        0, ["PAY_1", "PAY_2", "PAY_3", "PAY_4", "PAY_5", "PAY_6"]
+    ].tolist() == [0, 0, 0, -1, -2, 0]
     assert engineered.loc[3, DELAY_COUNT] == 2
     assert engineered.loc[3, MAX_DELAY] == 2
     assert engineered.loc[3, RECENCY_CONTRAST] == 2
@@ -124,7 +129,12 @@ def test_pipeline_is_cloneable_and_preprocessing_is_fit_on_training_fold_only() 
         column for column in pipeline.named_steps["preprocessor"].transformers_[0][2]
     ]
     fitted_mean = pipeline.named_steps["preprocessor"].named_transformers_["numeric"].mean_
-    expected = pipeline.named_steps["feature_engineering"].transform(train)[numeric_columns].mean().to_numpy()
+    expected = (
+        pipeline.named_steps["feature_engineering"]
+        .transform(train)[numeric_columns]
+        .mean()
+        .to_numpy()
+    )
     np.testing.assert_allclose(fitted_mean, expected)
     before = fitted_mean.copy()
     pipeline.predict_proba(validation)
@@ -150,8 +160,36 @@ def test_paired_group_bootstrap_is_reproducible_and_cluster_aware() -> None:
     challenger = np.clip(baseline + 0.12 * (2 * y.to_numpy() - 1), 0.01, 0.99)
     groups = pd.Series([f"g-{i // 2}" for i in range(n)], index=y.index)
     first = paired_group_bootstrap(y, baseline, challenger, groups, n_resamples=100, random_seed=42)
-    second = paired_group_bootstrap(y, baseline, challenger, groups, n_resamples=100, random_seed=42)
+    second = paired_group_bootstrap(
+        y, baseline, challenger, groups, n_resamples=100, random_seed=42
+    )
     assert first == second
     assert first["sampling_unit"] == "duplicate_group_id"
     assert first["valid_resamples"] == 100
     assert first["differences"]["roc_auc"]["ci_2_5"] > 0
+
+
+def test_weighted_rank_metrics_match_sklearn_for_tied_scores() -> None:
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    y = np.asarray([0, 1, 0, 1, 1, 0, 1, 0], dtype=int)
+    probability = np.asarray([0.2, 0.8, 0.2, 0.8, 0.5, 0.5, 0.8, 0.2])
+    weights = np.asarray([1, 2, 0, 3, 2, 1, 1, 2], dtype=float)
+    roc_order, roc_ties, roc_groups = _rank_tie_groups(
+        probability, descending=False
+    )
+    pr_order, pr_ties, pr_groups = _rank_tie_groups(
+        probability, descending=True
+    )
+    actual_auc = _weighted_roc_auc(
+        y, weights, roc_order, roc_ties, roc_groups
+    )
+    actual_ap = _weighted_average_precision(
+        y, weights, pr_order, pr_ties, pr_groups
+    )
+    assert actual_auc == pytest.approx(
+        roc_auc_score(y, probability, sample_weight=weights), abs=1e-12
+    )
+    assert actual_ap == pytest.approx(
+        average_precision_score(y, probability, sample_weight=weights), abs=1e-12
+    )
