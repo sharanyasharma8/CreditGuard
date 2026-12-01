@@ -14,7 +14,8 @@ from common.test_boundary import (
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
-from common.test_boundary_manifest import sha256_file
+from common import test_boundary_manifest as boundary_manifest_module
+from common.test_boundary_manifest import create_test_boundary_manifest, sha256_file
 from development.data import create_data_splits, prepare_dataset
 from scripts import run_training_with_provenance as provenance_module
 from scripts.run_training_with_provenance import verify_prepared_boundary
@@ -149,7 +150,9 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
 
 
 def test_validator_rejects_final_test_outcome_summary_in_json(tmp_path: Path) -> None:
-    (tmp_path / "split_manifest.json").write_text(
+    path = tmp_path / "nested" / "split_manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
         json.dumps(
             {
                 "splits": {
@@ -214,7 +217,9 @@ def test_validator_accepts_false_duplicate_group_id_attestation(
 
 
 def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) -> None:
-    (tmp_path / "data_quality_summary.json").write_text(
+    path = tmp_path / "nested" / "data_quality_summary.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
         json.dumps(
             {
                 "partitions": {
@@ -234,7 +239,8 @@ def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) ->
 
 
 def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> None:
-    path = tmp_path / "split_indices.csv"
+    path = tmp_path / "nested" / "split_indices.csv"
+    path.parent.mkdir(parents=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
@@ -255,7 +261,8 @@ def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> 
 
 
 def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> None:
-    path = tmp_path / "split_summary.csv"
+    path = tmp_path / "nested" / "split_summary.csv"
+    path.parent.mkdir(parents=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
@@ -272,6 +279,18 @@ def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> No
         )
 
     with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
+        validate_test_boundary(tmp_path)
+
+
+def test_validator_rejects_nested_legacy_outcome_artifact_name(tmp_path: Path) -> None:
+    nested = tmp_path / "reports" / "figures"
+    nested.mkdir(parents=True)
+    (nested / "target_distribution.png").write_bytes(b"synthetic fixture")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="prohibited whole-source target/outcome export name",
+    ):
         validate_test_boundary(tmp_path)
 
 
@@ -433,44 +452,63 @@ def test_no_export_attestation_rejects_non_boolean_false_values(
 
 
 
-def test_validator_excludes_only_verified_prepared_boundary_manifest_when_requested(
+def test_validator_accepts_generated_prepared_summary_and_is_deterministic(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    processed = tmp_path / "data" / "processed"
+    processed.mkdir(parents=True)
+    make_splits(processed)
+    (tmp_path / "reports" / "eda").mkdir(parents=True)
+
+    revision = "a" * 40
+    monkeypatch.setattr(
+        boundary_manifest_module,
+        "source_revision",
+        lambda _root: revision,
+    )
+    attestation_path = processed / "test_boundary_validation.json"
+    manifest = create_test_boundary_manifest(
+        tmp_path,
+        Path("data/processed/test_boundary_validation.json"),
+        scope="prepared",
+    )
+
+    assert attestation_path.is_file()
+    assert manifest["status"] == "PASS"
+    assert manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] is False
+    assert manifest["checks"]["data/processed"]["final_test_outcomes_found"] is False
+
+    result = validate_test_boundary(processed, require_core_artifacts=True)
+    assert result["passed"] is True
+    assert result["json_files_scanned"] == 3
+    assert validate_test_boundary(processed, require_core_artifacts=True) == result
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("final_test_row_identifiers_found", True),
+        ("final_test_outcomes_found", True),
+        ("final_test_row_identifiers_found", "false"),
+    ],
+)
+def test_validator_rejects_failed_or_malformed_scan_result_assertions(
+    tmp_path: Path,
+    field: str,
+    invalid_value: object,
 ) -> None:
     attestation = tmp_path / "test_boundary_validation.json"
     attestation.write_text(
-        json.dumps(
-            {
-                "status": "PASS",
-                "scope": "prepared",
-                "checks": {
-                    "data/processed": {
-                        "final_test_row_identifiers_found": False,
-                        "final_test_outcomes_found": False,
-                    }
-                },
-            }
-        ),
+        json.dumps({"checks": {"data/processed": {field: invalid_value}}}),
         encoding="utf-8",
     )
 
-    with pytest.raises(FinalTestBoundaryViolation, match="flattened final-test metadata"):
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="validator scan-result attestation must be the boolean false",
+    ):
         validate_test_boundary(tmp_path)
-
-    assert validate_test_boundary(
-        tmp_path,
-        exclude_prepared_boundary_manifest=True,
-    )["passed"] is True
-
-    (tmp_path / "unrelated.json").write_text(
-        json.dumps({"test_rows": [{"row_key": "synthetic-row-1"}]}),
-        encoding="utf-8",
-    )
-    with pytest.raises(FinalTestBoundaryViolation, match="final-test row identifier"):
-        validate_test_boundary(
-            tmp_path,
-            exclude_prepared_boundary_manifest=True,
-        )
-
 
 
 def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
