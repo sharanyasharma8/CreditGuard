@@ -12,7 +12,10 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
+from typing import TextIO
 
 import pandas as pd
 import pytest
@@ -21,28 +24,97 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
-    """Run a pipeline stage; expose child diagnostics before propagating failure."""
-    completed = subprocess.run(
-        command,
-        cwd=ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
+def _tee_output(source: TextIO, destination: TextIO, captured: list[str]) -> None:
+    """Copy each child output line to the live Actions log and retain it for errors."""
+    try:
+        for line in iter(source.readline, ""):
+            captured.append(line)
+            destination.write(line)
+            destination.flush()
+    finally:
+        source.close()
+
+
+def _run(
+    command: list[str],
+    *,
+    stage: str,
+) -> subprocess.CompletedProcess[str]:
+    """Stream a named pipeline stage while retaining complete stdout/stderr."""
+    print(f"\\n===== PIPELINE STAGE START: {stage} =====", flush=True)
+    print(f"$ {' '.join(command)}", flush=True)
+
+    environment = os.environ.copy()
+    environment["PYTHONUNBUFFERED"] = "1"
+    started = time.monotonic()
+    try:
+        process = subprocess.Popen(
+            command,
+            cwd=ROOT,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+    except OSError as error:
+        print(
+            f"PIPELINE STAGE LAUNCH FAILED: {stage}: {error}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise
+
+    if process.stdout is None or process.stderr is None:
+        process.kill()
+        raise RuntimeError(f"Unable to capture subprocess streams for stage: {stage}")
+
+    stdout_parts: list[str] = []
+    stderr_parts: list[str] = []
+    stdout_thread = threading.Thread(
+        target=_tee_output,
+        args=(process.stdout, sys.stdout, stdout_parts),
+        name="pipeline-stdout",
+        daemon=True,
     )
+    stderr_thread = threading.Thread(
+        target=_tee_output,
+        args=(process.stderr, sys.stderr, stderr_parts),
+        name="pipeline-stderr",
+        daemon=True,
+    )
+    stdout_thread.start()
+    stderr_thread.start()
+    returncode = process.wait()
+    stdout_thread.join()
+    stderr_thread.join()
+
+    completed = subprocess.CompletedProcess(
+        command,
+        returncode,
+        stdout="".join(stdout_parts),
+        stderr="".join(stderr_parts),
+    )
+    elapsed = time.monotonic() - started
     if completed.returncode != 0:
-        print(f"\\n===== SUBPROCESS FAILED: {' '.join(command)} =====", flush=True)
-        print("----- child stdout -----", flush=True)
-        print(completed.stdout or "<empty>", flush=True)
-        print("----- child stderr -----", file=sys.stderr, flush=True)
-        print(completed.stderr or "<empty>", file=sys.stderr, flush=True)
-        print(f"===== CHILD EXIT CODE: {completed.returncode} =====", flush=True)
+        print(
+            f"===== PIPELINE STAGE FAILED: {stage} "
+            f"(exit {completed.returncode}; {elapsed:.1f}s) =====",
+            file=sys.stderr,
+            flush=True,
+        )
         raise subprocess.CalledProcessError(
             completed.returncode,
             command,
             output=completed.stdout,
             stderr=completed.stderr,
         )
+
+    print(
+        f"===== PIPELINE STAGE COMPLETE: {stage} "
+        f"(exit 0; {elapsed:.1f}s) =====",
+        flush=True,
+    )
     return completed
 
 
@@ -53,7 +125,10 @@ def test_failed_child_process_exposes_stdout_and_stderr(capsys) -> None:
         "print('synthetic train stderr', file=sys.stderr); raise SystemExit(2)"
     )
     with pytest.raises(subprocess.CalledProcessError) as raised:
-        _run([sys.executable, "-c", script])
+        _run(
+            [sys.executable, "-c", script],
+            stage="Exercise subprocess failure diagnostics",
+        )
     captured = capsys.readouterr()
     assert "synthetic train stdout" in captured.out
     assert "synthetic train stderr" in captured.err
@@ -72,20 +147,19 @@ def _assert_parameter_invalidation() -> None:
 
     try:
         params_path.write_text(changed, encoding="utf-8")
-        result = subprocess.run(
+        result = _run(
             ["dvc", "status", "--json"],
-            cwd=ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
+            stage="Check DVC dependency invalidation after a seed change",
         )
-        assert result.returncode == 0, result.stderr
         status = json.loads(result.stdout or "{}")
         assert {"prepare", "train"}.issubset(status), status
     finally:
         params_path.write_text(original, encoding="utf-8")
 
-    restored = _run(["dvc", "status", "--json"])
+    restored = _run(
+        ["dvc", "status", "--json"],
+        stage="Verify DVC dependency state after restoring parameters",
+    )
     restored_status = json.loads(restored.stdout or "{}")
     assert not {"prepare", "train"}.intersection(restored_status), restored_status
 
@@ -98,7 +172,10 @@ def _assert_parameter_invalidation() -> None:
 )
 def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> None:
     """Verify source hashes, prepared lineage, training outputs and preflight boundary."""
-    _run(["make", "data"])
+    _run(
+        ["make", "data"],
+        stage="Acquire source data, generate EDA, and prepare sanitized splits and sidecars",
+    )
 
     raw_path = ROOT / "data/raw/default of credit card clients.xls"
     acquisition_path = ROOT / "data/raw/dataset_manifest.json"
@@ -143,7 +220,10 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert not (ROOT / "reports/eda/tables/target_distribution.csv").exists()
     assert not (ROOT / "reports/eda/tables/repayment_default_rates.csv").exists()
 
-    _run(["make", "train"])
+    _run(
+        ["make", "train"],
+        stage="Train the configured candidates and seal training provenance",
+    )
     _assert_parameter_invalidation()
     provenance_path = ROOT / "reports/training_run_provenance.json"
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
@@ -177,12 +257,18 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
         "membership_sha256", "row_count"
     }
 
-    result = _run(["make", "preflight"])
+    result = _run(
+        ["make", "preflight"],
+        stage="Run read-only validation preflight",
+    )
     preflight = json.loads(result.stdout)
     assert preflight["mode"] == "preflight"
     assert preflight["test_data_loaded"] is False
 
-    _run(["make", "validate"])
+    _run(
+        ["make", "validate"],
+        stage="Run core validation, conceptual challenge, and candidate/fairness diagnostics",
+    )
     core_dir = ROOT / "reports/validation/core/evidence"
     core_summary = json.loads(
         (core_dir / "validation_summary.json").read_text(encoding="utf-8")
@@ -235,7 +321,10 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert fairness_provenance["production_champion_declared"] is False
     assert fairness_provenance["fairness_certification"] is False
 
-    _run(["make", "report"])
+    _run(
+        ["make", "report"],
+        stage="Run complete MR-11 boundary scan and build Markdown/PDF reports and evidence manifest",
+    )
     report_path = ROOT / "reports/validation_report.md"
     pdf_path = ROOT / "reports/validation_report.pdf"
     report_manifest_path = ROOT / "reports/validation_report_manifest.json"
@@ -429,7 +518,8 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
             "42",
             "--output-dir",
             str(missingness_dir),
-        ]
+        ],
+        stage="Run synthetic missingness stress diagnostics",
     )
     assert (missingness_dir / "missingness_stress.json").is_file()
     assert (missingness_dir / "missingness_stress.md").is_file()
@@ -447,7 +537,8 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
             "1000",
             "--output-dir",
             str(synthetic_validation_dir),
-        ]
+        ],
+        stage="Run synthetic validation examples",
     )
     assert synthetic_validation_dir.is_dir()
     assert any(synthetic_validation_dir.iterdir())
