@@ -2,7 +2,7 @@
 
 **Evidence-led credit-risk modelling, independent challenge and model governance.**
 
-[Integrated release implementation](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated) · [Validation report](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/reports/validation_report.md) · [Release readiness](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/RELEASE_READINESS_SCORECARD.md) · [Reviewer package](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/reports/model_risk_review_brief.md)
+[Integrated release implementation](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated) · [Validation report](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/reports/validation_report.md) · [Release readiness](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/RELEASE_READINESS_SCORECARD.md) · [Reviewer package](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/reports/model_risk_review_brief.md)
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-UCI%20%7C%2030%2C000%20observations-4B5563)
@@ -81,23 +81,23 @@ The models are for education, method demonstrations and technical review only. T
 
 ## A separate research challenger — not part of the baseline
 
-Draft PR #68 explores two engineered repayment-history summaries and compares a 23-input Logistic Regression challenger with the original 21-input Logistic Regression on the same validation partition. Its exact-head CI succeeded, but the PR remains a draft and is not integrated, independently approved or in the model inventory. Its results do not alter the frozen baseline table above. See the [review memorandum](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/reports/model_risk_review_brief.md#separate-experimental-23-feature-challenger-pr-68) for its separately labelled evidence and limitations.
+Draft PR #68 explores two engineered repayment-history summaries and compares a 23-input Logistic Regression challenger with the original 21-input Logistic Regression on the same validation partition. Its exact-head CI succeeded, but the PR remains a draft and is not integrated, independently approved or in the model inventory. Its results do not alter the frozen baseline table above. See the [review memorandum](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/reports/model_risk_review_brief.md#separate-experimental-23-feature-challenger-pr-68) for its separately labelled evidence and limitations.
 
 ## Documentation and evidence
 
 | Start here | Contents |
 |---|---|
-| [Model-risk review memorandum](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/reports/model_risk_review_brief.md) | Executive conclusion, material findings, blockers and prioritized actions |
-| [Technical defense](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/CREDITGUARD_TECHNICAL_DEFENSE.md) | Reviewer questions and evidence-based answers |
-| [Public guidance mapping](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/PUBLIC_MODEL_RISK_GUIDANCE_MAPPING.md) | Current supervisory principles mapped to actual repository evidence |
-| [Model-risk capability map](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/MODEL_RISK_CAPABILITY_MAP.md) | Demonstrated capabilities and boundaries |
-| [Model card](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/model_card.md) · [Model inventory](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/model_inventory.yaml) | Intended use, baseline inputs, artifacts and candidate status |
-| [Findings register](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/findings_register.csv) · [Risk register](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/risk_register.csv) | Evidence-linked issues, controls and residual risks |
-| [Validation report](reports/validation_report.md) · [Methodology](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/VALIDATION_METHODOLOGY.md) | Frozen evidence and assessment design |
-| [Lifecycle governance](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/model_lifecycle_governance.md) · [Change control](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/model_change_control.md) | Lifecycle gates, change classes and revalidation |
-| [Monitoring standard](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/monitoring_and_escalation_standard.md) · [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/monitoring_plan.md) | Indicators, provisional limits and escalation |
-| [Reusable governance templates](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/governance_templates/README.md) | Change, review, validation, exception, restriction and retirement records |
-| [Documentation QA report](https://github.com/sharanyasharma8/CreditGuard/blob/7f2199ee4ed371affa311932bde41f6a95d1bb1e/docs/REVIEW_DOCUMENTATION_QA.md) | Link, evidence and consistency checks |
+| [Model-risk review memorandum](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/reports/model_risk_review_brief.md) | Executive conclusion, material findings, blockers and prioritized actions |
+| [Technical defense](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/CREDITGUARD_TECHNICAL_DEFENSE.md) | Reviewer questions and evidence-based answers |
+| [Public guidance mapping](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/PUBLIC_MODEL_RISK_GUIDANCE_MAPPING.md) | Current supervisory principles mapped to actual repository evidence |
+| [Model-risk capability map](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/MODEL_RISK_CAPABILITY_MAP.md) | Demonstrated capabilities and boundaries |
+| [Model card](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/model_card.md) · [Model inventory](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/model_inventory.yaml) | Intended use, baseline inputs, artifacts and candidate status |
+| [Findings register](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/findings_register.csv) · [Risk register](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/risk_register.csv) | Evidence-linked issues, controls and residual risks |
+| [Validation report](reports/validation_report.md) · [Methodology](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/VALIDATION_METHODOLOGY.md) | Frozen evidence and assessment design |
+| [Lifecycle governance](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/model_lifecycle_governance.md) · [Change control](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/model_change_control.md) | Lifecycle gates, change classes and revalidation |
+| [Monitoring standard](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/monitoring_and_escalation_standard.md) · [Monitoring plan](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/monitoring_plan.md) | Indicators, provisional limits and escalation |
+| [Reusable governance templates](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/governance_templates/README.md) | Change, review, validation, exception, restriction and retirement records |
+| [Documentation QA report](https://github.com/sharanyasharma8/CreditGuard/blob/bd635399cdce0c06ea0c89aeb37b09d4223d453b/docs/REVIEW_DOCUMENTATION_QA.md) | Link, evidence and consistency checks |
 | [Research references](docs/RESEARCH_REFERENCES.md) | Selected papers and the exact methods they inform |
 
 ## Selected research informing the assessment
