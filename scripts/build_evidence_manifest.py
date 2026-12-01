@@ -394,7 +394,7 @@ def build_evidence_manifest(
     report = _json(root, "reports/validation_report_manifest.json")
 
     raw_relative = "data/raw/default of credit card clients.xls"
-    raw_sha = sha256_file(_path(root, raw_relative))
+    raw_sha = _sha256(_path(root, raw_relative))
     if acquisition.get("dataset_sha256") != raw_sha:
         raise EvidenceManifestError("Raw UCI workbook hash differs from acquisition manifest.")
     source_sha = split.get("source_dataframe_sha256")
