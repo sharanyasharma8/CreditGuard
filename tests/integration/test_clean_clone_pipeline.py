@@ -240,6 +240,11 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     pdf_path = ROOT / "reports/validation_report.pdf"
     report_manifest_path = ROOT / "reports/validation_report_manifest.json"
     assert report_path.is_file() and report_path.stat().st_size > 1000
+    report_markdown = report_path.read_text(encoding="utf-8")
+    assert (
+        "## MR-11 — final-test export boundary\n\n"
+        "**Current export gate: PASS.**" in report_markdown
+    )
     assert pdf_path.is_file() and pdf_path.read_bytes().startswith(b"%PDF-")
     report_manifest = json.loads(report_manifest_path.read_text(encoding="utf-8"))
     assert report_manifest["test_data_loaded"] is False
