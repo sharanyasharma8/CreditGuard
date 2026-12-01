@@ -46,7 +46,7 @@ UCI metadata currently reports no missing values. The local audit must confirm w
 
 ## Dataset generalisation limitations
 
-The data describes a historical Taiwanese population and periods in 2005. It cannot establish performance or suitability for current customers, other geographies, modern products or any specific financial institution. No conclusion about American Express customers or models can be drawn.
+The data describes a historical Taiwanese population and periods in 2005. It cannot establish performance or suitability for current customers, other geographies, modern products or any specific financial institution. No conclusion about another institution's customers, products or models can be drawn.
 
 ## Development dependencies
 
