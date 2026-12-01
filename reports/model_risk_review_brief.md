@@ -217,3 +217,8 @@ The paired bootstrap uses 1,000 duplicate-group resamples over 5,977 validation 
 - What business costs, policy constraints and applicable legal rules would govern calibration, thresholds and decision outcomes?
 
 These are prerequisites/questions, not completed actions or approvals. The current use restriction remains unchanged.
+
+
+### PR #63 predecessor-run qualification
+
+The current open PR #63 head is `168e3071ac9c57eebd83fa44e0306e5a129be62b`; no workflow run or commit status was returned for that exact head. The linked predecessor evidence belongs to the earlier commit `f41e695695cd13a1fde58aaa748cd010011b6939`: model-training run 46281094702, independent-validation run 46281094557 and sidecar run 46281094493 succeeded, but CreditGuard CI run 46281094581 failed in the Ruff/scoped-typing/full-unit-suite step and skipped the clean-checkout data-to-report job. Those historical results are useful diagnostics only; they do not establish that the newer PR head passes.

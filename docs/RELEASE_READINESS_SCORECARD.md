@@ -91,8 +91,12 @@ These states are intentionally not collapsed into a single percentage. A green c
 - [Independent validation foundation PR](https://github.com/sharanyasharma8/CreditGuard/pull/11)
 - [Candidate and fairness integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/48)
 - [Conceptual challenge integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/58)
-- [Current DVC/Make clean-checkout integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/63)
-- [Current-head CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
-- [Current-head model-training checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
-- [Current-head independent-validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
-- [Current-head sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+- [PR #63 — current DVC/Make clean-checkout integration proposal (open; current-head evidence pending)](https://github.com/sharanyasharma8/CreditGuard/pull/63)
+
+**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `168e3071ac9c57eebd83fa44e0306e5a129be62b`:**
+- [Earlier CreditGuard CI — failed in Ruff/scoped typing/full unit-suite step; clean-checkout steps skipped](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
+- [Earlier model-training checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
+- [Earlier independent-validation checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
+- [Earlier sidecar assessment — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+
+Those predecessor-head results do not verify the current PR head. The current head has no workflow run or commit status in the inspected record.

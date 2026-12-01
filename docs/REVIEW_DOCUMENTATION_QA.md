@@ -62,7 +62,7 @@ The five requested research entries were cross-checked against publisher or proc
 - Fuster et al. (2022), *The Journal of Finance* 77(1), 5–47, DOI 10.1111/jofi.13090.
 - Rabanser, Günnemann and Lipton (2019), NeurIPS 32.
 
-The Rabanser PDF and Fuster publisher page opened directly. The DOI resolver requests for the Yeh/Lien and Kozodoi papers redirected to publisher pages that the browser could not retrieve; the Niculescu-Mizil/Caruana DOI page returned access denied. Their metadata were nevertheless confirmed against publisher-indexed or proceedings records. The DOI strings are retained exactly as requested.
+The Rabanser PDF and Fuster publisher page opened directly. The DOI resolver requests for the Yeh/Lien and Kozodoi papers redirected to publisher pages that the browser could not retrieve; the Niculescu-Mizil/Caruana DOI page returned access denied. Their metadata were nevertheless confirmed against publisher-indexed or proceedings records. The DOI strings are retained exactly as requested. The FDIC announcement page also returned 403 to direct browsing; its issuance date and title were cross-checked in the regulator-indexed result. The primary Fed/OCC pages requested for this assignment opened successfully.
 
 Each paper's project connection is explicitly bounded. External papers are methodological context, not evidence of CreditGuard performance, fairness, calibration, shift robustness or suitability. The bibliography does not attribute unimplemented methods to the project.
 
@@ -81,7 +81,7 @@ No model, data, or runtime test suite was run for PRs #66/#67 because the change
 ## 9. Remaining limitations
 
 - PRs #66 and #67 remain open and unmerged.
-- PR #63 still requires exact-head CI and a successful fresh-checkout data-to-report run before full reproducibility can be claimed.
+- PR #63 still requires exact-head CI and a successful fresh-checkout data-to-report run before full reproducibility can be claimed. The earlier predecessor head `f41e695695cd13a1fde58aaa748cd010011b6939` had a failed CreditGuard CI run (46281094581) at the Ruff/scoped-typing/full-unit-suite step; its clean-checkout job was skipped. Training, independent-validation and sidecar jobs succeeded on that predecessor revision only. Those runs do not verify the current head.
 - PR #68 requires review and a separate change/revalidation decision before its features could enter the canonical baseline.
 - Historical MR-11 copies and independent untouched-test sign-off remain unresolved.
 - Missing-value behavior, DQ-01 impact, the Random Forest generalisation gap, historical-population limitations, subgroup uncertainty and approval gates remain open as described in the review memorandum and registers.
