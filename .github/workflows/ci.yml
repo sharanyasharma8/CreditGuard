@@ -65,7 +65,7 @@ jobs:
       - name: Restore challenger subgroup assessment source
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
         run: |
-          cat reports/feature_engineering_challenge/source_bundle.b64.part* | base64 --decode | tar -xJf -
+          tar -xJf reports/feature_engineering_challenge/subgroup-assessment-source.tar.xz -C .
 
       - name: Lint
         run: ruff check .
