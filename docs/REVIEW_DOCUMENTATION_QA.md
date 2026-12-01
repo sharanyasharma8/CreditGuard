@@ -15,8 +15,8 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | Workstream | State | Interpretation |
 |---|---|---|
 | PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
-| PR #67 — release documentation | **Open**, base `release/creditguard-integrated` | Consolidated reviewer package; 25 changed files; no release integration until the PR is merged. |
-| PR #66 — main README | **Open**, base `main`; head `b659468dfad3317c901161ac2a39df8f727a4d3d` | README and research-reference mirror; 2 changed files. Not yet merged. |
+| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; current branch head recorded by PR #67 | Consolidated reviewer package; 25 changed files; no release integration until the PR is merged. |
+| PR #66 — main README | **Open**, base `main`; head `f0b779b9c193d42ae702f2fdb35b2ccecd54bab8` | README and research-reference mirror; 2 changed files. Not yet merged. |
 | PR #63 — clean-checkout pipeline | **Open**, current head `7063386de774c4dc8dd7500355ff3e1add893c2b` | Model training, DQ/missingness and monitoring checks passed; independent validation, sidecar, candidate/fairness and serving checks are in progress. CreditGuard CI run 46681610965 is skipped; no combined commit status or full clean-checkout pass is present. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
@@ -39,7 +39,7 @@ The PR #68 result deltas are reported only in the separate experimental subsecti
 ## 4. Relative-link checks
 
 - **Release branch:** 103 relative Markdown link targets across the README, reviewer materials, lifecycle/change/monitoring standards and templates resolved against the branch tree; no missing target was found.
-- **Main README branch:** 2 branch-local relative references resolved; 2 links to the release documentation branch resolved against that branch tree. The README now points its reviewer-memorandum link to the release documentation branch rather than to a file absent from `main`.
+- **Main README branch:** 2 branch-local relative references resolved; 19 links to the release documentation branch resolved against that branch tree. The README points its reviewer-memorandum link to the release documentation branch rather than to a file absent from `main`.
 - Directory links were checked against their README index where applicable.
 - Link checks are branch-sensitive while PRs #66 and #67 remain open. Re-run after any file rename or branch integration.
 

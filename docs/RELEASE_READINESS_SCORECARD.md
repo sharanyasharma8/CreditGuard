@@ -94,14 +94,14 @@ These states are intentionally not collapsed into a single percentage. A green c
 - [PR #63 — current DVC/Make clean-checkout integration proposal (open)](https://github.com/sharanyasharma8/CreditGuard/pull/63)
 
 **Current exact-head evidence — commit `7063386de774c4dc8dd7500355ff3e1add893c2b` (1 December 2026):**
-- DQ/missingness stress — in progress: [run 46680321893](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321893)
-- Monitoring simulations — in progress: [run 46680321971](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321971)
-- Independent validation — in progress: [run 46680321978](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321978)
-- Sidecar assessment — in progress: [run 46680321898](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321898)
-- Model training — in progress: [run 46680321996](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321996)
-- Candidate/fairness diagnostics — in progress: [run 46680321510](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321510)
-- Serving API validation — in progress: [run 46680321960](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321960)
-- CreditGuard CI — skipped: [run 46680321982](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321982)
+- Model training — passed: [run 46681610590](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610590)
+- DQ/missingness stress — passed: [run 46681610611](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610611)
+- Monitoring simulations — passed: [run 46681610428](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610428)
+- Independent validation — in progress: [run 46681610793](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610793)
+- Sidecar assessment — in progress: [run 46681610790](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610790)
+- Candidate/fairness diagnostics — in progress: [run 46681610482](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610482)
+- Serving API validation — in progress: [run 46681610640](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610640)
+- CreditGuard CI — skipped: [run 46681610965](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46681610965)
 
 No exact-head clean-checkout success or combined commit status is recorded.(https://github.com/sharanyasharma8/CreditGuard/pull/63)
 
