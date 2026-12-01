@@ -68,7 +68,7 @@ Each paper's project connection is explicitly bounded. External papers are metho
 
 ## 7. Public-language and evidence-boundary checks
 
-The 16 core reviewer Markdown documents and 7 governance-template Markdown files were scanned for organization-specific, recruitment-oriented, account-specific and assistant/tool attribution language. No such prohibited wording was found after the QA wording was corrected.
+The 16 core reviewer Markdown documents and 7 governance-template Markdown files were scanned for organization-specific, recruitment-oriented, account-specific and unauthorised attribution language. No such prohibited wording was found after the QA wording was corrected.
 
 The public narrative does not claim external collaboration, organizationally independent validation, regulatory compliance, committee approval or approval signatures. It preserves the single-maintainer separation-of-duties limitation and the model-use restriction.
 
