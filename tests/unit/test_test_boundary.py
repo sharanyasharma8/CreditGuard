@@ -563,55 +563,29 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    processed = tmp_path / "data" / "processed"
-    processed.mkdir(parents=True)
-    splits = make_splits(processed)
-    eda = tmp_path / "reports" / "eda"
-    eda.mkdir(parents=True)
     revision = "a" * 40
-    monkeypatch.setattr(provenance_module, "source_revision", lambda _root: revision)
-
-    evidence = {}
-    for path in sorted(processed.rglob("*")):
-        if path.is_file() and path.name != "test_boundary_validation.json":
-            evidence[path.relative_to(tmp_path).as_posix()] = {
-                "sha256": sha256_file(path),
-                "size_bytes": path.stat().st_size,
-            }
-    manifest = {
-        "schema_version": 1,
-        "status": "PASS",
-        "scope": "prepared",
-        "source_revision": revision,
-        "checks": {
-            "data/processed": {
-                "passed": True,
-                "final_test_outcomes_found": False,
-                "final_test_row_identifiers_found": False,
-            },
-            "reports/eda": {
-                "passed": True,
-                "final_test_outcomes_found": False,
-                "final_test_row_identifiers_found": False,
-            },
-        },
-        "files": evidence,
-        "test_partition": {
-            "row_count": len(splits.X_test),
-            "membership_sha256": splits.hashes["test"],
-            "outcome_summary_withheld": True,
-        },
-        "final_test_outcomes_exported": False,
-        "final_test_row_identifiers_exported": False,
-        "test_data_accessed_for_performance": False,
-        "strict_untouched_test_attestation": False,
-    }
-    attestation_path = processed / "test_boundary_validation.json"
-    attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr(
+        boundary_manifest_module,
+        "source_revision",
+        lambda _root: revision,
+    )
+    monkeypatch.setattr(
+        provenance_module,
+        "source_revision",
+        lambda _root: revision,
+    )
+    attestation_path = tmp_path / "data" / "processed" / "test_boundary_validation.json"
+    manifest = create_test_boundary_manifest(
+        tmp_path,
+        Path("data/processed/test_boundary_validation.json"),
+        scope="prepared",
+    )
 
     verified_path, verified = verify_prepared_boundary(tmp_path)
     assert verified_path == attestation_path
     assert verified["status"] == "PASS"
+    assert verified["checks"]["data/processed"]["passed"] is True
+    assert verified["checks"]["reports/eda"]["passed"] is True
 
     manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] = True
     attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
