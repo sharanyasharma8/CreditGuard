@@ -20,6 +20,10 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | PR #63 — clean-checkout pipeline | **Open**, current head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (snapshot 1 December 2026, 15:42:48 UTC) | Model training and monitoring passed; independent validation, sidecar, candidate/fairness, DQ/missingness and serving checks are in progress. CreditGuard CI run 46682393838 is skipped; no combined commit status or full clean-checkout pass is present. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
+### Follow-up pipeline status check (1 December 2026)
+
+After the documentation QA snapshot, the current PR #63 head remained `a5b23be8ab32bd584585bd61f5489f81a1139f10`. On that exact head, model training (run 46682393596), monitoring simulations (46682393815), independent validation (46682393757), candidate/fairness diagnostics (46682393937), DQ/missingness (46682393783) and serving API validation (46682393663) completed successfully. The independent train-validation sidecar assessment (46682393751) remained in progress at the latest check. CreditGuard CI (46682393838) was skipped. No successful end-to-end clean-checkout data-to-report result or combined commit status is established; PR #63 remains unverified for full integration.
+
 ## 3. Baseline and experiment consistency
 
 | Check | Verified interpretation |
@@ -76,7 +80,7 @@ No model code, training metrics, validation outputs, artifacts, reserved-test da
 
 ### 6.1 Repository and workflow references
 
-The linked GitHub PR references #11, #48 and #58 were confirmed as merged into `release/creditguard-integrated`; PR #63 was confirmed open and PR #68 open as a draft. Referenced GitHub Actions run URLs were resolved through the repository API. The previous PR #63 predecessor runs at commit `f41e695695cd13a1fde58aaa748cd010011b6939` were checked: model-training run 46281094702, independent-validation run 46281094557 and sidecar run 46281094493 completed successfully; CreditGuard CI run 46281094581 failed in the Ruff/scoped-typing/full-unit-suite step, and its clean-checkout data-to-report job was skipped. All four belonged to that predecessor revision, not the current PR #63 head. The current head `d1c265bad72ddbda229c24f9676abbe1863e2f1b` has model-training, DQ/missingness and monitoring runs completed successfully; independent-validation, sidecar, candidate/fairness and serving checks remain in progress. CreditGuard CI and the clean-checkout job were skipped in run 46680321982; no combined commit status is present.
+The linked GitHub PR references #11, #48 and #58 were confirmed as merged into `release/creditguard-integrated`; PR #63 was confirmed open and PR #68 open as a draft. Referenced GitHub Actions run URLs were resolved through the repository API. The previous PR #63 predecessor runs at commit `f41e695695cd13a1fde58aaa748cd010011b6939` were checked: model-training run 46281094702, independent-validation run 46281094557 and sidecar run 46281094493 completed successfully; CreditGuard CI run 46281094581 failed in the Ruff/scoped-typing/full-unit-suite step, and its clean-checkout data-to-report job was skipped. All four belonged to that predecessor revision, not the current PR #63 head. At the earlier QA point, PR #63 was at head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`; the checks in the preceding sentence are historical evidence for that earlier revision only. The branch subsequently advanced to `a5b23be8ab32bd584585bd61f5489f81a1139f10`; the follow-up exact-head status is recorded in Section 2.1 above.
 
 ## 8. Runtime and test scope
 
