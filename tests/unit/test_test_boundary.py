@@ -564,21 +564,11 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     revision = "a" * 40
-    monkeypatch.setattr(
-        boundary_manifest_module,
-        "source_revision",
-        lambda _root: revision,
-    )
+    attestation_path, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
     monkeypatch.setattr(
         provenance_module,
         "source_revision",
         lambda _root: revision,
-    )
-    attestation_path = tmp_path / "data" / "processed" / "test_boundary_validation.json"
-    manifest = create_test_boundary_manifest(
-        tmp_path,
-        Path("data/processed/test_boundary_validation.json"),
-        scope="prepared",
     )
 
     verified_path, verified = verify_prepared_boundary(tmp_path)
