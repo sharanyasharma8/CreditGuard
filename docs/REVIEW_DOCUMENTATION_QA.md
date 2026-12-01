@@ -45,11 +45,11 @@ The PR #68 result deltas are reported only in the separate experimental subsecti
 
 ## 5. YAML and CSV checks
 
-- `docs/model_inventory.yaml`: structural inspection found 12 unique top-level keys, consistent two-space indentation, exactly three model IDs, a 21-feature declaration, lifecycle-document references and the preserved use restriction. The experimental subsection is a separate research-experiment record; it does not add a model candidate.
+- `docs/model_inventory.yaml`: parsed successfully with PyYAML `safe_load`. Assertions passed for 12 top-level keys, three model IDs, the 21-feature canonical contract, no real-lending approval on all three candidates, and a separate 23-feature research-experiment record with `production_candidate: false`.
 - `docs/findings_register.csv`: 14 data rows plus header; 8 columns consistently; quoted fields closed.
 - `docs/risk_register.csv`: 10 data rows plus header; 11 columns consistently; quoted fields closed.
 
-The inventory check was a structural YAML review of the committed text; no Python YAML parser was run as part of this documentation-only review.
+The YAML parse and assertions were run against the exact committed inventory text; no inventory values or model records were changed for the validation.
 
 ## 6. Public sources and bibliography
 
@@ -62,7 +62,7 @@ The five requested research entries were cross-checked against publisher or proc
 - Fuster et al. (2022), *The Journal of Finance* 77(1), 5–47, DOI 10.1111/jofi.13090.
 - Rabanser, Günnemann and Lipton (2019), NeurIPS 32.
 
-The Rabanser PDF and Fuster publisher page opened directly. The DOI resolver requests for the Yeh/Lien and Kozodoi papers redirected to publisher pages that the browser could not retrieve; the Niculescu-Mizil/Caruana DOI page returned access denied. Their metadata were nevertheless confirmed against publisher-indexed or proceedings records. The DOI strings are retained exactly as requested. The FDIC announcement page also returned 403 to direct browsing; its issuance date and title were cross-checked in the regulator-indexed result. The primary Fed/OCC pages requested for this assignment opened successfully.
+The Rabanser PDF, Fuster publisher page, Federal Reserve SR 26-2 page, revised interagency guidance, OCC Bulletin 2026-13, OCC Bulletin 2025-26, CFPB Regulation B sections and Federal Reserve supervisory manual PDF opened directly. The DOI resolver requests for the Yeh/Lien and Kozodoi papers redirected to publisher pages that the browser could not retrieve; the Niculescu-Mizil/Caruana DOI page returned access denied. Their metadata were nevertheless confirmed against publisher-indexed or proceedings records. The FDIC announcement page returned 403 to direct browsing; its issuance date and title were cross-checked in the regulator-indexed result. The DOI strings are retained exactly as requested.
 
 Each paper's project connection is explicitly bounded. External papers are methodological context, not evidence of CreditGuard performance, fairness, calibration, shift robustness or suitability. The bibliography does not attribute unimplemented methods to the project.
 
@@ -73,6 +73,10 @@ The 16 core reviewer Markdown documents and 7 governance-template Markdown files
 The public narrative does not claim external collaboration, organizationally independent validation, regulatory compliance, committee approval or approval signatures. It preserves the single-maintainer separation-of-duties limitation and the model-use restriction.
 
 No model code, training metrics, validation outputs, artifacts, reserved-test data or model-use decisions were changed by these documentation commits.
+
+### 6.1 Repository and workflow references
+
+The linked GitHub PR references #11, #48 and #58 were confirmed as merged into `release/creditguard-integrated`; PR #63 was confirmed open and PR #68 open as a draft. Referenced GitHub Actions run URLs were resolved through the repository API. The previous PR #63 predecessor runs at commit `f41e695695cd13a1fde58aaa748cd010011b6939` were checked: model-training run 46281094702, independent-validation run 46281094557 and sidecar run 46281094493 completed successfully; CreditGuard CI run 46281094581 failed in the Ruff/scoped-typing/full-unit-suite step, and its clean-checkout data-to-report job was skipped. All four belonged to that predecessor revision, not the current PR #63 head. No workflow run or status was returned for current head `168e3071ac9c57eebd83fa44e0306e5a129be62b`.
 
 ## 8. Runtime and test scope
 
