@@ -14,7 +14,7 @@ This report records documentation and evidence-boundary checks for the consolida
 
 | Workstream | Current state at QA | Interpretation |
 |---|---|---|
-| PR #65 — lifecycle governance | Open on a separate docs branch when consolidation began | Its standards and six templates are ported into PR #67; PR #65 is superseded as a separate integration route |
+| PR #65 — lifecycle governance | Closed as superseded | Its lifecycle standards and six templates were ported into PR #67; no separate open lifecycle integration route remains |
 | PR #67 — documentation refresh | Open; target is release/creditguard-integrated | Consolidated documentation package |
 | PR #66 — main README refresh | Open; target is main | Mirrors the README research section and contains the referenced bibliography |
 | PR #63 — clean-checkout pipeline | Open, current head 168e3071ac9c57eebd83fa44e0306e5a129be62b | No workflow run or commit status was returned for this exact head in the inspected record; full integration remains unverified |
@@ -58,7 +58,7 @@ The public documentation is intended to remain employer-neutral. It contains no 
 ## 7. Unresolved QA limitations
 
 - Documentation PRs #66 and #67 remain unmerged.
-- PR #65 remains a superseded review route until it is closed; its contents have been ported, not independently merged into the release branch.
+- PR #65 is closed as superseded; its contents are included in PR #67 but are not separately merged into the release branch.
 - PR #63's exact-head CI and full clean-checkout integration remain unverified.
 - PR #68 remains a draft; the challenger requires review, integration and independent revalidation before any baseline change.
 - Link validity is branch-sensitive until PR #67 is merged into release/creditguard-integrated.
