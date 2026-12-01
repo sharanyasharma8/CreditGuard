@@ -308,6 +308,8 @@ All existing High/Medium/Low/Critical labels are **project-level qualitative ass
 | End-to-end reproducibility (RSK-008) | Open. PR #63 is unmerged and clean-checkout run failed. | Exact-head successful fresh-checkout run, complete artifact hashes and a reviewed integration merge. |
 | Tracking/provenance (MDA-003, MDA-005) | Partly addressed / open. Provenance distributed among manifests; persisted MLflow-store replay not demonstrated. | Evidence graph binding source, data, split, models, predictions, diagnostics and reports; local tracking-store replay and artifact portability test. |
 
+The register also marks MDA-001 (clean-process portability), MDA-002 (split integrity) and MDA-007 (producer/consumer handoff) as closed. This review does not reopen those items absent contradictory evidence; their closure remains limited to the scope and revision-bound evidence recorded in the respective findings.
+
 ## 6. Practical review conclusions
 
 1. The strongest current controls are the explicit non-use boundary, feature/sidecar separation, duplicate-group-aware partitioning, frozen artifact provenance, independent calculation package, MR-11 export validator and fail-closed calibration/final-test gates.
