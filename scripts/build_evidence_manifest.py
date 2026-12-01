@@ -28,7 +28,6 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from common.data_schemas import MODEL_FEATURE_COLUMNS  # noqa: E402
 from common.test_boundary import validate_test_boundary  # noqa: E402
 from common.test_boundary_manifest import (  # noqa: E402
-    sha256_file,
     source_revision,
     validate_markdown_artifact,
 )
@@ -134,6 +133,10 @@ def _yaml(root: Path, relative: str) -> dict[str, Any]:
     return value
 
 
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def _false(mapping: dict[str, Any], field: str, label: str) -> None:
     if mapping.get(field) is not False:
         raise EvidenceManifestError(f"{label} must explicitly record {field}=false.")
@@ -145,7 +148,7 @@ def _hash(root: Path, relative: str, expected: Any, label: str) -> str:
     path = _path(root, relative)
     if not path.is_file():
         raise EvidenceManifestError(f"{label} is missing: {relative}")
-    actual = sha256_file(path)
+    actual = _sha256(path)
     if actual != expected:
         raise EvidenceManifestError(f"{label} SHA256 mismatch: {relative}")
     return actual
@@ -156,7 +159,7 @@ def _record(root: Path, relative: str, purpose: str) -> dict[str, Any]:
     if not path.is_file():
         raise EvidenceManifestError(f"Required artifact is missing: {relative}")
     return {
-        "sha256": sha256_file(path),
+        "sha256": _sha256(path),
         "size_bytes": path.stat().st_size,
         "purpose": purpose,
     }
@@ -214,9 +217,9 @@ def _environment() -> dict[str, Any]:
             ) from error
     inventory = sorted(
         {
-            (item.metadata.get("Name") or item.name, item.version)
+            (item.name, item.version)
             for item in importlib.metadata.distributions()
-            if item.metadata.get("Name") or item.name
+            if item.name
         }
     )
     result = {
@@ -600,6 +603,8 @@ def build_evidence_manifest(
     ):
         _false(report_boundary, field, "Assessment report boundary")
     report_inputs = report.get("input_files")
+    if not isinstance(report_inputs, dict):
+        raise EvidenceManifestError("Assessment report input file records are missing.")
     _verify_manifest_records(root, report_inputs, label="Assessment report input")
     report_outputs = report.get("outputs")
     if not isinstance(report_outputs, dict):
