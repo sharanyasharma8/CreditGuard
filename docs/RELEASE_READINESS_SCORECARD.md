@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open against the current release baseline. Its 1 December description records a validator self-scan repair and regression coverage, but that description is not evidence of a successful exact-head run. The clean-checkout lifecycle remains pending until the dedicated data-to-report workflow passes.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head 168e3071ac9c57eebd83fa44e0306e5a129be62b. No workflow run or commit status was returned for that exact head in the inspected record; the clean-checkout lifecycle remains unverified pending exact-head CI and the dependent fresh-checkout data-to-report run.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -62,6 +62,12 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 - Maintain the current findings and risk registers as living records with evidence, owner, severity rationale and closure criteria.
 - Keep calibration, thresholds, champion selection, final-test access and production use gated behind explicit owner-controlled authorization.
 - Consolidate public branch naming and remove obsolete branch refs with repository administration tools; enable protection for `main` and `release/creditguard-integrated` where appropriate. Preserve historical commit authorship and messages.
+
+## Separate experimental work — draft PR #68
+
+PR #68 proposes a 23-feature Logistic Regression challenger that adds two repayment-history summaries to the 21-feature Logistic Regression comparator. The experiment reports ROC-AUC 0.76159 versus 0.71617, PR-AUC 0.51157 versus 0.49757, Brier 0.13932 versus 0.14569 and log loss 0.44298 versus 0.46815 on the validation partition. Paired duplicate-group bootstrap intervals exclude zero in the favourable direction for all four deltas. Exact-head CI run 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9.
+
+This is a **draft, unmerged research PR**, not an integrated candidate or model version. It does not modify the original 21-feature contract, frozen candidate artifacts, model inventory baseline or candidate selection. It is not independently approved and must not be read as a fourth model in the frozen validation table. Its two engineered features are correlated (0.822), and its validation evidence does not establish out-of-time or external performance, calibration, fairness or lending suitability.
 
 ## Reviewer interpretation
 

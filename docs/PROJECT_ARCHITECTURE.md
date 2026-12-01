@@ -114,3 +114,12 @@ The full clean-checkout lifecycle—acquisition, preparation, training, independ
 - docs/RELEASE_READINESS_SCORECARD.md — current integration and verification status.
 
 **Current disposition: NOT APPROVED FOR REAL LENDING USE.**
+
+
+## 10. Documentation package and experiment boundaries (1 December 2026)
+
+The reviewer-facing documentation workstream consolidates the lifecycle, change-control and monitoring standards with the model-risk review memorandum, technical defense, current public-guidance mapping, selected research references and reusable governance templates. The docs-only PR changes no model code or fitted artifacts.
+
+The canonical integrated model interface remains **21 predictive features** across Logistic Regression, Random Forest and XGBoost. Draft PR #68 is a separate 23-feature Logistic Regression feature-engineering experiment. It retains the 21-feature comparator plus two engineered repayment summaries, has a successful exact-head CI run 46667291712 on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9, but remains an open draft and is not integrated into the model inventory, canonical feature contract or candidate decision.
+
+PR #63 is the current DVC/Make clean-checkout integration proposal. Its current head is 168e3071ac9c57eebd83fa44e0306e5a129be62b; no workflow run or commit status was returned for that exact head in the inspected record. Full clean-checkout data-to-report reproducibility remains unverified pending exact-head CI and the dependent fresh-checkout run.

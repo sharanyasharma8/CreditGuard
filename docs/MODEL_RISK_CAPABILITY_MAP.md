@@ -53,3 +53,10 @@ CreditGuard is a single-maintainer portfolio case study using public historical 
 - [Conceptual challenge evidence](../reports/conceptual_challenge_integration.md)
 - [Validation methodology](VALIDATION_METHODOLOGY.md)
 - [Release readiness scorecard](RELEASE_READINESS_SCORECARD.md)
+
+
+## Separate experimental work — draft PR #68
+
+A draft feature-engineering challenger adds two repayment-history summaries to a Logistic Regression comparison, producing a **23-feature experimental design**. The experiment reports validation metric improvements over its 21-feature Logistic Regression comparator and paired group-bootstrap intervals excluding zero for the four reported metric differences. Its exact-head CI run 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9.
+
+This is an unmerged draft PR, not part of the integrated model inventory, fitted three-candidate artifact, canonical 21-feature contract or production-candidate selection. The 23-feature result is not included in the frozen baseline metrics above and does not establish current-population suitability, calibration, fairness, external generalisation or a champion decision.
