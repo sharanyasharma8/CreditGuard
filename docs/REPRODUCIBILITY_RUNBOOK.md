@@ -13,7 +13,7 @@ The current supported path is:
 6. run core independent validation, conceptual-soundness challenge and candidate/fairness diagnostics from local DVC outputs;
 7. hash-verify component evidence, then generate the Markdown/PDF governance report and report-level SHA256 manifest.
 
-The preflight is an input-integrity check only. Full validation is three separate stages: core performance/integrity validation, conceptual-soundness challenge, and candidate/fairness diagnostics. All three local implementations are dispatched as separate DVC stages. The report builder verifies their hashes and test-data boundary declarations, then writes Markdown, PDF and a report-level SHA256 manifest. A final DVC evidence stage verifies and links the source workbook, feature/transformation contract, split membership, row-keyed duplicate-group sidecars, candidate/CV manifests, independent assessment components, report outputs and runtime environment in `reports/evidence_manifest.json`. The clean-checkout attestation hashes `dvc.lock` after DVC has completed, avoiding a self-referential lockfile hash. `make all` and `make integration` must be verified on a clean checkout before claiming end-to-end completion.
+The preflight is an input-integrity check only. Full validation is three separate stages: core performance/integrity validation, conceptual-soundness challenge, and candidate/fairness diagnostics. All three local implementations are dispatched as separate DVC stages. The report builder verifies their hashes and test-data boundary declarations, then writes Markdown, PDF and a report-level SHA256 manifest. A final DVC evidence stage verifies and links the source workbook, feature/transformation contract, split membership, row-keyed duplicate-group sidecars, candidate/CV manifests, independent assessment components, report outputs and runtime environment in `reports/evidence_manifest.json`. The clean-checkout attestation hashes `dvc.lock` after DVC has completed, avoiding a self-referential lockfile hash. `make clean-checkout` is the single-command fresh-workspace entry point; the dedicated CI job runs that same target before the integration is treated as verified.
 
 No stage in this runbook authorizes final-test evaluation. Training uses the training partition for candidate search, exports raw validation predictions, and leaves test observations untouched. Synthetic validation and missingness runs are explicitly synthetic evidence, not substitutes for real-data independent validation.
 
@@ -44,6 +44,7 @@ The clean-checkout target installs dependencies and executes the complete fresh-
 | make preflight | Run scripts/run_validation.py in preflight-only mode |
 | make validate | Run the core, conceptual-challenge and candidate/fairness stages from local DVC outputs |
 | make report | Verify local component evidence, build Markdown/PDF reporting and write `reports/evidence_manifest.json` |
+| make evidence | Recheck every linked source, split, sidecar, model, validation and report hash |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
 | make integration | Run the networked clean-checkout acquisition-to-assessment integration test after installing dependencies |
@@ -61,14 +62,14 @@ Run `make all` for the requested lifecycle. The aggregate target should complete
 
 ## DVC pipeline
 
-The DVC graph separates three local validation stages after model training, a final report stage and a top-level evidence stage. `validate-core` builds a hash-bound manifest from the three model artifacts/manifests, train/validation feature, label and duplicate-group sidecars, and registered criteria, then runs the independent validator. It deliberately does not depend on saved prediction parquet or sensitive-attribute sidecars. `validate-challenge` runs the conceptual-soundness CLI in local mode against the current DVC model directory and train/validation sidecars, with the training provenance file as a declared dependency. `validate-fairness` delegates to the locally integrated candidate/fairness CLI in local mode and depends on validation predictions, CV metrics and sensitive-attribute sidecars. All three stages write beneath `reports/validation`; the report stage consumes that complete directory and requires a local CLI accepting `--evidence-dir`, `--output-md` and `--output-pdf`. The adapter only verifies CLI contracts, constructs arguments and propagates exit codes; it contains no validation methodology. Missing, pinned-only or incompatible owner interfaces fail closed.
+The DVC graph separates three local validation stages after model training, a final report stage and a top-level evidence stage. The final evidence stage executes only after report outputs exist; it verifies actual train/validation sidecar key order, uniqueness, feature/group consistency and train/validation duplicate-group disjointness. `validate-core` builds a hash-bound manifest from the three model artifacts/manifests, train/validation feature, label and duplicate-group sidecars, and registered criteria, then runs the independent validator. It deliberately does not depend on saved prediction parquet or sensitive-attribute sidecars. `validate-challenge` runs the conceptual-soundness CLI in local mode against the current DVC model directory and train/validation sidecars, with the training provenance file as a declared dependency. `validate-fairness` delegates to the locally integrated candidate/fairness CLI in local mode and depends on validation predictions, CV metrics and sensitive-attribute sidecars. All three stages write beneath `reports/validation`; the report stage consumes that complete directory and requires a local CLI accepting `--evidence-dir`, `--output-md` and `--output-pdf`. The adapter only verifies CLI contracts, constructs arguments and propagates exit codes; it contains no validation methodology. Missing, pinned-only or incompatible owner interfaces fail closed.
 
     acquire
       ├── eda
       └── prepare
             └── train
                   ├── validate-core ──────┐
-                  ├── validate-challenge ──┼── report
+                  ├── validate-challenge ──┼── report ── evidence
                   └── validate-fairness ───┘
 
 - acquire invokes the existing scripts/download_data.py. It writes the original XLS workbook and dataset_manifest.json.
@@ -78,7 +79,7 @@ The DVC graph separates three local validation stages after model training, a fi
 
 Preparation and training depend on the relevant params.yaml keys. The acquisition stage tracks the development requirements file; the EDA, preparation and training stages track both development and serving requirements plus pyproject.toml. DVC invalidates downstream stages when their declared source files, code dependencies, environment manifests or parameters change. The repository includes a Git-backed `.dvc/config` and `.dvc/.gitignore` (with DVC analytics disabled); local cache, temporary files and `.dvc/config.local` are ignored. The models, raw/processed data and generated reports remain local DVC outputs and are not committed to Git.
 
-The first successful dvc repro creates dvc.lock. Review and commit that lockfile after a successful run so the exact dependency/output hashes become part of the repository history. Do not hand-author a lockfile without executing the pipeline.
+The first successful DVC reproduction creates `dvc.lock` in the clean workspace. The CI artifact preserves that exact file and the clean-checkout attestation records its SHA256. The lockfile is deliberately not committed after a validated run: doing so would change the Git source revision bound into training and report provenance. If the project owner later chooses to version `dvc.lock`, add it before running the validation pipeline and repeat the complete clean-checkout run on the resulting commit. Never hand-author a lockfile.
 
 ## Provenance and data integrity
 
