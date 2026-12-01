@@ -50,6 +50,15 @@ The revised guidance describes a model as a complex quantitative method, system 
 
 The April 2026 guidance excludes generative and agentic AI models from its scope, while stating that the principles apply to traditional statistical and quantitative models and non-generative, non-agentic AI. CreditGuard's statistical estimators are assessed on that basis.
 
+### 2.4 Adjacent consumer-credit law is a separate analysis
+
+The model-risk guidance above is supervisory guidance, not a substitute for consumer-credit law. If a model is used in a covered credit transaction, the applicable legal entity and product require a separate legal and compliance analysis. Two current Regulation B provisions are especially relevant to a creditworthiness model:
+
+- **Age as a scoring variable.** The current CFPB version of 12 CFR § 1002.6 (effective 21 July 2026) addresses prohibited-basis information and the conditions for considering age in a credit-scoring system. Section 1002.6(b)(2) permits age to be considered directly in a system that is demonstrably and statistically sound under § 1002.2(p), subject to the rule that applicants age 62 or older are treated at least as favourably as applicants under 62. CreditGuard retains AGE as one of its 21 predictors. This project has not established that its historical dataset, model or use meets the regulatory definition or conditions, and makes no legal conclusion about age use.
+- **Adverse-action reasons.** Current 12 CFR § 1002.9(b)(2) requires the principal reasons for adverse action to be specific. The Official Interpretations explain that disclosed reasons must relate to and accurately describe factors actually considered or scored. CreditGuard does not implement applicant-level adverse-action reason selection or notices. Global feature importance, permutation importance or a generic explanation should not be assumed to satisfy that separate requirement.
+
+These are conditional legal considerations, not additional MRM rules and not a statement that they apply to every legal entity or every product. A deployment proposal would need counsel to assess the transaction, creditor, jurisdiction, relevant version of the law and any applicable exceptions.
+
 ## 3. Evidence status vocabulary
 
 The status attached to a control must be read precisely:

@@ -94,6 +94,8 @@ SEX and MARRIAGE are excluded from predictive inputs. Threshold-free validation 
 
 A separate 17-cutoff grid from 0.10 to 0.90 produces grid-wide descriptive maxima of 0.2284 for demographic-parity difference and 0.2093 for equalized-odds difference across model variants and cutoffs. These are not measured at an approved operating threshold, do not establish a legal or policy violation, and are not a fairness pass/fail result. No fairness certification is claimed.
 
+**Separate consumer-credit law boundary.** AGE remains one of the 21 predictors. If the model were proposed for a covered creditworthiness decision, a separate legal review would need to assess the current Regulation B treatment of age in scoring under 12 CFR §§ 1002.6(b)(2) and 1002.2(p). Any adverse-action workflow would also need to assess the specific-principal-reasons requirements in § 1002.9(b)(2) and its Official Interpretations. CreditGuard does not generate applicant-level adverse-action reasons. This is a legal/compliance gap to assess for a real use case, not a conclusion that any particular entity or product is subject to a particular requirement.
+
 ## 9. Material findings and risk disposition
 
 | Finding / risk | Assessment | Required response |
