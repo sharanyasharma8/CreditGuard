@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`. Its seven component workflows are in progress; CreditGuard CI run 46680321982 is skipped. No combined commit status or successful clean-checkout result is present, so full integration remains unverified.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`. Model training, DQ/missingness and monitoring simulation checks have passed on that exact head; independent validation, sidecar, candidate/fairness and serving checks remain in progress. CreditGuard CI run 46680321982 is skipped. No combined commit status or successful clean-checkout result is present, so full integration remains unverified.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -105,7 +105,7 @@ These states are intentionally not collapsed into a single percentage. A green c
 
 No exact-head clean-checkout success or combined commit status is recorded.(https://github.com/sharanyasharma8/CreditGuard/pull/63)
 
-**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `9c20a7f67fc8e023c6215776658059ef60fa066c`:**
+**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`:**
 - [Earlier CreditGuard CI — failed in Ruff/scoped typing/full unit-suite step; clean-checkout steps skipped](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
 - [Earlier model-training checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
 - [Earlier independent-validation checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
