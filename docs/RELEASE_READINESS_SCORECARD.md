@@ -7,7 +7,7 @@
 
 CreditGuard now contains a substantial educational credit-model assessment foundation: controlled data preparation, three fitted candidate pipelines, portable model artifacts, train/validation provenance, independent validation methods, subgroup and sensitivity diagnostics, calibration authorization controls, a serving API and governed monitoring interfaces.
 
-The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
+The project demonstrates risk-focused model assessment beyond headline accuracy: inspect data and split integrity, assess validation performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
 **Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #42's latest recorded clean-checkout attempt failed at the training stage. The release branch itself does not yet include that pipeline integration.**
 
