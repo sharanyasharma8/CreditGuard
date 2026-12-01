@@ -118,7 +118,7 @@ As checked on **1 December 2026**:
 - PR #67 carries this consolidated reviewer package for the release documentation branch.
 - PR #66 mirrors the public README research section on the main-branch README.
 - PR #65 has been closed as superseded after its lifecycle standards and six templates were ported into this documentation workstream.
-- PR #63 remains open at head `7063386de774c4dc8dd7500355ff3e1add893c2b`. Model training, DQ/missingness and monitoring simulations have passed; independent validation, sidecar assessment, candidate/fairness diagnostics and serving validation remain in progress. CreditGuard CI run 46681610965 is skipped; no combined commit status or successful clean-checkout result is present. Full integration remains unverified.
+- PR #63 remains open at head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (snapshot: 1 December 2026, 15:42:48 UTC). Model training and monitoring simulations have passed; independent validation, sidecar assessment, candidate/fairness diagnostics, DQ/missingness and serving validation remain in progress. CreditGuard CI run 46682393838 is skipped; no combined commit status or successful clean-checkout result is present. Full integration remains unverified.
 - PR #68 is a draft research branch. It must not be treated as integrated into the canonical 21-feature baseline.
 
 For local development on Python 3.11:
