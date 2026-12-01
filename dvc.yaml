@@ -186,6 +186,42 @@ stages:
       - reports/validation/fairness
 
 
+  evidence:
+    cmd: python scripts/build_evidence_manifest.py --output reports/evidence_manifest.json
+    deps:
+      - scripts/build_evidence_manifest.py
+      - scripts/validate_test_boundary.py
+      - scripts/build_validation_report.py
+      - src/common/data_schemas.py
+      - src/common/test_boundary.py
+      - src/common/test_boundary_manifest.py
+      - src/development/data.py
+      - src/development/features.py
+      - src/development/sidecars.py
+      - src/development/train.py
+      - src/validation/runner.py
+      - data/raw/default of credit card clients.xls
+      - data/raw/dataset_manifest.json
+      - data/processed
+      - reports/eda
+      - reports/tables
+      - models
+      - reports/training_run_provenance.json
+      - reports/validation
+      - reports/validation_report.md
+      - reports/validation_report.pdf
+      - reports/validation_report_manifest.json
+      - config/validation_criteria.yaml
+      - params.yaml
+      - Makefile
+      - .dvc/config
+      - requirements-dev.txt
+      - requirements-serve.txt
+      - requirements-validation.txt
+      - requirements-reporting.txt
+    outs:
+      - reports/evidence_manifest.json
+
   report:
     cmd: PYTHONPATH=src python scripts/run_validation_pipeline.py report
     deps:

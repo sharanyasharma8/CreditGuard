@@ -45,3 +45,5 @@ reports/figures/*
 reports/tables/*
 !reports/tables/.gitkeep
 reports/*.pdf
+reports/evidence_manifest.json
+reports/clean_checkout_reproducibility_attestation.json

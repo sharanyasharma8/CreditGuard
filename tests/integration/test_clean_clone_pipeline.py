@@ -310,13 +310,36 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     lock = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
     required_stages = {
         "acquire", "eda", "prepare", "train",
-        "validate-core", "validate-challenge", "validate-fairness", "report",
+        "validate-core", "validate-challenge", "validate-fairness", "report", "evidence",
     }
     assert required_stages.issubset(lock["stages"])
     remote_list = subprocess.run(
         ["dvc", "remote", "list"], cwd=ROOT, capture_output=True, text=True, check=True
     )
     assert not remote_list.stdout.strip()
+
+    evidence_path = ROOT / "reports/evidence_manifest.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    assert evidence["manifest_type"] == "creditguard_end_to_end_assessment_evidence"
+    assert evidence["status"] == "complete"
+    assert evidence["source_revision"] == revision
+    assert evidence["source_data"]["raw_workbook_sha256"] == raw_hash
+    assert evidence["source_data"]["source_dataframe_sha256"] == split["source_dataframe_sha256"]
+    assert evidence["preparation"]["feature_schema"]["column_count"] == 21
+    assert len(evidence["preparation"]["feature_schema"]["columns_in_order"]) == 21
+    assert evidence["training"]["cv_definition"]["splitter"] == (
+        "sklearn.model_selection.StratifiedGroupKFold"
+    )
+    assert evidence["training"]["test_data_accessed"] is False
+    assert evidence["training"]["validation_used_for_search"] is False
+    assert evidence["final_test_boundary"]["status"] == "PASS"
+    assert evidence["final_test_boundary"]["strict_untouched_test_attestation"] is False
+    assert evidence["reporting"]["markdown"]["sha256"] == report_manifest["outputs"]["markdown_sha256"]
+    assert evidence["reporting"]["pdf"]["sha256"] == report_manifest["outputs"]["pdf_sha256"]
+    for relative, record in evidence["artifacts"].items():
+        artifact = ROOT / relative
+        assert artifact.is_file(), relative
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == record["sha256"], relative
 
     components = {
         "core": {
@@ -371,6 +394,8 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
         "report_manifest_sha256": hashlib.sha256(
             report_manifest_path.read_bytes()
         ).hexdigest(),
+        "evidence_manifest_sha256": hashlib.sha256(evidence_path.read_bytes()).hexdigest(),
+        "evidence_manifest": "reports/evidence_manifest.json",
         "markdown_sha256": report_manifest["outputs"]["markdown_sha256"],
         "pdf_sha256": report_manifest["outputs"]["pdf_sha256"],
         "dvc_lock_sha256": hashlib.sha256(lock_path.read_bytes()).hexdigest(),

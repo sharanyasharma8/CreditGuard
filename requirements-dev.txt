@@ -19,6 +19,7 @@ jupyter
 # pandas is intentionally inherited from requirements-serve.txt (3.1.1), matching the canonical serialized model artifacts.
 xlrd>=2.0.1
 matplotlib>=3.8
+Pillow>=10.0
 nbconvert>=7.16
 ipykernel>=6.29
 

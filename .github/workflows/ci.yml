@@ -192,11 +192,15 @@ jobs:
             data/processed/data_quality_summary.json
             data/processed/test_boundary_validation.json
             data/processed/validation_predictions.parquet
+            data/processed/validation_sidecars/**
+            data/raw/default of credit card clients.xls
+            models/*.joblib
             models/*.manifest.json
             reports/validation/
             reports/validation_report.md
             reports/validation_report.pdf
             reports/validation_report_manifest.json
+            reports/evidence_manifest.json
             reports/eda/
           if-no-files-found: error
           retention-days: 30

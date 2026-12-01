@@ -540,6 +540,48 @@ def _scan_csv(path: Path) -> list[str]:
     return violations
 
 
+
+def _scan_png_metadata(path: Path) -> list[str]:
+    """Inspect PNG textual metadata without loading or interpreting figure pixels."""
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            if image.format != "PNG":
+                raise FinalTestBoundaryViolation(f"Unsupported figure format: {path}")
+            image.verify()
+        with Image.open(path) as image:
+            metadata = dict(image.info)
+    except (ImportError, OSError, ValueError) as error:
+        raise FinalTestBoundaryViolation(
+            f"Cannot inspect generated figure metadata {path}: {error}"
+        ) from error
+
+    issues: list[str] = []
+    flattened = re.compile(
+        r"(?i)\b(?:final_?test|test)_(?:row_?(?:id|key|index)|"
+        r"target_?(?:distribution|count|rate)|label_?(?:distribution|count|rate)|"
+        r"outcome_?(?:summary|distribution|count|rate)|default_?(?:count|rate)|"
+        r"prediction_?metric)\b\s*[:=,|]"
+    )
+    for key, value in metadata.items():
+        if not isinstance(value, str):
+            continue
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            parsed = None
+        if parsed is not None:
+            nested: list[str] = []
+            _visit_json(parsed, f"{path}.metadata[{key!r}]", nested)
+            issues.extend(nested)
+        if flattened.search(f"{key}={value}"):
+            issues.append(
+                f"{path}: PNG text metadata contains flattened final-test evidence"
+            )
+    return issues
+
+
 def validate_test_boundary(
     root: str | Path,
     *,
@@ -567,6 +609,10 @@ def validate_test_boundary(
 
     json_files = sorted(directory.rglob("*.json"))
     csv_files = sorted(directory.rglob("*.csv"))
+    png_files = sorted(
+        path for path in directory.rglob("*")
+        if path.is_file() and path.suffix.casefold() == ".png"
+    )
     banned_names = sorted(
         path
         for path in directory.rglob("*")
@@ -587,6 +633,8 @@ def validate_test_boundary(
         violations.extend(_scan_json(path))
     for path in csv_files:
         violations.extend(_scan_csv(path))
+    for path in png_files:
+        violations.extend(_scan_png_metadata(path))
 
     if violations:
         preview = "\n".join(f"- {item}" for item in violations[:30])

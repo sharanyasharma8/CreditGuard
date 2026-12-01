@@ -581,3 +581,43 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(RuntimeError, match="boundary scan did not pass"):
         verify_prepared_boundary(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        '{"payload": {"test": {"target_distribution": {"0": 20, "1": 5}}}}',
+        "final_test_default_rate: 0.25",
+        "test_row_key=uci-00001",
+    ],
+)
+def test_recursive_boundary_rejects_final_test_metadata_in_png_text_chunks(
+    tmp_path: Path,
+    metadata: str,
+) -> None:
+    """PNG text chunks are checked so figure metadata cannot bypass MR-11."""
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+
+    image_path = tmp_path / "validation_figure.png"
+    info = PngInfo()
+    info.add_text("Description", metadata)
+    Image.new("RGB", (2, 2)).save(image_path, pnginfo=info)
+
+    with pytest.raises(FinalTestBoundaryViolation, match="PNG text metadata"):
+        validate_test_boundary(tmp_path)
+
+
+def test_recursive_boundary_accepts_png_without_prohibited_text_metadata(
+    tmp_path: Path,
+) -> None:
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+
+    image_path = tmp_path / "validation_figure.png"
+    info = PngInfo()
+    info.add_text("Description", "validation-only diagnostic figure")
+    Image.new("RGB", (2, 2)).save(image_path, pnginfo=info)
+
+    result = validate_test_boundary(tmp_path)
+    assert result["passed"] is True

@@ -8,7 +8,7 @@ MONITOR_REFERENCE ?=
 MONITOR_CURRENT ?=
 MONITOR_OUTPUT ?= reports/monitoring
 
-.PHONY: help install-dev lint format typecheck test check acquire eda prepare data train preflight validate report serve monitor integration all
+.PHONY: help install-dev lint format typecheck test check acquire eda prepare data train preflight validate report evidence serve monitor integration all
 
 help:
 	@echo "CreditGuard reproducibility commands"
@@ -18,10 +18,11 @@ help:
 	@echo "  train        Train the three configured candidates and capture provenance"
 	@echo "  preflight    Run the existing read-only, preflight-only validator"
 	@echo "  validate    Run core, conceptual-challenge and candidate/fairness local validation stages"
-	@echo "  report      Build evidence-checked Markdown/PDF report and SHA256 manifest from local validation outputs"
+	@echo "  report      Build the verified Markdown/PDF assessment and cross-layer evidence manifest"
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
-	@echo "  integration Run the networked clean-checkout data-to-training integration"
+	@echo "  evidence    Verify and index source, split, training, validation and report provenance"
+	@echo "  integration Run the complete networked clean-checkout data-to-assessment pipeline"
 	@echo "  all          Run every stage; exits non-zero when validation or reporting is blocked"
 
 install-dev:
@@ -39,7 +40,7 @@ format:
 	ruff format .
 
 typecheck:
-	mypy --follow-imports=skip scripts/run_training_with_provenance.py scripts/run_validation_pipeline.py scripts/build_validation_report.py tests/integration/test_clean_clone_pipeline.py tests/unit/test_training_config.py
+	mypy --follow-imports=skip scripts/run_training_with_provenance.py scripts/run_validation_pipeline.py scripts/build_validation_report.py scripts/build_evidence_manifest.py tests/integration/test_clean_clone_pipeline.py tests/unit/test_training_config.py
 
 test:
 	$(PYTHON) -m pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=80
@@ -73,7 +74,10 @@ validate:
 
 report:
 	$(PYTHON) scripts/run_validation_pipeline.py report-check
-	$(DVC) repro report
+	$(DVC) repro report evidence
+
+evidence:
+	$(DVC) repro evidence
 
 serve:
 	@test -f "$(SERVING_ENV_FILE)" || { echo "Create $(SERVING_ENV_FILE) from .env.example and configure the serving model/API settings."; exit 2; }
