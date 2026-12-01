@@ -196,7 +196,7 @@
       "MARRIAGE category 3 has n=91 and wide uncertainty.",
       "No threshold-dependent selection-rate, TPR/FPR, demographic-parity or equalized-odds claims are made."
     ],
-    "scope_note": "The decision_threshold_metrics='not_run' field refers to the Account 3 independent no-refit assessment only. Account 5's separate fixed-grid diagnostic sweep and subgroup calibration supplement are recorded in account_5_candidate_and_fairness_supplement."
+    "scope_note": "The decision_threshold_metrics='not_run' field applies only to the independent no-refit assessment. The separate fixed-grid diagnostic sweep and subgroup calibration supplement are recorded in candidate_and_fairness_supplement."
   },
   "independent_challenger": {
     "status": "completed",
