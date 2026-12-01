@@ -87,7 +87,7 @@ Draft PR #68 explores two engineered repayment-history summaries and compares a 
 
 | Start here | Contents |
 |---|---|
-| [Model-risk review memorandum](reports/model_risk_review_brief.md) | Executive conclusion, material findings, blockers and prioritized actions |
+| [Model-risk review memorandum](https://github.com/sharanyasharma8/CreditGuard/blob/docs/portfolio-documentation-refresh/reports/model_risk_review_brief.md) | Executive conclusion, material findings, blockers and prioritized actions |
 | [Technical defense](https://github.com/sharanyasharma8/CreditGuard/blob/docs/portfolio-documentation-refresh/docs/CREDITGUARD_TECHNICAL_DEFENSE.md) | Reviewer questions and evidence-based answers |
 | [Public guidance mapping](https://github.com/sharanyasharma8/CreditGuard/blob/docs/portfolio-documentation-refresh/docs/PUBLIC_MODEL_RISK_GUIDANCE_MAPPING.md) | Current supervisory principles mapped to actual repository evidence |
 | [Model-risk capability map](https://github.com/sharanyasharma8/CreditGuard/blob/docs/portfolio-documentation-refresh/docs/MODEL_RISK_CAPABILITY_MAP.md) | Demonstrated capabilities and boundaries |
@@ -117,7 +117,7 @@ The release/creditguard-integrated branch is the fuller implementation baseline.
 As checked on **1 December 2026**:
 - PR #67 carries this consolidated reviewer package for the release documentation branch.
 - PR #66 mirrors the public README research section on the main-branch README.
-- PR #65's lifecycle content is being consolidated into PR #67; it should not be treated as an independent release integration.
+- PR #65 has been closed as superseded after its lifecycle standards and six templates were ported into PR #67.
 - PR #63 remains open. Its current head is **168e3071ac9c57eebd83fa44e0306e5a129be62b**; no exact-head workflow run or status check was returned in the inspected record. The clean-checkout data-to-report workflow is not verified until exact-head CI and the dependent fresh-checkout run pass.
 - PR #68 is a draft research branch. It must not be treated as integrated into the canonical 21-feature baseline.
 
