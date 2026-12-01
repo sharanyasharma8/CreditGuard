@@ -289,8 +289,10 @@ def test_validator_orders_nested_legacy_outcome_violations_deterministically(
     later = tmp_path / "reports" / "z" / "target_distribution.png"
     earlier.parent.mkdir(parents=True)
     later.parent.mkdir(parents=True)
-    earlier.write_bytes(b"synthetic fixture")
-    later.write_bytes(b"synthetic fixture")
+    from PIL import Image
+
+    Image.new("RGB", (2, 2)).save(earlier)
+    Image.new("RGB", (2, 2)).save(later)
 
     messages: list[str] = []
     for _ in range(2):
