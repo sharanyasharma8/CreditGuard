@@ -1,7 +1,7 @@
 # CreditGuard — Model-Risk Portfolio Readiness
 
-**Assessment date:** 29 November 2026  
-**Assessment basis:** repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
+**Assessment date:** 1 December 2026  
+**Assessment basis:** repository documentation, committed code interfaces, workflow evidence and the open integration state of PR #63.
 
 ## Executive assessment
 
@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project demonstrates risk-focused model assessment beyond headline accuracy: inspect data and split integrity, assess validation performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #42's latest recorded clean-checkout attempt failed at the training stage. The release branch itself does not yet include that pipeline integration.**
+**Portfolio status: strong component evidence; full end-to-end integration remains unverified. PR #63 is open against the integrated release branch and contains the DVC/Make lifecycle, local validation/report adapters and MR-11 self-scan repair. Its latest exact-head workflows are still being verified; no clean-checkout pass is claimed.**
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an institution-specific model, formal validation opinion, regulatory approval or production lending system.
 
@@ -25,8 +25,8 @@ The project demonstrates risk-focused model assessment beyond headline accuracy:
 | Calibration governance | Security controls integrated; real calibration blocked | PR #4 and security hardening PR #34 are merged. The trusted-key store is empty and no approved signed handoff exists. No real calibrator or operating threshold has been produced. |
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
-| Consolidated reporting | Evidence report documented; automated integration still under review | The validation report now consolidates existing frozen evidence with explicit provenance caveats. PR #43's opaque report-builder payload was not adopted. PR #42's maintainable report-builder/DVC workflow remains open and the fresh-checkout training lifecycle has not passed. |
-| Reproducibility | Component CI is green; clean-checkout lifecycle pending | PR #42's regular CI job passed Ruff, scoped mypy, tests/coverage, serving-container build, DVC acquisition/EDA/preparation and preflight on head 96496d6. The dependent clean-checkout integration job 141348986602 in run 46263297692 **failed** after approximately 29 minutes when `make train` returned exit status 2. The pytest traceback exposes the failed command but not the captured subprocess diagnostic, so the underlying cause is undetermined. Evidence artifact 15312506836 was uploaded. No DVC remote is configured. |
+| Consolidated reporting | Report builder and provenance manifest present on an open PR | PR #63 adds a maintainable Markdown/PDF report builder, component-manifest/hash verification, cross-component dataset/split/revision lineage checks and a report-level SHA256 manifest. The change is not yet on the release branch; exact-head clean-checkout verification remains pending. |
+| Reproducibility | DVC/Make lifecycle implemented on an open PR; exact-head run pending | PR #63 declares acquisition, EDA, preparation, training, preflight, core independent validation, conceptual challenge, candidate/fairness diagnostics and report stages. Earlier run 46282447128 failed at `make train` because the validator rescanned its own prepared-boundary JSON summary and treated two boolean scan-result fields as leaked identifier metadata. The exact-field boolean-false fix and regression coverage are present on the PR branch; exact-head CI and the clean-checkout lifecycle must pass before release integration is claimed. No DVC remote is configured. |
 
 ## Quantitative validation snapshot
 
@@ -55,9 +55,8 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 
 ## Required next steps
 
-- Correct and independently verify the upstream split/data-quality exporters under MR-11; demonstrate prohibited test metadata is rejected using synthetic regression fixtures without opening final-test outcomes.
-- Diagnose the `make train` failure in clean-checkout run 46263297692, then rerun and inspect the complete data-to-report workflow.
-- Complete the consolidated report-builder integration and ensure its outputs bind to exact source, split, model, validation and report hashes.
+- Complete the exact-head CI and clean-checkout acquisition-to-report run for PR #63; investigate any failing stage from the emitted child-process diagnostics.
+- Confirm the report artifact hashes, source/split/model/validation lineage and DVC lock on the successful runner; do not claim cross-machine DVC reproducibility without an approved remote.
 - Resolve the serving missing-value contract before interpreting missingness stress results.
 - Maintain the current findings and risk registers as living records with evidence, owner, severity rationale and closure criteria.
 - Keep calibration, thresholds, champion selection, final-test access and production use gated behind explicit owner-controlled authorization.
