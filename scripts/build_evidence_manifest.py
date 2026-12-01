@@ -398,7 +398,9 @@ def build_evidence_manifest(
     if not isinstance(source_sha, str) or re.fullmatch(r"[0-9a-f]{64}", source_sha) is None:
         raise EvidenceManifestError("Prepared source dataframe hash is invalid.")
     if training.get("status") != "completed" or training.get("source_revision") != revision:
-        raise EvidenceManifestError("Training provenance is incomplete or belongs to another revision.")
+        raise EvidenceManifestError(
+            "Training provenance is incomplete or belongs to another revision."
+        )
     dataset_record = training.get("dataset", {})
     if dataset_record.get("raw_file_sha256") != raw_sha:
         raise EvidenceManifestError("Training provenance references another raw workbook.")
@@ -642,14 +644,24 @@ def build_evidence_manifest(
             root, "data/raw/dataset_manifest.json", "source acquisition manifest"
         ),
     }
-    _tree_records(root, artifacts, "data/processed", "prepared data, sidecars and validation predictions")
+    _tree_records(
+        root,
+        artifacts,
+        "data/processed",
+        "prepared data, sidecars and validation predictions",
+    )
     _tree_records(root, artifacts, "reports/eda", "EDA tables, figures and figure metadata")
     _tree_records(root, artifacts, "reports/tables", "candidate comparison tables")
     _tree_records(root, artifacts, "models", "fitted candidate models and manifests")
     artifacts["reports/training_run_provenance.json"] = _record(
         root, "reports/training_run_provenance.json", "candidate training provenance"
     )
-    _tree_records(root, artifacts, "reports/validation", "independent validation/challenge/fairness evidence")
+    _tree_records(
+        root,
+        artifacts,
+        "reports/validation",
+        "independent validation/challenge/fairness evidence",
+    )
     artifacts[markdown_path] = _record(root, markdown_path, "boundary-scanned assessment Markdown")
     artifacts[pdf_path] = _record(root, pdf_path, "PDF rendered from the scanned Markdown source")
     artifacts["reports/validation_report_manifest.json"] = _record(
@@ -687,7 +699,9 @@ def build_evidence_manifest(
         "preparation": {
             "split_manifest": "data/processed/split_manifest.json",
             "data_quality_summary": "data/processed/data_quality_summary.json",
-            "sidecar_manifest": "data/processed/validation_sidecars/validation_sidecar_manifest.json",
+            "sidecar_manifest": (
+                "data/processed/validation_sidecars/validation_sidecar_manifest.json"
+            ),
             "feature_schema": {
                 "column_count": 21,
                 "columns_in_order": features,
@@ -750,8 +764,12 @@ def build_evidence_manifest(
             "component_status": expected_components,
             "core_input_manifest": "reports/validation/core/manifest.json",
             "core_provenance": "reports/validation/core/evidence/provenance.json",
-            "conceptual_challenge_manifest": "reports/validation/conceptual_challenge/evidence_manifest.json",
-            "conceptual_challenge_provenance": "reports/validation/conceptual_challenge/provenance.json",
+            "conceptual_challenge_manifest": (
+                "reports/validation/conceptual_challenge/evidence_manifest.json"
+            ),
+            "conceptual_challenge_provenance": (
+                "reports/validation/conceptual_challenge/provenance.json"
+            ),
             "candidate_fairness_manifest": "reports/validation/fairness/provenance_manifest.json",
             "candidate_fairness_provenance": "reports/validation/fairness/provenance.json",
             "report_input_hashes": {
