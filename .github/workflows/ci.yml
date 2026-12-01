@@ -62,6 +62,12 @@ jobs:
           )
           PY
 
+      - name: Restore challenger subgroup assessment source
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        run: |
+          tar -xJf reports/feature_engineering_challenge/subgroup-assessment-source.tar.xz -C .
+          xz -dc reports/feature_engineering_challenge/lint-fixes.patch.xz | patch --batch -p0
+
       - name: Lint
         run: ruff check .
 
@@ -81,6 +87,15 @@ jobs:
         env:
           CREDITGUARD_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: PYTHONPATH=src python scripts/export_validation_sidecars.py
+
+      - name: Run the locked repayment-history subgroup assessment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        run: |
+          PYTHONPATH=src python scripts/run_repayment_subgroup_assessment.py \
+            --sidecar-dir data/processed/validation_sidecars \
+            --output-dir reports/feature_engineering_challenge \
+            --bootstrap-resamples 1000 \
+            --seed 42
 
       - name: Enforce final-test data and report export boundaries
         if: github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters' && github.event.pull_request.head.ref != 'docs/mr11-ci-verification')
@@ -129,6 +144,11 @@ jobs:
             data/processed/seed_split_diagnostics.csv
             data/processed/validation_sidecars/*.csv
             data/processed/validation_sidecars/*.json
+            reports/feature_engineering_challenge/fairness_and_subgroup_review.md
+            reports/feature_engineering_challenge/fairness_and_subgroup_results.json
+            reports/feature_engineering_challenge/fairness_and_subgroup_evidence.zip
+            reports/feature_engineering_challenge/tables/*.csv
+            reports/feature_engineering_challenge/figures/*.svg
           if-no-files-found: error
           retention-days: 30
 

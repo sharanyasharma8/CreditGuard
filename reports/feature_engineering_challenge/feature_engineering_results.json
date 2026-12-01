@@ -1,0 +1,179 @@
+{
+  "experiment": {
+    "training_rows": 18000,
+    "validation_rows": 6000,
+    "training_duplicate_groups": 17922,
+    "validation_duplicate_groups": 5977,
+    "cv": "StratifiedGroupKFold",
+    "cv_folds": 5,
+    "random_seed": 42,
+    "regularization_c": 0.1,
+    "estimator": "LogisticRegression(lbfgs, max_iter=2000)",
+    "selection_partition": "training_only",
+    "validation_used_for_selection": false,
+    "test_data_accessed": false,
+    "baseline_feature_count": 21,
+    "challenger_feature_count": 23,
+    "retained_engineered_features": [
+      "documented_delay_month_count",
+      "maximum_documented_delay_code"
+    ],
+    "sidecar_manifest_sha256": "6e3f875e8f369e7e7cb038f14b230fdbd1f6738cbc6e5fbce29ac8af73414bc4",
+    "source_dataset_sha256": "e0950b3b66ead082139f09b01deddf92900bcd0486562bfe01f06cf9a88162f2",
+    "train_source_index_sha256": "cd6ce7af97867230e4e6754a2f422ceaa44785642c867deb66911056fb61d5b8",
+    "validation_source_index_sha256": "c45be8fe273c8d300d2d454a888b8a53cd285302b464ef3eb7bc7b1be2116b1b"
+  },
+  "cross_validation_summary": [
+    {
+      "feature_set": "baseline_21",
+      "val_roc_auc_mean": 0.7247579352098342,
+      "val_roc_auc_std": 0.01148185646163688,
+      "val_pr_auc_mean": 0.5105493893520238,
+      "val_brier_score_mean": 0.14443070338642525,
+      "val_log_loss_mean": 0.4651801970427713,
+      "folds": 5
+    },
+    {
+      "feature_set": "delay_count_only",
+      "val_roc_auc_mean": 0.7546159605972915,
+      "val_roc_auc_std": 0.012633767151024912,
+      "val_pr_auc_mean": 0.518096364280948,
+      "val_brier_score_mean": 0.1406697421880452,
+      "val_log_loss_mean": 0.447273650666172,
+      "folds": 5
+    },
+    {
+      "feature_set": "maximum_severity_only",
+      "val_roc_auc_mean": 0.7473506714007628,
+      "val_roc_auc_std": 0.011260264063854919,
+      "val_pr_auc_mean": 0.5081411127814641,
+      "val_brier_score_mean": 0.14184181259663803,
+      "val_log_loss_mean": 0.4530787010232732,
+      "folds": 5
+    },
+    {
+      "feature_set": "recency_only",
+      "val_roc_auc_mean": 0.7232481908995121,
+      "val_roc_auc_std": 0.010687587400954844,
+      "val_pr_auc_mean": 0.5055180310464651,
+      "val_brier_score_mean": 0.14463424936120592,
+      "val_log_loss_mean": 0.46480530489661814,
+      "folds": 5
+    },
+    {
+      "feature_set": "repayment_two_feature",
+      "val_roc_auc_mean": 0.7608384403860232,
+      "val_roc_auc_std": 0.013116903293280104,
+      "val_pr_auc_mean": 0.5197153412499939,
+      "val_brier_score_mean": 0.13965659745833264,
+      "val_log_loss_mean": 0.4443649045579615,
+      "folds": 5
+    },
+    {
+      "feature_set": "repayment_three_feature",
+      "val_roc_auc_mean": 0.761167718685355,
+      "val_roc_auc_std": 0.0131104921462902,
+      "val_pr_auc_mean": 0.519073814765848,
+      "val_brier_score_mean": 0.13971694700454843,
+      "val_log_loss_mean": 0.444311807593757,
+      "folds": 5
+    },
+    {
+      "feature_set": "utilisation_only",
+      "val_roc_auc_mean": 0.7237928185252271,
+      "val_roc_auc_std": 0.011077758561443028,
+      "val_pr_auc_mean": 0.5104308515606688,
+      "val_brier_score_mean": 0.14438754689905314,
+      "val_log_loss_mean": 0.4649287504752474,
+      "folds": 5
+    },
+    {
+      "feature_set": "payment_activity_only",
+      "val_roc_auc_mean": 0.7485658124807371,
+      "val_roc_auc_std": 0.012591427501298923,
+      "val_pr_auc_mean": 0.5144731745815344,
+      "val_brier_score_mean": 0.1418390813476158,
+      "val_log_loss_mean": 0.4530603362762672,
+      "folds": 5
+    },
+    {
+      "feature_set": "all_eight_candidate_summaries",
+      "val_roc_auc_mean": 0.7659993320329878,
+      "val_roc_auc_std": 0.013620609627816943,
+      "val_pr_auc_mean": 0.5184410630912752,
+      "val_brier_score_mean": 0.13969894348320697,
+      "val_log_loss_mean": 0.44320506633413004,
+      "folds": 5
+    }
+  ],
+  "validation_metrics": {
+    "baseline_21": {
+      "roc_auc": 0.7161714484481794,
+      "pr_auc": 0.49756715926702255,
+      "brier_score": 0.14568549332995728,
+      "log_loss": 0.4681491531500496
+    },
+    "challenger_23": {
+      "roc_auc": 0.7615858615390794,
+      "pr_auc": 0.5115725289555001,
+      "brier_score": 0.13931944948943312,
+      "log_loss": 0.44298001296568296
+    },
+    "challenger_minus_baseline": {
+      "roc_auc": 0.0454144130909,
+      "pr_auc": 0.014005369688477542,
+      "brier_score": -0.006366043840524166,
+      "log_loss": -0.025169140184366667
+    }
+  },
+  "paired_group_bootstrap": {
+    "sampling_unit": "duplicate_group_id",
+    "implementation": "group multiplicity mapped to row sample weights",
+    "n_validation_rows": 6000,
+    "n_validation_groups": 5977,
+    "valid_resamples": 1000,
+    "attempts": 1000,
+    "confidence_level": 0.95,
+    "random_seed": 42,
+    "differences": {
+      "roc_auc": {
+        "point_difference": 0.0454144130909,
+        "ci_2_5": 0.03493382989386819,
+        "ci_97_5": 0.05596073247101189
+      },
+      "pr_auc": {
+        "point_difference": 0.014005369688477542,
+        "ci_2_5": 0.002419669481343694,
+        "ci_97_5": 0.024681114574445537
+      },
+      "brier_score": {
+        "point_difference": -0.006366043840524166,
+        "ci_2_5": -0.008076851164413344,
+        "ci_97_5": -0.004696852141534462
+      },
+      "log_loss": {
+        "point_difference": -0.025169140184366667,
+        "ci_2_5": -0.030365082491787945,
+        "ci_97_5": -0.020002781897530988
+      }
+    }
+  },
+  "coefficient_stability": [
+    {
+      "feature": "documented_delay_month_count",
+      "mean_standardized_coefficient": 0.6255025202715234,
+      "sd_standardized_coefficient": 0.019133966817522868,
+      "positive_fold_share": 1
+    },
+    {
+      "feature": "maximum_documented_delay_code",
+      "mean_standardized_coefficient": 0.34552106332163807,
+      "sd_standardized_coefficient": 0.023171553398643727,
+      "positive_fold_share": 1
+    }
+  ],
+  "retained_feature_correlation": 0.8221054065644772,
+  "test_data_accessed": false,
+  "model_artifacts_overwritten": false,
+  "core_training_pipeline_modified": false
+}

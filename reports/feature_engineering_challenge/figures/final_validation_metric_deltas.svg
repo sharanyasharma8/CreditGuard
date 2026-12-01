@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+<title id="title">Held-out validation metric differences</title>
+<desc id="desc">Challenger minus baseline. Positive ROC-AUC and PR-AUC differences and negative Brier and log-loss differences indicate improvement.</desc>
+<rect width="900" height="470" fill="#fff"/>
+<text x="48" y="42" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#1f2937">Held-out validation: challenger minus baseline</text>
+<text x="48" y="70" font-family="Arial,sans-serif" font-size="14" fill="#4b5563">Same 6,000 validation rows · Logistic Regression · 21 vs 23 inputs</text>
+<line x1="465" y1="106" x2="465" y2="395" stroke="#6b7280" stroke-width="1.5"/>
+<g font-family="Arial,sans-serif" font-size="15" fill="#374151">
+<text x="45" y="152">ROC-AUC</text><text x="45" y="222">PR-AUC</text><text x="45" y="292">Brier score</text><text x="45" y="362">Log loss</text>
+</g>
+<g>
+<rect x="465" y="124" width="340" height="38" rx="4" fill="#0f766e"/><rect x="360" y="194" width="105" height="38" rx="4" fill="#0f766e" opacity="0"/>
+<rect x="465" y="194" width="105" height="38" rx="4" fill="#0f766e"/>
+<rect x="417" y="264" width="48" height="38" rx="4" fill="#0f766e" opacity="0.8"/>
+<rect x="240" y="334" width="225" height="38" rx="4" fill="#0f766e" opacity="0.8"/>
+</g>
+<g font-family="Arial,sans-serif" font-size="14" fill="#111827">
+<text x="816" y="149">+0.04541</text><text x="581" y="219">+0.01401</text><text x="409" y="289" text-anchor="end">−0.00637</text><text x="232" y="359" text-anchor="end">−0.02517</text>
+</g>
+<g font-family="Arial,sans-serif" font-size="12" fill="#4b5563"><text x="465" y="420" text-anchor="middle">No change</text><text x="48" y="448">For AUC: higher is better. For Brier/log loss: lower is better; negative deltas are improvements.</text></g>
+</svg>
