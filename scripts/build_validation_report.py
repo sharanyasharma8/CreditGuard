@@ -431,10 +431,7 @@ def build_markdown(
         f"- Report generated (UTC): {generated}",
         f"- Source revision: `{revision}`",
         "- Scope: educational assessment using historical public credit-default data.",
-        (
-            "- Affiliation: independent portfolio project; not an American Express "
-            "project or an institutional model validation."
-        ),
+        "- Project scope: independent educational assessment using public historical data.",
         "",
         "## Executive assessment",
         "",

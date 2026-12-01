@@ -1,4 +1,4 @@
-"""Regression tests for Account 5's clean-clone local input mode."""
+"""Regression tests for the clean-clone local input mode."""
 
 from __future__ import annotations
 
