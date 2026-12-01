@@ -91,10 +91,10 @@ jobs:
       - name: Run the locked repayment-history subgroup assessment
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
         run: |
-          PYTHONPATH=src python scripts/run_repayment_subgroup_assessment.py \\
-            --sidecar-dir data/processed/validation_sidecars \\
-            --output-dir reports/feature_engineering_challenge \\
-            --bootstrap-resamples 1000 \\
+          PYTHONPATH=src python scripts/run_repayment_subgroup_assessment.py \
+            --sidecar-dir data/processed/validation_sidecars \
+            --output-dir reports/feature_engineering_challenge \
+            --bootstrap-resamples 1000 \
             --seed 42
 
       - name: Enforce final-test data and report export boundaries
