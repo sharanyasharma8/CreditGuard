@@ -74,7 +74,7 @@ def _sidecar_fixture(
         }
         frames = {
             f"{name}_features.csv": pd.DataFrame(
-                {"row_key": keys, **feature_values}
+                {"row_key": feature_keys, **feature_values}
             ),
             f"{name}_labels.csv": pd.DataFrame(
                 {"row_key": keys, "target": [0, 1]}
