@@ -5,7 +5,7 @@
 **Main README branch:** `docs/portfolio-readme-refresh-main`  
 **Reviewed implementation baseline:** `release/creditguard-integrated` at `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`  
 **Reviewer PRs:** #67 (release documentation) and #66 (main README mirror)  
-**Repository-state snapshot:** 1 December 2026, 16:25 UTC. PR state rows record the immediately reviewed heads and checks; later QA-only/permalink commits are tracked by the live PRs and the final integration report.
+**Repository-state snapshot:** 1 December 2026, 16:28 UTC; PR states and workflow IDs below are point-in-time observations.
 
 ## 1. Scope and limits
 
@@ -16,8 +16,8 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | Workstream | State | Interpretation |
 |---|---|---|
 | PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
-| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; reviewed snapshot head `c872c912ac44332520ec53b798916b7d16af2599` | Consolidated reviewer package; 25 changed files. The most recently fully checked content head `07cafa03fb7c31a68b68e0ad4a4282a94814f975` passed CI 46687849613 and independent validation 46687849589. The subsequent QA-only refresh was checked by CI 46691075239 and independent-validation 46691075309 (both in progress at this snapshot). |
-| PR #66 — main README | **Open**, base `main`; reviewed snapshot head `e77f0310aada6c47451ba29f52ac751d833c6f38` | README and research-reference mirror; 2 changed files. CI 46690237321 passed on that snapshot; the later immutable-permalink refresh triggered CI 46691079812 (in progress at this snapshot). |
+| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; current head `51e0a930d8e6b88e0f0a24410e10ca2bf69f679f` | Consolidated reviewer package; 25 changed files. Current-head CI run 46691956818 and independent-validation run 46691957450 are in progress. Prior fully checked content head `07cafa03fb7c31a68b68e0ad4a4282a94814f975` passed both workflows. |
+| PR #66 — main README | **Open**, base `main`; current head `209f5bc2876f844f36959ca3a21900651b657958` | README and research-reference mirror; 2 changed files. Current-head CI run 46691970764 passed. |
 | PR #63 — clean-checkout pipeline | **Open**, current head `fd14b75893bbeee2464accd37d616a95333d98a8` (workflow status checked 1 December 2026) | All seven component workflows passed, including sidecar/conceptual challenge. CreditGuard CI run 46688032389 passed its reproducibility/tests/data-evidence job; the separate clean-checkout data-to-report job remains in progress. End-to-end acceptance is pending. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
@@ -85,7 +85,7 @@ The linked GitHub PR references #11, #48 and #58 were confirmed as merged into `
 
 ## 8. Runtime and test scope
 
-The documentation changes did not modify model code, metrics, validation outputs or model-use decisions. The previously fully checked PR #66 README head `e77f0310aada6c47451ba29f52ac751d833c6f38` passed CI run [46690237321](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46690237321); the later immutable-permalink README update is tracked by the live PR. For PR #67, the most recently fully checked documentation content head `07cafa03fb7c31a68b68e0ad4a4282a94814f975` passed CI run [46687849613](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46687849613) and independent-validation run [46687849589](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46687849589); the later QA/status-refresh commits are documentation-only and fresh checks are tracked by the live PR. On PR #63 exact head, all seven component workflows passed; its CI run 46688032389 passed the first job while the clean-checkout job remains in progress. PR #68's successful workflow remains evidence for that separate experimental branch only.
+The documentation changes did not modify model code, metrics, validation outputs or model-use decisions. PR #66 current-head CI [46691970764](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46691970764) passed on head `209f5bc2876f844f36959ca3a21900651b657958`. PR #67 current-head CI [46691956818](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46691956818) and independent-validation run [46691957450](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46691957450) are in progress on head `51e0a930d8e6b88e0f0a24410e10ca2bf69f679f`. The previous fully checked PR #67 content head `07cafa03fb7c31a68b68e0ad4a4282a94814f975` passed CI run [46687849613](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46687849613) and independent-validation run [46687849589](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46687849589). On PR #63 exact head `fd14b75893bbeee2464accd37d616a95333d98a8`, all seven component workflows passed; its CI run 46688032389 passed the reproducibility/tests/data-evidence job while the separate clean-checkout job remains in progress. PR #68's successful workflow remains evidence for that separate experimental branch only.
 
 ## 9. Remaining limitations
 
