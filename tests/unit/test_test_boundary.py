@@ -282,16 +282,27 @@ def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> No
         validate_test_boundary(tmp_path)
 
 
-def test_validator_rejects_nested_legacy_outcome_artifact_name(tmp_path: Path) -> None:
-    nested = tmp_path / "reports" / "figures"
-    nested.mkdir(parents=True)
-    (nested / "target_distribution.png").write_bytes(b"synthetic fixture")
+def test_validator_orders_nested_legacy_outcome_violations_deterministically(
+    tmp_path: Path,
+) -> None:
+    earlier = tmp_path / "reports" / "a" / "target_distribution.png"
+    later = tmp_path / "reports" / "z" / "target_distribution.png"
+    earlier.parent.mkdir(parents=True)
+    later.parent.mkdir(parents=True)
+    earlier.write_bytes(b"synthetic fixture")
+    later.write_bytes(b"synthetic fixture")
 
-    with pytest.raises(
-        FinalTestBoundaryViolation,
-        match="prohibited whole-source target/outcome export name",
-    ):
-        validate_test_boundary(tmp_path)
+    messages: list[str] = []
+    for _ in range(2):
+        with pytest.raises(
+            FinalTestBoundaryViolation,
+            match="prohibited whole-source target/outcome export name",
+        ) as raised:
+            validate_test_boundary(tmp_path)
+        messages.append(str(raised.value))
+
+    assert messages[0] == messages[1]
+    assert messages[0].index(str(earlier)) < messages[0].index(str(later))
 
 
 def test_validator_rejects_false_test_boundary_attestation(tmp_path: Path) -> None:

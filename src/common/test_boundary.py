@@ -438,7 +438,7 @@ def validate_test_boundary(
 
     json_files = sorted(directory.rglob("*.json"))
     csv_files = sorted(directory.rglob("*.csv"))
-    banned_names = [
+    banned_names = sorted(
         path
         for path in directory.rglob("*")
         if path.is_file()
@@ -449,7 +449,7 @@ def validate_test_boundary(
                 and path.name.lower().startswith("default_rate_by_")
             )
         )
-    ]
+    )
     violations: list[str] = [
         f"{path}: prohibited whole-source target/outcome export name"
         for path in banned_names
