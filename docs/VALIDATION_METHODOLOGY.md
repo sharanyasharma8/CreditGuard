@@ -222,3 +222,10 @@ For the challenger fit, EDUCATION categories, numeric means and standard deviati
 Feature ablations and sensitivity refits are additional training-only diagnostic estimators; their unchanged validation scoring is descriptive. AUC changes after removing a feature group measure reliance/predictive association under that refit protocol, not the feature group's causal contribution. The repayment-direction probe is one-feature-at-a-time, uses only documented positive ordinal codes and a deterministic stratified validation subset; violations describe fitted-model response inconsistencies, not causal effects or a mandatory business rule. VIF is calculated on the independently transformed training design and flags collinearity, not omitted-variable bias or causal identification.
 
 **Model-use disposition remains NOT APPROVED FOR REAL LENDING USE.** No champion, calibrator or operating threshold is selected, and no fairness certification or institutional model-risk approval is claimed.
+
+
+## Scope boundary: the separate 23-feature challenger
+
+The integrated validation scope remains the canonical 21-feature contract and the three fitted candidate artifacts. Draft PR #68 contains a separately scoped 23-feature Logistic Regression feature-engineering experiment. Its five-fold StratifiedGroupKFold screening uses training data only, followed by a single fixed 6,000-row validation comparison and a paired duplicate-group bootstrap. It is not part of the integrated model inventory, frozen three-candidate validation report or a production-candidate decision. Exact-head CI run 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9, but the draft PR remains open and unmerged. Its results must remain labelled experimental until reviewed, integrated and independently challenged under the change-control process.
+
+The original 21-feature candidate metrics remain frozen historical evidence; the corrected-artifact refresh verified prediction, label and split hashes but did not recalculate those metrics. No final-test outcomes are used in either the baseline evidence or the draft challenger.

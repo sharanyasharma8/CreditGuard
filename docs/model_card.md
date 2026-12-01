@@ -102,3 +102,8 @@ Subgroup intervals in the current no-refit validation package use within-group r
 - [Portable model artifact contract](MODEL_ARTIFACT_PORTABILITY.md)
 - [Assumptions and limitations](assumptions_and_limitations.md)
 - [Findings register](findings_register.csv)
+
+
+## Separate experimental work under review
+
+The canonical model card above describes the **21-feature baseline** and the three fitted candidates in the integrated release. A distinct 23-feature Logistic Regression feature-engineering challenger is under review in [draft PR #68](https://github.com/sharanyasharma8/CreditGuard/pull/68). It adds documented repayment-delay month count and maximum documented delay code. Its exact-head CI passed, but the branch is unmerged; it is not a fourth candidate in the integrated inventory, does not modify the baseline model artifacts and has no production or lending-use approval. Its comparative results are kept separate in the review memorandum.

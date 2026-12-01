@@ -46,7 +46,7 @@ UCI metadata currently reports no missing values. The local audit must confirm w
 
 ## Dataset generalisation limitations
 
-The data describes a historical Taiwanese population and periods in 2005. It cannot establish performance or suitability for current customers, other geographies, modern products or any specific financial institution. No conclusion about American Express customers or models can be drawn.
+The data describes a historical Taiwanese population and periods in 2005. It cannot establish performance or suitability for current customers, other geographies, modern products or any specific financial institution. No conclusion about another institution's customers, products or models can be drawn.
 
 ## Development dependencies
 
@@ -56,3 +56,10 @@ The development requirements now include:
 - `nbconvert` and `ipykernel` for reproducible notebook execution.
 
 These dependencies are installed by the end-to-end CI workflow. They are not serving/runtime dependencies.
+
+
+## Separate feature-engineering research under review
+
+Draft PR #68 evaluates two engineered repayment-history summaries in a 23-feature Logistic Regression challenger. Its fixed validation comparison and paired group-bootstrap results are described in the reviewer memorandum, but the PR remains draft and unmerged. These results are not part of the canonical 21-feature model card, inventory, frozen three-candidate artifact or candidate-disposition decision. They do not establish causality, population transportability, calibration, fairness or suitability for lending.
+
+The canonical baseline and the experimental challenger must remain separately versioned. Any decision to adopt the engineered features requires a formal change request, updated data/feature contract, integration, independent revalidation and a new authorized use decision. The existing disposition remains NOT APPROVED FOR REAL LENDING USE.

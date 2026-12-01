@@ -1,17 +1,17 @@
 # CreditGuard — Model-Risk Portfolio Readiness
 
-**Assessment date:** 29 November 2026  
+**Assessment date:** 1 December 2026  
 **Assessment basis:** repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
 
 ## Executive assessment
 
 CreditGuard now contains a substantial educational credit-model assessment foundation: controlled data preparation, three fitted candidate pipelines, portable model artifacts, train/validation provenance, independent validation methods, subgroup and sensitivity diagnostics, calibration authorization controls, a serving API and governed monitoring interfaces.
 
-The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
+The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #63 is the single active DVC/Make pipeline-integration PR against the current release baseline. Its exact-head checks are still running; the clean-checkout lifecycle has not yet passed. The release branch does not yet include this pipeline integration.**
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at head `fd14b75893bbeee2464accd37d616a95333d98a8` (latest workflow status checked 1 December 2026). At this exact head, all seven component workflows passed: model training [46688032287](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032287), monitoring simulations [46688032400](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032400), independent validation [46688032279](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032279), sidecar/conceptual challenge [46688032384](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032384), candidate/fairness diagnostics [46688032679](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032679), DQ/missingness [46688032425](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032425) and serving API validation [46688032307](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032307). CreditGuard CI [46688032389](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032389) passed its reproducibility/tests/data-evidence job; the separate clean-checkout data-to-report job remains in progress. End-to-end integration acceptance is not yet established.
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
+**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
 ## Verification matrix
 
@@ -26,7 +26,7 @@ The project is relevant to an entry-level Model Risk Management role because it 
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component checks available; full clean-checkout lifecycle pending | The earlier PR #42 pipeline was closed unmerged after its clean-checkout run failed at `make train`; it is superseded by PR #63 on the newer release baseline. Current PR #63 head: `31fb4d18de5c78fdb590c733e93877658e0c289d`. At this scorecard update, model-training run 46281326128 and independent-validation run 46281326153 have passed. CreditGuard CI runs 46281322499 (push) and 46281326141 (pull request), and sidecar-assessment run 46281326149 remain in progress. Earlier exact-head attempts exposed Ruff import-spacing and a `yaml.safe_load()` return-type issue in the new training-config test; the current head now includes the import formatting and an explicit parsed-root type check. The new checks and dependent clean-checkout job have not yet completed. No DVC remote is configured, so shared-cache/cross-machine `dvc pull` is not claimed. |
+| Reproducibility | All component workflows passed on current PR #63 head; full clean-checkout not verified | PR #63 remains open at head `fd14b75893bbeee2464accd37d616a95333d98a8` (latest workflow status checked 1 December 2026). At this exact head, all seven component workflows passed: model training [46688032287](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032287), monitoring simulations [46688032400](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032400), independent validation [46688032279](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032279), sidecar/conceptual challenge [46688032384](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032384), candidate/fairness diagnostics [46688032679](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032679), DQ/missingness [46688032425](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032425) and serving API validation [46688032307](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032307). CreditGuard CI [46688032389](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032389) passed its reproducibility/tests/data-evidence job; the separate clean-checkout data-to-report job remains in progress. End-to-end integration acceptance is not yet established. No successful fresh-checkout result or DVC remote is yet verified. |
 
 ## Quantitative validation snapshot
 
@@ -63,6 +63,12 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 - Keep calibration, thresholds, champion selection, final-test access and production use gated behind explicit owner-controlled authorization.
 - Consolidate public branch naming and remove obsolete branch refs with repository administration tools; enable protection for `main` and `release/creditguard-integrated` where appropriate. Preserve historical commit authorship and messages.
 
+## Separate experimental work — draft PR #68
+
+PR #68 proposes a 23-feature Logistic Regression challenger that adds two repayment-history summaries to the 21-feature Logistic Regression comparator. The experiment reports ROC-AUC 0.76159 versus 0.71617, PR-AUC 0.51157 versus 0.49757, Brier 0.13932 versus 0.14569 and log loss 0.44298 versus 0.46815 on the validation partition. Paired duplicate-group bootstrap intervals exclude zero in the favourable direction for all four deltas. Exact-head CI run 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9.
+
+This is a **draft, unmerged research PR**, not an integrated candidate or model version. It does not modify the original 21-feature contract, frozen candidate artifacts, model inventory baseline or candidate selection. It is not independently approved and must not be read as a fourth model in the frozen validation table. Its two engineered features are correlated (0.822), and its validation evidence does not establish out-of-time or external performance, calibration, fairness or lending suitability.
+
 ## Reviewer interpretation
 
 A reviewer should be able to distinguish four states throughout the repository:
@@ -85,8 +91,24 @@ These states are intentionally not collapsed into a single percentage. A green c
 - [Independent validation foundation PR](https://github.com/sharanyasharma8/CreditGuard/pull/11)
 - [Candidate and fairness integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/48)
 - [Conceptual challenge integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/58)
-- [Current DVC/Make clean-checkout integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/63)
-- [Current-head CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
-- [Current-head model-training checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
-- [Current-head independent-validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
-- [Current-head sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+- [PR #63 — current DVC/Make clean-checkout integration proposal (open)](https://github.com/sharanyasharma8/CreditGuard/pull/63)
+
+**Current exact-head evidence — commit `fd14b75893bbeee2464accd37d616a95333d98a8` (status snapshot: 1 December 2026, 16:10:45 UTC):**
+- Model training — passed: [run 46688032287](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032287)
+- Monitoring simulations — passed: [run 46688032400](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032400)
+- Independent validation — passed: [run 46688032279](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032279)
+- Candidate/fairness diagnostics — passed: [run 46688032679](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032679)
+- DQ/missingness stress — passed: [run 46688032425](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032425)
+- Serving API validation — passed: [run 46688032307](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032307)
+- Sidecar/conceptual challenge — passed: [run 46688032384](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032384)
+- CreditGuard CI — in progress: [run 46688032389](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46688032389). The reproducibility/tests/data-evidence job passed; its separate clean-checkout data-to-report job is still running.
+
+Full clean-checkout acceptance is not established. Inspect final provenance/report artifacts and reconcile source, split, artifact, prediction and report hashes before treating the pipeline as complete.
+
+**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `fd14b75893bbeee2464accd37d616a95333d98a8`:**
+- [Earlier CreditGuard CI — failed in Ruff/scoped typing/full unit-suite step; clean-checkout steps skipped](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
+- [Earlier model-training checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
+- [Earlier independent-validation checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
+- [Earlier sidecar assessment — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+
+Those predecessor-head results do not verify the current PR head. Current-head component and first-job test evidence, plus the active clean-checkout attempt, are recorded above; no full clean-checkout pass is established.

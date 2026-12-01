@@ -1,5 +1,5 @@
 inventory_version: 1
-as_of: "2026-11-29"
+as_of: "2026-12-01"
 project: CreditGuard
 inventory_scope: "Fitted development candidates in the controlled training artifact; no production champion is selected."
 model_use_disposition: "NOT_APPROVED_FOR_REAL_LENDING_USE"
@@ -99,3 +99,26 @@ notes:
   - "Performance values are preserved from the historical raw-validation metric calculation; later refreshes verified the frozen prediction, label and split hashes but did not claim to recompute those metrics."
   - "Group-bootstrap intervals use 1,000 duplicate-group resamples with seed 42."
   - "The separate candidate-disposition workstream identifies a development candidate under registered criteria; no production champion is approved."
+
+governance:
+  lifecycle_stage: "restricted educational development / pre-approval"
+  lifecycle_standard: "docs/model_lifecycle_governance.md"
+  change_control_standard: "docs/model_change_control.md"
+  monitoring_standard: "docs/monitoring_and_escalation_standard.md"
+  template_index: "docs/governance_templates/README.md"
+  review_materials:
+    memorandum: "reports/model_risk_review_brief.md"
+    technical_defense: "docs/CREDITGUARD_TECHNICAL_DEFENSE.md"
+    public_guidance_mapping: "docs/PUBLIC_MODEL_RISK_GUIDANCE_MAPPING.md"
+    capability_map: "docs/MODEL_RISK_CAPABILITY_MAP.md"
+  use_restriction: "NOT_APPROVED_FOR_REAL_LENDING_USE"
+research_experiments:
+  - experiment_id: "CG-LR-FEATURE-CHALLENGE-01"
+    description: "23-feature Logistic Regression feature-engineering challenger"
+    status: "Experimental; draft PR #68; not integrated into the canonical 21-feature baseline"
+    source_revision: "a4a3598ce76ec7fa33d39ccddd64c6a4351795c9"
+    exact_head_ci_run: 46667291712
+    feature_count: 23
+    canonical_feature_count: 21
+    production_candidate: false
+    approval: "None; no champion or lending-use approval"
