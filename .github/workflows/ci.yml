@@ -170,13 +170,8 @@ jobs:
             requirements-reporting.txt
             requirements-serve.txt
 
-      - name: Install the documented Python environment
-        run: make install-dev
-
-      - name: Run the complete clean-checkout lifecycle
-        env:
-          CREDITGUARD_RUN_FULL_PIPELINE: "1"
-        run: make integration
+      - name: Reproduce the full pipeline from a clean checkout
+        run: make clean-checkout
 
       - name: Upload complete clean-checkout provenance and outputs
         if: always()

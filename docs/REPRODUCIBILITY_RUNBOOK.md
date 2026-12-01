@@ -27,9 +27,9 @@ Use Python 3.11 and run commands from the repository root. A DVC installation is
     # Windows PowerShell
     # .venv\Scripts\Activate.ps1
 
-    make install-dev
+    make clean-checkout
 
-The install-dev target installs requirements-dev.txt, requirements-validation.txt and requirements-reporting.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
+The clean-checkout target installs dependencies and executes the complete fresh-workspace acquisition-to-report flow. Use `make install-dev` separately when preparing an interactive development environment. The install-dev target installs requirements-dev.txt, requirements-validation.txt and requirements-reporting.txt, installs the project in editable mode and checks dependency consistency. The repository-wide mypy src/ attempt found 71 existing typing errors across 14 domain source files outside this pipeline workstream. Those modules are not changed here; make typecheck validates the provenance wrapper and pipeline integration tests with imported domain modules treated as dependencies.
 
 ## Make targets
 
@@ -46,7 +46,8 @@ The install-dev target installs requirements-dev.txt, requirements-validation.tx
 | make report | Verify local component evidence, build Markdown/PDF reporting and write `reports/evidence_manifest.json` |
 | make serve | Start the serving Docker Compose service; requires a configured .env and model artifacts |
 | make monitor | Run the monitoring CLI against explicit governed reference/current CSV or Parquet batches |
-| make integration | Networked clean-checkout test covering acquisition, preparation, training, preflight, all three local validation stages and Markdown/PDF report generation; runs automatically on the dedicated clean-checkout integration branch and is manually dispatchable elsewhere |
+| make integration | Run the networked clean-checkout acquisition-to-assessment integration test after installing dependencies |
+| make clean-checkout | Single-command workflow: install the documented environment and execute the full clean-checkout data-to-assessment pipeline |
 | make all | Run check, data, train, preflight, validation and report; exits non-zero if validation or reporting is unavailable |
 
 For the integrated path:
@@ -99,10 +100,9 @@ MLflow's local tracking database and artifact directory are runtime side effects
 
 On a fresh checkout with network access to the UCI repository:
 
-    make install-dev
-    make integration
+    make clean-checkout
 
-The CreditGuard CI workflow automatically enables this full clean-checkout job for `integration/clean-checkout-current-release`. On other branches it remains manually dispatchable through the workflow's `run_full_pipeline` input.
+The CreditGuard CI workflow invokes the same `make clean-checkout` command in a separate fresh workspace on `integration/clean-checkout-current-release`. On other branches the full pipeline remains manually dispatchable through the workflow's `run_full_pipeline` input.
 
 This opt-in fresh-checkout test downloads the dataset, verifies its SHA256, runs DVC acquisition/EDA/preparation and the configured candidate-training search, verifies training provenance, checks DVC parameter invalidation, invokes preflight, and runs synthetic missingness and validation examples. The regular test suite also exercises provenance capture using synthetic-only files and manifests; those fixtures test failure handling, not the complete real-data lifecycle. It also runs an offline synthetic DVC graph from a clean checkout and verifies parameter-based downstream invalidation; that fixture tests pipeline mechanics only, not CreditGuard model methodology.
 

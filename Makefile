@@ -8,7 +8,7 @@ MONITOR_REFERENCE ?=
 MONITOR_CURRENT ?=
 MONITOR_OUTPUT ?= reports/monitoring
 
-.PHONY: help install-dev lint format typecheck test check acquire eda prepare data train preflight validate report evidence serve monitor integration all
+.PHONY: help install-dev lint format typecheck test check acquire eda prepare data train preflight validate report evidence serve monitor integration clean-checkout all
 
 help:
 	@echo "CreditGuard reproducibility commands"
@@ -22,7 +22,8 @@ help:
 	@echo "  serve        Build and run the Docker Compose serving service"
 	@echo "  monitor      Run monitoring on explicit governed reference/current batches"
 	@echo "  evidence    Verify and index source, split, training, validation and report provenance"
-	@echo "  integration Run the complete networked clean-checkout data-to-assessment pipeline"
+	@echo "  integration Run the networked data-to-assessment integration test"
+	@echo "  clean-checkout Install dependencies and reproduce the complete pipeline from a clean checkout"
 	@echo "  all          Run every stage; exits non-zero when validation or reporting is blocked"
 
 install-dev:
@@ -90,6 +91,10 @@ monitor:
 
 integration:
 	CREDITGUARD_RUN_FULL_PIPELINE=1 $(PYTHON) -m pytest -s -q tests/integration/test_clean_clone_pipeline.py -m integration
+
+clean-checkout:
+	$(MAKE) install-dev
+	$(MAKE) integration
 
 all:
 	$(MAKE) check

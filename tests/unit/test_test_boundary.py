@@ -587,6 +587,7 @@ def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
     "metadata",
     [
         '{"payload": {"test": {"target_distribution": {"0": 20, "1": 5}}}}',
+        '{"metadata": {"test_row_key": "uci-00001"}}',
         "final_test_default_rate: 0.25",
         "test_row_key=uci-00001",
     ],

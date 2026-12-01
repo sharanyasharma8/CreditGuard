@@ -574,6 +574,23 @@ def _scan_png_metadata(path: Path) -> list[str]:
         if parsed is not None:
             nested: list[str] = []
             _visit_json(parsed, f"{path}.metadata[{key!r}]", nested)
+
+            def inspect_explicit_fields(item: Any, location: str) -> None:
+                if isinstance(item, dict):
+                    for field, child in item.items():
+                        normalised = _normalise_key(field)
+                        if normalised.startswith(("test", "finaltest")) and (
+                            _is_identifier_field(field) or _is_outcome_field(field)
+                        ):
+                            nested.append(
+                                f"{location}.{field}: flattened final-test metadata"
+                            )
+                        inspect_explicit_fields(child, f"{location}.{field}")
+                elif isinstance(item, list):
+                    for index, child in enumerate(item):
+                        inspect_explicit_fields(child, f"{location}[{index}]")
+
+            inspect_explicit_fields(parsed, f"{path}.metadata[{key!r}]")
             issues.extend(nested)
         if flattened.search(f"{key}={value}"):
             issues.append(
