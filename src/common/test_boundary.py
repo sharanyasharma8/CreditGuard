@@ -102,6 +102,11 @@ FORBIDDEN_IDENTIFIER_FIELDS = frozenset(
 )
 
 WITHHELD_TRUE_FLAGS = frozenset({"outcomesummarywithheld"})
+# These exact fields are validator diagnostics, not exported row identifiers.
+# They are safe only when the scan result is explicitly the boolean false.
+SCAN_RESULT_FALSE_FLAGS = frozenset(
+    {"finaltestoutcomesfound", "finaltestrowidentifiersfound"}
+)
 NO_EXPORT_TRUE_FLAGS = frozenset(
     {
         "testlabelsevidencepersisted",
@@ -314,7 +319,12 @@ def _scan_json(path: Path) -> list[str]:
             for key, child in value.items():
                 normalised = _normalise_key(key)
                 is_explicit_test_field = normalised.startswith(("test", "finaltest"))
-                if normalised in WITHHELD_TRUE_FLAGS:
+                if normalised in SCAN_RESULT_FALSE_FLAGS:
+                    if child is not False:
+                        violations.append(
+                            f"{path}.{prefix}{key}: validator scan-result attestation must be the boolean false"
+                        )
+                elif normalised in WITHHELD_TRUE_FLAGS:
                     if child is False:
                         violations.append(
                             f"{path}.{prefix}{key}: outcome-withheld attestation is false"
@@ -404,7 +414,6 @@ def validate_test_boundary(
     root: str | Path,
     *,
     require_core_artifacts: bool = False,
-    exclude_prepared_boundary_manifest: bool = False,
 ) -> dict[str, Any]:
     """Scan generated JSON/CSV artifacts and reject final-test metadata leakage.
 
@@ -426,19 +435,12 @@ def validate_test_boundary(
                 f"Required generated evidence artifacts are missing: {missing}"
             )
 
-    prepared_manifest = (directory / "test_boundary_validation.json").resolve()
-    excluded = {prepared_manifest} if exclude_prepared_boundary_manifest else set()
-    json_files = sorted(
-        path for path in directory.rglob("*.json") if path.resolve() not in excluded
-    )
-    csv_files = sorted(
-        path for path in directory.rglob("*.csv") if path.resolve() not in excluded
-    )
+    json_files = sorted(directory.rglob("*.json"))
+    csv_files = sorted(directory.rglob("*.csv"))
     banned_names = [
         path
         for path in directory.rglob("*")
         if path.is_file()
-        and path.resolve() not in excluded
         and (
             path.name.lower() in FORBIDDEN_OUTCOME_ARTIFACT_NAMES
             or (
