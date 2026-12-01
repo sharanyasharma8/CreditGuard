@@ -1,6 +1,7 @@
 name: CreditGuard CI
 
 on:
+  # The integration branch is exercised through its release-targeting PR to avoid duplicate workflows.
   push:
     branches: [main, release/creditguard-integrated]
   pull_request:
