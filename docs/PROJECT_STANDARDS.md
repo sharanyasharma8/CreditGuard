@@ -4,7 +4,7 @@
 
 CreditGuard is an individually maintained educational project for credit-default model development and independent assessment using the historical UCI Default of Credit Card Clients dataset (Taiwan, 2005). It includes Logistic Regression, Random Forest and XGBoost workstreams, independent diagnostics, gated calibration and serving prototypes, and simulated monitoring.
 
-CreditGuard is not affiliated with American Express, does not use AmEx customer data, is not an AmEx model, and is not a production credit-decision system or regulatory validation.
+CreditGuard is an independently maintained educational project using public historical data. It does not use private customer records or represent an institution-specific model or lending policy. It is not a production credit-decision system or formal regulatory validation.
 
 ## Runtime and dependencies
 
@@ -78,4 +78,4 @@ Pull-request titles should use a conventional prefix and a specific technical sc
 
 ## Public presentation
 
-Public project material should explain the architecture and evidence, not internal planning mechanics. Keep responsibility labels aligned to genuine engineering/model-risk disciplines. Do not imply external reviewers, customer engagements, employment, regulatory approval or production use unless those events occurred.
+Public project material should explain the architecture and evidence, not internal planning mechanics. Keep responsibility labels aligned to genuine engineering/model-risk disciplines. Do not imply external reviews, customer engagements, regulatory approval or production use unless those events occurred.

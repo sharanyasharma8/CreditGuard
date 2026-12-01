@@ -4,7 +4,7 @@
 
 The validation package is deliberately independent of `src/development/`, `src/serving/` and `src/monitoring/`. Validation functions accept DataFrames, Series, arrays and explicitly supplied persisted artifact paths. They do not import developer-side preprocessing, training or calibration utilities.
 
-The integrated implementation baseline is `release/creditguard-integrated`. The default branch `main` is the public landing page and is not identical to the integrated release. Always identify the exact release commit and workflow evidence when describing an implementation; neither branch is an American Express production system.
+The integrated implementation baseline is `release/creditguard-integrated`. The default branch `main` is the public landing page and is not identical to the integrated release. Always identify the exact release commit and workflow evidence when describing an implementation; neither branch represents an approved model for institutional lending use.
 
 ## Current verified upstream interfaces
 

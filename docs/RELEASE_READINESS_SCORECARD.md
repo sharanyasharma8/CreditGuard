@@ -11,7 +11,7 @@ The project demonstrates risk-focused model assessment beyond headline accuracy:
 
 **Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #42's latest recorded clean-checkout attempt failed at the training stage. The release branch itself does not yet include that pipeline integration.**
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
+**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an institution-specific model, formal validation opinion, regulatory approval or production lending system.
 
 ## Verification matrix
 
