@@ -2,7 +2,7 @@ name: CreditGuard CI
 
 on:
   push:
-    branches: [main, release/creditguard-integrated, integration/clean-checkout-current-release]
+    branches: [main, release/creditguard-integrated]
   pull_request:
     branches: [main, release/creditguard-integrated]
   workflow_dispatch:
@@ -147,8 +147,7 @@ jobs:
     name: Clean-checkout data-to-report integration
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.run_full_pipeline) ||
-      (github.event_name == 'pull_request' && github.head_ref == 'integration/clean-checkout-current-release') ||
-      (github.event_name == 'push' && github.ref_name == 'integration/clean-checkout-current-release')
+      (github.event_name == 'pull_request' && github.head_ref == 'integration/clean-checkout-current-release')
     needs: project-checks
     runs-on: ubuntu-latest
     timeout-minutes: 360
