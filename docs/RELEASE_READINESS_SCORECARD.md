@@ -1,17 +1,17 @@
 # CreditGuard — Model-Risk Portfolio Readiness
 
-**Assessment date:** 29 November 2026  
+**Assessment date:** 1 December 2026  
 **Assessment basis:** repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
 
 ## Executive assessment
 
 CreditGuard now contains a substantial educational credit-model assessment foundation: controlled data preparation, three fitted candidate pipelines, portable model artifacts, train/validation provenance, independent validation methods, subgroup and sensitivity diagnostics, calibration authorization controls, a serving API and governed monitoring interfaces.
 
-The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
+The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #63 is the single active DVC/Make pipeline-integration PR against the current release baseline. Its exact-head checks are still running; the clean-checkout lifecycle has not yet passed. The release branch does not yet include this pipeline integration.**
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open against the current release baseline. Its 1 December description records a validator self-scan repair and regression coverage, but that description is not evidence of a successful exact-head run. The clean-checkout lifecycle remains pending until the dedicated data-to-report workflow passes.
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
+**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
 ## Verification matrix
 
@@ -26,7 +26,7 @@ The project is relevant to an entry-level Model Risk Management role because it 
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component checks available; full clean-checkout lifecycle pending | The earlier PR #42 pipeline was closed unmerged after its clean-checkout run failed at `make train`; it is superseded by PR #63 on the newer release baseline. Current PR #63 head: `31fb4d18de5c78fdb590c733e93877658e0c289d`. At this scorecard update, model-training run 46281326128 and independent-validation run 46281326153 have passed. CreditGuard CI runs 46281322499 (push) and 46281326141 (pull request), and sidecar-assessment run 46281326149 remain in progress. Earlier exact-head attempts exposed Ruff import-spacing and a `yaml.safe_load()` return-type issue in the new training-config test; the current head now includes the import formatting and an explicit parsed-root type check. The new checks and dependent clean-checkout job have not yet completed. No DVC remote is configured, so shared-cache/cross-machine `dvc pull` is not claimed. |
+| Reproducibility | Component workflows verified; full clean-checkout lifecycle pending | Component-specific data, training, validation and conceptual-challenge workflows provide evidence for important parts of the project. PR #63 remains open and carries the current DVC/Make clean-checkout integration. Its description was updated on 1 December to record a validator self-scan repair and regression tests; the repair still requires exact-head CI and the dedicated full data-to-report workflow to pass. The current release branch does not yet include that integration. No DVC remote is configured, so shared-cache or cross-machine `dvc pull` is not claimed. |
 
 ## Quantitative validation snapshot
 
