@@ -10,7 +10,7 @@ CreditGuard is an individually maintained educational portfolio project that dem
 
 Its emphasis is model-risk reasoning rather than deployment breadth: data integrity, model-development discipline, independent assessment, conceptual challenge, uncertainty, subgroup risk, traceable findings and conservative use decisions.
 
-This is not an American Express project, an institutional second-line opinion, a regulatory validation or a production lending system. The architecture is designed to demonstrate independent challenge through separated responsibilities and evidence contracts; that separation should not be confused with external institutional independence.
+This is an educational assessment project, not an institutional second-line opinion, formal regulatory validation or production lending system. The architecture demonstrates challenge through separated responsibilities and evidence contracts; those controls do not create external institutional independence.
 
 ## 2. End-to-end assessment architecture
 
