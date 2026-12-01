@@ -1,5 +1,5 @@
 inventory_version: 1
-as_of: "2026-11-29"
+as_of: "2026-12-01"
 project: CreditGuard
 inventory_scope: "Fitted development candidates in the controlled training artifact; no production champion is selected."
 model_use_disposition: "NOT_APPROVED_FOR_REAL_LENDING_USE"
@@ -99,3 +99,16 @@ notes:
   - "Performance values are preserved from the historical raw-validation metric calculation; later refreshes verified the frozen prediction, label and split hashes but did not claim to recompute those metrics."
   - "Group-bootstrap intervals use 1,000 duplicate-group resamples with seed 42."
   - "The separate candidate-disposition workstream identifies a development candidate under registered criteria; no production champion is approved."
+
+governance:
+  lifecycle_stage: "restricted educational development / pre-approval"
+  lifecycle_standard: "docs/model_lifecycle_governance.md"
+  change_control_standard: "docs/model_change_control.md"
+  monitoring_and_escalation_standard: "docs/monitoring_and_escalation_standard.md"
+  reusable_templates: "docs/governance_templates/"
+  review_approach: "Event-driven; periodic review interval should be set from materiality and use. No blanket annual-validation requirement is asserted."
+  use_restriction: "NOT_APPROVED_FOR_REAL_LENDING_USE"
+  open_gate_summary:
+    - "No approved production champion, real calibrator, operating threshold, or real-lending approval."
+    - "Final-test evaluation remains blocked pending registered criteria, freeze evidence, signed one-time authorization, and MR-11 historical-copy disposition."
+    - "Monitoring is a local/CI simulation prototype; no live telemetry or empirically supported production alert limits."
