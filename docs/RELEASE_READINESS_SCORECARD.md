@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `9c20a7f67fc8e023c6215776658059ef60fa066c`. DQ/missingness and monitoring simulation checks have passed on that exact head; training, independent validation, sidecar, candidate/fairness and serving checks remain in progress. CreditGuard CI and its clean-checkout job were skipped. No combined commit status is present; full clean-checkout remains unverified.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`. Its seven component workflows are in progress; CreditGuard CI run 46680321982 is skipped. No combined commit status or successful clean-checkout result is present, so full integration remains unverified.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -26,7 +26,7 @@ The project's central strength is model-risk reasoning beyond headline accuracy:
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component evidence partly refreshed on current head; full clean-checkout not verified | PR #63 head `9c20a7f67fc8e023c6215776658059ef60fa066c`: DQ/missingness and monitoring simulations passed; model training, independent validation, sidecar, candidate/fairness and serving checks are still in progress. The top-level CreditGuard CI and clean-checkout jobs were skipped (run 46678965941). No DVC remote is configured. |
+| Reproducibility | Component workflows are running on current head; full clean-checkout not verified | PR #63 head `d1c265bad72ddbda229c24f9676abbe1863e2f1b`: DQ/missingness, monitoring, independent validation, sidecar, training, candidate/fairness and serving checks are all in progress. CreditGuard CI run 46680321982 is skipped. No combined commit status or end-to-end pass is present. No DVC remote is configured. |
 
 ## Quantitative validation snapshot
 
@@ -93,15 +93,15 @@ These states are intentionally not collapsed into a single percentage. A green c
 - [Conceptual challenge integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/58)
 - [PR #63 — current DVC/Make clean-checkout integration proposal (open)](https://github.com/sharanyasharma8/CreditGuard/pull/63)
 
-**Current exact-head evidence — commit `9c20a7f67fc8e023c6215776658059ef60fa066c` (1 December 2026):**
-- DQ/missingness stress — passed: [run 46678965794](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678965794)
-- Monitoring simulations — passed: [run 46678966916](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678966916)
-- Model training — in progress: [run 46678965880](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678965880)
-- Independent validation — in progress: [run 46678965995](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678965995)
-- Sidecar assessment — in progress: [run 46678966085](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678966085)
-- Candidate/fairness diagnostics — in progress: [run 46678965858](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678965858)
-- Serving API validation — in progress: [run 46678966532](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678966532)
-- CreditGuard CI and clean-checkout jobs — skipped: [run 46678965941](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46678965941)
+**Current exact-head evidence — commit `d1c265bad72ddbda229c24f9676abbe1863e2f1b` (1 December 2026):**
+- DQ/missingness stress — in progress: [run 46680321893](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321893)
+- Monitoring simulations — in progress: [run 46680321971](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321971)
+- Independent validation — in progress: [run 46680321978](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321978)
+- Sidecar assessment — in progress: [run 46680321898](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321898)
+- Model training — in progress: [run 46680321996](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321996)
+- Candidate/fairness diagnostics — in progress: [run 46680321510](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321510)
+- Serving API validation — in progress: [run 46680321960](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321960)
+- CreditGuard CI — skipped: [run 46680321982](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46680321982)
 
 No exact-head clean-checkout success or combined commit status is recorded.(https://github.com/sharanyasharma8/CreditGuard/pull/63)
 
