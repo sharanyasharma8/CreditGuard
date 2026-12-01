@@ -591,7 +591,10 @@ def _scan_png_metadata(path: Path) -> list[str]:
                         inspect_explicit_fields(child, f"{location}[{index}]")
 
             inspect_explicit_fields(parsed, f"{path}.metadata[{key!r}]")
-            issues.extend(nested)
+            issues.extend(
+                f"{path}: PNG text metadata contains prohibited final-test evidence ({issue})"
+                for issue in nested
+            )
         if flattened.search(f"{key}={value}"):
             issues.append(
                 f"{path}: PNG text metadata contains flattened final-test evidence"
