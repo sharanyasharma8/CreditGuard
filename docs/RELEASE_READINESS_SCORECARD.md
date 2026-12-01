@@ -105,7 +105,7 @@ These states are intentionally not collapsed into a single percentage. A green c
 
 Full clean-checkout acceptance is not established. Inspect final provenance/report artifacts and reconcile source, split, artifact, prediction and report hashes before treating the pipeline as complete.
 
-**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10`:**
+**Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `fd14b75893bbeee2464accd37d616a95333d98a8`:**
 - [Earlier CreditGuard CI — failed in Ruff/scoped typing/full unit-suite step; clean-checkout steps skipped](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
 - [Earlier model-training checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
 - [Earlier independent-validation checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
