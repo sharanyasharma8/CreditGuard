@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up status checked 1 December 2026). On that exact head, model training (46682393596), monitoring simulations (46682393815), independent validation (46682393757), candidate/fairness diagnostics (46682393937), DQ/missingness (46682393783) and serving API validation (46682393663) passed. Independent train-validation sidecar assessment (46682393751) remains in progress. CreditGuard CI run 46682393838 is skipped. No exact-head clean-checkout data-to-report success or combined commit status is present; full integration remains unverified.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up status checked 1 December 2026). On that exact head, model training (46682393596), monitoring simulations (46682393815), independent validation (46682393757), candidate/fairness diagnostics (46682393937), DQ/missingness (46682393783) and serving API validation (46682393663) passed. Independent train-validation sidecar assessment (46682393751) also passed. CreditGuard CI run 46682393838 is skipped. No exact-head clean-checkout data-to-report success or combined commit status is present; full integration remains unverified.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -26,7 +26,7 @@ The project's central strength is model-risk reasoning beyond headline accuracy:
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component workflows partly completed on current head; full clean-checkout not verified | PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up check: 1 December 2026): model training, monitoring simulations, independent validation, candidate/fairness diagnostics, DQ/missingness and serving validation passed; sidecar assessment remains in progress. CreditGuard CI run 46682393838 is skipped. No successful fresh-checkout data-to-report run or DVC remote is verified. |
+| Reproducibility | Component workflows partly completed on current head; full clean-checkout not verified | PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up check: 1 December 2026): model training, monitoring simulations, independent validation, candidate/fairness diagnostics, DQ/missingness and serving validation passed; sidecar assessment passed. CreditGuard CI run 46682393838 is skipped. No successful fresh-checkout data-to-report run or DVC remote is verified. |
 
 ## Quantitative validation snapshot
 
@@ -97,7 +97,7 @@ These states are intentionally not collapsed into a single percentage. A green c
 - Model training — passed: [run 46682393596](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393596)
 - Monitoring simulations — passed: [run 46682393815](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393815)
 - Independent validation — passed: [run 46682393757](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393757)
-- Sidecar assessment — in progress: [run 46682393751](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393751)
+- Sidecar assessment — passed: [run 46682393751](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393751)
 - Candidate/fairness diagnostics — passed: [run 46682393937](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393937)
 - DQ/missingness stress — passed: [run 46682393783](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393783)
 - Serving API validation — passed: [run 46682393663](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393663)
