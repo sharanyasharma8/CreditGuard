@@ -32,14 +32,6 @@ def main() -> int:
         help="Require the canonical split and data-quality export set.",
     )
     parser.add_argument(
-        "--exclude-prepared-boundary-manifest",
-        action="store_true",
-        help=(
-            "Do not rescan the generated MR-11 attestation JSON as payload; "
-            "its source revision and evidence hashes are checked separately."
-        ),
-    )
-    parser.add_argument(
         "--scope",
         choices=("prepared", "complete"),
         help="Write a source/hash-bound MR-11 manifest for this evidence scope.",
@@ -66,7 +58,6 @@ def main() -> int:
             result = validate_test_boundary(
                 args.root,
                 require_core_artifacts=args.require_core_artifacts,
-                exclude_prepared_boundary_manifest=args.exclude_prepared_boundary_manifest,
             )
     except (FinalTestBoundaryViolation, OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
