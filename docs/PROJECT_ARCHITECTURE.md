@@ -2,7 +2,7 @@
 
 **Project:** Evidence-led credit-model risk assessment  
 **Implementation baseline:** release/creditguard-integrated  
-**Assessment snapshot:** 29 November 2026
+**Assessment snapshot:** 1 December 2026
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ CreditGuard is an individually maintained educational portfolio project that dem
 
 Its emphasis is model-risk reasoning rather than deployment breadth: data integrity, model-development discipline, independent assessment, conceptual challenge, uncertainty, subgroup risk, traceable findings and conservative use decisions.
 
-This is not an American Express project, an institutional second-line opinion, a regulatory validation or a production lending system. The architecture is designed to demonstrate independent challenge through separated responsibilities and evidence contracts; that separation should not be confused with external institutional independence.
+This is a single-maintainer case study, not an institutional second-line opinion, a formal regulatory validation or a production lending system. The architecture is designed to demonstrate independent challenge through separated responsibilities and evidence contracts; that separation should not be confused with external institutional independence.
 
 ## 2. End-to-end assessment architecture
 
@@ -60,9 +60,8 @@ The diagram describes the target assessment lifecycle. It does not assert that e
 
 - **Candidate comparison and fairness diagnostics:** integrated through PR #48. Its registered comparison and validation-only subgroup diagnostics are development evidence; they do not declare a production champion, approve a threshold or certify fairness.
 - **Conceptual challenge:** integrated through PR #58. Its evidence is exploratory and diagnostic, not causal, not a candidate-selection decision and not model approval. Exact-head artifact 15315963626 and workflow run 46275798494 document the challenge.
-- **Governance/report generation:** PR #43's report-builder implementation is not adopted because it reconstructs executable Python from a split base64/gzip payload. PR #42 contains a maintainable builder interface, but its clean-checkout training stage has not yet passed.
-- **Reproducibility orchestration:** PR #42 adds DVC/Make stages, local CLI adapters and a report builder. The clean-checkout test failed at `make train` in run 46263297692; the test helper used `capture_output=True` with `check=True` and did not expose the child's stdout/stderr, so the underlying training/DVC cause remains undetermined. A review comment requests visible diagnostics, integration onto the current release, and a fresh rerun. No DVC remote is configured.
-- **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. It remains separate from the release baseline and must not be described as integrated unless ported and verified.
+- **Clean-checkout orchestration and reporting:** PR #63 is open and carries the current DVC/Make integration proposal, including a validator self-scan repair and regression coverage described in its 1 December update. The exact-head CI and dedicated fresh-checkout data-to-report run must pass before these capabilities are described as integrated. The current release Makefile contains development checks; pipeline placeholder targets fail explicitly.
+- **Earlier integration attempts:** PR #42 was closed unmerged after its clean-checkout attempt failed at `make train`; PR #63 is the current successor. PR #43's encoded report-builder payload was not adopted.
 
 ## 5. Evidence and data contracts
 
