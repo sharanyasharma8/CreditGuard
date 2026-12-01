@@ -322,7 +322,8 @@ def _scan_json(path: Path) -> list[str]:
                 if normalised in SCAN_RESULT_FALSE_FLAGS:
                     if child is not False:
                         violations.append(
-                            f"{path}.{prefix}{key}: validator scan-result attestation must be the boolean false"
+                            f"{path}.{prefix}{key}: validator scan-result attestation "
+                            "must be the boolean false"
                         )
                 elif normalised in WITHHELD_TRUE_FLAGS:
                     if child is False:
