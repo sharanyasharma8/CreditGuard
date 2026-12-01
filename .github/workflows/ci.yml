@@ -78,7 +78,7 @@ jobs:
 
       - name: Enforce MR-11 preparation and EDA export boundaries
         run: |
-          python scripts/validate_test_boundary.py --root data/processed --require-core-artifacts --exclude-prepared-boundary-manifest
+          python scripts/validate_test_boundary.py --root data/processed --require-core-artifacts
           python scripts/validate_test_boundary.py --root reports/eda/tables
           python scripts/validate_test_boundary.py --root reports/eda/figures
 
