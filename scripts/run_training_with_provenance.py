@@ -118,7 +118,6 @@ def verify_prepared_boundary(project_root: Path) -> tuple[Path, dict[str, Any]]:
     validate_test_boundary(
         root / "data/processed",
         require_core_artifacts=True,
-        exclude_prepared_boundary_manifest=True,
     )
     validate_test_boundary(root / "reports/eda")
     return boundary_path, boundary
