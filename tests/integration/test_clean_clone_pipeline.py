@@ -334,7 +334,9 @@ def test_clean_checkout_data_to_governance_report_lifecycle(tmp_path: Path) -> N
     assert evidence["training"]["validation_used_for_search"] is False
     assert evidence["final_test_boundary"]["status"] == "PASS"
     assert evidence["final_test_boundary"]["strict_untouched_test_attestation"] is False
-    assert evidence["reporting"]["markdown"]["sha256"] == report_manifest["outputs"]["markdown_sha256"]
+    assert evidence["reporting"]["markdown"]["sha256"] == (
+        report_manifest["outputs"]["markdown_sha256"]
+    )
     assert evidence["reporting"]["pdf"]["sha256"] == report_manifest["outputs"]["pdf_sha256"]
     for relative, record in evidence["artifacts"].items():
         artifact = ROOT / relative
