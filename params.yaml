@@ -39,4 +39,16 @@ models:
     cv_folds: 5
     iterations: 40
     scale_pos_weight: 1.0
-    early_stopping: true
+    early_stopping_rounds: 25
+    inner_cv_folds: 5
+    n_jobs: 1
+    # Bounded project search grid; values do not claim to be source-specification ranges.
+    learning_rate: [0.03, 0.05, 0.1]
+    max_depth: [2, 3, 4, 5]
+    n_estimators: [200, 400, 600]
+    subsample: [0.7, 0.85, 1.0]
+    colsample_bytree: [0.7, 0.85, 1.0]
+    min_child_weight: [1, 3, 5]
+    reg_lambda: [1, 5, 10]
+validation:
+  bootstrap_resamples: 1000

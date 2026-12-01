@@ -242,7 +242,7 @@ def parse_calibration_mapping(
     artifact: Mapping[str, Any],
     manifest: Mapping[str, Any],
 ) -> CalibrationMapping:
-    """Validate the portable schema via Account 2's shared serving implementation."""
+    """Validate the portable schema using the shared serving implementation."""
     if artifact.get("schema_version") != CALIBRATION_SCHEMA:
         raise ArtifactIntegrityError(
             f"Calibration artifact must use schema_version {CALIBRATION_SCHEMA!r}."

@@ -15,6 +15,7 @@ from common.test_boundary import (  # noqa: E402
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
+from common.test_boundary_manifest import create_test_boundary_manifest  # noqa: E402
 
 
 def main() -> int:
@@ -30,14 +31,35 @@ def main() -> int:
         action="store_true",
         help="Require the canonical split and data-quality export set.",
     )
+    parser.add_argument(
+        "--scope",
+        choices=("prepared", "complete"),
+        help="Write a source/hash-bound MR-11 manifest for this evidence scope.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Destination for a source/hash-bound MR-11 manifest (requires --scope).",
+    )
     args = parser.parse_args()
 
     try:
-        result = validate_test_boundary(
-            args.root,
-            require_core_artifacts=args.require_core_artifacts,
-        )
-    except FinalTestBoundaryViolation as error:
+        if args.scope:
+            if args.output is None:
+                parser.error("--output is required when --scope is set")
+            result = create_test_boundary_manifest(
+                PROJECT_ROOT,
+                args.output,
+                scope=args.scope,
+            )
+        else:
+            if args.output is not None:
+                parser.error("--output requires --scope")
+            result = validate_test_boundary(
+                args.root,
+                require_core_artifacts=args.require_core_artifacts,
+            )
+    except (FinalTestBoundaryViolation, OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 2
 

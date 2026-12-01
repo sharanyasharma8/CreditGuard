@@ -9,12 +9,16 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from common import test_boundary_manifest as boundary_manifest_module
 from common.data_schemas import SOURCE_COLUMNS, TARGET_COLUMN
 from common.test_boundary import (
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
+from common.test_boundary_manifest import create_test_boundary_manifest
 from development.data import create_data_splits, prepare_dataset
+from scripts import run_training_with_provenance as provenance_module
+from scripts.run_training_with_provenance import verify_prepared_boundary
 
 
 def make_synthetic_source(rows: int = 240) -> pd.DataFrame:
@@ -146,7 +150,9 @@ def test_generated_exports_withhold_final_test_outcomes_and_identifiers(
 
 
 def test_validator_rejects_final_test_outcome_summary_in_json(tmp_path: Path) -> None:
-    (tmp_path / "split_manifest.json").write_text(
+    path = tmp_path / "nested" / "split_manifest.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
         json.dumps(
             {
                 "splits": {
@@ -211,7 +217,9 @@ def test_validator_accepts_false_duplicate_group_id_attestation(
 
 
 def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) -> None:
-    (tmp_path / "data_quality_summary.json").write_text(
+    path = tmp_path / "nested" / "data_quality_summary.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(
         json.dumps(
             {
                 "partitions": {
@@ -231,7 +239,8 @@ def test_validator_rejects_final_test_row_identifiers_in_json(tmp_path: Path) ->
 
 
 def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> None:
-    path = tmp_path / "split_indices.csv"
+    path = tmp_path / "nested" / "split_indices.csv"
+    path.parent.mkdir(parents=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
@@ -252,7 +261,8 @@ def test_validator_rejects_final_test_row_identifiers_in_csv(tmp_path: Path) -> 
 
 
 def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> None:
-    path = tmp_path / "split_summary.csv"
+    path = tmp_path / "nested" / "split_summary.csv"
+    path.parent.mkdir(parents=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
@@ -270,6 +280,31 @@ def test_validator_rejects_final_test_outcome_value_in_csv(tmp_path: Path) -> No
 
     with pytest.raises(FinalTestBoundaryViolation, match="final-test outcome value"):
         validate_test_boundary(tmp_path)
+
+
+def test_validator_orders_nested_legacy_outcome_violations_deterministically(
+    tmp_path: Path,
+) -> None:
+    earlier = tmp_path / "reports" / "a" / "target_distribution.png"
+    later = tmp_path / "reports" / "z" / "target_distribution.png"
+    earlier.parent.mkdir(parents=True)
+    later.parent.mkdir(parents=True)
+    from PIL import Image
+
+    Image.new("RGB", (2, 2)).save(earlier)
+    Image.new("RGB", (2, 2)).save(later)
+
+    messages: list[str] = []
+    for _ in range(2):
+        with pytest.raises(
+            FinalTestBoundaryViolation,
+            match="prohibited whole-source target/outcome export name",
+        ) as raised:
+            validate_test_boundary(tmp_path)
+        messages.append(str(raised.value))
+
+    assert messages[0] == messages[1]
+    assert messages[0].index(str(earlier)) < messages[0].index(str(later))
 
 
 def test_validator_rejects_false_test_boundary_attestation(tmp_path: Path) -> None:
@@ -427,3 +462,165 @@ def test_no_export_attestation_rejects_non_boolean_false_values(
         match="test-boundary attestation is false",
     ):
         validate_test_boundary(tmp_path)
+
+
+
+def make_prepared_boundary_summary(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, dict[str, object]]:
+    processed = tmp_path / "data" / "processed"
+    processed.mkdir(parents=True)
+    make_splits(processed)
+    (tmp_path / "reports" / "eda").mkdir(parents=True)
+    monkeypatch.setattr(
+        boundary_manifest_module,
+        "source_revision",
+        lambda _root: "a" * 40,
+    )
+    path = processed / "test_boundary_validation.json"
+    manifest = create_test_boundary_manifest(
+        tmp_path,
+        Path("data/processed/test_boundary_validation.json"),
+        scope="prepared",
+    )
+    return path, manifest
+
+
+def test_validator_accepts_generated_prepared_summary_and_is_deterministic(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation_path, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+
+    assert attestation_path.is_file()
+    assert manifest["status"] == "PASS"
+    assert manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] is False
+    assert manifest["checks"]["data/processed"]["final_test_outcomes_found"] is False
+
+    result = validate_test_boundary(attestation_path.parent, require_core_artifacts=True)
+    assert result["passed"] is True
+    assert result["json_files_scanned"] == 3
+    assert validate_test_boundary(attestation_path.parent, require_core_artifacts=True) == result
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value"),
+    [
+        ("final_test_row_identifiers_found", True),
+        ("final_test_outcomes_found", True),
+        ("final_test_row_identifiers_found", "false"),
+    ],
+)
+def test_validator_rejects_failed_or_malformed_scan_result_assertions(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    invalid_value: object,
+) -> None:
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    manifest["checks"]["data/processed"][field] = invalid_value
+    attestation.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="validator scan-result attestation must be the boolean false",
+    ):
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
+
+
+def test_validator_does_not_trust_scan_result_fields_in_unrelated_json(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    unrelated = attestation.parent / "unrelated.json"
+    unrelated.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="flattened final-test metadata",
+    ):
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
+
+
+def test_validator_does_not_trust_nested_scan_result_fields(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attestation, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    manifest["checks"]["data/processed"]["nested"] = {
+        "final_test_row_identifiers_found": False,
+    }
+    attestation.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(
+        FinalTestBoundaryViolation,
+        match="flattened final-test metadata",
+    ):
+        validate_test_boundary(attestation.parent, require_core_artifacts=True)
+
+
+def test_prepared_boundary_verifier_checks_attestation_claims_and_file_hashes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    revision = "a" * 40
+    attestation_path, manifest = make_prepared_boundary_summary(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        provenance_module,
+        "source_revision",
+        lambda _root: revision,
+    )
+
+    verified_path, verified = verify_prepared_boundary(tmp_path)
+    assert verified_path == attestation_path
+    assert verified["status"] == "PASS"
+    assert verified["checks"]["data/processed"]["passed"] is True
+    assert verified["checks"]["reports/eda"]["passed"] is True
+
+    manifest["checks"]["data/processed"]["final_test_row_identifiers_found"] = True
+    attestation_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="boundary scan did not pass"):
+        verify_prepared_boundary(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        '{"payload": {"test": {"target_distribution": {"0": 20, "1": 5}}}}',
+        '{"metadata": {"test_row_key": "uci-00001"}}',
+        "final_test_default_rate: 0.25",
+        "test_row_key=uci-00001",
+    ],
+)
+def test_recursive_boundary_rejects_final_test_metadata_in_png_text_chunks(
+    tmp_path: Path,
+    metadata: str,
+) -> None:
+    """PNG text chunks are checked so figure metadata cannot bypass MR-11."""
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+
+    image_path = tmp_path / "validation_figure.png"
+    info = PngInfo()
+    info.add_text("Description", metadata)
+    Image.new("RGB", (2, 2)).save(image_path, pnginfo=info)
+
+    with pytest.raises(FinalTestBoundaryViolation, match="PNG text metadata"):
+        validate_test_boundary(tmp_path)
+
+
+def test_recursive_boundary_accepts_png_without_prohibited_text_metadata(
+    tmp_path: Path,
+) -> None:
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+
+    image_path = tmp_path / "validation_figure.png"
+    info = PngInfo()
+    info.add_text("Description", "validation-only diagnostic figure")
+    Image.new("RGB", (2, 2)).save(image_path, pnginfo=info)
+
+    result = validate_test_boundary(tmp_path)
+    assert result["passed"] is True

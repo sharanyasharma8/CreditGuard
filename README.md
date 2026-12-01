@@ -6,7 +6,7 @@ CreditGuard is a single-owner educational portfolio project examining how credit
 
 This project is designed to showcase skills relevant to model risk management: data and feature controls, model development, independent performance assessment, uncertainty analysis, conceptual challenge, subgroup diagnostics, model-risk findings, reproducibility and clear communication of limitations.
 
-> **Scope and independence:** CreditGuard is an independent educational case study. It is not affiliated with, endorsed by or sponsored by American Express; it uses no American Express customer data and is not an American Express model. It is not a production lending system, formal regulatory validation or an institutional second-line opinion. The project simulates independent challenge through separated code, evidence and review controls; it does not claim external institutional independence.
+> **Scope and independence:** CreditGuard is an independently maintained educational case study built from public data. It does not use private customer records or represent an institution's model, validation function or lending policy. It is not a production lending system, formal regulatory validation or an institutional second-line opinion. The project demonstrates challenge through separated code, evidence and review controls, without claiming external institutional independence.
 
 > **Repository navigation:** GitHub's default branch is `main`; the fuller integrated implementation baseline is `release/creditguard-integrated`. These branches have diverged and should not be treated as identical snapshots. Use the release branch to inspect the current integrated application components and this README on either branch as the portfolio entry point. Open pull requests and component branches are not represented as merged release functionality.
 
@@ -62,12 +62,12 @@ These are descriptive results, not a production ranking or approval. The origina
 
 ## Source baseline
 
-This branch is the current integrated implementation baseline. It contains the principal data-engineering, candidate-development, validation, calibration-security, serving and monitoring components. Candidate/fairness diagnostics (PR #48), statistical monitoring diagnostics (PR #50) and MR-11 exporter controls (PR #51/#54) are integrated. Extended conceptual-challenge work is integrated through PR #58; see `reports/conceptual_challenge_integration.md`. The full clean-checkout DVC/Make lifecycle remains unverified; PR #42's earlier run failed at `make train` and hid the subprocess diagnostic.
+This branch is the integrated implementation baseline for the data, candidate-development, validation, calibration-security, serving and monitoring components. Candidate/fairness diagnostics (PR #48), statistical monitoring diagnostics (PR #50), exporter controls (PR #51/#54) and conceptual-challenge work (PR #58) are integrated. PR #63 is an open integration change that adds the DVC/Make acquisition-to-report lifecycle and local evidence validation against this release. On an earlier PR head, CI run 46282447128 reproduced a validator false positive: the prepared-boundary summary was scanned as an export and its boolean scan-result fields were misclassified as data identifiers. The current PR implementation accepts only those exact scan-result fields when they are JSON boolean false, scans all evidence directories, and includes regression coverage. The full clean-checkout lifecycle is not yet verified on the current head.
 
 ## Repository map
 
-- [MRMG role capability mapping](docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
-- [Portfolio presentation and provenance standards](docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
+- [System architecture](docs/PROJECT_ARCHITECTURE.md) — component boundaries and end-to-end lifecycle.
+- [Validation methodology](docs/VALIDATION_METHODOLOGY.md) — assessment scope, evidence boundaries and limitations.
 
 - [Integrated implementation baseline](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
 - [System architecture and integration status](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
@@ -82,6 +82,6 @@ This branch is the current integrated implementation baseline. It contains the p
 
 ## Reproducibility and release status
 
-The integrated release branch contains the principal data, development, validation, calibration-security, serving and monitoring components. Component-specific workflows have verified important parts of this work. The DVC/Make clean-checkout lifecycle and consolidated report-generation integration remain under review; a passing component workflow is not evidence that the complete lifecycle has passed from a fresh checkout. See the [release status assessment](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/RELEASE_READINESS_SCORECARD.md) for the current boundaries.
+The integrated release branch contains the principal data, development, validation, calibration-security, serving and monitoring components. The DVC/Make orchestration and consolidated report builder are under review in PR #63 and are not yet part of the release branch. Component checks do not establish that the complete acquisition-to-report lifecycle passes from a fresh checkout. PR #63 has reproduced and repaired the prepared-boundary self-scan false positive; the exact-head clean-checkout result remains a release gate. No DVC remote is configured, so reproducibility claims are limited to the local CI cache and runner environment. See the [release status assessment](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/RELEASE_READINESS_SCORECARD.md).
 
 The project intentionally distinguishes verified implementation, historical evidence, pending integration and owner-controlled approval. It does not turn a successful test run into a model-use approval.

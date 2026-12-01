@@ -180,7 +180,7 @@
     "Champion selection and serving approval remain owner-controlled and have not been granted.",
     "Final-test gate remains closed pending registered non-null criteria, frozen champion/calibrator artifacts and supervisor-signed authorization.",
     "DQ-01 repeated-group profile representativeness and historical/no-out-of-time data limitations remain visible; practical impact is not established.",
-    "PR #11 remains open and unmerged; integration decision belongs to Account 1."
+    "PR #11 remains open and unmerged; the integration decision remains pending repository-owner review."
   ],
   "historical_performance": {
     "source_workflow_run_id": 46069817208,

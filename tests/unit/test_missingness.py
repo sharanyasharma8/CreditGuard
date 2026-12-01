@@ -193,7 +193,7 @@ def test_assessment_preserves_groups_and_never_scores_models() -> None:
     assert report["dq01"]["allocator_changed"] is False
 
 
-def test_api_contract_is_recorded_as_separate_account4_verification() -> None:
+def test_api_contract_is_recorded_in_separate_verification() -> None:
     report = run_assessment(rows=600, seed=42)
     contract = report["serving_contract_review"]
     assert contract["branch_head"] == "fd1a4e2bf20e3812548be53c1725be7b42b1404b"

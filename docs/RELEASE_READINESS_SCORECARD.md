@@ -1,17 +1,17 @@
 # CreditGuard — Model-Risk Portfolio Readiness
 
-**Assessment date:** 29 November 2026  
-**Assessment basis:** repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
+**Assessment date:** 1 December 2026  
+**Assessment basis:** repository documentation, committed code interfaces, workflow evidence and the open integration state of PR #63.
 
 ## Executive assessment
 
 CreditGuard now contains a substantial educational credit-model assessment foundation: controlled data preparation, three fitted candidate pipelines, portable model artifacts, train/validation provenance, independent validation methods, subgroup and sensitivity diagnostics, calibration authorization controls, a serving API and governed monitoring interfaces.
 
-The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
+The project demonstrates risk-focused model assessment beyond headline accuracy: inspect data and split integrity, assess validation performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #63 is the single active DVC/Make pipeline-integration PR against the current release baseline. Its exact-head checks are still running; the clean-checkout lifecycle has not yet passed. The release branch does not yet include this pipeline integration.**
+**Portfolio status: strong component evidence; full end-to-end integration remains unverified. PR #63 is open against the integrated release branch and contains the DVC/Make lifecycle, local validation/report adapters and MR-11 self-scan repair. Its latest exact-head workflows are still being verified; no clean-checkout pass is claimed.**
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
+**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an institution-specific model, formal validation opinion, regulatory approval or production lending system.
 
 ## Verification matrix
 
@@ -19,14 +19,14 @@ The project is relevant to an entry-level Model Risk Management role because it 
 |---|---|---|
 | Data acquisition and quality | Implemented and exact-head verified; MR-11 exporter control remediated | UCI acquisition, EDA, 21-feature contract, deterministic duplicate-aware split, row-keyed train/validation sidecars and DQ-01 evidence. The larger repeated-group allocation remains an accepted representativeness limitation. MR-11: exporter remediation is merged through PRs #51/#54. Release run 46275575811 regenerated real UCI outputs; artifact 15316430427 (SHA-256 a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f) was inspected. The split index contains train/validation rows only; duplicate-group audit has no test rows; all scanned data/report exports reported no test outcome values or test identifiers. Strict attestation remains withheld pending separate reviewer sign-off and disposition of historical copies. |
 | Candidate development | Implemented in release; controlled artifacts verified | Logistic Regression, Random Forest and XGBoost were trained under controlled workflow 46134589735 (artifact 15260620104). Clean-process verification 46135028121 (artifact 15260038480) loaded each fitted pipeline and reproduced 6,000 validation predictions per candidate. |
-| Independent validation | Core implementation integrated; pipeline runner orchestration under review | PR #11 validation foundation is merged. Exact-head checks include CI 46159379563, independent checks 46159379555, sidecar assessment 46159379571 and group-bootstrap review 46159379686. PR #9 was closed unmerged as superseded by #11. PR #63 includes local-manifest runner and DVC/Make orchestration, but that integration is not yet merged or verified end to end. |
+| Independent validation | Core implementation integrated; further runner integration under review | PR #11 validation foundation is merged. Exact-head checks include CI 46159379563, independent checks 46159379555, sidecar assessment 46159379571 and group-bootstrap review 46159379686. PR #9 is a separate manifest/runner follow-up targeting main and is not part of the release baseline. |
 | Candidate comparison and fairness | Integrated in release | PR #48 merged the registered development-candidate comparison and validation-only subgroup diagnostics. It does not select a production champion, approve an operating threshold or certify fairness. |
 | Conceptual soundness and effective challenge | Integrated and exact-head verified | PR #58 merged after exact-head CreditGuard CI 46275798388, independent validation 46275798386, candidate/fairness diagnostics 46275798345, group-bootstrap 46275798341 and sidecar/conceptual challenge 46275798494 all passed. Evidence artifact 15315963626 (SHA-256 323a0b56b277df97c6be71b4ede900c742aa8ef019c537931738837a6f30e7f1) records train-only challenger fitting, validation-only scoring and no final-test access. No champion, calibrator, threshold or fairness certification is declared. |
 | Calibration governance | Security controls integrated; real calibration blocked | PR #4 and security hardening PR #34 are merged. The trusted-key store is empty and no approved signed handoff exists. No real calibrator or operating threshold has been produced. |
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
-| Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component checks available; full clean-checkout lifecycle pending | The earlier PR #42 pipeline was closed unmerged after its clean-checkout run failed at `make train`; it is superseded by PR #63 on the newer release baseline. Current PR #63 head: `31fb4d18de5c78fdb590c733e93877658e0c289d`. At this scorecard update, model-training run 46281326128 and independent-validation run 46281326153 have passed. CreditGuard CI runs 46281322499 (push) and 46281326141 (pull request), and sidecar-assessment run 46281326149 remain in progress. Earlier exact-head attempts exposed Ruff import-spacing and a `yaml.safe_load()` return-type issue in the new training-config test; the current head now includes the import formatting and an explicit parsed-root type check. The new checks and dependent clean-checkout job have not yet completed. No DVC remote is configured, so shared-cache/cross-machine `dvc pull` is not claimed. |
+| Consolidated reporting | Report builder and provenance manifest present on an open PR | PR #63 adds a maintainable Markdown/PDF report builder, component-manifest/hash verification, cross-component dataset/split/revision lineage checks and a report-level SHA256 manifest. The change is not yet on the release branch; exact-head clean-checkout verification remains pending. |
+| Reproducibility | DVC/Make lifecycle implemented on an open PR; exact-head run pending | PR #63 declares acquisition, EDA, preparation, training, preflight, core independent validation, conceptual challenge, candidate/fairness diagnostics and report stages. Earlier run 46282447128 failed at `make train` because the validator rescanned its own prepared-boundary JSON summary and treated two boolean scan-result fields as leaked identifier metadata. The exact-field boolean-false fix and regression coverage are present on the PR branch; exact-head CI and the clean-checkout lifecycle must pass before release integration is claimed. No DVC remote is configured. |
 
 ## Quantitative validation snapshot
 
@@ -55,13 +55,12 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 
 ## Required next steps
 
-- Verify the latest exact-head PR #63 CI, then complete the dependent fresh-checkout data-to-report run: acquisition, EDA, sanitized preparation, training, preflight, core validation, conceptual challenge, candidate/fairness diagnostics and report generation. Inspect cross-component lineage and every output SHA-256 before treating the pipeline as complete.
-- Keep the MR-11 export-boundary validators and synthetic regression fixtures in place. Strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies; historical files are not represented as retroactively sanitized.
-- Do not claim a shared DVC cache or cross-machine `dvc pull`: no DVC remote is configured.
+- Complete the exact-head CI and clean-checkout acquisition-to-report run for PR #63; investigate any failing stage from the emitted child-process diagnostics.
+- Confirm the report artifact hashes, source/split/model/validation lineage and DVC lock on the successful runner; do not claim cross-machine DVC reproducibility without an approved remote.
 - Resolve the serving missing-value contract before interpreting missingness stress results.
 - Maintain the current findings and risk registers as living records with evidence, owner, severity rationale and closure criteria.
 - Keep calibration, thresholds, champion selection, final-test access and production use gated behind explicit owner-controlled authorization.
-- Consolidate public branch naming and remove obsolete branch refs with repository administration tools; enable protection for `main` and `release/creditguard-integrated` where appropriate. Preserve historical commit authorship and messages.
+- Consolidate public branch and PR naming around the actual project disciplines; retain the historical audit trail without changing commit authorship.
 
 ## Reviewer interpretation
 
@@ -82,11 +81,7 @@ These states are intentionally not collapsed into a single percentage. A green c
 - [Independent validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555)
 - [Train/validation sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571)
 - [Duplicate-group bootstrap review](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686)
-- [Independent validation foundation PR](https://github.com/sharanyasharma8/CreditGuard/pull/11)
-- [Candidate and fairness integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/48)
-- [Conceptual challenge integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/58)
-- [Current DVC/Make clean-checkout integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/63)
-- [Current-head CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
-- [Current-head model-training checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
-- [Current-head independent-validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
-- [Current-head sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+- [Candidate and fairness diagnostics PR](https://github.com/sharanyasharma8/CreditGuard/pull/38)
+- [Conceptual challenge PR](https://github.com/sharanyasharma8/CreditGuard/pull/45)
+- [Governance/report generation PR](https://github.com/sharanyasharma8/CreditGuard/pull/43)
+- [Reproducibility pipeline PR](https://github.com/sharanyasharma8/CreditGuard/pull/42)
