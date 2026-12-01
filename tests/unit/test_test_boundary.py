@@ -9,12 +9,12 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from common import test_boundary_manifest as boundary_manifest_module
 from common.data_schemas import SOURCE_COLUMNS, TARGET_COLUMN
 from common.test_boundary import (
     FinalTestBoundaryViolation,
     validate_test_boundary,
 )
-from common import test_boundary_manifest as boundary_manifest_module
 from common.test_boundary_manifest import create_test_boundary_manifest, sha256_file
 from development.data import create_data_splits, prepare_dataset
 from scripts import run_training_with_provenance as provenance_module
