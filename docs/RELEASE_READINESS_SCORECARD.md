@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up status checked 1 December 2026). On that exact head, model training (46682393596), monitoring simulations (46682393815), independent validation (46682393757), candidate/fairness diagnostics (46682393937), DQ/missingness (46682393783) and serving API validation (46682393663) passed. Independent train-validation sidecar assessment (46682393751) also passed. CreditGuard CI run 46682393838 is skipped. No exact-head clean-checkout data-to-report success or combined commit status is present; full integration remains unverified.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up status checked 1 December 2026). On that exact head, model training (46682393596), monitoring simulations (46682393815), independent validation (46682393757), candidate/fairness diagnostics (46682393937), DQ/missingness (46682393783) and serving API validation (46682393663) passed. Independent train-validation sidecar assessment (46682393751) also passed. The pull-request-triggered CreditGuard CI run 46682393838 was skipped. Exact-head push workflow 46682384023 has passed its reproducibility, tests and data-evidence job; the clean-checkout data-to-report job is currently running. Full end-to-end acceptance remains pending.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -26,7 +26,7 @@ The project's central strength is model-risk reasoning beyond headline accuracy:
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component workflows partly completed on current head; full clean-checkout not verified | PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up check: 1 December 2026): model training, monitoring simulations, independent validation, candidate/fairness diagnostics, DQ/missingness and serving validation passed; sidecar assessment passed. CreditGuard CI run 46682393838 is skipped. No successful fresh-checkout data-to-report run or DVC remote is verified. |
+| Reproducibility | Component workflows partly completed on current head; full clean-checkout not verified | PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (follow-up check: 1 December 2026): model training, monitoring simulations, independent validation, candidate/fairness diagnostics, DQ/missingness and serving validation passed; sidecar assessment passed. CreditGuard CI run 46682393838 is skipped. The active exact-head run [46682384023](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682384023) reports Ruff and scoped typing passed, 636 tests passed / 4 skipped, and acquisition, EDA, sanitized preparation and boundary checks passed. Its separate clean-checkout data-to-report job is still running. No successful fresh-checkout result or DVC remote is yet verified. |
 
 ## Quantitative validation snapshot
 
@@ -101,9 +101,10 @@ These states are intentionally not collapsed into a single percentage. A green c
 - Candidate/fairness diagnostics — passed: [run 46682393937](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393937)
 - DQ/missingness stress — passed: [run 46682393783](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393783)
 - Serving API validation — passed: [run 46682393663](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393663)
-- CreditGuard CI — skipped: [run 46682393838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393838)
+- CreditGuard CI — PR-triggered run skipped: [run 46682393838](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682393838)
+- Exact-head push workflow — first job passed (Ruff, scoped typing, 636 passed / 4 skipped, acquisition, EDA, sanitized preparation and boundary checks); clean-checkout integration job still running: [run 46682384023](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46682384023)
 
-No exact-head clean-checkout success or combined commit status is recorded.(https://github.com/sharanyasharma8/CreditGuard/pull/63)
+The active exact-head clean-checkout job has not yet completed successfully; full pipeline acceptance remains pending.
 
 **Historical predecessor-head evidence only — commit `f41e695695cd13a1fde58aaa748cd010011b6939`, not current PR #63 head `a5b23be8ab32bd584585bd61f5489f81a1139f10`:**
 - [Earlier CreditGuard CI — failed in Ruff/scoped typing/full unit-suite step; clean-checkout steps skipped](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
@@ -111,4 +112,4 @@ No exact-head clean-checkout success or combined commit status is recorded.(http
 - [Earlier independent-validation checks — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
 - [Earlier sidecar assessment — passed](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
 
-Those predecessor-head results do not verify the current PR head. Current-head component results and skipped CI are listed separately above; no full clean-checkout pass is established.
+Those predecessor-head results do not verify the current PR head. Current-head component and first-job test evidence, plus the active clean-checkout attempt, are recorded above; no full clean-checkout pass is established.
