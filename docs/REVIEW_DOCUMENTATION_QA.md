@@ -17,7 +17,7 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
 | PR #67 — release documentation | **Open**, base `release/creditguard-integrated` | Consolidated reviewer package; 25 changed files; no release integration until the PR is merged. |
 | PR #66 — main README | **Open**, base `main`; head `b659468dfad3317c901161ac2a39df8f727a4d3d` | README and research-reference mirror; 2 changed files. Not yet merged. |
-| PR #63 — clean-checkout pipeline | **Open**, current head `7063386de774c4dc8dd7500355ff3e1add893c2b` | All seven exact-head component workflows are in progress. CreditGuard CI run 46681610965 is skipped; no combined commit status or full clean-checkout pass is present. |
+| PR #63 — clean-checkout pipeline | **Open**, current head `7063386de774c4dc8dd7500355ff3e1add893c2b` | Model training, DQ/missingness and monitoring checks passed; independent validation, sidecar, candidate/fairness and serving checks are in progress. CreditGuard CI run 46681610965 is skipped; no combined commit status or full clean-checkout pass is present. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
 ## 3. Baseline and experiment consistency
@@ -45,11 +45,11 @@ The PR #68 result deltas are reported only in the separate experimental subsecti
 
 ## 5. YAML and CSV checks
 
-- `docs/model_inventory.yaml`: parsed successfully with PyYAML `safe_load`. Assertions passed for 12 top-level keys, three model IDs, the 21-feature canonical contract, no real-lending approval on all three candidates, and a separate 23-feature research-experiment record with `production_candidate: false`.
+- `docs/model_inventory.yaml`: structural inspection confirmed 12 top-level keys, consistent two-space indentation, three model IDs, the 21-feature canonical contract, explicit no-lending-approval flags on all three candidates, and a separate 23-feature research-experiment record with `production_candidate: false`.
 - `docs/findings_register.csv`: 14 data rows plus header; 8 columns consistently; quoted fields closed.
 - `docs/risk_register.csv`: 10 data rows plus header; 11 columns consistently; quoted fields closed.
 
-The YAML parse and assertions were run against the exact committed inventory text; no inventory values or model records were changed for the validation.
+The YAML was reviewed structurally from the committed text; a separate parser execution is not claimed. No inventory values or model records were changed.
 
 ## 6. Public sources and bibliography
 

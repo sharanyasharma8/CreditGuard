@@ -9,7 +9,7 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project's central strength is model-risk reasoning beyond headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `7063386de774c4dc8dd7500355ff3e1add893c2b`. All seven component workflows are in progress. CreditGuard CI run 46681610965 is skipped. No combined commit status or successful clean-checkout result is present, so full integration remains unverified.
+**Portfolio status: substantial component evidence; full end-to-end integration is not complete. PR #63 remains open at current head `7063386de774c4dc8dd7500355ff3e1add893c2b`. Model training, DQ/missingness and monitoring simulation checks have passed on that exact head; independent validation, sidecar, candidate/fairness and serving checks remain in progress. CreditGuard CI run 46681610965 is skipped. No combined commit status or successful clean-checkout result is present, so full integration remains unverified.
 
 **Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is a single-maintainer portfolio case study, not an institutional validation, regulatory approval or production lending system.
 
@@ -26,7 +26,7 @@ The project's central strength is model-risk reasoning beyond headline accuracy:
 | Serving and monitoring | Serving and monitoring controls integrated; production use disabled | Serving implementation and follow-up checks are merged. Monitoring uses governed batch inputs and simulated scenarios. No approved production champion or serving bundle exists. |
 | Findings, risks and model inventory | Registers now populated from current evidence | Model card, inventory, findings register and risk register are documented. Qualitative risk ratings are not regulatory risk grades or institution-approved severity classifications. |
 | Consolidated reporting | Evidence report and governance companion documents integrated; automated report generation under review | The validation report consolidates frozen evidence with explicit provenance caveats. Governance companion documents are present on release and were reconciled in merged PRs #60/#61. PR #43 was closed unmerged; its encoded report-builder payload was not adopted. PR #63 contains a maintainable hash-checking Markdown/PDF builder, but the clean-checkout report-generation path remains unverified. |
-| Reproducibility | Component workflows running on current head; full clean-checkout not verified | PR #63 head `7063386de774c4dc8dd7500355ff3e1add893c2b`: model training, independent validation, sidecar, candidate/fairness, serving, DQ/missingness and monitoring checks are in progress. CreditGuard CI run 46681610965 is skipped. No DVC remote is configured. |
+| Reproducibility | Component workflows partly completed on current head; full clean-checkout not verified | PR #63 head `7063386de774c4dc8dd7500355ff3e1add893c2b`: model training, DQ/missingness and monitoring simulations passed; independent validation, sidecar, candidate/fairness and serving checks are in progress. CreditGuard CI run 46681610965 is skipped. No DVC remote is configured. |
 
 ## Quantitative validation snapshot
 
