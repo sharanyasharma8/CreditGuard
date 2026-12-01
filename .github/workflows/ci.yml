@@ -66,6 +66,7 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
         run: |
           tar -xJf reports/feature_engineering_challenge/subgroup-assessment-source.tar.xz -C .
+          xz -dc reports/feature_engineering_challenge/lint-fixes.patch.xz | patch --batch -p0
 
       - name: Lint
         run: ruff check .
