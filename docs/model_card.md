@@ -102,3 +102,14 @@ Subgroup intervals in the current no-refit validation package use within-group r
 - [Portable model artifact contract](MODEL_ARTIFACT_PORTABILITY.md)
 - [Assumptions and limitations](assumptions_and_limitations.md)
 - [Findings register](findings_register.csv)
+
+
+## Lifecycle governance and change control
+
+The lifecycle status of each candidate is **restricted educational development / pre-approval**. The model inventory is the authoritative version register. The project has not approved any candidate for real lending use; no production champion, calibrated probability mapping, operating threshold, decision policy or live monitoring deployment exists.
+
+Changes to source data, features, preprocessing, model configuration, training, calibration, thresholds, serving or monitoring are governed by [model change control](model_change_control.md). Lifecycle gates, review duties and approval evidence are defined in [model lifecycle governance](model_lifecycle_governance.md). Operational indicators, provisional thresholds and escalation are specified in [monitoring and escalation](monitoring_and_escalation_standard.md).
+
+Use the reusable records in [governance templates](governance_templates/README.md) for change requests, periodic reviews, monitoring exceptions, validation opinions, use restrictions and retirement. These templates do not create approvals; records must identify the actual model version, evidence hashes and authorized decision-maker.
+
+**Current disposition remains NOT APPROVED FOR REAL LENDING USE.**
