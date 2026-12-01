@@ -183,3 +183,37 @@ This experiment must be read separately from the integrated 21-feature baseline 
 The paired bootstrap uses 1,000 duplicate-group resamples over 5,977 validation groups, seed 42. The two retained features have correlation 0.822; their standardized coefficients were positive in all five CV folds. These diagnostics support continued research on the feature hypothesis, not an independent causal interpretation or population-level conclusion.
 
 **Status:** draft, unmerged PR #68. Exact-head workflow 46667291712 succeeded on a4a3598ce76ec7fa33d39ccddd64c6a4351795c9. The experiment has not been merged, integrated into the 21-feature feature contract, included in the fitted three-candidate artifact or independently approved. It does not change the model inventory baseline, model card results, candidate selection, calibration, threshold, final-test boundary or model-use restriction.
+
+
+## 15. Prioritized remediation plan and unresolved questions
+
+### Priority 0 — preserve the current safety boundary
+
+1. Keep **NOT APPROVED FOR REAL LENDING USE** in force for every candidate and serving artifact.
+2. Do not fit or approve a real calibrator, set an operating threshold, declare a production champion or access the final-test outcomes without the separately required signed authorization and frozen evidence.
+3. Complete the MR-11 historical-copy inventory and disposition. Retain the original-exposure record, document the retained/withdrawn historical copies and obtain the appropriately scoped independent review before making a strict untouched-test attestation.
+
+### Priority 1 — resolve integration and model-input blockers
+
+4. Verify exact-head CI for PR #63 and run the dependent clean-checkout acquisition-to-report workflow on the exact integrated revision. Reconcile all source, split, artifact, prediction and report hashes; do not infer success from the PR description or component runs.
+5. Obtain a serving-owned missing-value and invalid-input contract. Add tests for the documented behavior and only then conduct missingness stress.
+6. Investigate DQ-01 and the Random Forest train/held-out-CV gap under a pre-specified, training/validation-only protocol. Retain uncertainty and do not infer that DQ-01 caused the gap or retune against the reserved test.
+
+### Priority 2 — establish whether a new model/use case can be assessed
+
+7. Define the intended population, product, time horizon, decision, legal entity/jurisdiction and data rights before treating this educational target as a real-use specification.
+8. Obtain current, representative and timestamped data sufficient for temporal and external validation; the 2005 Taiwan cohort cannot provide that evidence.
+9. Improve subgroup uncertainty and support, align analysis to an actual approved policy threshold if one is ever proposed, and obtain use-specific legal/compliance advice. Current descriptive statistics are not a fairness certification.
+10. If pursuing PR #68's 23-feature hypothesis, complete review under change control, assess feature semantics and subgroup effects, integrate as a separately versioned change, and obtain full affected-scope independent revalidation. Do not overwrite the 21-feature evidence baseline.
+
+### Unresolved questions
+
+- What population, product, observation horizon and decision would any future model be intended to support?
+- What lawful, current and time-stamped source data could support that population and purpose?
+- What is the approved serving behavior for missing, non-finite, out-of-range and unseen-category inputs?
+- What evidence explains the Random Forest generalisation gap, and how much of DQ-01's observed profile affects it?
+- Which historical MR-11 copies remain, who controls their disposition, and what exact scope can an independent reviewer attest to?
+- Who would hold actual model ownership, validation independence, use authority and operational monitoring responsibility in a future organization?
+- What business costs, policy constraints and applicable legal rules would govern calibration, thresholds and decision outcomes?
+
+These are prerequisites/questions, not completed actions or approvals. The current use restriction remains unchanged.

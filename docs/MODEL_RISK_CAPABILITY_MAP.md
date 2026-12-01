@@ -60,3 +60,12 @@ CreditGuard is a single-maintainer portfolio case study using public historical 
 A draft feature-engineering challenger adds two repayment-history summaries to a Logistic Regression comparison, producing a **23-feature experimental design**. The experiment reports validation metric improvements over its 21-feature Logistic Regression comparator and paired group-bootstrap intervals excluding zero for the four reported metric differences. Its exact-head CI run 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9.
 
 This is an unmerged draft PR, not part of the integrated model inventory, fitted three-candidate artifact, canonical 21-feature contract or production-candidate selection. The 23-feature result is not included in the frozen baseline metrics above and does not establish current-population suitability, calibration, fairness, external generalisation or a champion decision.
+
+
+## Reproducibility and change status (1 December 2026)
+
+The current release branch contains component-level data, training, validation, challenge and monitoring evidence. It does not yet contain a verified full clean-checkout data-to-report run. PR #63 is the current open integration proposal at head `168e3071ac9c57eebd83fa44e0306e5a129be62b`; no workflow run or status check was returned for that exact head in the inspected record. The end-to-end integration therefore remains **under review / not verified**.
+
+Draft PR #68 is a separate 23-feature Logistic Regression feature-engineering challenger. Its exact-head CI run 46667291712 succeeded on commit `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9`, but the experiment remains unmerged and outside the integrated 21-feature baseline, model inventory candidate set and frozen three-model results.
+
+The governance package contains lifecycle, change-control and monitoring standards plus reusable templates. It is proposed project governance, not evidence that named roles, independent institutional reviewers, approval authorities or live monitoring operations exist.

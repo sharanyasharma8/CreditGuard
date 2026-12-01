@@ -85,3 +85,10 @@ Draft PR #68 tests a feature-engineering hypothesis for Logistic Regression: add
 On that experiment's validation comparison, the 23-feature challenger improved ROC-AUC by 0.04541 (paired 95% interval +0.03493 to +0.05596), PR-AUC by 0.01401 (+0.00242 to +0.02468), and reduced Brier by 0.00637 (−0.00808 to −0.00470) and log loss by 0.02517 (−0.03037 to −0.02000). The two features are correlated (0.822); their coefficients are positive across five folds, but that does not establish causality or transportability.
 
 This remains **experimental work in draft PR #68**, not part of the integrated baseline. Exact-head workflow 46667291712 succeeded on commit a4a3598ce76ec7fa33d39ccddd64c6a4351795c9; the PR remains open and unmerged. The original 21-feature contract, three fitted candidate artifacts, model inventory and core validation results are unchanged. Do not describe the challenger as an approved replacement, a production champion or independent institutional validation.
+
+
+## 14. Is the full clean-checkout workflow integrated and verified?
+
+No. PR #63 is the current open DVC/Make data-to-report integration proposal. Its current head is `168e3071ac9c57eebd83fa44e0306e5a129be62b`. No exact-head GitHub Actions workflow run or commit status was returned in the inspected record. The self-scan repair described in the PR is a proposed code change, not evidence that the exact current head passed. A fresh-checkout acquisition-to-report run must pass and its output hashes must be reconciled before full reproducibility is claimed.
+
+Component-specific data, training, independent validation, conceptual challenge and monitoring results remain valid only for their identified source revisions and artifacts. A successful component run is not an end-to-end result.

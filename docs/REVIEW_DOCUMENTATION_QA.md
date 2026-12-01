@@ -1,67 +1,89 @@
 # Reviewer documentation QA report
 
 **QA date:** 1 December 2026  
-**Release documentation branch:** docs/portfolio-documentation-refresh  
-**Main README branch:** docs/portfolio-readme-refresh-main  
-**Reviewed implementation baseline:** release/creditguard-integrated at 148928a3e38ebf7b5ca73a3399b589fcf6f1effc  
-**PRs:** #67 (release documentation) and #66 (main README mirror)
+**Release documentation branch:** `docs/portfolio-documentation-refresh`  
+**Main README branch:** `docs/portfolio-readme-refresh-main`  
+**Reviewed implementation baseline:** `release/creditguard-integrated` at `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`  
+**Reviewer PRs:** #67 (release documentation) and #66 (main README mirror)
 
-## 1. Scope
+## 1. Scope and limits
 
-This report records documentation and evidence-boundary checks for the consolidated reviewer package. It does not certify model performance, regulatory compliance, end-to-end reproducibility, external validation or lending approval.
+This report records documentation, navigation, citation and evidence-boundary checks for the consolidated reviewer package. It is not a model validation opinion, regulatory-compliance assessment, certification, or approval decision.
 
-## 2. Repository and pull-request state
+## 2. Branch and pull-request state at QA
 
-| Workstream | Current state at QA | Interpretation |
+| Workstream | State | Interpretation |
 |---|---|---|
-| PR #65 — lifecycle governance | Closed as superseded | Its lifecycle standards and six templates were ported into PR #67; no separate open lifecycle integration route remains |
-| PR #67 — documentation refresh | Open; target is release/creditguard-integrated | Consolidated documentation package |
-| PR #66 — main README refresh | Open; target is main | Mirrors the README research section and contains the referenced bibliography |
-| PR #63 — clean-checkout pipeline | Open, current head 168e3071ac9c57eebd83fa44e0306e5a129be62b | No workflow run or commit status was returned for this exact head in the inspected record; full integration remains unverified |
-| PR #68 — feature engineering challenger | Draft, open, unmerged | 23-feature experiment only; exact-head CI run 46667291712 succeeded on a4a3598ce76ec7fa33d39ccddd64c6a4351795c9; not integrated into the baseline |
+| PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
+| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; head `63e1ab9eb179a19b67d18270f6f596ed37e2f8c7` | Consolidated reviewer package; 25 changed files; 9 commits ahead of release, zero commits behind. Not yet merged. |
+| PR #66 — main README | **Open**, base `main`; head `b659468dfad3317c901161ac2a39df8f727a4d3d` | README and research-reference mirror; 2 changed files. Not yet merged. |
+| PR #63 — clean-checkout pipeline | **Open**, current head `168e3071ac9c57eebd83fa44e0306e5a129be62b` | No workflow run or commit status was returned for this exact head in the inspected record. The end-to-end data-to-report integration remains unverified. |
+| PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
-## 3. Evidence consistency checks
+## 3. Baseline and experiment consistency
 
-| Check | Required interpretation | Result |
-|---|---|---|
-| Baseline feature count | Canonical integrated model card and inventory remain at 21 predictive features | Preserved |
-| Candidate inventory | Three fitted candidates: Logistic Regression, Random Forest, XGBoost | Preserved |
-| Candidate status | Random Forest is a development candidate, not a production champion | Preserved |
-| Challenger distinction | PR #68's 23-input Logistic Regression remains separate experimental work | Explicitly labelled in memo, technical defense, capability map, model card, inventory and scorecard |
-| Frozen metrics | Baseline metrics are historical frozen raw-validation values; later refresh verified hashes, not recalculation | Preserved |
-| Calibration / threshold | No approved calibrator, operating threshold or risk band | Preserved |
-| Final-test boundary | No final-test outcomes or performance metrics; strict untouched-test attestation withheld under MR-11 | Preserved |
-| MR-11 | Exporter remediation verified on regenerated evidence; historical copies and reviewer sign-off unresolved | Preserved |
-| Monitoring | Local/CI simulations only; no live telemetry or empirically supported production thresholds | Preserved |
-| Use disposition | NOT APPROVED FOR REAL LENDING USE | Preserved |
+| Check | Verified interpretation |
+|---|---|
+| Canonical scoring contract | **21 predictive features** in the integrated baseline. |
+| Integrated candidate set | Three fitted candidates: Logistic Regression, Random Forest and XGBoost. |
+| Candidate disposition | Random Forest is only a **development candidate**, not a production champion. |
+| 23-feature experiment | PR #68 adds two documented repayment-history summaries to a Logistic Regression challenger. It remains separate draft research, not a fourth integrated candidate or a changed model inventory baseline. |
+| Statsmodels comparator | The earlier training-only statsmodels Logistic Regression comparator is a separate conceptual-challenge exercise; it is not the PR #68 23-feature experiment. |
+| Frozen baseline metrics | Historical raw-validation calculations. The later artifact refresh checked prediction, label and split hashes but did not recalculate the original metrics. |
+| Calibration and decisions | No approved calibrator, operating threshold, risk band or lending-use decision. |
+| Final-test boundary | No final-test performance results are claimed. MR-11 strict untouched-test attestation remains withheld. |
+| Monitoring | Local/CI monitoring prototype and deterministic simulations only; no live telemetry or empirically supported production alert limits. |
 
-## 4. Structural and syntax checks
+The PR #68 result deltas are reported only in the separate experimental subsection of the reviewer memorandum and in clearly labelled notes in the technical defense, capability map, model card and inventory. They are not substituted into the frozen 21-feature baseline table.
 
-- README research bibliography contains the five requested papers and concise one-sentence links to the exact methods they inform.
-- Each paper is accompanied by a limitation statement preventing its findings from being treated as CreditGuard model evidence.
-- The 17 April 2026 interagency guidance is represented as current, risk-based and non-prescriptive; SR 11-7 and SR 21-8 are described as superseded; generative and agentic AI are described as outside the guidance scope.
-- The 21-feature baseline, separate 23-feature experiment and prior statsmodels comparator are kept distinct.
-- The model inventory YAML is checked for consistent root keys, list indentation and quoted scalar values; its candidate list remains three items.
-- CSV findings and risk registers are checked for consistent field counts, quote closure and row structure.
-- No model code, training output, metric file, fitted artifact or approval decision is changed by this documentation work.
+## 4. Relative-link checks
 
-## 5. Link checks
+- **Release branch:** 103 relative Markdown link targets across the README, reviewer materials, lifecycle/change/monitoring standards and templates resolved against the branch tree; no missing target was found.
+- **Main README branch:** 2 branch-local relative references resolved; 2 links to the release documentation branch resolved against that branch tree. The README now points its reviewer-memorandum link to the release documentation branch rather than to a file absent from `main`.
+- Directory links were checked against their README index where applicable.
+- Link checks are branch-sensitive while PRs #66 and #67 remain open. Re-run after any file rename or branch integration.
 
-The package's relative links are intended to resolve within the release documentation branch. Main-branch README references its local research bibliography and uses links to release documentation for the reviewer package. External DOI, publisher and supervisory sources were checked against their publisher/regulator pages on 1 December 2026.
+## 5. YAML and CSV checks
 
-The review must be rerun after any subsequent README navigation change or file rename. Branch-local links to files proposed in the same open PR resolve in the PR branch; the corresponding release-branch URLs become canonical after PR #67 is merged.
+- `docs/model_inventory.yaml`: structural inspection found 12 unique top-level keys, consistent two-space indentation, exactly three model IDs, a 21-feature declaration, lifecycle-document references and the preserved use restriction. The experimental subsection is a separate research-experiment record; it does not add a model candidate.
+- `docs/findings_register.csv`: 14 data rows plus header; 8 columns consistently; quoted fields closed.
+- `docs/risk_register.csv`: 10 data rows plus header; 11 columns consistently; quoted fields closed.
 
-## 6. Prohibited-language and authorship checks
+The inventory check was a structural YAML review of the committed text; no Python YAML parser was run as part of this documentation-only review.
 
-The public documentation is intended to remain employer-neutral. It contains no target employer, hiring team, job title, job ID, application purpose, account identity, tool identity or assistant reference. It does not claim external collaboration, independent institutional review or approval signatures.
+## 6. Public sources and bibliography
 
-## 7. Unresolved QA limitations
+The 17 April 2026 Federal Reserve letter, interagency guidance and OCC Bulletin 2026-13 were checked against their original regulator pages. The package correctly records that SR 26-2 supersedes SR 11-7 and SR 21-8, that the revised guidance is risk-based and non-prescriptive, and that generative and agentic AI models are outside its scope. The OCC page also records the rescissions and scope qualifications described in the mapping.
 
-- Documentation PRs #66 and #67 remain unmerged.
-- PR #65 is closed as superseded; its contents are included in PR #67 but are not separately merged into the release branch.
-- PR #63's exact-head CI and full clean-checkout integration remain unverified.
-- PR #68 remains a draft; the challenger requires review, integration and independent revalidation before any baseline change.
-- Link validity is branch-sensitive until PR #67 is merged into release/creditguard-integrated.
-- No code/runtime/model tests are claimed for this documentation-only change.
+The five requested research entries were cross-checked against publisher or proceedings metadata for author names, titles, venue, year and page range:
+- Yeh and Lien (2009), *Expert Systems with Applications* 36(2), 2473–2480, DOI 10.1016/j.eswa.2007.12.020.
+- Niculescu-Mizil and Caruana (2005), ICML 2005, 625–632, DOI 10.1145/1102351.1102430.
+- Kozodoi, Jacob and Lessmann (2022), *European Journal of Operational Research* 297(3), 1083–1094, DOI 10.1016/j.ejor.2021.06.023.
+- Fuster et al. (2022), *The Journal of Finance* 77(1), 5–47, DOI 10.1111/jofi.13090.
+- Rabanser, Günnemann and Lipton (2019), NeurIPS 32.
 
-**Final QA disposition:** documentation package is internally prepared for review; release integration, pipeline reproducibility and model-use approval remain separate open decisions.
+The Rabanser PDF and Fuster publisher page opened directly. The DOI resolver requests for the Yeh/Lien and Kozodoi papers redirected to publisher pages that the browser could not retrieve; the Niculescu-Mizil/Caruana DOI page returned access denied. Their metadata were nevertheless confirmed against publisher-indexed or proceedings records. The DOI strings are retained exactly as requested.
+
+Each paper's project connection is explicitly bounded. External papers are methodological context, not evidence of CreditGuard performance, fairness, calibration, shift robustness or suitability. The bibliography does not attribute unimplemented methods to the project.
+
+## 7. Public-language and evidence-boundary checks
+
+The 16 core reviewer Markdown documents and 7 governance-template Markdown files were scanned for organization-specific, recruitment-oriented, account-specific and assistant/tool attribution language. No such prohibited wording was found after the QA wording was corrected.
+
+The public narrative does not claim external collaboration, organizationally independent validation, regulatory compliance, committee approval or approval signatures. It preserves the single-maintainer separation-of-duties limitation and the model-use restriction.
+
+No model code, training metrics, validation outputs, artifacts, reserved-test data or model-use decisions were changed by these documentation commits.
+
+## 8. Runtime and test scope
+
+No model, data, or runtime test suite was run for PRs #66/#67 because the changes are documentation-only. The successful PR #68 workflow is cited only as evidence for that separate experimental branch; it is not a release-baseline test result. PR #63 has no exact-current-head workflow result in the inspected record, so no full clean-checkout pass is claimed.
+
+## 9. Remaining limitations
+
+- PRs #66 and #67 remain open and unmerged.
+- PR #63 still requires exact-head CI and a successful fresh-checkout data-to-report run before full reproducibility can be claimed.
+- PR #68 requires review and a separate change/revalidation decision before its features could enter the canonical baseline.
+- Historical MR-11 copies and independent untouched-test sign-off remain unresolved.
+- Missing-value behavior, DQ-01 impact, the Random Forest generalisation gap, historical-population limitations, subgroup uncertainty and approval gates remain open as described in the review memorandum and registers.
+
+**QA disposition:** reviewer documentation is internally prepared for review on its feature branches. Release integration, full-pipeline reproducibility and any change in model-use status remain separate, outstanding decisions.
