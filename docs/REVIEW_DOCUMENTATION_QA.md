@@ -18,7 +18,7 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
 | PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; reviewed head `764b5fcb3cef730e7441b79bad5a44d681be9e2e` | Consolidated reviewer package; 25 changed files. This reviewed head passed CI run 46685951646 and independent-validation run 46685951116. PR remains unmerged; no release integration until merged. |
 | PR #66 — main README | **Open**, base `main`; latest head `60b551d53e60da3e23d86853f38eca0613d5bf7c` | README and research-reference mirror; 2 changed files. Current-head CI run 46685565293 passed. Not yet merged. |
-| PR #63 — clean-checkout pipeline | **Open**, current head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (snapshot 1 December 2026) | All six component workflows passed, including independent train-validation sidecar assessment. The push-triggered exact-head workflow 46682384023 passed Ruff, scoped typing, 636 tests (4 skipped), acquisition, EDA, sanitized preparation and export-boundary checks. Its separate clean-checkout data-to-report job is still running. PR-triggered CI run 46682393838 was skipped. Full integration acceptance remains pending. |
+| PR #63 — clean-checkout pipeline | **Open**, current head `a5b23be8ab32bd584585bd61f5489f81a1139f10` (snapshot 1 December 2026) | All seven component workflows passed, including independent train-validation sidecar assessment. The push-triggered exact-head workflow 46682384023 passed Ruff, scoped typing, 636 tests (4 skipped), acquisition, EDA, sanitized preparation and export-boundary checks. Its separate clean-checkout data-to-report job is still running. PR-triggered CI run 46682393838 was skipped. Full integration acceptance remains pending. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
 
 ### Follow-up pipeline status check (1 December 2026)
@@ -44,9 +44,9 @@ The PR #68 result deltas are reported only in the separate experimental subsecti
 ## 4. Relative-link checks
 
 - **Release branch:** 103 relative Markdown link targets across the README, reviewer materials, lifecycle/change/monitoring standards and templates resolved against the branch tree; no missing target was found.
-- **Main README branch:** 2 branch-local relative references resolved; 19 links to the release documentation branch resolved against that branch tree. The README points its reviewer-memorandum link to the release documentation branch rather than to a file absent from `main`.
+- **Main README branch:** 2 branch-local relative references resolved; 19 cross-branch links (18 unique documentation paths) are pinned to immutable commit `07cafa03fb7c31a68b68e0ad4a4282a94814f975` and all 18 targets were fetched successfully from that revision. The reviewer-memorandum link therefore does not depend on the documentation branch name remaining available.
 - Directory links were checked against their README index where applicable.
-- Link checks are branch-sensitive while PRs #66 and #67 remain open. Re-run after any file rename or branch integration.
+- The README's local relative references remain branch-sensitive. Cross-branch documentation permalinks are immutable; recheck them if their source paths or pinned revision are intentionally changed.
 
 ## 5. YAML and CSV checks
 
