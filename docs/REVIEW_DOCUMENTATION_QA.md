@@ -15,7 +15,7 @@ This report records documentation, navigation, citation and evidence-boundary ch
 | Workstream | State | Interpretation |
 |---|---|---|
 | PR #65 — lifecycle governance | **Closed as superseded**, not merged | The three lifecycle standards and six reusable templates were ported into PR #67. The separate integration route is closed to avoid competing documentation branches. |
-| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; head `63e1ab9eb179a19b67d18270f6f596ed37e2f8c7` | Consolidated reviewer package; 25 changed files; 9 commits ahead of release, zero commits behind. Not yet merged. |
+| PR #67 — release documentation | **Open**, base `release/creditguard-integrated`; head `a414dccfaaec9ffb9bbc7b006e97b6ced00a5c0a` | Consolidated reviewer package; 25 changed files; 13 commits ahead of release, zero commits behind. Not yet merged. |
 | PR #66 — main README | **Open**, base `main`; head `b659468dfad3317c901161ac2a39df8f727a4d3d` | README and research-reference mirror; 2 changed files. Not yet merged. |
 | PR #63 — clean-checkout pipeline | **Open**, current head `168e3071ac9c57eebd83fa44e0306e5a129be62b` | No workflow run or commit status was returned for this exact head in the inspected record. The end-to-end data-to-report integration remains unverified. |
 | PR #68 — feature-engineering challenger | **Draft, open, unmerged**, head `a4a3598ce76ec7fa33d39ccddd64c6a4351795c9` | 23-feature Logistic Regression experiment only. Exact-head CI run 46667291712 succeeded, but the experiment is not integrated into the canonical baseline. |
