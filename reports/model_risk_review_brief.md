@@ -1,7 +1,7 @@
 # CreditGuard — model-risk review memorandum
 
 **Assessment date:** 1 December 2026  
-**Reviewed baseline:** \`release/creditguard-integrated\` — \`148928a3e38ebf7b5ca73a3399b589fcf6f1effc\`  
+**Reviewed baseline:** `release/creditguard-integrated` — `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`  
 **Model-use disposition:** **NOT APPROVED FOR REAL LENDING USE**  
 **Nature of this document:** educational technical review of repository evidence; not an external validation, institutional committee decision, regulatory opinion or approval.
 
@@ -48,7 +48,7 @@ The controlled training artifact contains fitted two-step pipelines for Logistic
 
 The registered comparison rule uses training-only cross-validation negative log loss as the primary tuning metric. The registered candidate rule then considers candidates within 0.005 of the best validation ROC-AUC, requires a converged raw validation calibration-slope diagnostic in [0.90, 1.10], and applies the configured simplicity order. This rule identifies Random Forest as the **development candidate**, not a production champion.
 
-Training provenance: run 46134589735, artifact 15260620104, SHA-256 \`8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449\`. Clean-process verification run 46135028121, artifact 15260038480, reproduced 6,000 validation predictions for each model with development-package imports blocked.
+Training provenance: run 46134589735, artifact 15260620104, SHA-256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. Clean-process verification run 46135028121, artifact 15260038480, reproduced 6,000 validation predictions for each model with development-package imports blocked.
 
 ## 5. Independent validation methodology and limits
 
@@ -113,11 +113,11 @@ Existing register ratings (Critical/High/Medium/Low) are project-level qualitati
 
 ### MR-11: precise residual status
 
-The exporter and sidecar-attestation changes are merged through PR #51 and PR #54. Release workflow 46275575811 generated artifact 15316430427 (SHA-256 \`a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f\`). The inspected artifact retained only permitted final-test lineage metadata; no final-test rows appeared in split-index/group exports, outcome fields were withheld and sidecar no-export attestations were false. However, historical upstream artifacts had exposed aggregate outcomes and identifiers; historical copies remain retained. Therefore technical export control remediation is verified, but strict untouched-test attestation and historical-copy disposition remain open. The findings register's “Remediated” label must not be read as closure of the residual risk RSK-010.
+The exporter and sidecar-attestation changes are merged through PR #51 and PR #54. Release workflow 46275575811 generated artifact 15316430427 (SHA-256 `a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f`). The inspected artifact retained only permitted final-test lineage metadata; no final-test rows appeared in split-index/group exports, outcome fields were withheld and sidecar no-export attestations were false. However, historical upstream artifacts had exposed aggregate outcomes and identifiers; historical copies remain retained. Therefore technical export control remediation is verified, but strict untouched-test attestation and historical-copy disposition remain open. The findings register's “Remediated” label must not be read as closure of the residual risk RSK-010.
 
 ## 10. Monitoring requirements
 
-The current monitor is a local/CI prototype using governed reference/current batches, PSI, KS and Jensen–Shannon diagnostics, input-quality checks and delayed-labelled outcome metrics. Six deterministic scenarios are simulations. There is no live data connection or production telemetry. The thresholds in \`config/monitoring_thresholds.yaml\` are explicitly provisional, including PSI amber/red 0.10/0.25 and sample-support floors. The code makes alert impact advisory and does not authorize model rejection, policy change or retraining.
+The current monitor is a local/CI prototype using governed reference/current batches, PSI, KS and Jensen–Shannon diagnostics, input-quality checks and delayed-labelled outcome metrics. Six deterministic scenarios are simulations. There is no live data connection or production telemetry. The thresholds in `config/monitoring_thresholds.yaml` are explicitly provisional, including PSI amber/red 0.10/0.25 and sample-support floors. The code makes alert impact advisory and does not authorize model rejection, policy change or retraining.
 
 Before any live use, monitoring design would need representative baseline windows, cadence, delayed-label/censoring rules, statistically justified alert limits, subgroup monitoring, event handling, operational owner, escalation and documented change/revalidation triggers.
 
@@ -147,17 +147,17 @@ CreditGuard may be used only as an educational model-development and model-risk 
 ## 13. Key evidence and references
 
 ### Repository evidence
-- Model card: [\`docs/model_card.md\`](../docs/model_card.md)
-- Model inventory: [\`docs/model_inventory.yaml\`](../docs/model_inventory.yaml)
-- Findings/risk registers: [\`docs/findings_register.csv\`](../docs/findings_register.csv), [\`docs/risk_register.csv\`](../docs/risk_register.csv)
-- Data/DQ-01 evidence: [\`docs/DQ01_TRAINING_EVIDENCE.md\`](../docs/DQ01_TRAINING_EVIDENCE.md)
-- Validation report: [\`reports/validation_report.md\`](validation_report.md)
-- Validation addendum: [\`reports/INDEPENDENT_VALIDATION_ADDENDUM.md\`](INDEPENDENT_VALIDATION_ADDENDUM.md)
-- Current artifact refresh: [\`reports/current_artifact_validation_refresh.md\`](current_artifact_validation_refresh.md)
-- Conceptual challenge: [\`reports/conceptual_challenge_integration.md\`](conceptual_challenge_integration.md)
-- Monitoring plan: [\`docs/monitoring_plan.md\`](../docs/monitoring_plan.md)
-- Calibration and decision controls: [\`docs/CALIBRATION_HANDOFF.md\`](../docs/CALIBRATION_HANDOFF.md), [\`config/validation_criteria.yaml\`](../config/validation_criteria.yaml)
-- Final-test controls: [\`src/common/test_boundary.py\`](../src/common/test_boundary.py), [\`src/validation/gates.py\`](../src/validation/gates.py)
+- Model card: [`docs/model_card.md`](../docs/model_card.md)
+- Model inventory: [`docs/model_inventory.yaml`](../docs/model_inventory.yaml)
+- Findings/risk registers: [`docs/findings_register.csv`](../docs/findings_register.csv), [`docs/risk_register.csv`](../docs/risk_register.csv)
+- Data/DQ-01 evidence: [`docs/DQ01_TRAINING_EVIDENCE.md`](../docs/DQ01_TRAINING_EVIDENCE.md)
+- Validation report: [`reports/validation_report.md`](validation_report.md)
+- Validation addendum: [`reports/INDEPENDENT_VALIDATION_ADDENDUM.md`](INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Current artifact refresh: [`reports/current_artifact_validation_refresh.md`](current_artifact_validation_refresh.md)
+- Conceptual challenge: [`reports/conceptual_challenge_integration.md`](conceptual_challenge_integration.md)
+- Monitoring plan: [`docs/monitoring_plan.md`](../docs/monitoring_plan.md)
+- Calibration and decision controls: [`docs/CALIBRATION_HANDOFF.md`](../docs/CALIBRATION_HANDOFF.md), [`config/validation_criteria.yaml`](../config/validation_criteria.yaml)
+- Final-test controls: [`src/common/test_boundary.py`](../src/common/test_boundary.py), [`src/validation/gates.py`](../src/validation/gates.py)
 
 ### Public supervisory references
 - Federal Reserve SR 26-2, 17 April 2026: https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm

@@ -1,6 +1,6 @@
 # CreditGuard — technical review questions and defensible answers
 
-**Assessment baseline:** \`release/creditguard-integrated\` at \`148928a3e38ebf7b5ca73a3399b589fcf6f1effc\`  
+**Assessment baseline:** `release/creditguard-integrated` at `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`  
 **Use disposition:** **NOT APPROVED FOR REAL LENDING USE**
 
 This material is a concise explanation of the evidence and its limits. It does not imply that an external reviewer, committee or regulated institution has approved the work.
@@ -69,7 +69,7 @@ CreditGuard has no approved threshold. Its 17 cutoff grid is a diagnostic sensit
 
 Monitoring should cover input data quality and distribution, score distribution, delayed-label performance, calibration, subgroup outcomes, implementation changes and population/context changes. Baselines, time windows, label lags, minimum support, alert thresholds and response procedures need to be defined in relation to the model's actual use and materiality.
 
-CreditGuard's prototype accepts governed reference/current batches, applies reference-fitted PSI, KS and Jensen–Shannon diagnostics, screens input quality, and gates labelled outcomes on the elapsed \`label_available_at\` timestamp. Its scenarios are simulated, its thresholds are explicitly provisional and alerts are advisory. There is no live telemetry. A production monitoring plan would still require real baselines, approved thresholds, named operational ownership, escalation, change control and incident playbooks.
+CreditGuard's prototype accepts governed reference/current batches, applies reference-fitted PSI, KS and Jensen–Shannon diagnostics, screens input quality, and gates labelled outcomes on the elapsed `label_available_at` timestamp. Its scenarios are simulated, its thresholds are explicitly provisional and alerts are advisory. There is no live telemetry. A production monitoring plan would still require real baselines, approved thresholds, named operational ownership, escalation, change control and incident playbooks.
 
 ## 12. What further validation would be needed before any real lending deployment?
 

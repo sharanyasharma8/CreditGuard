@@ -1,7 +1,7 @@
 # Public model-risk guidance mapping
 
 **Assessment date:** 1 December 2026  
-**Repository baseline reviewed:** \`release/creditguard-integrated\` at \`148928a3e38ebf7b5ca73a3399b589fcf6f1effc\`  
+**Repository baseline reviewed:** `release/creditguard-integrated` at `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`  
 **Project status:** educational credit-risk modelling and model-risk case study  
 **Use disposition:** **NOT APPROVED FOR REAL LENDING USE**
 
@@ -55,7 +55,7 @@ The April 2026 guidance excludes generative and agentic AI models from its scope
 The status attached to a control must be read precisely:
 
 - **Implemented:** code, configuration or documentation for the control exists in the reviewed release tree.
-- **Integrated into release:** the control is present on \`release/creditguard-integrated\` at the baseline SHA above, rather than only on a feature branch or open pull request.
+- **Integrated into release:** the control is present on `release/creditguard-integrated` at the baseline SHA above, rather than only on a feature branch or open pull request.
 - **Verified on identified revision:** a named workflow or test result supports the claim for a specific commit or artifact. It does not automatically verify later revisions.
 - **Under review:** proposed work remains in an open pull request or has not passed the required review/integration step.
 - **Blocked:** an explicit dependency or authorization prevents the next step.
@@ -72,12 +72,12 @@ A passing unit test, a green component workflow, a successful artifact load, and
 **Why it matters.** A technically correct score can still be inappropriate when the target, population, feature semantics or decision context do not match the proposed use.
 
 **CreditGuard evidence.**
-- \`docs/model_card.md\` identifies next-month credit-card default prediction as the educational objective and prohibits real lending use.
-- \`src/development/train.py\`, \`params.yaml\`, and \`config/validation_criteria.yaml\` record candidate methods, fold-local preprocessing and pre-registered selection criteria.
+- `docs/model_card.md` identifies next-month credit-card default prediction as the educational objective and prohibits real lending use.
+- `src/development/train.py`, `params.yaml`, and `config/validation_criteria.yaml` record candidate methods, fold-local preprocessing and pre-registered selection criteria.
 - The feature contract contains 21 predictive variables; source ID is lineage-only and SEX/MARRIAGE are kept in separate aligned sidecars.
-- \`docs/PROJECT_ARCHITECTURE.md\` distinguishes the target lifecycle from stages not yet run together.
+- `docs/PROJECT_ARCHITECTURE.md` distinguishes the target lifecycle from stages not yet run together.
 
-**Status.** Purpose, input contract and model-development code are implemented and integrated. Controlled three-candidate training is verified by workflow 46134589735, artifact 15260620104, SHA-256 \`8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449\`. Clean-process load and prediction parity were recorded in run 46135028121, artifact 15260038480. Full data-to-report reproducibility is **under review**, not complete.
+**Status.** Purpose, input contract and model-development code are implemented and integrated. Controlled three-candidate training is verified by workflow 46134589735, artifact 15260620104, SHA-256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. Clean-process load and prediction parity were recorded in run 46135028121, artifact 15260038480. Full data-to-report reproducibility is **under review**, not complete.
 
 **Gaps and response.** The intended use is educational, so no lending policy, applicant workflow, product decision or business loss function has been defined. Keep use restrictions explicit. A future real-use case would need a separately specified target, population, decision context, data rights, user requirements and approved methodology before development could be assessed for that purpose.
 
@@ -88,10 +88,10 @@ A passing unit test, a green component workflow, a successful artifact load, and
 **Why it matters.** Leakage controls do not establish population representativeness. A split can be internally sound yet fail to represent the population to which a model might later be applied.
 
 **CreditGuard evidence.**
-- \`src/development/data.py\` implements source checks, transformations and duplicate-feature-group-aware splits.
-- \`src/development/sidecars.py\`, \`scripts/export_validation_sidecars.py\` and the validation-sidecar manifest separate row-keyed features, labels, sensitive attributes and duplicate-group identifiers.
+- `src/development/data.py` implements source checks, transformations and duplicate-feature-group-aware splits.
+- `src/development/sidecars.py`, `scripts/export_validation_sidecars.py` and the validation-sidecar manifest separate row-keyed features, labels, sensitive attributes and duplicate-group identifiers.
 - Data/sidecar assessment run 46159379571 verifies row keys, split membership, hashes and group isolation for its identified revision.
-- \`docs/DQ01_TRAINING_EVIDENCE.md\` characterizes the 17 larger repeated groups using training-only evidence.
+- `docs/DQ01_TRAINING_EVIDENCE.md` characterizes the 17 larger repeated groups using training-only evidence.
 
 **Status.** Data checks, lineage and duplicate-group isolation are implemented and integrated; the relevant component evidence is verified on identified revisions. The split has 18,000 training, 6,000 validation and 6,000 reserved-test rows (seed 42). DQ-01 remains an **open representativeness limitation**, not observed cross-split duplicate leakage.
 
@@ -110,12 +110,12 @@ Retain DQ-01, report the distribution and label conflicts, and assess influence 
 **Why it matters.** A high rank statistic can coexist with fragile feature dependence, implausible responses, unstable coefficients or an unrepresentative development sample.
 
 **CreditGuard evidence.**
-- \`src/validation/challenge.py\`, \`explainability.py\`, \`sensitivity.py\` and the conceptual-challenge report provide feature-group ablation, grouped permutation, partial-dependence and repayment-direction probes.
+- `src/validation/challenge.py`, `explainability.py`, `sensitivity.py` and the conceptual-challenge report provide feature-group ablation, grouped permutation, partial-dependence and repayment-direction probes.
 - Repayment-status variables are the strongest validation discrimination contributors: grouped permutation mean AUC drops are approximately 0.167, 0.167 and 0.169 for Logistic Regression, Random Forest and XGBoost.
 - In the separately scoped statsmodels Logistic Regression challenger, all six monthly bill-amount terms have VIF above 10; the maximum reported VIF is 26.43 for BILL_AMT2, indicating substantial linear dependence in that design.
-- \`reports/conceptual_challenge_integration.md\` documents the separately fitted comparator and its train-only fitting/validation-only scoring boundary.
+- `reports/conceptual_challenge_integration.md` documents the separately fitted comparator and its train-only fitting/validation-only scoring boundary.
 
-**Status.** Conceptual-challenge code and reports are integrated through PR #58 (merge commit \`5a96d8288cd5e374c1e01b14660b91a8a70f7bc0\`). Exact-head evidence is recorded for the challenge workflow and its artifacts. These are diagnostic challenges, not causal explanations, a policy decision, or external institutional challenge.
+**Status.** Conceptual-challenge code and reports are integrated through PR #58 (merge commit `5a96d8288cd5e374c1e01b14660b91a8a70f7bc0`). Exact-head evidence is recorded for the challenge workflow and its artifacts. These are diagnostic challenges, not causal explanations, a policy decision, or external institutional challenge.
 
 **Gaps and response.** Partial-dependence substitutions can create unrealistic combinations among correlated variables. Repayment-code monotonicity probes are domain-sensitive and do not make undocumented codes ordinal by assumption. Extend domain review using documented source semantics and realistic scenario design; do not interpret permutation or VIF as causal proof.
 
@@ -126,9 +126,9 @@ Retain DQ-01, report the distribution and label conflicts, and assess influence 
 **Why it matters.** Development metrics are not self-authenticating. Independent calculations and adversarial tests can detect lineage, implementation, performance and interpretation errors.
 
 **CreditGuard evidence.**
-- \`src/validation/\` is a separate package and does not import \`src/development/\` for its core assessment calculations.
-- \`docs/VALIDATION_METHODOLOGY.md\`, \`reports/validation_report.md\`, and \`reports/INDEPENDENT_VALIDATION_ADDENDUM.md\` document metric definitions, input checks, bootstrap methods, and limitations.
-- PR #11 integrated the independent-validation foundation (merge commit \`1094273b7a628d592d6ada38e2beed3442c2ae3e\`).
+- `src/validation/` is a separate package and does not import `src/development/` for its core assessment calculations.
+- `docs/VALIDATION_METHODOLOGY.md`, `reports/validation_report.md`, and `reports/INDEPENDENT_VALIDATION_ADDENDUM.md` document metric definitions, input checks, bootstrap methods, and limitations.
+- PR #11 integrated the independent-validation foundation (merge commit `1094273b7a628d592d6ada38e2beed3442c2ae3e`).
 - A separate training-only statsmodels Logistic Regression comparator used 18,000 training rows for preprocessing and fitting and 6,000 validation rows for scoring only; it converged in seven iterations and achieved validation ROC-AUC 0.71608, log loss 0.46834 and Brier 0.14569.
 
 **Status.** Validation code and methodology are integrated. Sidecar and component checks have passed on identified implementation revisions. The separate package provides **methodological separation**, not actual institutional independence: this is a single-owner educational project, with no separate organizational validator, delegated authority or independent reviewer standing.
@@ -142,8 +142,8 @@ Retain DQ-01, report the distribution and label conflicts, and assess influence 
 **Why it matters.** Discrimination, calibration, error costs and uncertainty answer different questions. Reported performance must be tied to a defined sample, data version and evaluation procedure.
 
 **CreditGuard evidence.**
-- \`reports/validation_report.md\` records raw validation metrics for all three candidates.
-- \`reports/current_artifact_validation_refresh.md\` binds the corrected artifact to existing predictions, labels and split hashes; it expressly does not claim to recalculate the historical metrics.
+- `reports/validation_report.md` records raw validation metrics for all three candidates.
+- `reports/current_artifact_validation_refresh.md` binds the corrected artifact to existing predictions, labels and split hashes; it expressly does not claim to recalculate the historical metrics.
 - Group bootstrap uses 1,000 duplicate-group resamples with seed 42.
 
 **Status.** Frozen train/validation performance evidence is documented. The historical metric calculation is not the same event as the later artifact refresh; that provenance caveat is material and should remain visible.
@@ -165,11 +165,11 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 
 **CreditGuard evidence.**
 - SEX and MARRIAGE are excluded from predictive inputs but preserved in separate sidecars; AGE remains a model feature.
-- \`src/validation/fairness.py\` and \`decision_diagnostics.py\` calculate subgroup profiles and diagnostic threshold sweeps.
+- `src/validation/fairness.py` and `decision_diagnostics.py` calculate subgroup profiles and diagnostic threshold sweeps.
 - The candidate/fairness diagnostics report evaluates 17 fixed diagnostic cutoffs from 0.10 through 0.90. Grid-wide maximum descriptive demographic-parity difference is 0.2284 and maximum equalized-odds difference is 0.2093 across candidate/variant/group/cutoff combinations.
 - The subgroup-calibration assessment contains 138 profiles: 120 estimable; 18 withheld for insufficient support. MARRIAGE category 3 has 91 validation observations.
 
-**Status.** Diagnostic code/results are integrated through PR #48 (merge commit \`57acf0fb76a4eaaeb82e4f2d7174ae4b97c904e3\`). Results are descriptive. The sweep thresholds are diagnostics only, not operating thresholds or acceptance criteria.
+**Status.** Diagnostic code/results are integrated through PR #48 (merge commit `57acf0fb76a4eaaeb82e4f2d7174ae4b97c904e3`). Results are descriptive. The sweep thresholds are diagnostics only, not operating thresholds or acceptance criteria.
 
 **Gaps and response.** Subgroup confidence intervals use record-level bootstrap and do not preserve duplicate clusters. The 91-row group is small; 18 profiles are withheld under minimum support requirements. Pairwise subgroup calibration contrasts are exploratory and not adjusted for multiple comparisons. No fairness certification or legal fair-lending conclusion is claimed. Any future fairness evaluation must define the applicable population, decision policy, threshold, error-cost context, subgroup support and legally appropriate tests before interpretation.
 
@@ -180,10 +180,10 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 **Why it matters.** Discrimination measures ranking, not the accuracy of an individual probability or the appropriateness of a decision cut-off. Calibration and threshold choice depend on the intended population, event rate, costs, policy and constraints.
 
 **CreditGuard evidence.**
-- \`config/validation_criteria.yaml\` is marked registered (27 November 2026). Training-only CV negative log loss is the primary tuning metric; the registered candidate rule considers validation AUC within 0.005 of the best, a converged raw validation calibration slope in [0.90, 1.10], and a stated simplicity order.
+- `config/validation_criteria.yaml` is marked registered (27 November 2026). Training-only CV negative log loss is the primary tuning metric; the registered candidate rule considers validation AUC within 0.005 of the best, a converged raw validation calibration slope in [0.90, 1.10], and a stated simplicity order.
 - The resulting report identifies Random Forest as the **development candidate**: it is within 0.005 of XGBoost and appears earlier in the simplicity order. It is not a production champion.
 - Raw validation calibration slopes are 0.9697, 1.0094 and 1.0157 for Logistic Regression, Random Forest and XGBoost, respectively. These are diagnostics, not a fitted calibration mapping.
-- \`config/trusted_supervisor_keys.json\` has an empty trust list; the real-data handoff is unsigned. \`src/development/calibration_security.py\` and \`calibrate.py\` enforce fail-closed authorization for real calibration and threshold operations.
+- `config/trusted_supervisor_keys.json` has an empty trust list; the real-data handoff is unsigned. `src/development/calibration_security.py` and `calibrate.py` enforce fail-closed authorization for real calibration and threshold operations.
 - Registered acceptance values for minimum final-test AUC, maximum train/test AUC gap and maximum subgroup TPR gap remain null.
 
 **Status.** Criteria and authorization controls are integrated. Real calibration fitting, operating-threshold selection, champion approval and final-test evaluation are **blocked / not performed**.
@@ -197,10 +197,10 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 **Why it matters.** A model may degrade after changes in population, policy, feature capture, macroeconomic conditions or implementation—even when its original validation was sound.
 
 **CreditGuard evidence.**
-- \`src/monitoring/psi.py\`, \`distribution.py\` and \`run_monitor.py\` implement batch-level PSI, KS and Jensen–Shannon diagnostics, input-quality checks, delayed-label handling and reporting.
-- \`docs/monitoring_input_contract.md\` requires governed batch files, 21 features, actual model scores, one model version and timezone-aware scoring timestamps. Labels are used only after \`label_available_at\`.
-- \`docs/monitoring_plan.md\` states that six scenarios are deterministic simulations and there is no live telemetry.
-- \`config/monitoring_thresholds.yaml\` marks all settings provisional. PSI bands are 0.10/0.25; KS and JS support floors are 100 observations; several other illustrative bands are also configured.
+- `src/monitoring/psi.py`, `distribution.py` and `run_monitor.py` implement batch-level PSI, KS and Jensen–Shannon diagnostics, input-quality checks, delayed-label handling and reporting.
+- `docs/monitoring_input_contract.md` requires governed batch files, 21 features, actual model scores, one model version and timezone-aware scoring timestamps. Labels are used only after `label_available_at`.
+- `docs/monitoring_plan.md` states that six scenarios are deterministic simulations and there is no live telemetry.
+- `config/monitoring_thresholds.yaml` marks all settings provisional. PSI bands are 0.10/0.25; KS and JS support floors are 100 observations; several other illustrative bands are also configured.
 - The alert output states that its impact is advisory only and does not approve/reject a model, change policy or trigger retraining.
 
 **Status.** A local/CI monitoring prototype and synthetic scenarios are implemented and integrated. It is not live production monitoring, does not establish drift on actual customers and has no approved operational thresholds.
@@ -216,8 +216,8 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 **CreditGuard evidence.**
 - The model card and inventory explicitly state no production champion, calibrator, approved threshold or real-lending approval.
 - Serving readiness fails closed where the manifest does not indicate serving approval. The trust store is empty.
-- \`src/validation/gates.py\` requires registered non-null acceptance criteria, a frozen champion/calibrator/model manifest and signed one-time authorization before final-test evaluation.
-- The final-test export validator \`src/common/test_boundary.py\` is called by data/report export paths.
+- `src/validation/gates.py` requires registered non-null acceptance criteria, a frozen champion/calibrator/model manifest and signed one-time authorization before final-test evaluation.
+- The final-test export validator `src/common/test_boundary.py` is called by data/report export paths.
 
 **Status.** Restrictions and protective gates are implemented and integrated. The final-test gate is **blocked** because the acceptance thresholds are unresolved, no champion/calibrator is frozen and no valid authorization exists. No final-test evaluation has been performed.
 
@@ -230,10 +230,10 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 **Why it matters.** Technical results are difficult to govern when a reviewer cannot identify the model version, owner, intended purpose, approval state, limitations, evidence or unresolved actions.
 
 **CreditGuard evidence.**
-- \`docs/model_inventory.yaml\` identifies three development candidates by ID, model family, version, artifact and manifest hashes, performance values and approval flags.
-- \`docs/model_card.md\`, architecture, validation reports, handoff documents and registers provide substantial documentation.
-- \`docs/findings_register.csv\` records ID, area, description, evidence, severity, recommendation, functional owner and status.
-- \`docs/risk_register.csv\` records risk, cause, impact, qualitative likelihood/severity, control, residual risk, functional owner and status.
+- `docs/model_inventory.yaml` identifies three development candidates by ID, model family, version, artifact and manifest hashes, performance values and approval flags.
+- `docs/model_card.md`, architecture, validation reports, handoff documents and registers provide substantial documentation.
+- `docs/findings_register.csv` records ID, area, description, evidence, severity, recommendation, functional owner and status.
+- `docs/risk_register.csv` records risk, cause, impact, qualitative likelihood/severity, control, residual risk, functional owner and status.
 
 **Status.** Inventory, model card, evidence reports and registers are present and integrated. The model inventory has useful artifact and lifecycle data but is not a complete institutional inventory. Register ownership is expressed as functional labels; it does not establish named accountable owners or actual independent functions.
 
@@ -251,7 +251,7 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 
 **CreditGuard evidence.**
 - Both registers are populated and include evidence, recommendation, functional ownership and status.
-- MR-11 records prior exposure of final-test outcome-summary metadata and test identifiers. Exporter remediation is integrated through PR #51 and PR #54; a real-data regenerated artifact from workflow 46275575811 passed current boundary checks (artifact 15316430427; SHA-256 \`a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f\`).
+- MR-11 records prior exposure of final-test outcome-summary metadata and test identifiers. Exporter remediation is integrated through PR #51 and PR #54; a real-data regenerated artifact from workflow 46275575811 passed current boundary checks (artifact 15316430427; SHA-256 `a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f`).
 - The current MR-11 findings row says “Remediated”, while RSK-010 remains open and the model card/other governance reports withhold strict untouched-test attestation because historical artifacts/copies remain.
 
 **Status.** The technical exporter/attestation remediation is integrated and verified on its identified release revision. The residual historical-copy disposition and strict attestation are **open**. Do not close the entire residual governance issue based solely on current-run scans.
@@ -265,8 +265,8 @@ Obtain a genuinely untouched future evaluation cohort (preferably temporal and p
 **CreditGuard evidence.**
 - The release contains training, sidecar, validation, governance and monitoring components.
 - PR #63 proposes a DVC/Make clean-checkout data-to-report path, but is open and unmerged.
-- On PR #63 head \`0997efbf74e02a5c97af78e419d729387616cfb1\`, model-training run 46282447111, independent-validation run 46282447202 and sidecar run 46282447104 succeeded. CreditGuard CI run 46282447128 passed its regular reproducibility/tests/data-evidence job but failed its clean-checkout integration job 141408863264 at \`make train\`.
-- The log shows \`validate_test_boundary()\` rejected flattened \`final_test_row_identifiers_found\` keys inside the prior \`test_boundary_validation.json\` summary. The failure appears to be an interaction between scanning the existing diagnostic summary and the subsequent export scan; it is not evidence that model training metrics failed.
+- On PR #63 head `0997efbf74e02a5c97af78e419d729387616cfb1`, model-training run 46282447111, independent-validation run 46282447202 and sidecar run 46282447104 succeeded. CreditGuard CI run 46282447128 passed its regular reproducibility/tests/data-evidence job but failed its clean-checkout integration job 141408863264 at `make train`.
+- The log shows `validate_test_boundary()` rejected flattened `final_test_row_identifiers_found` keys inside the prior `test_boundary_validation.json` summary. The failure appears to be an interaction between scanning the existing diagnostic summary and the subsequent export scan; it is not evidence that model training metrics failed.
 
 **Status.** Component checks are verified on the specific PR #63 head; full lifecycle integration is **under review and failed its latest identified clean-checkout run**. No full end-to-end success is claimed.
 
@@ -278,9 +278,9 @@ The existing registers provide a useful base but do not yet implement a fully cl
 
 | Register | Present strengths | Gaps found in the release snapshot | Recommended improvement |
 |---|---|---|---|
-| \`docs/findings_register.csv\` | ID, area, finding, evidence, severity, recommendation, functional owner and status | No separate impact field, explicit severity rationale, due date, closure criteria, closure evidence or residual-risk acceptance authority. Evidence may reference paths/runs without consistently binding a source commit. | Add impact, rationale, revision/artifact-bound evidence, owner role, due date, closure criteria, closure evidence, disposition, residual risk and dated review. |
-| \`docs/risk_register.csv\` | Risk, cause, impact, qualitative likelihood/severity, control, residual risk, functional owner and status | No explicit linked finding IDs, dated review, closure criteria, closure evidence or risk-acceptance authority. | Cross-link to findings; record review date, treatment decision, measurable closure criteria and who can accept residual risk in the project context. |
-| \`docs/model_inventory.yaml\` | Model IDs, names/types, version, artifact and manifest hashes, validation metrics, calibrated/approval/test flags | No accountable named owner, formal materiality classification, last validation date/scope, change history, or complete approval/use history. | Extend as a project inventory while clearly leaving institutional ownership and materiality unassigned. |
+| `docs/findings_register.csv` | ID, area, finding, evidence, severity, recommendation, functional owner and status | No separate impact field, explicit severity rationale, due date, closure criteria, closure evidence or residual-risk acceptance authority. Evidence may reference paths/runs without consistently binding a source commit. | Add impact, rationale, revision/artifact-bound evidence, owner role, due date, closure criteria, closure evidence, disposition, residual risk and dated review. |
+| `docs/risk_register.csv` | Risk, cause, impact, qualitative likelihood/severity, control, residual risk, functional owner and status | No explicit linked finding IDs, dated review, closure criteria, closure evidence or risk-acceptance authority. | Cross-link to findings; record review date, treatment decision, measurable closure criteria and who can accept residual risk in the project context. |
+| `docs/model_inventory.yaml` | Model IDs, names/types, version, artifact and manifest hashes, validation metrics, calibrated/approval/test flags | No accountable named owner, formal materiality classification, last validation date/scope, change history, or complete approval/use history. | Extend as a project inventory while clearly leaving institutional ownership and materiality unassigned. |
 
 All existing High/Medium/Low/Critical labels are **project-level qualitative assessments**, not formal institutional model-risk ratings, supervisory classifications or externally validated severity grades. No numerical risk score or probability of loss is implied.
 
@@ -316,17 +316,17 @@ All existing High/Medium/Low/Critical labels are **project-level qualitative ass
 
 ## 8. Repository evidence index
 
-- Model card: [\`docs/model_card.md\`](model_card.md)
-- Inventory: [\`docs/model_inventory.yaml\`](model_inventory.yaml)
-- Findings register: [\`docs/findings_register.csv\`](findings_register.csv)
-- Risk register: [\`docs/risk_register.csv\`](risk_register.csv)
-- Model limitations: [\`docs/assumptions_and_limitations.md\`](assumptions_and_limitations.md)
-- Architecture: [\`docs/PROJECT_ARCHITECTURE.md\`](PROJECT_ARCHITECTURE.md)
-- Validation methodology: [\`docs/VALIDATION_METHODOLOGY.md\`](VALIDATION_METHODOLOGY.md)
-- Validation report: [\`reports/validation_report.md\`](../reports/validation_report.md)
-- Validation addendum: [\`reports/INDEPENDENT_VALIDATION_ADDENDUM.md\`](../reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
-- Current artifact refresh: [\`reports/current_artifact_validation_refresh.md\`](../reports/current_artifact_validation_refresh.md)
-- Conceptual challenge: [\`reports/conceptual_challenge_integration.md\`](../reports/conceptual_challenge_integration.md)
-- Monitoring plan: [\`docs/monitoring_plan.md\`](monitoring_plan.md)
-- Calibration handoff: [\`docs/CALIBRATION_HANDOFF.md\`](CALIBRATION_HANDOFF.md)
-- Final-test boundary implementation: [\`src/common/test_boundary.py\`](../src/common/test_boundary.py) and [\`src/validation/gates.py\`](../src/validation/gates.py)
+- Model card: [`docs/model_card.md`](model_card.md)
+- Inventory: [`docs/model_inventory.yaml`](model_inventory.yaml)
+- Findings register: [`docs/findings_register.csv`](findings_register.csv)
+- Risk register: [`docs/risk_register.csv`](risk_register.csv)
+- Model limitations: [`docs/assumptions_and_limitations.md`](assumptions_and_limitations.md)
+- Architecture: [`docs/PROJECT_ARCHITECTURE.md`](PROJECT_ARCHITECTURE.md)
+- Validation methodology: [`docs/VALIDATION_METHODOLOGY.md`](VALIDATION_METHODOLOGY.md)
+- Validation report: [`reports/validation_report.md`](../reports/validation_report.md)
+- Validation addendum: [`reports/INDEPENDENT_VALIDATION_ADDENDUM.md`](../reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Current artifact refresh: [`reports/current_artifact_validation_refresh.md`](../reports/current_artifact_validation_refresh.md)
+- Conceptual challenge: [`reports/conceptual_challenge_integration.md`](../reports/conceptual_challenge_integration.md)
+- Monitoring plan: [`docs/monitoring_plan.md`](monitoring_plan.md)
+- Calibration handoff: [`docs/CALIBRATION_HANDOFF.md`](CALIBRATION_HANDOFF.md)
+- Final-test boundary implementation: [`src/common/test_boundary.py`](../src/common/test_boundary.py) and [`src/validation/gates.py`](../src/validation/gates.py)
