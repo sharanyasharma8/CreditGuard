@@ -16,7 +16,7 @@ success result, the exact source SHA, and every required evidence file:
 
 1. **Repository checks** — repository-wide Ruff and the complete pytest suite.
 2. **Independent validation** — focused independent-validation, sidecar/artifact-contract,
-   and final-test boundary tests. No training or raw-data analysis is run.
+   and final-test boundary tests. No expensive model training or raw-data analysis is run; small synthetic model fits inside unit tests are recorded explicitly.
 3. **Serving compatibility** — API tests with the canonical real training artifact.
 4. **Docker smoke** — Docker build and synthetic Compose API, authentication, metadata-only
    logging, non-root runtime, and approval-withdrawal fail-closed checks.
@@ -112,8 +112,9 @@ the workflow automatically. Download the consolidated artifact for a run with:
 
 `gh run download <run-id> --name creditguard-release-acceptance-<run-id>`
 
-The workflow does not retrain models, rerun raw-data analysis, open final-test outcomes, fit
-calibration, select or recommend an operating threshold, declare a champion, or provision
-secrets/approvals. Monitoring and Docker traffic are synthetic. A passing result is limited to
+The workflow does not retrain project models, rerun raw-data analysis, open final-test outcomes,
+fit a serving calibrator, make calibration/threshold/champion decisions, or provision
+secrets/approvals. Focused unit tests may fit small synthetic models and compute raw calibration
+diagnostics on synthetic fixtures only; those are diagnostic tests, not model decisions. Monitoring and Docker traffic are synthetic. A passing result is limited to
 the code and evidence checks described here; it does not authorize production monitoring,
 real lending approval, regulatory compliance, or deployment.
