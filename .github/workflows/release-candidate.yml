@@ -918,7 +918,8 @@ jobs:
         run: |
           set +e
           pip-audit -r requirements-dev.txt --format json \
-            --output .artifacts/security-sbom/pip-audit.json
+            --output .artifacts/security-sbom/pip-audit.json \
+            > .artifacts/security-sbom/pip-audit.log 2>&1
           audit_status=$?
           set -e
           echo "audit_status=$audit_status" >> "$GITHUB_OUTPUT"
@@ -936,6 +937,13 @@ jobs:
           from pathlib import Path
           audit = json.loads(Path(".artifacts/security-sbom/pip-audit.json").read_text())
           sbom = json.loads(Path(".artifacts/security-sbom/sbom.json").read_text())
+          audit_log = Path(".artifacts/security-sbom/pip-audit.log").read_text(
+              encoding="utf-8", errors="replace"
+          )
+          warnings = [
+              line.strip() for line in audit_log.splitlines()
+              if "warning" in line.lower() or "skipped" in line.lower()
+          ]
           def count_vulnerabilities(value):
               if isinstance(value, dict):
                   total = 0
@@ -967,7 +975,7 @@ jobs:
               json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
           )
           (root / "details.json").write_text(
-              json.dumps({"security": summary}, indent=2, sort_keys=True) + "\n",
+              json.dumps({"security": summary, "warnings": warnings}, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           if gate != "passed":
