@@ -29,7 +29,7 @@ def _details(job_id: str) -> dict[str, Any]:
             "raw_data_analysis_performed": False,
         }
     if job_id == "independent_validation":
-        return {"boundaries": {"final_test_accessed": False}}
+        return {"boundaries": {"final_test_accessed": False, "model_retrained": False, "raw_data_analysis_performed": False}}
     if job_id == "serving_compatibility":
         return {
             "artifact_provenance": {
@@ -38,6 +38,7 @@ def _details(job_id: str) -> dict[str, Any]:
                 "artifact_metadata_verified": True,
                 "checksum_verified": True,
                 "final_test_accessed": False,
+                "consumer_source_sha": SOURCE_SHA,
             },
             "compatibility": {"all_three_models_passed": True},
         }
@@ -59,11 +60,12 @@ def _details(job_id: str) -> dict[str, Any]:
                     "approval_withdrawal_fail_closed",
                     "synthetic_only",
                 )
-            }
+            } | {"image_size_bytes": 500_000_000, "container_uid": 10001}
         }
     if job_id == "monitoring_scenarios":
         return {
             "monitoring": {
+                "source_commit": SOURCE_SHA,
                 "scenario_names": list(MONITORING_SCENARIOS),
                 "scenario_count": len(MONITORING_SCENARIOS),
                 "all_simulated": True,
@@ -81,6 +83,7 @@ def _details(job_id: str) -> dict[str, Any]:
                 "synthetic_only": True,
                 "final_test_accessed": False,
                 "model_retrained": False,
+                "stale_static_cross_component_metadata_excluded": True,
                 "dq01_status": "accepted limitation",
             }
         }
