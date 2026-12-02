@@ -482,7 +482,9 @@ def build_summary(
         "blockers": blockers,
         "safeguards": {
             "final_test_accessed": False,
-            "model_retrained": False,
+            "project_model_retrained": False,
+            "synthetic_unit_model_fits_performed": True,
+            "raw_calibration_diagnostics_on_synthetic_fixtures": True,
             "serving_calibrator_fitted": False,
             "calibration_decision_made": False,
             "operating_threshold_selected_or_recommended": False,
@@ -493,7 +495,7 @@ def build_summary(
         },
         "limitations": [
             "This is a repository release-acceptance test suite, not production approval.",
-            "Monitoring inputs and Docker traffic are synthetic; no live customer telemetry or lending decisions are evaluated.",
+            "Monitoring inputs and Docker traffic are synthetic; unit tests may fit small synthetic models and compute raw calibration diagnostics, but no serving calibrator or production decisions are made.",
             "A passing workflow does not establish regulatory compliance, a champion model, calibration approval, serving approval or deployment authorization.",
         ],
     }
