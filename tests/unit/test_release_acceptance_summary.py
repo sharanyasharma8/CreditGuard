@@ -173,10 +173,6 @@ def _complete_evidence(
                 encoding="utf-8",
             )
             (folder / "pip-audit.json").write_text("[]", encoding="utf-8")
-        if job_id == "independent_validation":
-            (folder / "synthetic-example" / "summary.json").write_text(
-                "{}", encoding="utf-8"
-            )
         if job_id in {
             "repository_checks",
             "independent_validation",
