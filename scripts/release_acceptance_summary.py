@@ -325,6 +325,8 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: dependency security gate did not pass.")
         if security.get("vulnerability_count") != 0:
             blockers.append(f"{job_id}: dependency scan reported vulnerabilities or an unknown count.")
+        if not isinstance(security.get("audited_dependency_count"), int) or security["audited_dependency_count"] < 1:
+            blockers.append(f"{job_id}: dependency audit covered no packages or has an unknown count.")
         if not isinstance(security.get("sbom_component_count"), int) or security["sbom_component_count"] < 1:
             blockers.append(f"{job_id}: SBOM component count is missing or empty.")
         if security.get("sbom_format") != "CycloneDX":
