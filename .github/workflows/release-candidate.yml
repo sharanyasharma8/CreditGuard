@@ -957,13 +957,24 @@ jobs:
                   return sum(count_vulnerabilities(item) for item in value)
               return 0
           vulnerability_count = count_vulnerabilities(audit)
+          dependencies = (
+              audit.get("dependencies", []) if isinstance(audit, dict)
+              else audit if isinstance(audit, list) else []
+          )
+          audited_dependency_count = len(dependencies)
           components = sbom.get("components", [])
           sbom_valid = sbom.get("bomFormat") == "CycloneDX" and bool(components)
           audit_status = int(os.environ["AUDIT_EXIT_CODE"])
-          gate = "passed" if audit_status == 0 and vulnerability_count == 0 and sbom_valid else "failed"
+          gate = (
+              "passed"
+              if audit_status == 0 and vulnerability_count == 0
+              and audited_dependency_count > 0 and sbom_valid
+              else "failed"
+          )
           summary = {
               "security_gate": gate,
               "pip_audit_exit_code": audit_status,
+              "audited_dependency_count": audited_dependency_count,
               "vulnerability_count": vulnerability_count,
               "sbom_format": sbom.get("bomFormat"),
               "sbom_component_count": len(components),
