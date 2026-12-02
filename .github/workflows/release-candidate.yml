@@ -66,7 +66,8 @@ jobs:
           details = {
               "lint": {"status": "passed", "command": "ruff check ."},
               "pytest": {"status": "passed", "command": "pytest -q"},
-              "training_performed": False,
+              "expensive_model_training_performed": False,
+              "synthetic_unit_model_fits_performed": True,
               "raw_data_analysis_performed": False,
               "final_test_accessed": False,
           }
@@ -159,7 +160,8 @@ jobs:
               ],
               "boundaries": {
                   "final_test_accessed": False,
-                  "model_retrained": False,
+                  "expensive_model_training_performed": False,
+                  "synthetic_unit_model_fits_performed": True,
                   "raw_data_analysis_performed": False,
               },
           }
@@ -1072,7 +1074,9 @@ jobs:
               "scope": "synthetic unit fixtures and diagnostic helper tests only",
               "boundaries": {
                   "final_test_accessed": False,
-                  "calibration_fitted": False,
+                  "raw_calibration_diagnostics_on_synthetic_fixtures": True,
+                  "serving_calibrator_fitted": False,
+                  "calibration_decision_made": False,
                   "operating_threshold_selected_or_recommended": False,
                   "production_champion_declared": False,
                   "fairness_certification": False,
