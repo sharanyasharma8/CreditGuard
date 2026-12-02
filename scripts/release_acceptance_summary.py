@@ -54,7 +54,7 @@ REQUIRED_FILES = {
     ),
     "security_sbom": (
         "environment.json", "requirements-resolved.txt", "pip-audit.json",
-        "sbom.json", "security-summary.json", "details.json",
+        "sbom.json", "pip-audit.log", "security-summary.json", "details.json",
     ),
     "model_decision_fairness": (
         "environment.json", "requirements-resolved.txt", "ruff.txt",
@@ -196,9 +196,10 @@ def record_job(
         except (ET.ParseError, OSError, ValueError) as error:
             junit_error = str(error)
     log_path = pytest_log or evidence_dir / "pytest.log"
-    warning_list = list(warnings or [])
+    detail_warnings = details.get("warnings", [])
+    warning_list = list(warnings or []) + list(detail_warnings)
     warning_list.extend(_pytest_warnings(log_path))
-    warning_count = len(warnings or []) + _pytest_warning_count(log_path)
+    warning_count = len(warnings or []) + len(detail_warnings) + _pytest_warning_count(log_path)
     result = {
         "schema_version": SCHEMA_VERSION,
         "job_id": job_id,
