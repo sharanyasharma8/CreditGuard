@@ -613,7 +613,7 @@ jobs:
         run: |
           set -euo pipefail
           scenarios=(stable mild_shift strong_shift prior_shift pipeline_break delayed_labels categorical_shift)
-          for scenario in "$scenarios"; do
+          for scenario in "${scenarios[@]}"; do
             python -m monitoring.run_monitor \
               --reference .artifacts/monitoring-scenarios/simulations/reference.parquet \
               --current ".artifacts/monitoring-scenarios/simulations/$scenario/current.parquet" \
