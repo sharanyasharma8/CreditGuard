@@ -41,8 +41,8 @@ REQUIRED_FILES = {
         "producer-artifact.json", "details.json",
     ),
     "docker_smoke": (
-        "environment.json", "requirements-resolved.txt", "docker-smoke.json",
-        "latency.json", "details.json",
+        "environment.json", "requirements-resolved.txt", "docker-build.log",
+        "docker-smoke.json", "latency.json", "details.json",
     ),
     "monitoring_scenarios": (
         "environment.json", "requirements-resolved.txt", "ruff.txt", "pytest.log",
