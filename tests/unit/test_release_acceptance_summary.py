@@ -28,9 +28,15 @@ def _details(job_id: str) -> dict[str, Any]:
             "expensive_model_training_performed": False,
             "synthetic_unit_model_fits_performed": True,
             "raw_data_analysis_performed": False,
+            "final_test_accessed": False,
         }
     if job_id == "independent_validation":
-        return {"boundaries": {"final_test_accessed": False, "model_retrained": False, "raw_data_analysis_performed": False}}
+        return {"boundaries": {
+            "final_test_accessed": False,
+            "expensive_model_training_performed": False,
+            "synthetic_unit_model_fits_performed": True,
+            "raw_data_analysis_performed": False,
+        }}
     if job_id == "serving_compatibility":
         return {
             "artifact_provenance": {
