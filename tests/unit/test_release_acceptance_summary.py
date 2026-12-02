@@ -284,3 +284,22 @@ def test_security_gate_failure_is_a_blocker(tmp_path: Path) -> None:
 
     assert summary["acceptance_status"] == "blocked"
     assert any("security gate did not pass" in item for item in summary["blockers"])
+
+
+def test_canonical_artifact_checksum_mismatch_blocks_acceptance(tmp_path: Path) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "serving_compatibility"
+    )
+    result = json.loads(result_path.read_text())
+    result["details"]["artifact_provenance"]["archive_sha256"] = "0" * 64
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "blocked"
+    assert any(
+        "serving_compatibility" in item and "archive_sha256" in item
+        for item in summary["blockers"]
+    )
