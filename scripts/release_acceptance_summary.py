@@ -246,8 +246,10 @@ def _add_detail_blockers(
         for section in ("lint", "pytest"):
             if details.get(section, {}).get("status") != "passed":
                 blockers.append(f"{job_id}: {section} did not record a pass.")
-        if details.get("training_performed") is not False:
+        if details.get("expensive_model_training_performed") is not False:
             blockers.append(f"{job_id}: expensive model training was not explicitly excluded.")
+        if details.get("synthetic_unit_model_fits_performed") is not True:
+            blockers.append(f"{job_id}: synthetic unit-test model fitting was not transparently recorded.")
         if details.get("raw_data_analysis_performed") is not False:
             blockers.append(f"{job_id}: raw-data analysis was not explicitly excluded.")
         if details.get("final_test_accessed") is not False:
@@ -257,8 +259,10 @@ def _add_detail_blockers(
         boundaries = details.get("boundaries", {})
         if boundaries.get("final_test_accessed") is not False:
             blockers.append(f"{job_id}: final-test access boundary is missing or false.")
-        if boundaries.get("model_retrained") is not False or boundaries.get("raw_data_analysis_performed") is not False:
-            blockers.append(f"{job_id}: training or raw-data analysis was not explicitly excluded.")
+        if boundaries.get("expensive_model_training_performed") is not False or boundaries.get("raw_data_analysis_performed") is not False:
+            blockers.append(f"{job_id}: expensive training or raw-data analysis was not explicitly excluded.")
+        if boundaries.get("synthetic_unit_model_fits_performed") is not True:
+            blockers.append(f"{job_id}: synthetic unit-test model fitting was not transparently recorded.")
 
     if job_id == "serving_compatibility":
         provenance = details.get("artifact_provenance", {})
@@ -479,7 +483,8 @@ def build_summary(
         "safeguards": {
             "final_test_accessed": False,
             "model_retrained": False,
-            "calibration_fitted": False,
+            "serving_calibrator_fitted": False,
+            "calibration_decision_made": False,
             "operating_threshold_selected_or_recommended": False,
             "production_champion_declared": False,
             "fairness_certification": False,
@@ -618,7 +623,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Safeguards and interpretation",
         "",
-        "No final-test outcomes were accessed; no model retraining, calibration fit, operating-threshold selection, production-champion declaration or fairness certification was performed. Monitoring and Docker checks use synthetic inputs only. A passing result is not production monitoring, real lending approval, regulatory compliance or deployment authorization.",
+        "No final-test outcomes were accessed; no controlled model retraining, serving-calibrator fit, calibration decision, operating-threshold selection/recommendation, production-champion declaration or fairness certification was performed. Unit tests may fit small synthetic models and compute raw calibration diagnostics on synthetic fixtures only. Monitoring and Docker checks use synthetic inputs. A passing result is not production monitoring, real lending approval, regulatory compliance or deployment authorization.",
         "",
     ])
     return "\n".join(lines)
