@@ -303,3 +303,22 @@ def test_canonical_artifact_checksum_mismatch_blocks_acceptance(tmp_path: Path) 
         "serving_compatibility" in item and "archive_sha256" in item
         for item in summary["blockers"]
     )
+
+
+def test_recorded_skipped_job_blocks_even_when_needs_status_is_success(tmp_path: Path) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "model_decision_fairness"
+    )
+    result = json.loads(result_path.read_text())
+    result["status"] = "skipped"
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "blocked"
+    assert any(
+        "model_decision_fairness" in item and "skipped" in item
+        for item in summary["blockers"]
+    )
