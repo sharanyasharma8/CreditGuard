@@ -33,14 +33,16 @@ REQUIRED_FILES = {
     ),
     "independent_validation": (
         "environment.json", "requirements-resolved.txt", "ruff.txt",
-        "pytest.log", "pytest.xml", "synthetic-example/summary.json", "details.json",
+        "pytest.log", "pytest.xml", "artifact-contract-summary.json", "details.json",
     ),
     "serving_compatibility": (
         "environment.json", "requirements-resolved.txt", "ruff.txt",
-        "pytest.log", "pytest.xml", "artifact-provenance.json", "details.json",
+        "pytest.log", "pytest.xml", "artifact-provenance.json", "producer-run.json",
+        "producer-artifact.json", "details.json",
     ),
     "docker_smoke": (
-        "environment.json", "requirements-resolved.txt", "docker-smoke.json", "details.json",
+        "environment.json", "requirements-resolved.txt", "docker-smoke.json",
+        "latency.json", "details.json",
     ),
     "monitoring_scenarios": (
         "environment.json", "requirements-resolved.txt", "ruff.txt", "pytest.log",
@@ -125,6 +127,18 @@ def _pytest_warnings(path: Path) -> list[str]:
     return warnings
 
 
+def _pytest_warning_count(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    total = 0
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        total += sum(
+            int(match.group(1))
+            for match in re.finditer(r"\b(\d+)\s+warnings?\b", line, flags=re.IGNORECASE)
+        )
+    return total
+
+
 def record_environment(
     evidence_dir: Path,
     source_sha: str,
@@ -181,8 +195,10 @@ def record_job(
             test_summary = _parse_junit(junit_path)
         except (ET.ParseError, OSError, ValueError) as error:
             junit_error = str(error)
+    log_path = pytest_log or evidence_dir / "pytest.log"
     warning_list = list(warnings or [])
-    warning_list.extend(_pytest_warnings(pytest_log or evidence_dir / "pytest.log"))
+    warning_list.extend(_pytest_warnings(log_path))
+    warning_count = len(warnings or []) + _pytest_warning_count(log_path)
     result = {
         "schema_version": SCHEMA_VERSION,
         "job_id": job_id,
@@ -193,6 +209,7 @@ def record_job(
         "test_summary": test_summary,
         "junit_parse_error": junit_error,
         "warnings": warning_list,
+        "warning_count": warning_count,
         "skips": (test_summary or {}).get("skips", []),
         "details": details,
     }
@@ -234,8 +251,11 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: raw-data analysis was not explicitly excluded.")
 
     if job_id == "independent_validation":
-        if details.get("boundaries", {}).get("final_test_accessed") is not False:
+        boundaries = details.get("boundaries", {})
+        if boundaries.get("final_test_accessed") is not False:
             blockers.append(f"{job_id}: final-test access boundary is missing or false.")
+        if boundaries.get("model_retrained") is not False or boundaries.get("raw_data_analysis_performed") is not False:
+            blockers.append(f"{job_id}: training or raw-data analysis was not explicitly excluded.")
 
     if job_id == "serving_compatibility":
         provenance = details.get("artifact_provenance", {})
@@ -263,6 +283,10 @@ def _add_detail_blockers(
         for key in required_true:
             if smoke.get(key) is not True:
                 blockers.append(f"{job_id}: required smoke assertion {key} is not true.")
+        if smoke.get("container_uid") != 10001:
+            blockers.append(f"{job_id}: container UID is not the expected non-root UID 10001.")
+        if not isinstance(smoke.get("image_size_bytes"), int) or smoke["image_size_bytes"] >= 1000000000:
+            blockers.append(f"{job_id}: Docker image size is missing or exceeds the 1 GB limit.")
 
     if job_id == "monitoring_scenarios":
         monitoring = details.get("monitoring", {})
@@ -289,6 +313,8 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: final-test access boundary is missing or false.")
         if data_quality.get("model_retrained") is not False:
             blockers.append(f"{job_id}: model retraining was not explicitly excluded.")
+        if data_quality.get("stale_static_cross_component_metadata_excluded") is not True:
+            blockers.append(f"{job_id}: historical hard-coded handoff metadata was not explicitly excluded.")
 
     if job_id == "security_sbom":
         security = details.get("security", {})
@@ -356,9 +382,19 @@ def build_summary(
             )
 
         missing_files = list(result.get("missing_files", []))
-        for relative in result.get("required_files", REQUIRED_FILES[job_id]):
+        declared_files = set(result.get("required_files", []))
+        undeclared_files = set(REQUIRED_FILES[job_id]) - declared_files
+        if undeclared_files:
+            blockers.append(
+                f"{job_id}: evidence result omitted required file declarations: {sorted(undeclared_files)}."
+            )
+        for relative in REQUIRED_FILES[job_id]:
             if not (evidence_dir / relative).is_file() and relative not in missing_files:
                 missing_files.append(relative)
+        environment_path = evidence_dir / "environment.json"
+        environment = _read_json(environment_path) if environment_path.is_file() else {}
+        if environment.get("source_sha") != expected_sha:
+            blockers.append(f"{job_id}: runtime environment source SHA is missing or mismatched.")
         if missing_files:
             blockers.append(f"{job_id}: required evidence files are missing: {sorted(missing_files)}.")
         if result.get("junit_parse_error"):
@@ -388,6 +424,10 @@ def build_summary(
 
         details = result.get("details", {})
         _add_detail_blockers(job_id, details, blockers)
+        if job_id == "serving_compatibility" and details.get("artifact_provenance", {}).get("consumer_source_sha") != expected_sha:
+            blockers.append(f"{job_id}: canonical artifact consumer source SHA is missing or mismatched.")
+        if job_id == "monitoring_scenarios" and details.get("monitoring", {}).get("source_commit") != expected_sha:
+            blockers.append(f"{job_id}: monitoring summary source commit is missing or mismatched.")
         job_summaries[job_id] = {
             "needs_status": needs_status,
             "result_status": result_status,
@@ -396,6 +436,8 @@ def build_summary(
             "warnings": job_warnings,
             "skips": job_skips,
             "missing_files": missing_files,
+            "environment": environment,
+            "warning_count": result.get("warning_count", len(job_warnings)),
             "details": details,
         }
 
@@ -406,6 +448,11 @@ def build_summary(
         "acceptance_status": "passed" if not blockers else "blocked",
         "required_jobs": list(REQUIRED_JOBS),
         "jobs": job_summaries,
+        "runtime_environments": {
+            job_id: item.get("environment", {})
+            for job_id, item in job_summaries.items()
+            if item.get("environment")
+        },
         "counts": {
             "required_jobs": len(REQUIRED_JOBS),
             "jobs_with_success_status": sum(
@@ -413,7 +460,7 @@ def build_summary(
                 and item.get("result_status") == "success"
                 for item in job_summaries.values()
             ),
-            "warnings": len(warnings),
+            "warnings": sum(item.get("warning_count", len(item.get("warnings", []))) for item in job_summaries.values()),
             "allowed_skips": len(allowed_skips),
             "blockers": len(blockers),
         },
