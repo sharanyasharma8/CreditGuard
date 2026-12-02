@@ -424,12 +424,35 @@ jobs:
               raise SystemExit("Synthetic Compose health endpoint did not become ready.")
           with urllib.request.urlopen("http://127.0.0.1:18081/ready", timeout=2) as response:
               assert response.status == 200
+          PY
+          API_KEY=creditguard-docker-smoke-only python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          info_request = urllib.request.Request(
+              "http://127.0.0.1:18081/v1/model/info",
+              headers={"X-API-Key": os.environ["API_KEY"]},
+          )
+          with urllib.request.urlopen(info_request, timeout=2) as response:
+              assert response.status == 200
+              info = json.loads(response.read())
+          assert info["model_version"] == "docker-synthetic-demo-v1"
+          payload = Path(".artifacts/docker-demo/request.json").read_bytes()
+          unauthenticated = urllib.request.Request(
+              "http://127.0.0.1:18081/v1/predict",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
           try:
-              urllib.request.urlopen("http://127.0.0.1:18081/v1/model/info", timeout=2)
+              urllib.request.urlopen(unauthenticated, timeout=2)
           except urllib.error.HTTPError as error:
               assert error.code == 401
           else:
-              raise SystemExit("Unauthenticated model-info request was not rejected.")
+              raise SystemExit("Unauthenticated prediction request was not rejected.")
           PY
           API_KEY=creditguard-docker-smoke-only python - <<'PY'
           import json
