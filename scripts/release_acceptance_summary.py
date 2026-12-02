@@ -277,7 +277,7 @@ def _add_detail_blockers(
         required_true = (
             "compose_config", "image_build", "model_files_not_embedded",
             "secrets_not_embedded", "non_root_runtime", "health", "readiness",
-            "unauthenticated_request_rejected", "synthetic_prediction",
+            "authenticated_model_info", "unauthenticated_request_rejected", "synthetic_prediction",
             "metadata_only_logging", "approval_withdrawal_fail_closed", "synthetic_only",
         )
         for key in required_true:
