@@ -249,6 +249,8 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: expensive model training was not explicitly excluded.")
         if details.get("raw_data_analysis_performed") is not False:
             blockers.append(f"{job_id}: raw-data analysis was not explicitly excluded.")
+        if details.get("final_test_accessed") is not False:
+            blockers.append(f"{job_id}: final-test access boundary is missing or false.")
 
     if job_id == "independent_validation":
         boundaries = details.get("boundaries", {})
@@ -392,7 +394,11 @@ def build_summary(
             if not (evidence_dir / relative).is_file() and relative not in missing_files:
                 missing_files.append(relative)
         environment_path = evidence_dir / "environment.json"
-        environment = _read_json(environment_path) if environment_path.is_file() else {}
+        try:
+            environment = _read_json(environment_path) if environment_path.is_file() else {}
+        except (OSError, json.JSONDecodeError, ValueError):
+            environment = {}
+            blockers.append(f"{job_id}: runtime environment metadata is unreadable.")
         if environment.get("source_sha") != expected_sha:
             blockers.append(f"{job_id}: runtime environment source SHA is missing or mismatched.")
         if missing_files:
@@ -522,8 +528,21 @@ def render_markdown(summary: dict[str, Any]) -> str:
         tests = job.get("test_summary") or {}
         lines.append(
             f"| {job_id} | {job.get('needs_status')} | {job.get('result_status')} | "
-            f"{tests.get('tests', '—')} | {len(job.get('warnings', []))} | "
+            f"{tests.get('tests', '—')} | {job.get('warning_count', len(job.get('warnings', [])))} | "
             f"{len(job.get('skips', []))} |"
+        )
+
+    lines.extend(["", "## Runtime environments", ""])
+    lines.extend([
+        "| Job | Python | Requirements manifest | Resolved packages file |",
+        "|---|---|---|---|",
+    ])
+    for job_id in REQUIRED_JOBS:
+        environment = summary.get("runtime_environments", {}).get(job_id, {})
+        lines.append(
+            f"| {job_id} | {environment.get('python_version', 'missing')} | "
+            f"{environment.get('requirements_manifest', 'missing')} | "
+            f"{environment.get('resolved_packages_file', 'missing')} |"
         )
 
     serving = summary["jobs"].get("serving_compatibility", {}).get("details", {}).get(
