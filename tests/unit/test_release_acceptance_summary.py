@@ -25,7 +25,8 @@ def _details(job_id: str) -> dict[str, Any]:
         return {
             "lint": {"status": "passed"},
             "pytest": {"status": "passed"},
-            "training_performed": False,
+            "expensive_model_training_performed": False,
+            "synthetic_unit_model_fits_performed": True,
             "raw_data_analysis_performed": False,
         }
     if job_id == "independent_validation":
@@ -102,7 +103,9 @@ def _details(job_id: str) -> dict[str, Any]:
         return {
             "boundaries": {
                 "final_test_accessed": False,
-                "calibration_fitted": False,
+                "raw_calibration_diagnostics_on_synthetic_fixtures": True,
+                "serving_calibrator_fitted": False,
+                "calibration_decision_made": False,
                 "operating_threshold_selected_or_recommended": False,
                 "production_champion_declared": False,
                 "fairness_certification": False,
