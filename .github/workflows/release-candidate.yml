@@ -546,6 +546,7 @@ jobs:
               "non_root_runtime": os.environ["CONTAINER_UID"] == "10001",
               "health": True,
               "readiness": True,
+              "authenticated_model_info": True,
               "unauthenticated_request_rejected": True,
               "synthetic_prediction": True,
               "metadata_only_logging": True,
