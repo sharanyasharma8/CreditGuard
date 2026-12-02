@@ -92,6 +92,7 @@ def _details(job_id: str) -> dict[str, Any]:
         return {
             "security": {
                 "security_gate": "passed",
+                "audited_dependency_count": 85,
                 "vulnerability_count": 0,
                 "sbom_component_count": 12,
                 "sbom_format": "CycloneDX",
