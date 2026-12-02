@@ -388,7 +388,7 @@ jobs:
         run: |
           set -euo pipefail
           docker compose --env-file .artifacts/docker-demo/demo.env config --quiet
-          docker compose --env-file .artifacts/docker-demo/demo.env build --pull
+          docker compose --env-file .artifacts/docker-demo/demo.env build --pull 2>&1 | tee .artifacts/docker-smoke/docker-build.log
           image_size="$(docker image inspect --format='{{.Size}}' creditguard-serving:local)"
           test "$image_size" -lt 1000000000
           image_config="$(docker image inspect --format='{{json .Config.Env}}' creditguard-serving:local)"
@@ -559,8 +559,16 @@ jobs:
           (root / "docker-smoke.json").write_text(
               json.dumps(smoke, indent=2, sort_keys=True) + "\n", encoding="utf-8"
           )
+          build_log = (root / "docker-build.log").read_text(encoding="utf-8", errors="replace")
+          build_warnings = [
+              line.strip() for line in build_log.splitlines()
+              if "warning" in line.lower()
+          ]
           (root / "details.json").write_text(
-              json.dumps({"docker_smoke": smoke}, indent=2, sort_keys=True) + "\n",
+              json.dumps({
+                  "docker_smoke": smoke,
+                  "warnings": build_warnings,
+              }, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           PY
