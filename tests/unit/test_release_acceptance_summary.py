@@ -54,6 +54,7 @@ def _details(job_id: str) -> dict[str, Any]:
                     "non_root_runtime",
                     "health",
                     "readiness",
+                    "authenticated_model_info",
                     "unauthenticated_request_rejected",
                     "synthetic_prediction",
                     "metadata_only_logging",
