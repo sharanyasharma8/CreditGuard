@@ -26,11 +26,11 @@ success result, the exact source SHA, and every required evidence file:
    `requirements-serve.txt`), a dependency gate, and a CycloneDX environment SBOM.
 8. **Model decision/fairness** — focused diagnostic tests using synthetic fixtures only.
 
-The current monitoring contract defines **seven** deterministic scenarios:
-`stable`, `mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break`, `delayed_labels`, and
-`categorical_shift`. The workflow executes all seven rather than silently omitting one to match
-the older six-scenario task wording. Every result is marked simulated, thresholds remain
-provisional, and diagnostic impact remains advisory-only.
+The acceptance suite executes the **six deterministic shift/failure scenarios**:
+`mild_shift`, `strong_shift`, `prior_shift`, `pipeline_break`, `delayed_labels`, and
+`categorical_shift`. The stable synthetic reference is generated as the comparison baseline,
+not counted as a scenario. Every result is simulated; thresholds remain provisional and
+impact advisory-only.
 
 ## Provenance and fail-closed behavior
 
@@ -84,7 +84,7 @@ A successful or blocked final gate uploads one consolidated artifact named
 - Ruff logs, pytest logs and JUnit summaries;
 - canonical producer-run/artifact metadata and archive checksum evidence;
 - Docker/Compose smoke and synthetic latency results;
-- all seven scenario summaries and the underlying monitoring reports;
+- all six scenario summaries and the underlying monitoring reports;
 - the synthetic missingness stress results and DQ-01 limitation note;
 - `pip-audit` output, CycloneDX SBOM, and security summary;
 - model decision/fairness diagnostic test summaries.
