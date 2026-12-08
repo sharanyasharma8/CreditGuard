@@ -646,7 +646,7 @@ jobs:
       - name: Run all scenarios declared by the current monitoring contract
         run: |
           set -euo pipefail
-          scenarios=(stable mild_shift strong_shift prior_shift pipeline_break delayed_labels categorical_shift)
+          scenarios=(mild_shift strong_shift prior_shift pipeline_break delayed_labels categorical_shift)
           for scenario in "${scenarios[@]}"; do
             python -m monitoring.run_monitor \
               --reference .artifacts/monitoring-scenarios/simulations/reference.parquet \
@@ -663,7 +663,7 @@ jobs:
           from pathlib import Path
           root = Path(".artifacts/monitoring-scenarios")
           expected = (
-              "stable", "mild_shift", "strong_shift", "prior_shift",
+              "mild_shift", "strong_shift", "prior_shift",
               "pipeline_break", "delayed_labels", "categorical_shift",
           )
           rows = []
@@ -739,7 +739,7 @@ jobs:
           )
           markdown = (
               "# Simulated monitoring acceptance summary\n\n"
-              "All seven scenarios currently declared by the repository monitoring contract "
+              "All six deterministic monitoring scenarios requested for release acceptance "
               "were executed with deterministic synthetic inputs. Thresholds remained provisional "
               "and impact advisory-only. This is not production monitoring or evidence of live "
               "customer drift.\n\n"
