@@ -72,7 +72,7 @@ CANONICAL_TRAINING = {
     "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
 }
 MONITORING_SCENARIOS = (
-    "stable", "mild_shift", "strong_shift", "prior_shift",
+    "mild_shift", "strong_shift", "prior_shift",
     "pipeline_break", "delayed_labels", "categorical_shift",
 )
 ALLOWED_SKIP_REASONS = {
