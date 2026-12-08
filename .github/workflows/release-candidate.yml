@@ -1,0 +1,1161 @@
+name: CreditGuard integrated release candidate acceptance
+
+on:
+  pull_request:
+    branches: [release/creditguard-integrated]
+  push:
+    branches: [release/creditguard-integrated]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: creditguard-release-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  repository_checks:
+    name: Repository-wide Ruff and pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/repository-checks \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest requirements-dev.txt
+      - name: Repository-wide Ruff
+        run: |
+          set -o pipefail
+          ruff check . 2>&1 | tee .artifacts/repository-checks/ruff.txt
+      - name: Complete repository pytest suite
+        run: |
+          set -o pipefail
+          pytest -q --junitxml=.artifacts/repository-checks/pytest.xml \
+            2>&1 | tee .artifacts/repository-checks/pytest.log
+      - name: Record repository check details
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          details = {
+              "lint": {"status": "passed", "command": "ruff check ."},
+              "pytest": {"status": "passed", "command": "pytest -q"},
+              "expensive_model_training_performed": False,
+              "synthetic_unit_model_fits_performed": True,
+              "raw_data_analysis_performed": False,
+              "final_test_accessed": False,
+          }
+          Path(".artifacts/repository-checks/details.json").write_text(
+              json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id repository_checks --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/repository-checks --status "$JOB_STATUS" \
+            --details-file .artifacts/repository-checks/details.json \
+            --junit-file .artifacts/repository-checks/pytest.xml \
+            --pytest-log .artifacts/repository-checks/pytest.log
+      - name: Upload repository evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-repository-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/repository-checks/
+          if-no-files-found: warn
+          retention-days: 30
+
+  independent_validation:
+    name: Independent validation and artifact contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/independent-validation \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest requirements-dev.txt
+      - name: Lint independent validation and contract tests
+        run: |
+          set -o pipefail
+          ruff check src/validation tests/validation tests/validation_gates \
+            tests/unit/test_validation_foundation.py tests/unit/test_test_boundary.py \
+            scripts/run_validation.py scripts/run_validation_examples.py \
+            scripts/run_conceptual_challenge.py scripts/verify_validation_artifact_handoff.py \
+            2>&1 | tee .artifacts/independent-validation/ruff.txt
+      - name: Run independent validation and artifact-contract tests
+        run: |
+          set -o pipefail
+          pytest -q tests/validation tests/validation_gates \
+            tests/unit/test_validation_foundation.py tests/unit/test_test_boundary.py \
+            --junitxml=.artifacts/independent-validation/pytest.xml \
+            2>&1 | tee .artifacts/independent-validation/pytest.log
+      - name: Record artifact-contract scope and safeguards
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          summary = {
+              "source_sha": os.environ["SOURCE_SHA"],
+              "tests": [
+                  "tests/validation", "tests/validation_gates",
+                  "tests/unit/test_validation_foundation.py",
+                  "tests/unit/test_test_boundary.py",
+              ],
+              "artifact_contracts": [
+                  "row-keyed validation sidecars",
+                  "train/validation provenance and schema contracts",
+                  "final-test boundary gate and export safeguards",
+              ],
+              "boundaries": {
+                  "final_test_accessed": False,
+                  "expensive_model_training_performed": False,
+                  "synthetic_unit_model_fits_performed": True,
+                  "raw_data_analysis_performed": False,
+              },
+          }
+          root = Path(".artifacts/independent-validation")
+          (root / "artifact-contract-summary.json").write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          (root / "details.json").write_text(
+              json.dumps({
+                  "boundaries": summary["boundaries"],
+                  "artifact_contracts": summary["artifact_contracts"],
+              }, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id independent_validation --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/independent-validation --status "$JOB_STATUS" \
+            --details-file .artifacts/independent-validation/details.json \
+            --junit-file .artifacts/independent-validation/pytest.xml \
+            --pytest-log .artifacts/independent-validation/pytest.log
+      - name: Upload independent validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-independent-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/independent-validation/
+          if-no-files-found: warn
+          retention-days: 30
+
+  serving_compatibility:
+    name: Serving API and canonical real-artifact compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONPATH: src
+      MODEL_TRAINING_ARTIFACT_ID: "15260620104"
+      MODEL_TRAINING_ARCHIVE_SHA256: "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+      - name: Install exact serving runtime and API test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-serve.txt
+          python -m pip install pytest httpx==0.27.2 ruff==0.9.2 PyYAML==6.0.2
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/serving-compatibility \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest "requirements-serve.txt plus pinned API test tools"
+      - name: Verify exact canonical producer run and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_json="$(curl --fail --silent --show-error --location -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/46134589735")"
+          jq -e '.id == 46134589735 and .name == "Real-data model training" and .workflow_id == 433133803 and .head_branch == "phase1/model-development" and .head_sha == "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5" and .status == "completed" and .conclusion == "success"' <<<"$run_json" >/dev/null
+          artifact_json="$(curl --fail --silent --show-error --location -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15260620104")"
+          jq -e '.id == 15260620104 and .name == "creditguard-real-data-model-training" and .digest == "sha256:8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449" and .expired == false' <<<"$artifact_json" >/dev/null
+          printf '%s\n' "$run_json" > .artifacts/serving-compatibility/producer-run.json
+          printf '%s\n' "$artifact_json" > .artifacts/serving-compatibility/producer-artifact.json
+      - name: Download and verify canonical training artifact archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/model-training-artifact.zip"
+          curl --fail --silent --show-error --location -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$MODEL_TRAINING_ARTIFACT_ID/zip" --output "$archive"
+          observed="$(sha256sum "$archive" | awk '{print $1}')"
+          test "$observed" = "$MODEL_TRAINING_ARCHIVE_SHA256"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          provenance = {
+              "run_id": 46134589735,
+              "workflow_name": "Real-data model training",
+              "workflow_id": 433133803,
+              "producer_branch": "phase1/model-development",
+              "producer_head_sha": "db0e12a2dc0d18d7a3befe2028992bbcc001ecd5",
+              "artifact_id": 15260620104,
+              "artifact_name": "creditguard-real-data-model-training",
+              "archive_sha256": "8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449",
+              "run_metadata_verified": True,
+              "artifact_metadata_verified": True,
+              "checksum_verified": True,
+              "consumer_source_sha": os.environ["SOURCE_SHA"],
+              "final_test_accessed": False,
+              "extracted_files": [
+                  f"models/{name}.{suffix}"
+                  for name in ("logistic_regression", "random_forest", "xgboost")
+                  for suffix in ("joblib", "manifest.json")
+              ],
+          }
+          Path(".artifacts/serving-compatibility/artifact-provenance.json").write_text(
+              json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Extract only the six allowlisted model artifacts and manifests
+        run: |
+          python - <<'PY'
+          import os
+          import zipfile
+          from pathlib import Path
+          archive = Path(os.environ["RUNNER_TEMP"]) / "model-training-artifact.zip"
+          destination = Path(os.environ["RUNNER_TEMP"]) / "creditguard-real-models"
+          destination.mkdir(parents=True, exist_ok=True)
+          allowed = {
+              f"models/{name}.{suffix}"
+              for name in ("logistic_regression", "random_forest", "xgboost")
+              for suffix in ("joblib", "manifest.json")
+          }
+          with zipfile.ZipFile(archive) as bundle:
+              missing = allowed - set(bundle.namelist())
+              if missing:
+                  raise SystemExit(f"Canonical training artifact is missing files: {sorted(missing)}")
+              for member in sorted(allowed):
+                  with bundle.open(member, "r") as source:
+                      with (destination / Path(member).name).open("wb") as target:
+                          while block := source.read(1024 * 1024):
+                              target.write(block)
+          print("Extracted only the six allowlisted model artifacts/manifests.")
+          PY
+      - name: Lint serving implementation and API tests
+        run: |
+          set -o pipefail
+          ruff check src/serving tests/api scripts/run_serving_load_test.py \
+            2>&1 | tee .artifacts/serving-compatibility/ruff.txt
+      - name: Run API tests with canonical real artifacts
+        env:
+          CREDITGUARD_REAL_MODEL_DIR: ${{ runner.temp }}/creditguard-real-models
+        run: |
+          set -o pipefail
+          pytest -q tests/api --junitxml=.artifacts/serving-compatibility/pytest.xml \
+            2>&1 | tee .artifacts/serving-compatibility/pytest.log
+      - name: Record compatibility assertions and boundaries
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          details = {
+              "compatibility": {
+                  "all_three_models_passed": True,
+                  "models": ["logistic_regression", "random_forest", "xgboost"],
+                  "requests": "new synthetic API records only",
+                  "offline_api_probability_tolerance": 1e-9,
+              },
+              "artifact_provenance": json.loads(
+                  Path(".artifacts/serving-compatibility/artifact-provenance.json").read_text()
+              ),
+          }
+          Path(".artifacts/serving-compatibility/details.json").write_text(
+              json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id serving_compatibility --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/serving-compatibility --status "$JOB_STATUS" \
+            --details-file .artifacts/serving-compatibility/details.json \
+            --junit-file .artifacts/serving-compatibility/pytest.xml \
+            --pytest-log .artifacts/serving-compatibility/pytest.log
+      - name: Upload serving compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-serving-compatibility-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/serving-compatibility/
+          if-no-files-found: warn
+          retention-days: 30
+
+  docker_smoke:
+    name: Docker build and Compose safety smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-serve.txt
+      - name: Install pinned serving dependencies for synthetic smoke preparation
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-serve.txt
+          python -m pip install httpx==0.27.2
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/docker-smoke \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest "requirements-serve.txt plus httpx"
+      - name: Prepare disposable synthetic model bundle and request
+        run: |
+          python tests/api/prepare_docker_demo.py \
+            --models-dir .artifacts/docker-demo/models \
+            --env-file .artifacts/docker-demo/demo.env \
+            --request-file .artifacts/docker-demo/request.json
+      - name: Validate Compose and build image
+        run: |
+          set -euo pipefail
+          docker compose --env-file .artifacts/docker-demo/demo.env config --quiet
+          docker compose --env-file .artifacts/docker-demo/demo.env build --pull 2>&1 | tee .artifacts/docker-smoke/docker-build.log
+          image_size="$(docker image inspect --format='{{.Size}}' creditguard-serving:local)"
+          test "$image_size" -lt 1000000000
+          image_config="$(docker image inspect --format='{{json .Config.Env}}' creditguard-serving:local)"
+          if echo "$image_config" | grep -Eq 'API_KEY=|CUSTOMER_REF_HASH_SALT=|creditguard-docker-smoke-only'; then
+            echo "A demo credential was embedded in the image environment." >&2
+            exit 1
+          fi
+          if docker history --no-trunc creditguard-serving:local | grep -q 'creditguard-docker-smoke-only'; then
+            echo "A demo credential was embedded in image history." >&2
+            exit 1
+          fi
+          docker run --rm --entrypoint sh creditguard-serving:local -c 'test -z "$(find /app/models -type f -print -quit)"'
+          echo "$image_size" > .artifacts/docker-smoke/image-size-bytes.txt
+      - name: Run synthetic Compose API and fail-closed safety smoke
+        run: |
+          set -euo pipefail
+          docker compose --env-file .artifacts/docker-demo/demo.env up -d
+          uid="$(docker compose --env-file .artifacts/docker-demo/demo.env exec -T api id -u | tr -d '\r\n')"
+          test "$uid" = "10001"
+          python - <<'PY'
+          import time
+          import urllib.error
+          import urllib.request
+          health = "http://127.0.0.1:18081/health"
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen(health, timeout=2) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Synthetic Compose health endpoint did not become ready.")
+          with urllib.request.urlopen("http://127.0.0.1:18081/ready", timeout=2) as response:
+              assert response.status == 200
+          PY
+          API_KEY=creditguard-docker-smoke-only python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          info_request = urllib.request.Request(
+              "http://127.0.0.1:18081/v1/model/info",
+              headers={"X-API-Key": os.environ["API_KEY"]},
+          )
+          with urllib.request.urlopen(info_request, timeout=2) as response:
+              assert response.status == 200
+              info = json.loads(response.read())
+          assert info["model_version"] == "docker-synthetic-demo-v1"
+          payload = Path(".artifacts/docker-demo/request.json").read_bytes()
+          unauthenticated = urllib.request.Request(
+              "http://127.0.0.1:18081/v1/predict",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              urllib.request.urlopen(unauthenticated, timeout=2)
+          except urllib.error.HTTPError as error:
+              assert error.code == 401
+          else:
+              raise SystemExit("Unauthenticated prediction request was not rejected.")
+          PY
+          API_KEY=creditguard-docker-smoke-only python - <<'PY'
+          import json
+          import os
+          import statistics
+          import time
+          import urllib.request
+          from pathlib import Path
+          payload = Path(".artifacts/docker-demo/request.json").read_bytes()
+          samples = []
+          for index in range(45):
+              request = urllib.request.Request(
+                  "http://127.0.0.1:18081/v1/predict",
+                  data=payload,
+                  headers={"Content-Type": "application/json", "X-API-Key": os.environ["API_KEY"]},
+                  method="POST",
+              )
+              started = time.perf_counter()
+              with urllib.request.urlopen(request, timeout=10) as response:
+                  assert response.status == 200
+                  result = json.loads(response.read())
+              assert 0.0 <= result["probability_of_default"] <= 1.0
+              assert result["model_version"] == "docker-synthetic-demo-v1"
+              if index >= 5:
+                  samples.append((time.perf_counter() - started) * 1000)
+          Path(".artifacts/docker-smoke/latency.json").write_text(
+              json.dumps({
+                  "synthetic_requests": 40,
+                  "mean_latency_ms": statistics.mean(samples),
+                  "p50_latency_ms": statistics.median(samples),
+                  "p95_latency_ms": sorted(samples)[37],
+              }, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          docker compose --env-file .artifacts/docker-demo/demo.env exec -T api python - <<'PY'
+          import os
+          import sqlite3
+          from pathlib import Path
+          with sqlite3.connect(Path(os.environ["PREDICTION_LOG_PATH"])) as connection:
+              columns = {row[1] for row in connection.execute("PRAGMA table_info(predictions)")}
+              rows = connection.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
+          expected = {
+              "id", "timestamp_utc", "request_id", "model_version",
+              "customer_reference_hmac", "probability", "decision",
+          }
+          assert columns == expected, sorted(columns)
+          assert rows >= 40, rows
+          payload = Path(os.environ["PREDICTION_LOG_PATH"]).read_bytes()
+          assert b"synthetic-docker-demo-reference" not in payload
+          PY
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = Path(".artifacts/docker-demo/models/calibrated/logistic_regression_calibration_manifest.json")
+          payload = json.loads(manifest.read_text(encoding="utf-8"))
+          payload["serving_approved"] = False
+          manifest.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          PY
+          docker compose --env-file .artifacts/docker-demo/demo.env restart api
+          python - <<'PY'
+          import time
+          import urllib.error
+          import urllib.request
+          health = "http://127.0.0.1:18081/health"
+          ready = "http://127.0.0.1:18081/ready"
+          for _ in range(45):
+              try:
+                  with urllib.request.urlopen(health, timeout=2) as response:
+                      assert response.status == 200
+                  try:
+                      urllib.request.urlopen(ready, timeout=2)
+                  except urllib.error.HTTPError as error:
+                      if error.code == 503:
+                          print("Liveness remains healthy; readiness rejects serving_approved=false.")
+                          break
+                      raise
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Readiness did not fail closed after approval withdrawal.")
+          PY
+          IMAGE_SIZE_BYTES="$(cat .artifacts/docker-smoke/image-size-bytes.txt)" CONTAINER_UID="$uid" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          smoke = {
+              "compose_config": True,
+              "image_build": True,
+              "model_files_not_embedded": True,
+              "secrets_not_embedded": True,
+              "non_root_runtime": os.environ["CONTAINER_UID"] == "10001",
+              "health": True,
+              "readiness": True,
+              "authenticated_model_info": True,
+              "unauthenticated_request_rejected": True,
+              "synthetic_prediction": True,
+              "metadata_only_logging": True,
+              "approval_withdrawal_fail_closed": True,
+              "synthetic_only": True,
+              "image_size_bytes": int(os.environ["IMAGE_SIZE_BYTES"]),
+              "container_uid": int(os.environ["CONTAINER_UID"]),
+          }
+          root = Path(".artifacts/docker-smoke")
+          (root / "docker-smoke.json").write_text(
+              json.dumps(smoke, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          build_log = (root / "docker-build.log").read_text(encoding="utf-8", errors="replace")
+          build_warnings = [
+              line.strip() for line in build_log.splitlines()
+              if "warning" in line.lower()
+          ]
+          (root / "details.json").write_text(
+              json.dumps({
+                  "docker_smoke": smoke,
+                  "warnings": build_warnings,
+              }, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Stop Compose and remove disposable files
+        if: always()
+        run: |
+          docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orphans || true
+          rm -rf .artifacts/docker-demo
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id docker_smoke --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/docker-smoke --status "$JOB_STATUS" \
+            --details-file .artifacts/docker-smoke/details.json
+      - name: Upload Docker smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-docker-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/docker-smoke/
+          if-no-files-found: warn
+          retention-days: 30
+
+  monitoring_scenarios:
+    name: Deterministic monitoring simulation scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install monitoring workflow pinned environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==1.26.4 pandas==2.2.3 scikit-learn==1.5.2 PyYAML==6.0.2 pyarrow==18.1.0 evidently==0.4.40 pytest ruff
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/monitoring-scenarios \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest "monitoring workflow pins (numpy/pandas/sklearn/evidently)"
+      - name: Lint monitoring code and tests
+        run: |
+          set -o pipefail
+          ruff check src/monitoring scripts/simulate_drift.py \
+            tests/unit/test_monitor_runner.py tests/unit/test_operational_psi.py \
+            tests/unit/test_distribution_diagnostics.py tests/unit/test_simulation_scenarios.py \
+            2>&1 | tee .artifacts/monitoring-scenarios/ruff.txt
+      - name: Run monitoring unit and scenario tests
+        run: |
+          set -o pipefail
+          pytest -q tests/unit/test_operational_psi.py \
+            tests/unit/test_distribution_diagnostics.py \
+            tests/unit/test_simulation_scenarios.py tests/unit/test_monitor_runner.py \
+            --junitxml=.artifacts/monitoring-scenarios/pytest.xml \
+            2>&1 | tee .artifacts/monitoring-scenarios/pytest.log
+      - name: Generate deterministic monitoring inputs
+        run: |
+          python scripts/simulate_drift.py \
+            --output-dir .artifacts/monitoring-scenarios/simulations \
+            --scenario all --rows 3000 --seed 42
+      - name: Run all scenarios declared by the current monitoring contract
+        run: |
+          set -euo pipefail
+          scenarios=(mild_shift strong_shift prior_shift pipeline_break delayed_labels categorical_shift)
+          for scenario in "${scenarios[@]}"; do
+            python -m monitoring.run_monitor \
+              --reference .artifacts/monitoring-scenarios/simulations/reference.parquet \
+              --current ".artifacts/monitoring-scenarios/simulations/$scenario/current.parquet" \
+              --output-dir ".artifacts/monitoring-scenarios/$scenario" \
+              --thresholds config/monitoring_thresholds.yaml \
+              --scenario "$scenario" --simulated
+          done
+      - name: Verify scenarios and write acceptance summary
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          root = Path(".artifacts/monitoring-scenarios")
+          expected = (
+              "mild_shift", "strong_shift", "prior_shift",
+              "pipeline_break", "delayed_labels", "categorical_shift",
+          )
+          rows = []
+          scenario_summaries = []
+          for scenario in expected:
+              folder = root / scenario
+              paths = [folder / name for name in (
+                  "alerts.json", "summary.json", "evidently_report.html",
+                  "statistical_diagnostics.json",
+              )]
+              for path in paths:
+                  assert path.is_file(), f"{scenario}: missing {path.name}"
+              payload = json.loads(paths[0].read_text(encoding="utf-8"))
+              summary = json.loads(paths[1].read_text(encoding="utf-8"))
+              diagnostics = json.loads(paths[3].read_text(encoding="utf-8"))
+              assert diagnostics["simulated"] is True
+              assert diagnostics["decision_impact"] == "advisory_only"
+              assert diagnostics["configuration"]["threshold_status"] == "provisional"
+              assert diagnostics["diagnostics"]
+              assert payload["simulated"] is True and summary["simulated"] is True
+              assert "SIMULATED MONITORING RESULT" in paths[2].read_text(encoding="utf-8")
+              alerts = {item["metric"]: item for item in payload["alerts"]}
+              red_metrics = sorted(
+                  item["metric"] for item in payload["alerts"] if item["status"] == "red"
+              )
+              if scenario == "stable":
+                  assert summary["amber"] == summary["red"] == 0, red_metrics
+              elif scenario == "mild_shift":
+                  assert alerts["feature_psi:LIMIT_BAL"]["status"] == "amber"
+                  assert summary["red"] == 0, red_metrics
+              elif scenario == "strong_shift":
+                  assert alerts["feature_psi:PAY_1"]["status"] == "red"
+                  assert alerts["score_psi"]["status"] == "red"
+              elif scenario == "prior_shift":
+                  assert alerts["labelled_prevalence_calibration_gap"]["status"] in {"amber", "red"}
+              elif scenario == "pipeline_break":
+                  assert alerts["missing_or_out_of_range_input_share"]["status"] == "red"
+              elif scenario == "delayed_labels":
+                  assert "labelled_prevalence_calibration_gap" not in alerts
+                  assert "labelled_calibration_slope" not in alerts
+              elif scenario == "categorical_shift":
+                  education_js = next(
+                      item for item in diagnostics["diagnostics"]
+                      if item["feature"] == "EDUCATION"
+                      and item["metric"] == "jensen_shannon_divergence"
+                  )
+                  assert education_js["status"] == "calculated" and education_js["value"] > 0.05
+              scenario_summaries.append({
+                  "name": scenario, "simulated": True,
+                  "amber": summary["amber"], "red": summary["red"],
+                  "red_metrics": red_metrics,
+                  "diagnostic_count": len(diagnostics["diagnostics"]),
+                  "threshold_status": diagnostics["configuration"]["threshold_status"],
+                  "decision_impact": diagnostics["decision_impact"],
+              })
+              rows.append(
+                  f"| {scenario} | yes | {summary['amber']} | {summary['red']} | "
+                  f"{', '.join(red_metrics) or '—'} |"
+              )
+          monitoring = {
+              "source_commit": os.environ["SOURCE_SHA"],
+              "scenario_names": list(expected),
+              "scenario_count": len(expected),
+              "all_simulated": True,
+              "all_thresholds_provisional": True,
+              "all_advisory_only": True,
+              "synthetic_inputs_only": True,
+              "production_monitoring_claimed": False,
+              "scenarios": scenario_summaries,
+          }
+          (root / "monitoring_summary.json").write_text(
+              json.dumps(monitoring, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          markdown = (
+              "# Simulated monitoring acceptance summary\n\n"
+              "All six deterministic monitoring scenarios requested for release acceptance "
+              "were executed with deterministic synthetic inputs. Thresholds remained provisional "
+              "and impact advisory-only. This is not production monitoring or evidence of live "
+              "customer drift.\n\n"
+              "| Scenario | Simulated | Amber | Red | Red metrics |\n"
+              "|---|---:|---:|---:|---|\n" + "\n".join(rows) + "\n"
+          )
+          (root / "monitoring_summary.md").write_text(markdown, encoding="utf-8")
+          (root / "details.json").write_text(
+              json.dumps({"monitoring": monitoring}, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id monitoring_scenarios --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/monitoring-scenarios --status "$JOB_STATUS" \
+            --details-file .artifacts/monitoring-scenarios/details.json \
+            --junit-file .artifacts/monitoring-scenarios/pytest.xml \
+            --pytest-log .artifacts/monitoring-scenarios/pytest.log
+      - name: Upload monitoring evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-monitoring-scenarios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/monitoring-scenarios/
+          if-no-files-found: warn
+          retention-days: 30
+
+  data_quality:
+    name: Data-quality and missingness stress tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/data-quality \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest requirements-dev.txt
+      - name: Lint data-quality and missingness tests
+        run: |
+          set -o pipefail
+          ruff check src/validation/missingness.py scripts/run_missingness_stress.py \
+            tests/unit/test_missingness.py tests/unit/test_data_audit.py \
+            tests/unit/test_data_pipeline.py \
+            2>&1 | tee .artifacts/data-quality/ruff.txt
+      - name: Run data-quality and missingness tests
+        run: |
+          set -o pipefail
+          pytest -q tests/unit/test_data_audit.py tests/unit/test_data_pipeline.py \
+            tests/unit/test_missingness.py \
+            --junitxml=.artifacts/data-quality/pytest.xml \
+            2>&1 | tee .artifacts/data-quality/pytest.log
+      - name: Generate synthetic missingness evidence without stale handoff claims
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.run_missingness_stress import run_assessment
+          report = run_assessment(rows=600, seed=42)
+          assert report["data_boundary"]["final_test_accessed"] is False
+          assert report["data_boundary"]["model_retrained_or_refit"] is False
+          assert report["scenario_count"] == 55
+          assert report["duplicate_group_preservation_pass_count"] == 55
+          summary = {
+              "source_commit": os.environ["SOURCE_SHA"],
+              "assessment_scope": report["assessment_scope"],
+              "seed": report["seed"],
+              "synthetic_validation_rows": report["synthetic_validation_rows"],
+              "feature_count": report["feature_count"],
+              "scenario_count": report["scenario_count"],
+              "duplicate_group_preservation_pass_count": report["duplicate_group_preservation_pass_count"],
+              "baseline": report["baseline"],
+              "scenarios": report["scenarios"],
+              "serving_policy": report["serving_policy"],
+              "dq01": report["dq01"],
+              "data_boundary": report["data_boundary"],
+              "predictive_robustness_claim": report["predictive_robustness_claim"],
+              "stale_static_cross_component_metadata_excluded": True,
+              "provenance_note": (
+                  "The legacy run_assessment payload includes historical hard-coded release "
+                  "and serving references. Those fields were deliberately excluded; only "
+                  "synthetic stress results and this exact source commit are reported here."
+              ),
+          }
+          root = Path(".artifacts/data-quality")
+          (root / "missingness_stress.json").write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          markdown = (
+              "# Synthetic data-quality and missingness stress\n\n"
+              f"- Source commit: {os.environ['SOURCE_SHA']}\n"
+              f"- Synthetic rows: {summary['synthetic_validation_rows']}\n"
+              f"- Scenarios: {summary['scenario_count']}\n"
+              f"- Duplicate-group preservation checks passed: {summary['duplicate_group_preservation_pass_count']}\n"
+              f"- DQ-01: {summary['dq01']['status']} ({summary['dq01']['classification']})\n"
+              "- Final-test access: false\n- Model retraining/refitting: false\n\n"
+              "Synthetic validation-shaped inputs only; no real-world missingness prevalence "
+              "or predictive robustness is claimed. Historical static release/serving references "
+              "were excluded from current-head evidence.\n"
+          )
+          (root / "missingness_stress.md").write_text(markdown, encoding="utf-8")
+          details = {"data_quality": {
+              "synthetic_only": True, "final_test_accessed": False,
+              "model_retrained": False, "scenario_count": summary["scenario_count"],
+              "dq01_status": summary["dq01"]["status"],
+              "stale_static_cross_component_metadata_excluded": True,
+          }}
+          (root / "details.json").write_text(
+              json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id data_quality --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/data-quality --status "$JOB_STATUS" \
+            --details-file .artifacts/data-quality/details.json \
+            --junit-file .artifacts/data-quality/pytest.xml \
+            --pytest-log .artifacts/data-quality/pytest.log
+      - name: Upload data-quality evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-data-quality-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/data-quality/
+          if-no-files-found: warn
+          retention-days: 30
+
+  security_sbom:
+    name: Dependency security scan and CycloneDX SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install project dependencies and audit tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install pip-audit cyclonedx-bom
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/security-sbom \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest "requirements-dev.txt plus pip-audit and cyclonedx-bom"
+      - name: Audit development and serving dependencies
+        id: dependency-audit
+        run: |
+          set +e
+          pip-audit -r requirements-dev.txt --format json \
+            --output .artifacts/security-sbom/pip-audit.json \
+            > .artifacts/security-sbom/pip-audit.log 2>&1
+          audit_status=$?
+          set -e
+          echo "audit_status=$audit_status" >> "$GITHUB_OUTPUT"
+      - name: Generate CycloneDX environment SBOM
+        run: |
+          cyclonedx-py environment --of JSON \
+            --output-file .artifacts/security-sbom/sbom.json
+      - name: Enforce security and SBOM gates
+        env:
+          AUDIT_EXIT_CODE: ${{ steps.dependency-audit.outputs.audit_status }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          audit = json.loads(Path(".artifacts/security-sbom/pip-audit.json").read_text())
+          sbom = json.loads(Path(".artifacts/security-sbom/sbom.json").read_text())
+          audit_log = Path(".artifacts/security-sbom/pip-audit.log").read_text(
+              encoding="utf-8", errors="replace"
+          )
+          warnings = [
+              line.strip() for line in audit_log.splitlines()
+              if "warning" in line.lower() or "skipped" in line.lower()
+          ]
+          def count_vulnerabilities(value):
+              if isinstance(value, dict):
+                  total = 0
+                  for key, child in value.items():
+                      if key in {"vulns", "vulnerabilities"} and isinstance(child, list):
+                          total += len(child)
+                      else:
+                          total += count_vulnerabilities(child)
+                  return total
+              if isinstance(value, list):
+                  return sum(count_vulnerabilities(item) for item in value)
+              return 0
+          vulnerability_count = count_vulnerabilities(audit)
+          dependencies = (
+              audit.get("dependencies", []) if isinstance(audit, dict)
+              else audit if isinstance(audit, list) else []
+          )
+          audited_dependency_count = len(dependencies)
+          components = sbom.get("components", [])
+          sbom_valid = sbom.get("bomFormat") == "CycloneDX" and bool(components)
+          audit_status = int(os.environ["AUDIT_EXIT_CODE"])
+          gate = (
+              "passed"
+              if audit_status == 0 and vulnerability_count == 0
+              and audited_dependency_count > 0 and sbom_valid
+              else "failed"
+          )
+          summary = {
+              "security_gate": gate,
+              "pip_audit_exit_code": audit_status,
+              "audited_dependency_count": audited_dependency_count,
+              "vulnerability_count": vulnerability_count,
+              "sbom_format": sbom.get("bomFormat"),
+              "sbom_component_count": len(components),
+              "scope": "installed development and serving dependency environment",
+              "production_security_certification": False,
+          }
+          root = Path(".artifacts/security-sbom")
+          (root / "security-summary.json").write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          (root / "details.json").write_text(
+              json.dumps({"security": summary, "warnings": warnings}, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          if gate != "passed":
+              raise SystemExit("Dependency security or SBOM validation failed closed.")
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id security_sbom --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/security-sbom --status "$JOB_STATUS" \
+            --details-file .artifacts/security-sbom/details.json
+      - name: Upload security and SBOM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-security-sbom-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/security-sbom/
+          if-no-files-found: warn
+          retention-days: 30
+
+  model_decision_fairness:
+    name: Model decision and fairness diagnostic tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-serve.txt
+      - name: Install documented development environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+      - name: Record resolved environment
+        run: |
+          python scripts/release_acceptance_summary.py record-environment \
+            --evidence-dir .artifacts/model-decision-fairness \
+            --source-sha "$SOURCE_SHA" \
+            --requirements-manifest requirements-dev.txt
+      - name: Lint decision and fairness diagnostic implementation
+        run: |
+          set -o pipefail
+          ruff check src/validation/decision_diagnostics.py src/validation/fairness.py \
+            tests/validation/test_decision_diagnostics.py tests/validation/test_fairness.py \
+            tests/validation/test_model_decision_local_mode.py \
+            2>&1 | tee .artifacts/model-decision-fairness/ruff.txt
+      - name: Run model decision and fairness diagnostic tests
+        run: |
+          set -o pipefail
+          pytest -q tests/validation/test_decision_diagnostics.py \
+            tests/validation/test_fairness.py \
+            tests/validation/test_model_decision_local_mode.py \
+            --junitxml=.artifacts/model-decision-fairness/pytest.xml \
+            2>&1 | tee .artifacts/model-decision-fairness/pytest.log
+      - name: Record diagnostic-only safeguards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          details = {
+              "scope": "synthetic unit fixtures and diagnostic helper tests only",
+              "boundaries": {
+                  "final_test_accessed": False,
+                  "raw_calibration_diagnostics_on_synthetic_fixtures": True,
+                  "serving_calibrator_fitted": False,
+                  "calibration_decision_made": False,
+                  "operating_threshold_selected_or_recommended": False,
+                  "production_champion_declared": False,
+                  "fairness_certification": False,
+              },
+          }
+          Path(".artifacts/model-decision-fairness/details.json").write_text(
+              json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Record job result even after a failure
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/release_acceptance_summary.py record-job \
+            --job-id model_decision_fairness --source-sha "$SOURCE_SHA" \
+            --evidence-dir .artifacts/model-decision-fairness --status "$JOB_STATUS" \
+            --details-file .artifacts/model-decision-fairness/details.json \
+            --junit-file .artifacts/model-decision-fairness/pytest.xml \
+            --pytest-log .artifacts/model-decision-fairness/pytest.log
+      - name: Upload model decision and fairness evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-acceptance-model-decision-fairness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/model-decision-fairness/
+          if-no-files-found: warn
+          retention-days: 30
+
+  release_acceptance_gate:
+    name: Final fail-closed acceptance gate and consolidated artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs:
+      - repository_checks
+      - independent_validation
+      - serving_compatibility
+      - docker_smoke
+      - monitoring_scenarios
+      - data_quality
+      - security_sbom
+      - model_decision_fairness
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - name: Verify checkout provenance
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download every available required-job evidence artifact
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: creditguard-acceptance-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/incoming
+          merge-multiple: false
+      - name: Build summary and enumerate blockers, warnings and allowed skips
+        if: always()
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python scripts/release_acceptance_summary.py summarize \
+            --expected-sha "$SOURCE_SHA" --needs-json "$NEEDS_JSON" \
+            --evidence-root .artifacts/incoming \
+            --output-dir .artifacts/release-acceptance
+      - name: Upload one consolidated release acceptance artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-release-acceptance-${{ github.run_id }}
+          path: .artifacts/release-acceptance/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Enforce all eight required jobs and evidence contracts
+        if: always()
+        run: |
+          python scripts/release_acceptance_summary.py gate \
+            --summary-file .artifacts/release-acceptance/acceptance-summary.json
