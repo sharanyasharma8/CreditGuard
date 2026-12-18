@@ -1,6 +1,6 @@
 # CreditGuard Model Card — Candidate Model Family
 
-**Status:** Three fitted development candidates with frozen train/validation evidence. No production champion, approved calibrator, operating threshold or real-lending approval exists.
+Status: Three fitted development candidates with frozen train/validation evidence. No production champion, approved calibrator, operating threshold or real-lending approval exists.
 
 ## Model purpose
 
@@ -8,11 +8,11 @@ CreditGuard studies binary prediction of whether a credit-card account will defa
 
 ## Data and population
 
-- **Source:** UCI Machine Learning Repository, Default of Credit Card Clients (Yeh and Lien, 2009).
-- **Population:** 30,000 historical credit-card observations from Taiwan, with repayment and billing information from 2005.
-- **Partition:** 18,000 training, 6,000 validation and 6,000 reserved test observations; configured seed 42.
-- **Validation population:** 6,000 rows, comprising 1,327 defaults (22.12%) and 4,673 non-defaults.
-- **Temporal limitation:** the source does not provide a suitable observation timestamp for out-of-time validation.
+- Source: UCI Machine Learning Repository, Default of Credit Card Clients (Yeh and Lien, 2009).
+- Population: 30,000 historical credit-card observations from Taiwan, with repayment and billing information from 2005.
+- Partition: 18,000 training, 6,000 validation and 6,000 reserved test observations; configured seed 42.
+- Validation population: 6,000 rows, comprising 1,327 defaults (22.12%) and 4,673 non-defaults.
+- Temporal limitation: the source does not provide a suitable observation timestamp for out-of-time validation.
 
 The dataset is historical and geographically specific. Its results do not establish performance for contemporary applicants, other countries, institutions or lending products.
 
@@ -47,9 +47,9 @@ Preprocessing is fitted within training folds. Duplicate groups are defined usin
 - Training and validation evidence is row-keyed and split-provenance checked.
 - The final test partition remains reserved; no test outcome or performance result is claimed.
 
-Controlled training: [workflow 46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104.
+Controlled training: workflow 46134589735 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104.
 
-Paired clean-process verification: [workflow 46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
+Paired clean-process verification: workflow 46135028121 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
 
 ## Frozen raw validation performance
 
@@ -61,15 +61,15 @@ The following results are from raw, uncalibrated validation predictions. Group-b
 | Random Forest | 0.7836 | 0.7681–0.7982 | 0.5504 | 0.1345 |
 | XGBoost | 0.7884 | 0.7732–0.8027 | 0.5567 | 0.1332 |
 
-**Interpretation:** XGBoost has the highest point estimates for ROC-AUC and PR-AUC; Random Forest is close. The estimates do not establish a statistically decisive ranking or justify production selection.
+Interpretation: XGBoost has the highest point estimates for ROC-AUC and PR-AUC; Random Forest is close. The estimates do not establish a statistically decisive ranking or justify production selection.
 
 ## Registered development-candidate disposition
 
-A separate candidate-assessment workstream (PR #38, still open) applies the registered rule: training-CV negative log loss is primary; validation ROC-AUC must be within 0.005 of the leading candidate; the raw calibration-slope diagnostic must converge and lie in [0.9, 1.1]; the registered simplicity order breaks the remaining tie. That assessment identifies **Random Forest as the development candidate**: XGBoost has the highest point estimates, but Random Forest is within the stated validation tolerance and is preferred by the simplicity rule.
+A separate candidate-assessment workstream (PR #38, still open) applies the registered rule: training-CV negative log loss is primary; validation ROC-AUC must be within 0.005 of the leading candidate; the raw calibration-slope diagnostic must converge and lie in [0.9, 1.1]; the registered simplicity order breaks the remaining tie. That assessment identifies Random Forest as the development candidate: XGBoost has the highest point estimates, but Random Forest is within the stated validation tolerance and is preferred by the simplicity rule.
 
 This is a development-candidate disposition only. It is not a production champion decision, operating-threshold recommendation or approval for lending use. PR #38 remains under review; its analysis workflow evidence belongs to the identified analysis revision and does not automatically verify later documentation commits.
 
-**Metric provenance:** the original raw-metric calculations are preserved from historical frozen validation review run 46069817208. The later corrected-artifact refresh verified identical frozen prediction, label and split-membership hashes; it did not claim to recalculate the original raw metrics. The group-bootstrap assessment provides a separate uncertainty sensitivity analysis.
+Metric provenance: the original raw-metric calculations are preserved from historical frozen validation review run 46069817208. The later corrected-artifact refresh verified identical frozen prediction, label and split-membership hashes; it did not claim to recalculate the original raw metrics. The group-bootstrap assessment provides a separate uncertainty sensitivity analysis.
 
 ## Independent challenge and subgroup evidence
 
@@ -84,27 +84,27 @@ Subgroup intervals in the current no-refit validation package use within-group r
 
 ## Material limitations and risks
 
-1. **Representativeness:** the historical Taiwan 2005 cohort cannot support current-population or out-of-time generalisation.
-2. **DQ-01:** all 13 size-three and four size-four repeated-feature groups (55 rows) were allocated to training. The impact on model performance has not been measured.
-3. **Generalisation:** Random Forest has a mean training-minus-held-out-CV ROC-AUC gap of 0.1422 across five folds. The cause is not established; no tuning was performed in response.
-4. **Fairness:** subgroup analysis is descriptive; threshold-dependent selection-rate, TPR/FPR, demographic-parity and equalized-odds assessment is not available as an approved operating-policy evaluation.
-5. **Missingness:** stress testing remains blocked until the serving missing-value policy is defined and tested.
-6. **Calibration:** candidate probabilities remain raw and uncalibrated. Calibration fitting, operating-threshold selection and threshold-dependent fairness are not approved.
-7. **Test partition:** no final-test features, labels, predictions or performance metrics were accessed or evaluated.
+1. Representativeness: the historical Taiwan 2005 cohort cannot support current-population or out-of-time generalisation.
+2. DQ-01: all 13 size-three and four size-four repeated-feature groups (55 rows) were allocated to training. The impact on model performance has not been measured.
+3. Generalisation: Random Forest has a mean training-minus-held-out-CV ROC-AUC gap of 0.1422 across five folds. The cause is not established; no tuning was performed in response.
+4. Fairness: subgroup analysis is descriptive; threshold-dependent selection-rate, TPR/FPR, demographic-parity and equalized-odds assessment is not available as an approved operating-policy evaluation.
+5. Missingness: stress testing remains blocked until the serving missing-value policy is defined and tested.
+6. Calibration: candidate probabilities remain raw and uncalibrated. Calibration fitting, operating-threshold selection and threshold-dependent fairness are not approved.
+7. Test partition: no final-test features, labels, predictions or performance metrics were accessed or evaluated.
 
 ## Intended use and approval status
 
-**Permitted use:** educational analysis, model-development demonstrations, validation-method demonstrations and interview discussion of model-risk reasoning.
+Permitted use: educational analysis, model-development demonstrations, validation-method demonstrations and interview discussion of model-risk reasoning.
 
-**Prohibited use:** real credit decisions, customer eligibility assessment, underwriting, pricing, limits, collections or any other production decision.
+Prohibited use: real credit decisions, customer eligibility assessment, underwriting, pricing, limits, collections or any other production decision.
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** No production champion is selected, no calibrator or operating threshold is approved, and no final-test result or formal model-risk sign-off is claimed.
+Model-use disposition: NOT APPROVED FOR REAL LENDING USE. No production champion is selected, no calibrator or operating threshold is approved, and no final-test result or formal model-risk sign-off is claimed.
 
 ## Evidence references
 
-- [Independent validation report](../reports/validation_report.md)
-- [Current validation artifact refresh](../reports/current_artifact_validation_refresh.md)
-- [Independent validation addendum](../reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
-- [Portable model artifact contract](MODEL_ARTIFACT_PORTABILITY.md)
-- [Assumptions and limitations](assumptions_and_limitations.md)
-- [Findings register](findings_register.csv)
+- Independent validation report (Link: ../reports/validation_report.md)
+- Current validation artifact refresh (Link: ../reports/current_artifact_validation_refresh.md)
+- Independent validation addendum (Link: ../reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Portable model artifact contract (Link: MODEL_ARTIFACT_PORTABILITY.md)
+- Assumptions and limitations (Link: assumptions_and_limitations.md)
+- Findings register (Link: findings_register.csv)

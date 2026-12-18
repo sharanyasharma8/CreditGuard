@@ -1,12 +1,12 @@
 # CreditGuard Independent Validation Report
 
-**Assessment status:** **PASS WITH LIMITATIONS** for the specific frozen train/validation evidence and diagnostics described below. This is not a comprehensive institutional validation, candidate approval, fairness certification or authorization for model use.
+Assessment status: PASS WITH LIMITATIONS for the specific frozen train/validation evidence and diagnostics described below. This is not a comprehensive institutional validation, candidate approval, fairness certification or authorization for model use.
 
-**Model-use disposition:** **NOT APPROVED FOR REAL LENDING USE**.
+Model-use disposition: NOT APPROVED FOR REAL LENDING USE.
 
-**Assessment date:** 29 November 2026  
-**Dataset:** UCI Default of Credit Card Clients, Taiwan (historical 2005)  
-**Evaluation partition:** 6,000 validation observations; no final-test outcomes accessed
+Assessment date: 29 November 2026  
+Dataset: UCI Default of Credit Card Clients, Taiwan (historical 2005)  
+Evaluation partition: 6,000 validation observations; no final-test outcomes accessed
 
 ## 1. Executive assessment
 
@@ -30,13 +30,13 @@ This is a single-owner educational project. The validation code and evidence int
 
 | Evidence role | Workflow | Artifact | Archive SHA-256 |
 |---|---:|---:|---|
-| Controlled candidate training | [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) | 15260620104 | 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449 |
-| Clean-process model verification | [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | 15260038480 | 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e |
-| Train/validation sidecars | [46147611839](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | 15264840781 | 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca |
+| Controlled candidate training | 46134589735 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) | 15260620104 | 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449 |
+| Clean-process model verification | 46135028121 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | 15260038480 | 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e |
+| Train/validation sidecars | 46147611839 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | 15264840781 | 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca |
 
 The clean-process verifier loaded all three fitted pipelines while blocking imports from the development package and reproduced all 6,000 frozen validation predictions per candidate. The sidecar assessment verified the eight declared train/validation feature, label, sensitive-attribute and duplicate-group files, their hashes, row counts, row keys and split-membership lineage. The data manifest records that test sidecars were not exported; training provenance records that test data were not accessed.
 
-The independent validation implementation's exact-head workflow evidence is recorded in [CreditGuard CI 46159379563](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563), [independent checks 46159379555](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555), [sidecar assessment 46159379571](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) and [group-bootstrap review 46159379686](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686). These runs validate the identified implementation revision; they should not be represented as a test run on every later documentation or integration commit.
+The independent validation implementation's exact-head workflow evidence is recorded in CreditGuard CI 46159379563 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563), independent checks 46159379555 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555), sidecar assessment 46159379571 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) and group-bootstrap review 46159379686 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686). These runs validate the identified implementation revision; they should not be represented as a test run on every later documentation or integration commit.
 
 ## 4. Raw validation performance
 
@@ -52,19 +52,19 @@ ROC-AUC measures ranking discrimination. PR-AUC is relevant to the imbalanced va
 
 XGBoost has the highest point estimates; Random Forest is close. The intervals overlap. These descriptive results do not establish a decisive candidate ranking, a calibrated probability estimate or a production choice.
 
-A separate registered candidate-assessment analysis (PR #38, still open) identifies Random Forest as the **development candidate**. Its rule uses training-CV negative log loss, a 0.005 validation ROC-AUC tolerance, a converged raw calibration-slope diagnostic in [0.9, 1.1], and a registered simplicity order. XGBoost's ROC-AUC point estimate is higher, but Random Forest falls within the registered tolerance and is preferred by the simplicity rule. This remains a development disposition—not a production champion, approved threshold or model-use decision. The analysis evidence is tied to its identified PR revision, not automatically to later documentation commits.
+A separate registered candidate-assessment analysis (PR #38, still open) identifies Random Forest as the development candidate. Its rule uses training-CV negative log loss, a 0.005 validation ROC-AUC tolerance, a converged raw calibration-slope diagnostic in [0.9, 1.1], and a registered simplicity order. XGBoost's ROC-AUC point estimate is higher, but Random Forest falls within the registered tolerance and is preferred by the simplicity rule. This remains a development disposition—not a production champion, approved threshold or model-use decision. The analysis evidence is tied to its identified PR revision, not automatically to later documentation commits.
 
 ## 5. Uncertainty and dependence
 
 A separate assessment performed 1,000 duplicate-group bootstrap resamples with seed 42, sampling 5,977 validation groups while keeping all rows in each selected group. The validation partition contains 5,954 singleton groups and 23 repeated pairs (46 rows); six pairs have conflicting labels.
 
-Across the 12 candidate/metric intervals, group-to-row bootstrap interval-width ratios ranged from **0.913 to 1.052**. Group-bootstrap intervals were therefore not uniformly wider. This is a sensitivity analysis of the persisted duplicate-feature structure, not proof that all dependence or sampling-design effects have been addressed.
+Across the 12 candidate/metric intervals, group-to-row bootstrap interval-width ratios ranged from 0.913 to 1.052. Group-bootstrap intervals were therefore not uniformly wider. This is a sensitivity analysis of the persisted duplicate-feature structure, not proof that all dependence or sampling-design effects have been addressed.
 
 The limited number of repeated groups constrains what can be inferred about cluster dependence. Subgroup uncertainty intervals use record bootstrap and are not cluster-adjusted.
 
 ## 6. Generalisation and effective challenge
 
-The Random Forest training manifests show a mean train-minus-held-out-CV ROC-AUC gap of **0.1422** across five folds, alongside a mean held-out-minus-train log-loss deterioration of **0.0996**. All five fold AUC gaps are positive.
+The Random Forest training manifests show a mean train-minus-held-out-CV ROC-AUC gap of 0.1422 across five folds, alongside a mean held-out-minus-train log-loss deterioration of 0.0996. All five fold AUC gaps are positive.
 
 This is a material generalisation-risk signal. It does not identify the cause and is not, by itself, an automatic rejection. The independently observed validation ROC-AUC (0.7836) is close to the held-out-CV mean (0.7845). DQ-01 is a plausible representativeness consideration, not a demonstrated cause. No hyperparameters were changed in response.
 
@@ -117,16 +117,16 @@ The calibration authorization controls are intentionally fail-closed while the t
 
 ## 10. Overall conclusion
 
-**PASS WITH LIMITATIONS** applies only to the identified artifact-integrity checks and the train/validation diagnostics described in this report. The evidence is suitable for an educational demonstration of model-risk assessment, evidence traceability and effective challenge.
+PASS WITH LIMITATIONS applies only to the identified artifact-integrity checks and the train/validation diagnostics described in this report. The evidence is suitable for an educational demonstration of model-risk assessment, evidence traceability and effective challenge.
 
-It does **not** support real lending use, production deployment, regulatory approval, institution-specific suitability or an unqualified fairness claim. The next material steps are to close the evidence gaps in the findings register, complete the local end-to-end reporting workflow, resolve the serving missing-value policy, and obtain the required owner-controlled approvals before any final-test evaluation or decision-use recommendation.
+It does not support real lending use, production deployment, regulatory approval, institution-specific suitability or an unqualified fairness claim. The next material steps are to close the evidence gaps in the findings register, complete the local end-to-end reporting workflow, resolve the serving missing-value policy, and obtain the required owner-controlled approvals before any final-test evaluation or decision-use recommendation.
 
 ## Supporting documents
 
-- [Current validation artifact refresh](current_artifact_validation_refresh.md)
-- [Independent validation addendum](INDEPENDENT_VALIDATION_ADDENDUM.md)
-- [Model card](../docs/model_card.md)
-- [Findings register](../docs/findings_register.csv)
-- [Risk register](../docs/risk_register.csv)
-- [Model inventory](../docs/model_inventory.yaml)
-- [Assumptions and limitations](../docs/assumptions_and_limitations.md)
+- Current validation artifact refresh (Link: current_artifact_validation_refresh.md)
+- Independent validation addendum (Link: INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Model card (Link: ../docs/model_card.md)
+- Findings register (Link: ../docs/findings_register.csv)
+- Risk register (Link: ../docs/risk_register.csv)
+- Model inventory (Link: ../docs/model_inventory.yaml)
+- Assumptions and limitations (Link: ../docs/assumptions_and_limitations.md)
