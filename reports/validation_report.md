@@ -30,13 +30,13 @@ This is a single-owner educational project. The validation code and evidence int
 
 | Evidence role | Workflow | Artifact | Archive SHA-256 |
 |---|---:|---:|---|
-| Controlled candidate training | 46134589735 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) | 15260620104 | 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449 |
-| Clean-process model verification | 46135028121 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | 15260038480 | 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e |
-| Train/validation sidecars | 46147611839 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | 15264840781 | 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca |
+| Controlled candidate training | 46134589735 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735) | 15260620104 | 8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449 |
+| Clean-process model verification | 46135028121 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121) | 15260038480 | 0a85e55c22e656149c997f83fb572b0d88a5d3ec374316d1b7704cebe9c5d52e |
+| Train/validation sidecars | 46147611839 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46147611839) | 15264840781 | 16d5becb2cd61f3465dab719b6f45b59d2d775a78df8a990660045aa615b33ca |
 
 The clean-process verifier loaded all three fitted pipelines while blocking imports from the development package and reproduced all 6,000 frozen validation predictions per candidate. The sidecar assessment verified the eight declared train/validation feature, label, sensitive-attribute and duplicate-group files, their hashes, row counts, row keys and split-membership lineage. The data manifest records that test sidecars were not exported; training provenance records that test data were not accessed.
 
-The independent validation implementation's exact-head workflow evidence is recorded in CreditGuard CI 46159379563 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563), independent checks 46159379555 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555), sidecar assessment 46159379571 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) and group-bootstrap review 46159379686 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686). These runs validate the identified implementation revision; they should not be represented as a test run on every later documentation or integration commit.
+The independent validation implementation's exact-head workflow evidence is recorded in CreditGuard CI 46159379563 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563), independent checks 46159379555 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555), sidecar assessment 46159379571 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571) and group-bootstrap review 46159379686 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686). These runs validate the identified implementation revision; they should not be represented as a test run on every later documentation or integration commit.
 
 ## 4. Raw validation performance
 
