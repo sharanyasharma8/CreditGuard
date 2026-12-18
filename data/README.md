@@ -3,8 +3,8 @@
 ## Official UCI source
 
 - Dataset: Default of Credit Card Clients (UCI dataset 350).
-- Dataset page: https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients
-- UCI download archive: https://archive.ics.uci.edu/static/public/350/default%2Bof%2Bcredit%2Bcard%2Bclients.zip
+- Dataset page: Link: https://archive.ics.uci.edu/dataset/350/default%2Bof%2Bcredit%2Bcard%2Bclients
+- UCI download archive: Link: https://archive.ics.uci.edu/static/public/350/default%2Bof%2Bcredit%2Bcard%2Bclients.zip
 - UCI metadata: 30,000 instances, 23 explanatory features, classification task, integer/real feature types, and no missing values reported by the repository metadata. These metadata claims must still be checked against the downloaded workbook.
 - Context: customers' default payments in Taiwan; the source variable description covers April–September 2005.
 
@@ -13,7 +13,7 @@
 Yeh, I.-C., & Lien, C.-H. (2009). The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients. Expert Systems with Applications.
 
 UCI dataset citation:
-Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H.
+Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. Link: https://doi.org/10.24432/C55S3H.
 
 ## Licence
 
