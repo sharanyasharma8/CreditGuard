@@ -47,9 +47,9 @@ Preprocessing is fitted within training folds. Duplicate groups are defined usin
 - Training and validation evidence is row-keyed and split-provenance checked.
 - The final test partition remains reserved; no test outcome or performance result is claimed.
 
-Controlled training: workflow 46134589735 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104.
+Controlled training: workflow 46134589735 (Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104.
 
-Paired clean-process verification: workflow 46135028121 (Link:https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
+Paired clean-process verification: workflow 46135028121 (Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
 
 ## Frozen raw validation performance
 
