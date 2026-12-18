@@ -1,8 +1,8 @@
 # CreditGuard — System Architecture and Integration Boundaries
 
-**Project:** Evidence-led credit-model risk assessment  
-**Implementation baseline:** release/creditguard-integrated  
-**Assessment snapshot:** 29 November 2026
+Project: Evidence-led credit-model risk assessment  
+Implementation baseline: release/creditguard-integrated  
+Assessment snapshot: 29 November 2026
 
 ## 1. Purpose
 
@@ -57,11 +57,11 @@ The diagram describes the target assessment lifecycle. It does not assert that e
 
 ### Under active review or integration
 
-- **Candidate comparison and fairness diagnostics:** PR #38 contains the registered comparison, validation-only subgroup analysis and a local-input mode. The PR remains open; its workflow evidence applies to the identified earlier analysis head, not automatically to later documentation revisions.
-- **Conceptual challenge:** PR #45 contains additional grouped permutation, repayment-direction, ablation and sensitivity work. It remains open.
-- **Governance/report generation:** PR #43 contains a report-generation and governance pack. It remains open; integration and exact-head CI must be assessed before it is treated as release capability.
-- **Reproducibility orchestration:** PR #42 adds DVC/Make stages, local CLI adapters and a report builder. Its regular CI passed on head 96496d6, but the dependent fresh-checkout data-to-report job 141348986602 in run 46263297692 failed when `make train` returned exit status 2. The published pytest traceback does not expose the captured subprocess diagnostic, so the underlying cause remains undetermined. A DVC remote is not configured.
-- **Manifest-first independent runner:** PR #9 contains a local manifest/builder/runner follow-up targeting main. The release baseline should not be described as containing that additional runner unless it is separately integrated.
+- Candidate comparison and fairness diagnostics: PR #38 contains the registered comparison, validation-only subgroup analysis and a local-input mode. The PR remains open; its workflow evidence applies to the identified earlier analysis head, not automatically to later documentation revisions.
+- Conceptual challenge: PR #45 contains additional grouped permutation, repayment-direction, ablation and sensitivity work. It remains open.
+- Governance/report generation: PR #43 contains a report-generation and governance pack. It remains open; integration and exact-head CI must be assessed before it is treated as release capability.
+- Reproducibility orchestration: PR #42 adds DVC/Make stages, local CLI adapters and a report builder. Its regular CI passed on head 96496d6, but the dependent fresh-checkout data-to-report job 141348986602 in run 46263297692 failed when `make train` returned exit status 2. The published pytest traceback does not expose the captured subprocess diagnostic, so the underlying cause remains undetermined. A DVC remote is not configured.
+- Manifest-first independent runner: PR #9 contains a local manifest/builder/runner follow-up targeting main. The release baseline should not be described as containing that additional runner unless it is separately integrated.
 
 ## 5. Evidence and data contracts
 
@@ -113,4 +113,4 @@ The full clean-checkout lifecycle—acquisition, preparation, training, independ
 - reports/validation_report.md — consolidated train/validation assessment.
 - docs/RELEASE_READINESS_SCORECARD.md — current integration and verification status.
 
-**Current disposition: NOT APPROVED FOR REAL LENDING USE.**
+Current disposition: NOT APPROVED FOR REAL LENDING USE.

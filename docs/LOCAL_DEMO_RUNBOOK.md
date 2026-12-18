@@ -1,17 +1,17 @@
 # CreditGuard — Local Execution and Demo Runbook
 
-**Status date:** 28 November 2026  
-**Verified engineering score:** 50/100; see [release scorecard](RELEASE_READINESS_SCORECARD.md).
+Status date: 28 November 2026  
+Verified engineering score: 50/100; see release scorecard (Link: RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
 The partial branch `release/creditguard-integrated` contains data preparation/sidecars and the monitoring prototype. `main` remains the acquisition/EDA foundation and original scaffold. The release branch still has placeholders for model training, calibration, independent validation and the serving app. There is no one-checkout full-stack demo.
 
-PR #16 is merged into `release/creditguard-integrated`. PR CI [46151521047](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) and post-merge release CI [46154681904](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154681904) passed. The post-merge run verifies the partial release, not the missing model/calibration/validation/serving implementations. This verifies the partial release components, not the missing model/calibration/validation/serving implementations.
+PR #16 is merged into `release/creditguard-integrated`. PR CI 46151521047 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46151521047) and post-merge release CI 46154681904 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46154681904) passed. The post-merge run verifies the partial release, not the missing model/calibration/validation/serving implementations. This verifies the partial release components, not the missing model/calibration/validation/serving implementations.
 
 ## 2. Environment setup
 
-For the full manifest comparison, trigger matrix and artifact-retention policy, see [ENVIRONMENT_AND_CI_MATRIX.md](ENVIRONMENT_AND_CI_MATRIX.md).
+For the full manifest comparison, trigger matrix and artifact-retention policy, see ENVIRONMENT_AND_CI_MATRIX.md (Link: ENVIRONMENT_AND_CI_MATRIX.md).
 
 Python 3.11 is the target. Clone and create an isolated environment:
 
@@ -54,7 +54,7 @@ jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/0
 
 The exporter prepares grouped splits, row-keyed train/validation features/labels/sensitive attributes and duplicate-group sidecars plus DQ-01 evidence. It does not export row-level test target files. The preparation process uses the complete target series for stratification and materialises test features/sensitive attributes in memory; downstream model training did not use test outcomes for fitting/search/calibration/selection/evaluation.
 
-**Single-command applicable check** (after dependencies are installed):
+Single-command applicable check (after dependencies are installed):
 
 ```bash
 python -m pip check && ruff check . && pytest -q && python scripts/download_data.py && python scripts/run_eda.py && python scripts/export_validation_sidecars.py && jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --output /tmp/01_eda.executed.ipynb --ExecutePreprocessor.timeout=300
@@ -95,9 +95,9 @@ Exit code 2 represents an expected simulated red alert. All other non-zero codes
 
 ## 5. Training and independent-validation evidence
 
-The training implementation is still on PR #5, not in the partial release branch. The designated controlled real-data run is [46134589735](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104; paired clean-process model loading and prediction parity is [46135028121](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
+The training implementation is still on PR #5, not in the partial release branch. The designated controlled real-data run is 46134589735 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735), artifact 15260620104; paired clean-process model loading and prediction parity is 46135028121 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121), artifact 15260038480.
 
-These verify standalone model files and validation prediction reproduction; they do not verify full MLflow tracking-store replay, calibration, champion selection or serving approval. See the [training artifact review](https://github.com/sharanyasharma8/CreditGuard/blob/review/training-artifact-assessment/reports/training_artifact_review.md).
+These verify standalone model files and validation prediction reproduction; they do not verify full MLflow tracking-store replay, calibration, champion selection or serving approval. See the training artifact review (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/review/training-artifact-assessment/reports/training_artifact_review.md).
 
 Independent validation remains on PR #11 at head `980e42b14894cf2c2fa2092451f86cb4bbeea84d`; no current-head CI result is recorded. The workflow source still pins duplicate run 46135031900/artifact 15260665457 rather than corrected run 46134589735/artifact 15260620104, so real-artifact validation against the designated bundle is not verified. Do not treat the sidecar workflow as corrected-artifact evidence until the pin and matching split hashes are fixed and a current-head assessment passes. Final-test evaluation is not authorized.
 
@@ -109,7 +109,7 @@ The current preflight is unsigned and `preflight_blocked`; the trust store is em
 
 ## 7. Local Docker demo — disposable synthetic fixture
 
-The FastAPI/Docker implementation is on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. The Docker demo uses a **disposable synthetic pipeline** created by `tests/api/prepare_docker_demo.py`. It tests the HTTP/container contract; it is not a trained CreditGuard candidate, real calibration or owner approval.
+The FastAPI/Docker implementation is on PR #10; the partial release branch still has a placeholder `src/serving/app.py`. The Docker demo uses a disposable synthetic pipeline created by `tests/api/prepare_docker_demo.py`. It tests the HTTP/container contract; it is not a trained CreditGuard candidate, real calibration or owner approval.
 
 Use a fresh clone or disposable worktree of the serving branch. The helper refuses to overwrite an existing environment file, request file or non-empty model staging directory. It writes only below `.artifacts/docker-demo/`:
 
@@ -170,7 +170,7 @@ curl --fail --silent --show-error \
 
 The CI smoke adds 40 prediction requests after the first five warm-up requests, verifies metadata-only SQLite logging, checks that the container runs as non-root UID 10001, and records image/latency metrics.
 
-To verify fail-closed behavior, withdraw the approval marker from this **synthetic-only** manifest and restart Compose:
+To verify fail-closed behavior, withdraw the approval marker from this synthetic-only manifest and restart Compose:
 
 ```bash
 python - <<'PY'
@@ -197,7 +197,7 @@ docker compose --env-file .artifacts/docker-demo/demo.env down -v --remove-orpha
 rm -rf .artifacts/docker-demo
 ```
 
-**Latest verified serving evidence:** PR #10 head `ebcacb998f437b54d093a2f120958e077f91be2a`; general CI [46155570850](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850), serving validation [46155570691](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691). The API job reported **71 passed, 3 skipped**. The corrected-artifact job verified archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`, loaded all three real candidate pipelines and checked API/offline probability parity at 1e-9 using new synthetic requests (3 passed). The real-artifact test uses an ephemeral identity-calibration fixture, not a real approved calibrator. Docker Compose smoke passed separately on a disposable synthetic model: health/readiness, authenticated prediction, 40 measured synthetic requests, UID 10001, metadata-only SQLite logging (46 rows), and HTTP 503 after withdrawing synthetic approval. The image measured 616 MiB; that run's latency was mean 2.59 ms, p50 2.46 ms and p95 3.09 ms in GitHub Actions. These are synthetic demo measurements, not production latency or real-model performance.
+Latest verified serving evidence: PR #10 head `ebcacb998f437b54d093a2f120958e077f91be2a`; general CI 46155570850 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570850), serving validation 46155570691 (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46155570691). The API job reported 71 passed, 3 skipped. The corrected-artifact job verified archive SHA256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`, loaded all three real candidate pipelines and checked API/offline probability parity at 1e-9 using new synthetic requests (3 passed). The real-artifact test uses an ephemeral identity-calibration fixture, not a real approved calibrator. Docker Compose smoke passed separately on a disposable synthetic model: health/readiness, authenticated prediction, 40 measured synthetic requests, UID 10001, metadata-only SQLite logging (46 rows), and HTTP 503 after withdrawing synthetic approval. The image measured 616 MiB; that run's latency was mean 2.59 ms, p50 2.46 ms and p95 3.09 ms in GitHub Actions. These are synthetic demo measurements, not production latency or real-model performance.
 
 ## 8. Feature/test matrix
 
@@ -215,8 +215,8 @@ rm -rf .artifacts/docker-demo
 
 ## 9. Limitations and release status
 
-The item-by-item integration and approval state is maintained in the [final release checklist](RELEASE_CHECKLIST.md).
+The item-by-item integration and approval state is maintained in the final release checklist (Link: RELEASE_CHECKLIST.md).
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The [weighted scorecard](RELEASE_READINESS_SCORECARD.md) records 50/100. The [final release checklist](RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The [solo-project audit](SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The weighted scorecard (Link: RELEASE_READINESS_SCORECARD.md) records 50/100. The final release checklist (Link: RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The solo-project audit (Link: SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
