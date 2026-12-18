@@ -1,6 +1,6 @@
 # CreditGuard — Portfolio Presentation and Provenance Standards
 
-**Purpose:** keep the public repository clear, credible, technically specific and suitable for review by a model-risk, data-science or software-engineering hiring manager.
+Purpose: keep the public repository clear, credible, technically specific and suitable for review by a model-risk, data-science or software-engineering hiring manager.
 
 ## Project identity
 

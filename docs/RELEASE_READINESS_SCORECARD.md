@@ -1,7 +1,7 @@
 # CreditGuard — Model-Risk Portfolio Readiness
 
-**Assessment date:** 29 November 2026  
-**Assessment basis:** repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
+Assessment date: 29 November 2026  
+Assessment basis: repository documentation, committed code interfaces, controlled workflow evidence and open integration status.
 
 ## Executive assessment
 
@@ -9,9 +9,9 @@ CreditGuard now contains a substantial educational credit-model assessment found
 
 The project is relevant to an entry-level Model Risk Management role because it demonstrates how to challenge a predictive model beyond its headline accuracy: inspect data and split integrity, assess out-of-sample performance and uncertainty, examine subgroup behaviour, challenge feature dependencies, register limitations and state a conservative model-use disposition.
 
-**Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #63 is the single active DVC/Make pipeline-integration PR against the current release baseline. Its exact-head checks are still running; the clean-checkout lifecycle has not yet passed. The release branch does not yet include this pipeline integration.**
+Portfolio status: strong component evidence; full end-to-end integration is not complete. PR #63 is the single active DVC/Make pipeline-integration PR against the current release baseline. Its exact-head checks are still running; the clean-checkout lifecycle has not yet passed. The release branch does not yet include this pipeline integration.
 
-**Model-use disposition: NOT APPROVED FOR REAL LENDING USE.** This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
+Model-use disposition: NOT APPROVED FOR REAL LENDING USE. This is an educational case study, not an American Express model, institutional validation, regulatory approval or production lending system.
 
 ## Verification matrix
 
@@ -67,26 +67,26 @@ The Random Forest training-versus-held-out-CV ROC-AUC gap is 0.1422 across five 
 
 A reviewer should be able to distinguish four states throughout the repository:
 
-- **Verified:** a named artifact, workflow or test passed on an identified revision.
-- **Integrated:** the reviewed implementation is present on the release branch.
-- **In review:** work exists on an open pull request or component branch.
-- **Not run / blocked:** an approval, input contract or evidence prerequisite remains outstanding.
+- Verified: a named artifact, workflow or test passed on an identified revision.
+- Integrated: the reviewed implementation is present on the release branch.
+- In review: work exists on an open pull request or component branch.
+- Not run / blocked: an approval, input contract or evidence prerequisite remains outstanding.
 
 These states are intentionally not collapsed into a single percentage. A green component workflow is not proof of full-system integration, and a validation pass is not a model-use approval.
 
 ## Evidence links
 
-- [Controlled candidate training](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735)
-- [Clean-process artifact verification](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121)
-- [Independent validation CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563)
-- [Independent validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555)
-- [Train/validation sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571)
-- [Duplicate-group bootstrap review](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686)
-- [Independent validation foundation PR](https://github.com/sharanyasharma8/CreditGuard/pull/11)
-- [Candidate and fairness integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/48)
-- [Conceptual challenge integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/58)
-- [Current DVC/Make clean-checkout integration PR](https://github.com/sharanyasharma8/CreditGuard/pull/63)
-- [Current-head CreditGuard CI](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
-- [Current-head model-training checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
-- [Current-head independent-validation checks](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
-- [Current-head sidecar assessment](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
+- Controlled candidate training (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46134589735)
+- Clean-process artifact verification (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46135028121)
+- Independent validation CI (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379563)
+- Independent validation checks (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379555)
+- Train/validation sidecar assessment (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379571)
+- Duplicate-group bootstrap review (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46159379686)
+- Independent validation foundation PR (Link: Link: https://github.com/sharanyasharma8/CreditGuard/pull/11)
+- Candidate and fairness integration PR (Link: Link: https://github.com/sharanyasharma8/CreditGuard/pull/48)
+- Conceptual challenge integration PR (Link: Link: https://github.com/sharanyasharma8/CreditGuard/pull/58)
+- Current DVC/Make clean-checkout integration PR (Link: Link: https://github.com/sharanyasharma8/CreditGuard/pull/63)
+- Current-head CreditGuard CI (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094581)
+- Current-head model-training checks (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094702)
+- Current-head independent-validation checks (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094557)
+- Current-head sidecar assessment (Link: Link: https://github.com/sharanyasharma8/CreditGuard/actions/runs/46281094493)
