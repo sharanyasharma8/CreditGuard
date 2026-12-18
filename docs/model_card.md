@@ -102,9 +102,9 @@ Model-use disposition: NOT APPROVED FOR REAL LENDING USE. No production champion
 
 ## Evidence references
 
-- Independent validation report (Link: ../reports/validation_report.md)
-- Current validation artifact refresh (Link: ../reports/current_artifact_validation_refresh.md)
-- Independent validation addendum (Link: ../reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
-- Portable model artifact contract (Link: MODEL_ARTIFACT_PORTABILITY.md)
-- Assumptions and limitations (Link: assumptions_and_limitations.md)
-- Findings register (Link: findings_register.csv)
+- Independent validation report (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/reports/validation_report.md)
+- Current validation artifact refresh (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/current_artifact_validation_refresh.md)
+- Independent validation addendum (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Portable model artifact contract (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/MODEL_ARTIFACT_PORTABILITY.md)
+- Assumptions and limitations (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/assumptions_and_limitations.md)
+- Findings register (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/findings_register.csv)

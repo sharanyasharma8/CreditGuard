@@ -1,7 +1,7 @@
 # CreditGuard — Local Execution and Demo Runbook
 
 Status date: 28 November 2026  
-Verified engineering score: 50/100; see release scorecard (Link: RELEASE_READINESS_SCORECARD.md).
+Verified engineering score: 50/100; see release scorecard (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md).
 
 ## 1. What is runnable today
 
@@ -11,7 +11,7 @@ PR #16 is merged into `release/creditguard-integrated`. PR CI 46151521047 (Link:
 
 ## 2. Environment setup
 
-For the full manifest comparison, trigger matrix and artifact-retention policy, see ENVIRONMENT_AND_CI_MATRIX.md (Link: ENVIRONMENT_AND_CI_MATRIX.md).
+For the full manifest comparison, trigger matrix and artifact-retention policy, see ENVIRONMENT_AND_CI_MATRIX.md (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/ENVIRONMENT_AND_CI_MATRIX.md).
 
 Python 3.11 is the target. Clone and create an isolated environment:
 
@@ -215,8 +215,8 @@ Latest verified serving evidence: PR #10 head `ebcacb998f437b54d093a2f120958e077
 
 ## 9. Limitations and release status
 
-The item-by-item integration and approval state is maintained in the final release checklist (Link: RELEASE_CHECKLIST.md).
+The item-by-item integration and approval state is maintained in the final release checklist (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_CHECKLIST.md).
 
 No final-test evaluation, champion, real calibration, real serving approval or live monitoring feed exists. Full MLflow tracking-store replay is not verified because the SQLite records reference artifact directories not included in the bundle. A synthetic serving-to-monitoring contract test is included in the passing PR #10 API suite; no real operational feature/score feed is connected. The UCI dataset does not support a genuine out-of-time split.
 
-The weighted scorecard (Link: RELEASE_READINESS_SCORECARD.md) records 50/100. The final release checklist (Link: RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The solo-project audit (Link: SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.
+The weighted scorecard (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md) records 50/100. The final release checklist (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_CHECKLIST.md) lists the remaining integration and approval gates. The solo-project audit (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/SOLO_PROJECT_AUDIT.md) describes current-tree presentation cleanup and historical workflow-authorship provenance.

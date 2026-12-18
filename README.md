@@ -67,7 +67,7 @@ This branch is the current integrated implementation baseline. It contains the p
 ## Repository map
 
 - MRMG role capability mapping (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
-- Portfolio presentation and provenance standards (Link: docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
+- Portfolio presentation and provenance standards (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
 
 - Integrated implementation baseline (Link: https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
 - System architecture and integration status (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)

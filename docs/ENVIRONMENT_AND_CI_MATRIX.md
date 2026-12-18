@@ -79,4 +79,4 @@ This verifies the partial release components. It does not run model training, in
 
 ## Release boundary
 
-The 90% gate is not met; the current 50/100 score is recorded in RELEASE_READINESS_SCORECARD.md (Link: RELEASE_READINESS_SCORECARD.md). The final item-by-item release state is in RELEASE_CHECKLIST.md (Link: RELEASE_CHECKLIST.md). No final-test result, champion selection, real calibration, production serving or live monitoring is claimed.
+The 90% gate is not met; the current 50/100 score is recorded in RELEASE_READINESS_SCORECARD.md (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md). The final item-by-item release state is in RELEASE_CHECKLIST.md (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_CHECKLIST.md). No final-test result, champion selection, real calibration, production serving or live monitoring is claimed.

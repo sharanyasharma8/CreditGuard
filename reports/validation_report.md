@@ -123,10 +123,10 @@ It does not support real lending use, production deployment, regulatory approval
 
 ## Supporting documents
 
-- Current validation artifact refresh (Link: current_artifact_validation_refresh.md)
-- Independent validation addendum (Link: INDEPENDENT_VALIDATION_ADDENDUM.md)
-- Model card (Link: ../docs/model_card.md)
-- Findings register (Link: ../docs/findings_register.csv)
-- Risk register (Link: ../docs/risk_register.csv)
-- Model inventory (Link: ../docs/model_inventory.yaml)
-- Assumptions and limitations (Link: ../docs/assumptions_and_limitations.md)
+- Current validation artifact refresh (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/current_artifact_validation_refresh.md)
+- Independent validation addendum (Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/INDEPENDENT_VALIDATION_ADDENDUM.md)
+- Model card (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/model_card.md)
+- Findings register (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/findings_register.csv)
+- Risk register (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/risk_register.csv)
+- Model inventory (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/model_inventory.yaml)
+- Assumptions and limitations (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/assumptions_and_limitations.md)
