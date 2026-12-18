@@ -1,14 +1,14 @@
 # CreditGuard
 
-**Evidence-led model-risk assessment of credit-default prediction models.**
+Evidence-led model-risk assessment of credit-default prediction models.
 
 CreditGuard is a single-owner educational portfolio project examining how credit-risk models should be developed, independently challenged, assessed and governed. It uses the public UCI *Default of Credit Card Clients* dataset (Taiwan, 2005) to demonstrate a model-risk review process—not simply a model-training exercise.
 
 This project is designed to showcase skills relevant to model risk management: data and feature controls, model development, independent performance assessment, uncertainty analysis, conceptual challenge, subgroup diagnostics, model-risk findings, reproducibility and clear communication of limitations.
 
-> **Scope and independence:** CreditGuard is an independent educational case study. It is not a production lending system, formal regulatory validation or an institutional second-line opinion. The project simulates independent challenge through separated code, evidence and review controls; it does not claim external institutional independence.
+> Scope and independence: CreditGuard is an independent educational case study. It is not a production lending system, formal regulatory validation or an institutional second-line opinion. The project simulates independent challenge through separated code, evidence and review controls; it does not claim external institutional independence.
 
-> **Repository navigation:** GitHub's default branch is `main`; the fuller integrated implementation baseline is `release/creditguard-integrated`. These branches have diverged and should not be treated as identical snapshots. Use the release branch to inspect the current integrated application components and this README on either branch as the portfolio entry point. Open pull requests and component branches are not represented as merged release functionality.
+> Repository navigation: GitHub's default branch is `main`; the fuller integrated implementation baseline is `release/creditguard-integrated`. These branches have diverged and should not be treated as identical snapshots. Use the release branch to inspect the current integrated application components and this README on either branch as the portfolio entry point. Open pull requests and component branches are not represented as merged release functionality.
 
 ## Project at a glance
 
@@ -20,7 +20,7 @@ This project is designed to showcase skills relevant to model risk management: d
 | Development candidates | Logistic Regression, Random Forest and XGBoost |
 | Split | 18,000 training / 6,000 validation / 6,000 reserved test |
 | Core controls | Group-aware splitting and cross-validation, fold-local preprocessing, artifact manifests, row-keyed sidecars and checksum verification |
-| Current use disposition | **Not approved for real lending use** |
+| Current use disposition | Not approved for real lending use |
 
 ## What the project demonstrates
 
@@ -49,7 +49,7 @@ These are descriptive results, not a production ranking or approval. The origina
 ## Key assessment conclusions
 
 - XGBoost has the highest raw validation ROC-AUC and PR-AUC in this snapshot; Random Forest is close.
-- A separate registered candidate-assessment workstream identifies Random Forest as a **development candidate** under its documented simplicity rule. This is not a production champion decision.
+- A separate registered candidate-assessment workstream identifies Random Forest as a development candidate under its documented simplicity rule. This is not a production champion decision.
 - The validation partition contains 6,000 observations, including 1,327 defaults (22.12%).
 - The Random Forest training-versus-held-out-CV gap is a material generalisation signal (mean ROC-AUC gap 0.1422 across five folds); its cause has not been established.
 - All larger repeated-feature groups in the reviewed split were assigned to training. This is a documented representativeness limitation, not observed cross-split leakage.
@@ -58,7 +58,7 @@ These are descriptive results, not a production ranking or approval. The origina
 
 ## Model-use decision
 
-**Not approved for real lending use.** CreditGuard has no approved calibrator, operating threshold or production champion. No row-level final-test records or final-test performance metrics were used. However, aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Original source hashes are retained. The upstream split/EDA exporters were corrected in merged PRs #51 and #54. Release CI run 46275575811 regenerated the real UCI exports and passed the boundary scan; uploaded artifact 15316430427 (SHA-256 a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f) was inspected. It contained train/validation-only split-index rows, no test rows in the duplicate-group audit, and no test outcome values or identifiers in the boundary-scanned data/report exports. The strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies (MR-11). The dataset is historical and geographically specific, has no suitable observation timestamp for out-of-time validation, and cannot establish present-day or institution-specific performance.
+Not approved for real lending use. CreditGuard has no approved calibrator, operating threshold or production champion. No row-level final-test records or final-test performance metrics were used. However, aggregate final-test outcome-summary metadata and test row identifiers were present in upstream split/data-quality exports and were redacted from the distributable governance evidence copy. Original source hashes are retained. The upstream split/EDA exporters were corrected in merged PRs #51 and #54. Release CI run 46275575811 regenerated the real UCI exports and passed the boundary scan; uploaded artifact 15316430427 (SHA-256 a9f0c17d6d2b762868ba522c0246ad7601cd3d0c6e42f17f1be784080fc6668f) was inspected. It contained train/validation-only split-index rows, no test rows in the duplicate-group audit, and no test outcome values or identifiers in the boundary-scanned data/report exports. The strict untouched-test attestation remains withheld pending independent reviewer sign-off and disposition of historical downstream copies (MR-11). The dataset is historical and geographically specific, has no suitable observation timestamp for out-of-time validation, and cannot establish present-day or institution-specific performance.
 
 ## Source baseline
 
@@ -66,22 +66,22 @@ This branch is the current integrated implementation baseline. It contains the p
 
 ## Repository map
 
-- [MRMG role capability mapping](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
-- [Portfolio presentation and provenance standards](docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
+- MRMG role capability mapping (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/MRMG_ROLE_ALIGNMENT.md) — how the project's evidence maps to model-risk oversight, effective challenge and governance.
+- Portfolio presentation and provenance standards (Link: docs/SOLO_PROJECT_AUDIT.md) — public wording, release/evidence boundaries and authorship discipline.
 
-- [Integrated implementation baseline](https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
-- [System architecture and integration status](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
-- [Independent validation report](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/validation_report.md)
-- [Independent validation evidence refresh](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/current_artifact_validation_refresh.md)
-- [Model card](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_card.md)
-- [Model inventory](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_inventory.yaml)
-- [Findings register](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/findings_register.csv)
-- [Risk register](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/risk_register.csv)
-- [Validation methodology](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/VALIDATION_METHODOLOGY.md)
-- [Assumptions and limitations](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/assumptions_and_limitations.md)
+- Integrated implementation baseline (Link: Link: https://github.com/sharanyasharma8/CreditGuard/tree/release/creditguard-integrated)
+- System architecture and integration status (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/PROJECT_ARCHITECTURE.md)
+- Independent validation report (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/validation_report.md)
+- Independent validation evidence refresh (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/reports/current_artifact_validation_refresh.md)
+- Model card (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_card.md)
+- Model inventory (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/model_inventory.yaml)
+- Findings register (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/findings_register.csv)
+- Risk register (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/risk_register.csv)
+- Validation methodology (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/VALIDATION_METHODOLOGY.md)
+- Assumptions and limitations (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/assumptions_and_limitations.md)
 
 ## Reproducibility and release status
 
-The integrated release branch contains the principal data, development, validation, calibration-security, serving and monitoring components. Component-specific workflows have verified important parts of this work. The DVC/Make clean-checkout lifecycle and consolidated report-generation integration remain under review; a passing component workflow is not evidence that the complete lifecycle has passed from a fresh checkout. See the [release status assessment](https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/RELEASE_READINESS_SCORECARD.md) for the current boundaries.
+The integrated release branch contains the principal data, development, validation, calibration-security, serving and monitoring components. Component-specific workflows have verified important parts of this work. The DVC/Make clean-checkout lifecycle and consolidated report-generation integration remain under review; a passing component workflow is not evidence that the complete lifecycle has passed from a fresh checkout. See the release status assessment (Link: Link: https://github.com/sharanyasharma8/CreditGuard/blob/release/creditguard-integrated/docs/RELEASE_READINESS_SCORECARD.md) for the current boundaries.
 
 The project intentionally distinguishes verified implementation, historical evidence, pending integration and owner-controlled approval. It does not turn a successful test run into a model-use approval.
