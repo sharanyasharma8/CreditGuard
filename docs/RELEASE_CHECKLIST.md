@@ -1,7 +1,7 @@
 # CreditGuard — Final Release Checklist
 
 Assessment date: 28 November 2026  
-Current score: 50/100 (Link: RELEASE_READINESS_SCORECARD.md)  
+Current score: 50/100 (Link: https://github.com/sharanyasharma8/CreditGuard/blob/main/docs/RELEASE_READINESS_SCORECARD.md)  
 Decision: HOLD — 90% completion gate not met
 
 This checklist distinguishes completed release-engineering deliverables from work still blocked by independent implementation or owner-controlled approval. A checked item is supported by the cited commit/run; an open item must not be treated as complete by documentation alone.
