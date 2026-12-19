@@ -249,7 +249,10 @@ def _add_detail_blockers(
         if details.get("expensive_model_training_performed") is not False:
             blockers.append(f"{job_id}: expensive model training was not explicitly excluded.")
         if details.get("synthetic_unit_model_fits_performed") is not True:
-            blockers.append(f"{job_id}: synthetic unit-test model fitting was not transparently recorded.")
+            blockers.append(
+                f"{job_id}: synthetic unit-test model fitting was not "
+                "transparently recorded."
+            )
         if details.get("raw_data_analysis_performed") is not False:
             blockers.append(f"{job_id}: raw-data analysis was not explicitly excluded.")
         if details.get("final_test_accessed") is not False:
@@ -259,10 +262,19 @@ def _add_detail_blockers(
         boundaries = details.get("boundaries", {})
         if boundaries.get("final_test_accessed") is not False:
             blockers.append(f"{job_id}: final-test access boundary is missing or false.")
-        if boundaries.get("expensive_model_training_performed") is not False or boundaries.get("raw_data_analysis_performed") is not False:
-            blockers.append(f"{job_id}: expensive training or raw-data analysis was not explicitly excluded.")
+        if (
+            boundaries.get("expensive_model_training_performed") is not False
+            or boundaries.get("raw_data_analysis_performed") is not False
+        ):
+            blockers.append(
+                f"{job_id}: expensive training or raw-data analysis was not "
+                "explicitly excluded."
+            )
         if boundaries.get("synthetic_unit_model_fits_performed") is not True:
-            blockers.append(f"{job_id}: synthetic unit-test model fitting was not transparently recorded.")
+            blockers.append(
+                f"{job_id}: synthetic unit-test model fitting was not "
+                "transparently recorded."
+            )
 
     if job_id == "serving_compatibility":
         provenance = details.get("artifact_provenance", {})
@@ -277,7 +289,10 @@ def _add_detail_blockers(
         if provenance.get("final_test_accessed") is not False:
             blockers.append(f"{job_id}: final-test access boundary is missing or false.")
         if details.get("compatibility", {}).get("all_three_models_passed") is not True:
-            blockers.append(f"{job_id}: all three canonical model compatibility tests did not pass.")
+            blockers.append(
+                f"{job_id}: all three canonical model compatibility tests "
+                "did not pass."
+            )
 
     if job_id == "docker_smoke":
         smoke = details.get("docker_smoke", {})
@@ -292,7 +307,10 @@ def _add_detail_blockers(
                 blockers.append(f"{job_id}: required smoke assertion {key} is not true.")
         if smoke.get("container_uid") != 10001:
             blockers.append(f"{job_id}: container UID is not the expected non-root UID 10001.")
-        if not isinstance(smoke.get("image_size_bytes"), int) or smoke["image_size_bytes"] >= 1000000000:
+        if (
+            not isinstance(smoke.get("image_size_bytes"), int)
+            or smoke["image_size_bytes"] >= 1_000_000_000
+        ):
             blockers.append(f"{job_id}: Docker image size is missing or exceeds the 1 GB limit.")
 
     if job_id == "monitoring_scenarios":
@@ -301,7 +319,8 @@ def _add_detail_blockers(
         expected = set(MONITORING_SCENARIOS)
         if observed != expected:
             blockers.append(
-                f"{job_id}: scenario set mismatch; expected {sorted(expected)}, got {sorted(observed)}."
+                f"{job_id}: scenario set mismatch; "
+                f"expected {sorted(expected)}, got {sorted(observed)}."
             )
         if monitoring.get("scenario_count") != len(MONITORING_SCENARIOS):
             blockers.append(f"{job_id}: scenario count is not {len(MONITORING_SCENARIOS)}.")
@@ -321,17 +340,32 @@ def _add_detail_blockers(
         if data_quality.get("model_retrained") is not False:
             blockers.append(f"{job_id}: model retraining was not explicitly excluded.")
         if data_quality.get("stale_static_cross_component_metadata_excluded") is not True:
-            blockers.append(f"{job_id}: historical hard-coded handoff metadata was not explicitly excluded.")
+            blockers.append(
+                f"{job_id}: historical hard-coded handoff metadata was "
+                "not explicitly excluded."
+            )
 
     if job_id == "security_sbom":
         security = details.get("security", {})
         if security.get("security_gate") != "passed":
             blockers.append(f"{job_id}: dependency security gate did not pass.")
         if security.get("vulnerability_count") != 0:
-            blockers.append(f"{job_id}: dependency scan reported vulnerabilities or an unknown count.")
-        if not isinstance(security.get("audited_dependency_count"), int) or security["audited_dependency_count"] < 1:
-            blockers.append(f"{job_id}: dependency audit covered no packages or has an unknown count.")
-        if not isinstance(security.get("sbom_component_count"), int) or security["sbom_component_count"] < 1:
+            blockers.append(
+                f"{job_id}: runtime dependency scan reported vulnerabilities "
+                "or an unknown count."
+            )
+        if (
+            not isinstance(security.get("audited_dependency_count"), int)
+            or security["audited_dependency_count"] < 1
+        ):
+            blockers.append(
+                f"{job_id}: runtime dependency audit covered no packages "
+                "or has an unknown count."
+            )
+        if (
+            not isinstance(security.get("sbom_component_count"), int)
+            or security["sbom_component_count"] < 1
+        ):
             blockers.append(f"{job_id}: SBOM component count is missing or empty.")
         if security.get("sbom_format") != "CycloneDX":
             blockers.append(f"{job_id}: SBOM format is not verified as CycloneDX.")
@@ -339,7 +373,9 @@ def _add_detail_blockers(
     if job_id == "model_decision_fairness":
         boundaries = details.get("boundaries", {})
         for key in (
-            "final_test_accessed", "calibration_fitted",
+            "final_test_accessed",
+            "calibration_fitted",
+            "serving_calibrator_fitted",
             "operating_threshold_selected_or_recommended",
             "production_champion_declared", "fairness_certification",
         ):
@@ -395,7 +431,8 @@ def build_summary(
         undeclared_files = set(REQUIRED_FILES[job_id]) - declared_files
         if undeclared_files:
             blockers.append(
-                f"{job_id}: evidence result omitted required file declarations: {sorted(undeclared_files)}."
+                f"{job_id}: evidence result omitted required file declarations: "
+                f"{sorted(undeclared_files)}."
             )
         for relative in REQUIRED_FILES[job_id]:
             if not (evidence_dir / relative).is_file() and relative not in missing_files:
@@ -409,7 +446,10 @@ def build_summary(
         if environment.get("source_sha") != expected_sha:
             blockers.append(f"{job_id}: runtime environment source SHA is missing or mismatched.")
         if missing_files:
-            blockers.append(f"{job_id}: required evidence files are missing: {sorted(missing_files)}.")
+            blockers.append(
+                f"{job_id}: required evidence files are missing: "
+                f"{sorted(missing_files)}."
+            )
         if result.get("junit_parse_error"):
             blockers.append(f"{job_id}: JUnit evidence could not be parsed.")
         test_summary = result.get("test_summary")
@@ -437,9 +477,19 @@ def build_summary(
 
         details = result.get("details", {})
         _add_detail_blockers(job_id, details, blockers)
-        if job_id == "serving_compatibility" and details.get("artifact_provenance", {}).get("consumer_source_sha") != expected_sha:
-            blockers.append(f"{job_id}: canonical artifact consumer source SHA is missing or mismatched.")
-        if job_id == "monitoring_scenarios" and details.get("monitoring", {}).get("source_commit") != expected_sha:
+        if (
+            job_id == "serving_compatibility"
+            and details.get("artifact_provenance", {}).get("consumer_source_sha")
+            != expected_sha
+        ):
+            blockers.append(
+                f"{job_id}: canonical artifact consumer source SHA is "
+                "missing or mismatched."
+            )
+        if (
+            job_id == "monitoring_scenarios"
+            and details.get("monitoring", {}).get("source_commit") != expected_sha
+        ):
             blockers.append(f"{job_id}: monitoring summary source commit is missing or mismatched.")
         job_summaries[job_id] = {
             "needs_status": needs_status,
@@ -473,7 +523,10 @@ def build_summary(
                 and item.get("result_status") == "success"
                 for item in job_summaries.values()
             ),
-            "warnings": sum(item.get("warning_count", len(item.get("warnings", []))) for item in job_summaries.values()),
+            "warnings": sum(
+                item.get("warning_count", len(item.get("warnings", [])))
+                for item in job_summaries.values()
+            ),
             "allowed_skips": len(allowed_skips),
             "blockers": len(blockers),
         },
@@ -495,8 +548,16 @@ def build_summary(
         },
         "limitations": [
             "This is a repository release-acceptance test suite, not production approval.",
-            "Monitoring inputs and Docker traffic are synthetic; unit tests may fit small synthetic models and compute raw calibration diagnostics, but no serving calibrator or production decisions are made.",
-            "A passing workflow does not establish regulatory compliance, a champion model, calibration approval, serving approval or deployment authorization.",
+            (
+                "Monitoring inputs and Docker traffic are synthetic; unit tests may "
+                "fit small synthetic models and compute raw calibration diagnostics, "
+                "but no serving calibrator or production decisions are made."
+            ),
+            (
+                "A passing workflow does not establish regulatory compliance, a "
+                "champion model, calibration approval, serving approval or "
+                "deployment authorization."
+            ),
         ],
     }
 
@@ -523,7 +584,11 @@ def render_markdown(summary: dict[str, Any]) -> str:
         f"- **Disposition:** {summary['acceptance_status'].upper()}",
         f"- **Source commit:** {summary['source_sha']}",
         f"- **Generated (UTC):** {summary['generated_at_utc']}",
-        f"- **Required jobs:** {summary['counts']['jobs_with_success_status']}/{summary['counts']['required_jobs']} successful",
+        (
+            f"- **Required jobs:** "
+            f"{summary['counts']['jobs_with_success_status']}/"
+            f"{summary['counts']['required_jobs']} successful"
+        ),
         f"- **Warnings:** {summary['counts']['warnings']}",
         f"- **Allowed explicit skips:** {summary['counts']['allowed_skips']}",
         f"- **Blockers:** {summary['counts']['blockers']}",
@@ -536,10 +601,13 @@ def render_markdown(summary: dict[str, Any]) -> str:
     for job_id in REQUIRED_JOBS:
         job = summary["jobs"][job_id]
         tests = job.get("test_summary") or {}
+        test_count = tests.get("tests", "—")
+        warning_count = job.get("warning_count", len(job.get("warnings", [])))
+        skip_count = len(job.get("skips", []))
         lines.append(
-            f"| {job_id} | {job.get('needs_status')} | {job.get('result_status')} | "
-            f"{tests.get('tests', '—')} | {job.get('warning_count', len(job.get('warnings', [])))} | "
-            f"{len(job.get('skips', []))} |"
+            f"| {job_id} | {job.get('needs_status')} | "
+            f"{job.get('result_status')} | {test_count} | "
+            f"{warning_count} | {skip_count} |"
         )
 
     lines.extend(["", "## Runtime environments", ""])
@@ -577,7 +645,11 @@ def render_markdown(summary: dict[str, Any]) -> str:
             "",
             "## Deterministic monitoring simulations",
             "",
-            f"All {monitoring.get('scenario_count', 0)} scenarios were explicitly marked simulated; thresholds remained provisional and diagnostic impact advisory-only.",
+            (
+                f"All {monitoring.get('scenario_count', 0)} scenarios were "
+                "explicitly marked simulated; thresholds remained provisional "
+                "and diagnostic impact advisory-only."
+            ),
             "",
             "| Scenario | Amber | Red |",
             "|---|---:|---:|",
@@ -595,7 +667,10 @@ def render_markdown(summary: dict[str, Any]) -> str:
             "",
             f"- Security gate: {security.get('security_gate')}",
             f"- Reported vulnerabilities: {security.get('vulnerability_count')}",
-            f"- SBOM format/components: {security.get('sbom_format')} / {security.get('sbom_component_count')}",
+            (
+                f"- SBOM format/components: {security.get('sbom_format')} / "
+                f"{security.get('sbom_component_count')}"
+            ),
         ])
 
     lines.extend(["", "## Warnings", ""])
@@ -625,7 +700,17 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "",
         "## Safeguards and interpretation",
         "",
-        "No final-test outcomes were accessed; no controlled model retraining, serving-calibrator fit, calibration decision, operating-threshold selection/recommendation, production-champion declaration or fairness certification was performed. Unit tests may fit small synthetic models and compute raw calibration diagnostics on synthetic fixtures only. Monitoring and Docker checks use synthetic inputs. A passing result is not production monitoring, real lending approval, regulatory compliance or deployment authorization.",
+        (
+            "No final-test outcomes were accessed; no controlled model retraining, "
+            "serving-calibrator fit, calibration decision, operating-threshold "
+            "selection/recommendation, production-champion declaration or fairness "
+            "certification was performed. "
+            "Unit tests may fit small synthetic models and compute raw calibration "
+            "diagnostics on synthetic fixtures only. "
+            "Monitoring and Docker checks use synthetic inputs. "
+            "A passing result is not production monitoring, real lending approval, "
+            "regulatory compliance or deployment authorization."
+        ),
         "",
     ])
     return "\n".join(lines)
