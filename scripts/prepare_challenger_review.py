@@ -188,8 +188,13 @@ def checked_path(raw: str) -> PurePosixPath:
 def restore_archive(root: Path) -> dict[str, Any]:
     with tarfile.open(root / ARCHIVE, "r:xz") as archive:
         members = {}
+        allowed_directories = {"scripts", "src", "src/challenges", "tests", "tests/challenges"}
         for member in archive.getmembers():
             checked_path(member.name)
+            if member.isdir():
+                if member.name not in allowed_directories:
+                    raise ValueError(f"Unexpected source archive directory: {member.name}")
+                continue
             if not member.isfile() or member.name in members:
                 raise ValueError(f"Unexpected or duplicate archive member: {member.name}")
             if member.size < 0 or member.size > 1_000_000:
