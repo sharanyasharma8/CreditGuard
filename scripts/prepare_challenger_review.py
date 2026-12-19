@@ -198,8 +198,14 @@ def restore_archive(root: Path) -> tuple[dict[str, Any], list[str]]:
             normalized_name = path.as_posix()
             if member.isdir():
                 continue
-            if not member.isfile() or normalized_name in members or normalized_name in ignored_members:
-                raise ValueError(f"Unexpected, unsafe or duplicate archive member: {member.name}")
+            if (
+                not member.isfile()
+                or normalized_name in members
+                or normalized_name in ignored_members
+            ):
+                raise ValueError(
+                    f"Unexpected, unsafe or duplicate archive member: {member.name}"
+                )
             if member.size < 0 or member.size > 1_000_000:
                 raise ValueError(f"Unexpected source size: {member.name}")
             total_declared_size += member.size
@@ -290,7 +296,15 @@ def stage_artifact(
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
-    source_paths = SOURCE_FILES | set(patch_targets) | {"scripts/prepare_challenger_review.py", "scripts/normalize_challenger_review_report.py", SOURCE_MANIFEST.as_posix()}
+    source_paths = (
+        SOURCE_FILES
+        | set(patch_targets)
+        | {
+            "scripts/prepare_challenger_review.py",
+            "scripts/normalize_challenger_review_report.py",
+            SOURCE_MANIFEST.as_posix(),
+        }
+    )
     files = []
     for name in sorted(source_paths):
         path = checked_path(name)
