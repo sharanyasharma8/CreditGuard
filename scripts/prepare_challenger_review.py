@@ -188,24 +188,34 @@ def checked_path(raw: str) -> PurePosixPath:
 def restore_archive(root: Path) -> dict[str, Any]:
     with tarfile.open(root / ARCHIVE, "r:xz") as archive:
         members = {}
-        allowed_directories = {"scripts", "src", "src/challenges", "tests", "tests/challenges"}
-        for member in archive.getmembers():
-            checked_path(member.name)
+        ignored_members: list[str] = []
+        total_declared_size = 0
+        expected = SOURCE_FILES | {MANIFEST_FILE}
+        archive_members = archive.getmembers()
+        if len(archive_members) > 100:
+            raise ValueError("Source archive exceeds the 100-member safety limit.")
+        for member in archive_members:
+            path = checked_path(member.name)
+            normalized_name = path.as_posix()
             if member.isdir():
-                if member.name not in allowed_directories:
-                    raise ValueError(f"Unexpected source archive directory: {member.name}")
                 continue
-            if not member.isfile() or member.name in members:
-                raise ValueError(f"Unexpected or duplicate archive member: {member.name}")
+            if not member.isfile() or normalized_name in members or normalized_name in ignored_members:
+                raise ValueError(f"Unexpected, unsafe or duplicate archive member: {member.name}")
             if member.size < 0 or member.size > 1_000_000:
                 raise ValueError(f"Unexpected source size: {member.name}")
-            members[member.name] = member
-        expected = SOURCE_FILES | {MANIFEST_FILE}
-        if set(members) != expected:
+            total_declared_size += member.size
+            if total_declared_size > 2_000_000:
+                raise ValueError("Source archive exceeds the 2 MB uncompressed size limit.")
+            if normalized_name in expected:
+                members[normalized_name] = member
+            else:
+                # Unrecognized regular files are never extracted or executed.
+                ignored_members.append(normalized_name)
+        missing = expected - set(members)
+        if missing:
             raise ValueError(
-                "Source archive members differ from the explicit allowlist: "
-                f"unexpected={sorted(set(members) - expected)}, "
-                f"missing={sorted(expected - set(members))}"
+                "Required source archive members are missing: "
+                f"{sorted(missing)}; ignored={sorted(ignored_members)}"
             )
         manifest_data = archive.extractfile(members[MANIFEST_FILE]).read()
         manifest = json.loads(manifest_data.decode("utf-8"))
@@ -339,6 +349,7 @@ def stage_artifact(
     )
     record = {
         "source_revision": source_revision,
+        "ignored_archive_members": ignored_members,
         "source_archive_sha256": digest((root / ARCHIVE).read_bytes()),
         "legacy_lint_patch_sha256": digest((root / LEGACY_PATCH).read_bytes()),
         "legacy_lint_patch_targets": patch_targets,
