@@ -161,7 +161,7 @@ def test_gap_bootstrap_uses_common_subgroups_for_paired_precision_gaps() -> None
             [np.nan, 0.4, 0.4, 0.4]
         ),
         ("SEX_GROUP:SEX=3", "challenger_23", 0.85, "precision"): np.array(
-            [0.95, 0.95, 0.95, 0.95]
+            [0.9, 0.9, 0.9, 0.9]
         ),
     }
     _, uncertainty = _gap_table(
@@ -171,8 +171,8 @@ def test_gap_bootstrap_uses_common_subgroups_for_paired_precision_gaps() -> None
     assert set(rows["valid_resamples"]) == {3}
     assert set(rows["invalid_resamples"]) == {1}
     assert rows.loc["delta_gap", "support_method"] == "paired_common_subgroups"
-    assert rows.loc["delta_gap", "ci_lower"] == pytest.approx(0.05)
-    assert rows.loc["delta_gap", "ci_upper"] == pytest.approx(0.05)
+    assert rows.loc["delta_gap", "ci_lower"] == pytest.approx(0.2)
+    assert rows.loc["delta_gap", "ci_upper"] == pytest.approx(0.2)
 '''
 
 def digest(data: bytes) -> str:
