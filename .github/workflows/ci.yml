@@ -101,6 +101,12 @@ jobs:
             --bootstrap-resamples 1000 \
             --seed 42
 
+      - name: Apply review caveats to generated subgroup report
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        run: |
+          python scripts/normalize_challenger_review_report.py \
+            --report reports/feature_engineering_challenge/fairness_and_subgroup_review.md
+
       - name: Align narrative interval rounding with bootstrap evidence
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
         run: |
