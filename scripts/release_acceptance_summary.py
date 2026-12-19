@@ -369,6 +369,10 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: SBOM component count is missing or empty.")
         if security.get("sbom_format") != "CycloneDX":
             blockers.append(f"{job_id}: SBOM format is not verified as CycloneDX.")
+        if security.get("development_audit_complete") is not True:
+            blockers.append(
+                f"{job_id}: development dependency audit is incomplete or inconsistent."
+            )
         development_count = security.get("development_vulnerability_count")
         if not isinstance(development_count, int) or development_count < 0:
             blockers.append(
