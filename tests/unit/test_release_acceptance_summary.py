@@ -101,6 +101,7 @@ def _details(job_id: str) -> dict[str, Any]:
                 "security_gate": "passed",
                 "audited_dependency_count": 85,
                 "vulnerability_count": 0,
+                "development_audit_complete": True,
                 "development_vulnerability_count": 0,
                 "development_only_exceptions": [],
                 "unapproved_development_vulnerabilities": [],
@@ -324,6 +325,7 @@ def test_documented_development_only_advisory_is_visible_not_runtime_blocker(
     )
     result = json.loads(result_path.read_text())
     security = result["details"]["security"]
+    security["development_audit_complete"] = True
     security["development_vulnerability_count"] = 1
     security["development_only_exceptions"] = [
         {
@@ -340,6 +342,25 @@ def test_documented_development_only_advisory_is_visible_not_runtime_blocker(
     security_summary = summary["jobs"]["security_sbom"]["details"]["security"]
     assert security_summary["development_vulnerability_count"] == 1
     assert security_summary["development_only_exceptions"][0]["package"] == "diskcache"
+
+
+def test_incomplete_development_audit_blocks_acceptance(tmp_path: Path) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "security_sbom"
+    )
+    result = json.loads(result_path.read_text())
+    result["details"]["security"]["development_audit_complete"] = False
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "blocked"
+    assert any(
+        "development dependency audit is incomplete" in blocker
+        for blocker in summary["blockers"]
+    )
 
 
 def test_unapproved_development_advisory_blocks_acceptance(
