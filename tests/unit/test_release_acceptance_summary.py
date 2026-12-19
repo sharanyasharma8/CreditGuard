@@ -110,6 +110,7 @@ def _details(job_id: str) -> dict[str, Any]:
             "boundaries": {
                 "final_test_accessed": False,
                 "raw_calibration_diagnostics_on_synthetic_fixtures": True,
+                "calibration_fitted": False,
                 "serving_calibrator_fitted": False,
                 "calibration_decision_made": False,
                 "operating_threshold_selected_or_recommended": False,
@@ -211,7 +212,9 @@ def _complete_evidence(
     return root, needs
 
 
-def test_complete_evidence_passes_and_accounts_for_warnings_and_allowed_skips(tmp_path: Path) -> None:
+def test_complete_evidence_passes_and_accounts_for_warnings_and_allowed_skips(
+    tmp_path: Path,
+) -> None:
     root, needs = _complete_evidence(
         tmp_path, repository_skips=[ALLOWED_SKIP, ALLOWED_SKIP, ALLOWED_SKIP]
     )
@@ -237,8 +240,14 @@ def test_missing_job_and_required_artifact_fail_closed(tmp_path: Path) -> None:
     summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
-    assert any("security_sbom" in item and "required evidence files" in item for item in summary["blockers"])
-    assert any("security_sbom" in item and "result is missing" in item for item in summary["blockers"])
+    assert any(
+        "security_sbom" in item and "required evidence files" in item
+        for item in summary["blockers"]
+    )
+    assert any(
+        "security_sbom" in item and "result is missing" in item
+        for item in summary["blockers"]
+    )
 
 
 def test_failed_and_skipped_required_jobs_are_not_treated_as_success(tmp_path: Path) -> None:
@@ -249,7 +258,10 @@ def test_failed_and_skipped_required_jobs_are_not_treated_as_success(tmp_path: P
     summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
-    assert any("serving_compatibility" in item and "failure" in item for item in summary["blockers"])
+    assert any(
+        "serving_compatibility" in item and "failure" in item
+        for item in summary["blockers"]
+    )
     assert any("monitoring_scenarios" in item and "skipped" in item for item in summary["blockers"])
 
 
@@ -266,7 +278,10 @@ def test_source_provenance_mismatch_blocks_acceptance(tmp_path: Path) -> None:
     summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
-    assert any("serving_compatibility" in item and "source SHA mismatch" in item for item in summary["blockers"])
+    assert any(
+        "serving_compatibility" in item and "source SHA mismatch" in item
+        for item in summary["blockers"]
+    )
 
 
 def test_unapproved_skip_is_a_blocker_while_warnings_remain_visible(tmp_path: Path) -> None:
