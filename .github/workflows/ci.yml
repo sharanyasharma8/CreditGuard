@@ -62,11 +62,6 @@ jobs:
           )
           PY
 
-      - name: Temporary Ruff import-order diagnostic
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'release/integrated-acceptance-workflow'
-        run: |
-          ruff check tests/unit/test_release_acceptance_summary.py --fix || true
-          git diff -- tests/unit/test_release_acceptance_summary.py
       - name: Lint
         run: ruff check .
 
