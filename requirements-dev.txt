@@ -14,6 +14,11 @@ PyYAML>=6.0
 mlflow
 dvc
 
+# Temporary compatibility migration for the unpatched orjson transitive dependency.
+# DVC's data layer requires the orjson import API; meteorjson[orjson] installs a
+# compatibility shim so downstream imports resolve to the maintained Trail of Bits fork.
+meteorjson[orjson]>=3.12,<4
+
 # Notebook and source-data tooling
 jupyter
 # pandas is intentionally inherited from requirements-serve.txt (3.1.1), matching the canonical serialized model artifacts.
