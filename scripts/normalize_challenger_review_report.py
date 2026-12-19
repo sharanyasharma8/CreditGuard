@@ -43,7 +43,7 @@ def normalize_report(path: Path) -> None:
     )
     report = replace_once(
         report,
-        r"when fewer than 20 validation records are selected",
+        r"when fewer\\s+than 20 validation records are selected",
         "when fewer than 20 predicted-positive validation records are selected",
         "predicted-positive minimum terminology",
     )
