@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import lzma
-import re
 import shutil
 import subprocess
 import tarfile
@@ -278,48 +277,6 @@ def apply_review_fixes(root: Path) -> None:
     end = module.index("\ndef run_subgroup_assessment(", start)
     module_path.write_text(module[:start] + GAP_FUNCTION + module[end:], encoding="utf-8")
 
-    report_path = root / "scripts/run_repayment_subgroup_assessment.py"
-    report = report_path.read_text(encoding="utf-8")
-    report = replace_once(
-        report,
-        "do not express a normative fairness criterion.",
-        "do not express a normative fairness criterion. All 95% intervals are nominal pointwise intervals across the reported subgroup/threshold comparisons; no family-wise or false-discovery-rate adjustment is applied, so they are exploratory rather than confirmatory tests across the full grid.",
-        "pointwise interval caveat",
-    )
-    report = replace_once(
-        report,
-        "No ordinary row bootstrap was substituted.",
-        "No ordinary row bootstrap was substituted. For between-group gap intervals, each resample is retained only when both models have finite estimates for at least two identical supported subgroups; baseline, challenger and paired gap-difference intervals therefore use common subgroup support and the same valid resamples.",
-        "paired subgroup support description",
-    )
-    report = replace_once(
-        report,
-        "material, statistically distinguishable threshold-dependent widening",
-        "threshold-dependent widening of point estimates",
-        "exploratory statistical conclusion",
-    )
-    report = replace_once(
-        report,
-        "does conceal meaningful changes in some group-level behaviors",
-        "coexists with meaningful changes in some group-level point estimates",
-        "exploratory group-level conclusion",
-    )
-    report = replace_once(
-        report,
-        "selected positives",
-        "predicted-positive records",
-        "precision support terminology",
-    )
-    report, replaced = re.subn(
-        r"when fewer than 20 validation records are selected",
-        "when fewer than 20 predicted-positive validation records are selected",
-        report,
-        count=1,
-    )
-    if replaced != 1:
-        raise ValueError("Expected one threshold precision-support sentence.")
-    report_path.write_text(report, encoding="utf-8")
-
     test_path = root / "tests/challenges/test_repayment_subgroup_assessment.py"
     tests = test_path.read_text(encoding="utf-8")
     if "test_gap_bootstrap_uses_common_subgroups_for_paired_precision_gaps" in tests:
@@ -333,7 +290,7 @@ def stage_artifact(
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
-    source_paths = SOURCE_FILES | set(patch_targets) | {"scripts/prepare_challenger_review.py", SOURCE_MANIFEST.as_posix()}
+    source_paths = SOURCE_FILES | set(patch_targets) | {"scripts/prepare_challenger_review.py", "scripts/normalize_challenger_review_report.py", SOURCE_MANIFEST.as_posix()}
     files = []
     for name in sorted(source_paths):
         path = checked_path(name)
@@ -358,8 +315,7 @@ def stage_artifact(
         "legacy_lint_patch_targets": patch_targets,
         "review_fixes": [
             "paired_common_subgroup_bootstrap_support",
-            "pointwise_interval_caveat",
-            "predicted_positive_support_wording",
+            "tracked_report_language_normalizer",
         ],
         "files_executed_by_ci": files,
     }
