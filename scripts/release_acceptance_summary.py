@@ -388,6 +388,41 @@ def _add_detail_blockers(
             blockers.append(
                 f"{job_id}: unapproved development dependency advisories remain."
             )
+        if development_count > 0:
+            migration = security.get("development_migration", {})
+            if (
+                migration.get("original_package") != "orjson"
+                or migration.get("replacement_package") != "meteorjson"
+                or migration.get("compatibility_shim_verified") is not True
+                or migration.get("temporary_maintenance_until") != "2027-05-31"
+            ):
+                blockers.append(
+                    f"{job_id}: vulnerable development dependency migration "
+                    "is not verified or is outside its documented maintenance window."
+                )
+            exceptions = security.get("development_only_exceptions", [])
+            exception_ids = {
+                item.get("id") for item in exceptions if isinstance(item, dict)
+            }
+            expected_ids = {
+                "PYSEC-2026-4403",
+                "PYSEC-2026-4404",
+                "PYSEC-2026-4405",
+                "PYSEC-2026-4406",
+            }
+            if (
+                len(exceptions) != 4
+                or exception_ids != expected_ids
+                or any(
+                    item.get("package") != "orjson"
+                    or item.get("version") != "3.13.0"
+                    for item in exceptions
+                    if isinstance(item, dict)
+                )
+            ):
+                blockers.append(
+                    f"{job_id}: development migration exception set is not exact."
+                )
 
     if job_id == "model_decision_fairness":
         boundaries = details.get("boundaries", {})
