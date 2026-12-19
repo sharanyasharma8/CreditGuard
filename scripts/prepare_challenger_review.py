@@ -20,7 +20,7 @@ SOURCE_FILES = {
     "src/challenges/repayment_subgroup_assessment.py",
     "tests/challenges/test_repayment_subgroup_assessment.py",
 }
-MANIFEST_FILE = "source-manifest.json"
+SOURCE_MANIFEST = Path("reports/feature_engineering_challenge/subgroup-source-manifest.json")
 
 GAP_FUNCTION = '''def _gap_table(
     comparison: pd.DataFrame,
@@ -190,7 +190,7 @@ def restore_archive(root: Path) -> tuple[dict[str, Any], list[str]]:
         members = {}
         ignored_members: list[str] = []
         total_declared_size = 0
-        expected = SOURCE_FILES | {MANIFEST_FILE}
+        expected = SOURCE_FILES
         archive_members = archive.getmembers()
         if len(archive_members) > 100:
             raise ValueError("Source archive exceeds the 100-member safety limit.")
@@ -217,12 +217,14 @@ def restore_archive(root: Path) -> tuple[dict[str, Any], list[str]]:
                 "Required source archive members are missing: "
                 f"{sorted(missing)}; ignored={sorted(ignored_members)}"
             )
-        manifest_data = archive.extractfile(members[MANIFEST_FILE]).read()
-        manifest = json.loads(manifest_data.decode("utf-8"))
+        manifest_path = root / SOURCE_MANIFEST
+        if not manifest_path.is_file():
+            raise FileNotFoundError(f"Expected source manifest is missing: {manifest_path}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         records = manifest if isinstance(manifest, list) else manifest.get("files", [])
         by_path = {item["path"]: item for item in records}
-        if set(by_path) != SOURCE_FILES:
-            raise ValueError("Embedded source manifest differs from the explicit allowlist.")
+        if len(by_path) != len(records) or set(by_path) != SOURCE_FILES:
+            raise ValueError("Tracked source manifest differs from the explicit archive allowlist.")
         for name in sorted(SOURCE_FILES):
             data = archive.extractfile(members[name]).read()
             if by_path[name].get("size_bytes") != len(data):
@@ -331,7 +333,7 @@ def stage_artifact(
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
-    source_paths = SOURCE_FILES | set(patch_targets) | {"scripts/prepare_challenger_review.py"}
+    source_paths = SOURCE_FILES | set(patch_targets) | {"scripts/prepare_challenger_review.py", SOURCE_MANIFEST.as_posix()}
     files = []
     for name in sorted(source_paths):
         path = checked_path(name)
@@ -344,13 +346,14 @@ def stage_artifact(
         data = source.read_bytes()
         files.append({"path": name, "size_bytes": len(data), "sha256": digest(data)})
     (output / "legacy-lint-fixes.patch").write_bytes(patch_bytes)
-    (output / "embedded-source-manifest.json").write_text(
+    (output / "expected-source-manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     record = {
         "source_revision": source_revision,
         "ignored_archive_members": ignored_members,
         "source_archive_sha256": digest((root / ARCHIVE).read_bytes()),
+        "expected_source_manifest_sha256": digest((root / SOURCE_MANIFEST).read_bytes()),
         "legacy_lint_patch_sha256": digest((root / LEGACY_PATCH).read_bytes()),
         "legacy_lint_patch_targets": patch_targets,
         "review_fixes": [
