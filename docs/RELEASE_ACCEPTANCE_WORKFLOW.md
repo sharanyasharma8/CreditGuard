@@ -22,8 +22,9 @@ success result, the exact source SHA, and every required evidence file:
    logging, non-root runtime, and approval-withdrawal fail-closed checks.
 5. **Monitoring simulations** — deterministic scenario generation and monitoring execution.
 6. **Data quality** — data-quality and missingness tests plus a synthetic 55-case stress report.
-7. **Security/SBOM** — `pip-audit` over `requirements-dev.txt` (which includes
-   `requirements-serve.txt`), a dependency gate, and a CycloneDX environment SBOM.
+7. **Security/SBOM** — a fail-closed `pip-audit` gate over the exact serving
+   requirements (`requirements-serve.txt`), a separately reported development
+   dependency inventory, and a CycloneDX environment SBOM.
 8. **Model decision/fairness** — focused diagnostic tests using synthetic fixtures only.
 
 The acceptance suite executes the **six deterministic shift/failure scenarios**:
@@ -58,9 +59,28 @@ be hidden by another job's success. The evidence-summary helper checks:
   environment metadata;
 - the canonical artifact identity, producer commit, and checksum evidence;
 - Docker smoke assertions and the monitoring scenario set;
-- the security gate, zero-vulnerability result, and non-empty CycloneDX SBOM;
+- the serving-runtime security gate, development-advisory disposition, and
+  non-empty CycloneDX SBOM;
 - JUnit failures/errors and skip reasons;
 - warnings and explicitly allowlisted skips.
+
+### Dependency security scope
+
+The serving-runtime gate audits `requirements-serve.txt`, which is also the dependency
+manifest copied into the Docker serving image. The framework is pinned through FastAPI;
+Starlette remains a transitive dependency and is not independently pinned.
+
+The broader `requirements-dev.txt` inventory is retained separately because it includes
+notebook, model-assessment, experiment-tracking and monitoring tools that are not copied
+into the serving image. One known development-only advisory is explicitly allowlisted:
+DiskCache 5.6.3 (`PYSEC-2026-2447` / `CVE-2025-69872`). The advisory concerns pickle
+deserialization when an attacker can write to the cache directory, and the advisory database
+does not list a fixed upstream version. DiskCache is not in `requirements-serve.txt`.
+The workflow records this development finding and its scope in the security summary; any
+other development advisory blocks acceptance. The serving-runtime audit must still report
+zero findings, and the SBOM is retained as a full development-environment inventory.
+This is a scoped CI acceptance rule, not a claim that every development dependency is
+vulnerability-free or a production security certification.
 
 The repository-wide pytest job has three known skips when the real model bundle is absent.
 Those exact skips are explicitly allowlisted only in that job; the dedicated serving job
