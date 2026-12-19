@@ -185,7 +185,7 @@ def checked_path(raw: str) -> PurePosixPath:
         raise ValueError(f"Unsafe archive or patch path: {raw}")
     return path
 
-def restore_archive(root: Path) -> dict[str, Any]:
+def restore_archive(root: Path) -> tuple[dict[str, Any], list[str]]:
     with tarfile.open(root / ARCHIVE, "r:xz") as archive:
         members = {}
         ignored_members: list[str] = []
@@ -232,7 +232,7 @@ def restore_archive(root: Path) -> dict[str, Any]:
             destination = root.joinpath(*checked_path(name).parts)
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
-    return manifest
+    return manifest, sorted(ignored_members)
 
 def apply_lint_patch(root: Path) -> tuple[bytes, list[str]]:
     patch_path = root / LEGACY_PATCH
@@ -326,7 +326,7 @@ def apply_review_fixes(root: Path) -> None:
 
 def stage_artifact(
     root: Path, output: Path, source_revision: str, manifest: dict[str, Any],
-    patch_bytes: bytes, patch_targets: list[str],
+    ignored_members: list[str], patch_bytes: bytes, patch_targets: list[str],
 ) -> None:
     if output.exists():
         shutil.rmtree(output)
@@ -371,12 +371,12 @@ def main() -> None:
     parser.add_argument("--source-revision", default="unknown")
     args = parser.parse_args()
     root = args.repo_root.resolve()
-    manifest = restore_archive(root)
+    manifest, ignored_members = restore_archive(root)
     patch_bytes, patch_targets = apply_lint_patch(root)
     apply_review_fixes(root)
     stage_artifact(
         root, args.output_dir.resolve(), args.source_revision, manifest,
-        patch_bytes, patch_targets,
+        ignored_members, patch_bytes, patch_targets,
     )
 
 if __name__ == "__main__":
