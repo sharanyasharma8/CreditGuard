@@ -9,12 +9,10 @@ from typing import Any
 from scripts.release_acceptance_summary import (
     CANONICAL_TRAINING,
     MONITORING_SCENARIOS,
-    build_summary,
-    CANONICAL_TRAINING,
-    MONITORING_SCENARIOS,
-    record_job,
     REQUIRED_FILES,
     REQUIRED_JOBS,
+    build_summary,
+    record_job,
 )
 
 
