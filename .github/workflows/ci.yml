@@ -97,6 +97,55 @@ jobs:
             --bootstrap-resamples 1000 \
             --seed 42
 
+      - name: Align narrative interval rounding with bootstrap evidence
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        run: |
+          python scripts/normalize_subgroup_report_rounding.py \
+            --report reports/feature_engineering_challenge/fairness_and_subgroup_review.md \
+            --uncertainty reports/feature_engineering_challenge/tables/threshold_gap_uncertainty.csv
+
+      - name: Stage readable subgroup source for independent inspection
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import tarfile
+          from pathlib import Path, PurePosixPath
+
+          archive_path = Path(
+              "reports/feature_engineering_challenge/subgroup-assessment-source.tar.xz"
+          )
+          output = Path(".artifacts/subgroup-source-review")
+          output.mkdir(parents=True, exist_ok=True)
+          with tarfile.open(archive_path, "r:xz") as source:
+              members = source.getmembers()
+              for member in members:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe source archive path: {member.name}")
+                  if member.issym() or member.islnk():
+                      raise SystemExit(f"Links are not allowed in source archive: {member.name}")
+                  if not (member.isfile() or member.isdir()):
+                      raise SystemExit(f"Unexpected source archive member: {member.name}")
+              source.extractall(output, members=members)
+
+          manifest = []
+          for path in sorted(output.rglob("*")):
+              if path.is_file():
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  manifest.append({
+                      "path": path.relative_to(output).as_posix(),
+                      "size_bytes": path.stat().st_size,
+                      "sha256": digest,
+                  })
+          (output / "source-manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(f"Staged {len(manifest)} source/evidence files for review.")
+          PY
+
       - name: Enforce final-test data and report export boundaries
         if: github.event_name != 'pull_request' || (github.event.pull_request.head.ref != 'fix/mr11-test-boundary-exporters' && github.event.pull_request.head.ref != 'docs/mr11-ci-verification')
         run: |
@@ -152,6 +201,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload subgroup assessment source for review
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/feature-engineering-challenger'
+        uses: actions/upload-artifact@v4
+        with:
+          name: creditguard-challenger-source-${{ github.run_id }}
+          path: .artifacts/subgroup-source-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload MR-11 synthetic boundary evidence
         if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'fix/mr11-test-boundary-exporters' || github.event.pull_request.head.ref == 'docs/mr11-ci-verification')
         uses: actions/upload-artifact@v4
