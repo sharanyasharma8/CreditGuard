@@ -72,15 +72,19 @@ Starlette remains a transitive dependency and is not independently pinned.
 
 The broader `requirements-dev.txt` inventory is retained separately because it includes
 notebook, model-assessment, experiment-tracking and monitoring tools that are not copied
-into the serving image. One known development-only advisory is explicitly allowlisted:
-DiskCache 5.6.3 (`PYSEC-2026-2447` / `CVE-2025-69872`). The advisory concerns pickle
-deserialization when an attacker can write to the cache directory, and the advisory database
-does not list a fixed upstream version. DiskCache is not in `requirements-serve.txt`.
-The workflow records this development finding and its scope in the security summary; any
-other development advisory blocks acceptance. The serving-runtime audit must still report
-zero findings, and the SBOM is retained as a full development-environment inventory.
-This is a scoped CI acceptance rule, not a claim that every development dependency is
-vulnerability-free or a production security certification.
+into the serving image. DVC's data layer pulls in `orjson==3.13.0`, which has four
+unpatched advisories (`PYSEC-2026-4403` through `PYSEC-2026-4406`). The development
+requirements therefore include `meteorjson[orjson]`, a temporary patched fork from Trail
+of Bits with an `orjson`-compatibility import shim. CI verifies that `import orjson`
+resolves to the `meteorjson` module and that the JSON round-trip probe works before tests
+or audits proceed. The original `orjson` distribution remains present because transitive
+package metadata still requires it; the four advisory records remain in the audit output
+and are not reported as zero vulnerabilities. They are accepted only as a precisely
+enumerated, shim-verified development migration. Any additional development advisory or
+failed shim verification blocks acceptance. Trail of Bits' temporary maintenance window
+for `meteorjson` ends **31 May 2027**; the project must remove the compatibility dependency
+or adopt an upstream-supported replacement before then. The serving-runtime audit must
+still report zero findings. This is not a production security certification.
 
 The repository-wide pytest job has three known skips when the real model bundle is absent.
 Those exact skips are explicitly allowlisted only in that job; the dedicated serving job
