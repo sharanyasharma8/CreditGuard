@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import lzma
+import re
 import shutil
 import subprocess
 import tarfile
@@ -258,36 +259,44 @@ def apply_review_fixes(root: Path) -> None:
 
     report_path = root / "scripts/run_repayment_subgroup_assessment.py"
     report = report_path.read_text(encoding="utf-8")
-    changes = (
-        (
-            "The complete diagnostic grid is 0.10, 0.15, …, 0.90 (17 values). The tables report selection rate, TPR, FPR and precision for every subgroup, model and grid value, paired changes, supported-group max-minus-min gaps and bootstrap intervals. Between-group gaps are ranges over the supported groups within the same attribute; they are not adjusted causal comparisons and do not express a normative fairness criterion.",
-            "The complete diagnostic grid is 0.10, 0.15, …, 0.90 (17 values). The tables report selection rate, TPR, FPR and precision for every subgroup, model and grid value, paired changes, supported-group max-minus-min gaps and bootstrap intervals. Between-group gaps are ranges over the supported groups within the same attribute; they are not adjusted causal comparisons and do not express a normative fairness criterion. All 95% intervals are nominal pointwise intervals across the reported subgroup/threshold comparisons; no family-wise or false-discovery-rate adjustment is applied, so they are exploratory and should not be read as confirmatory tests across the full grid.",
-            "pointwise interval caveat",
-        ),
-        (
-            "confidence level: 95%; percentile intervals are reported. No ordinary row bootstrap was substituted.",
-            "nominal pointwise confidence level: 95%; percentile intervals are reported without a multiple-comparison adjustment. No ordinary row bootstrap was substituted. For between-group gap intervals, each resample is retained only when both models have finite estimates for at least two identical supported subgroups; baseline, challenger and paired gap-difference intervals therefore use common subgroup support and the same valid resamples.",
-            "paired gap support description",
-        ),
-        (
-            "because selected positives fall below the prespecified minimum.",
-            "because the number of predicted-positive records falls below the prespecified minimum.",
-            "precision support wording",
-        ),
-        (
-            "The repayment-history challenger improves the aggregate held-out comparison and the supported-group Brier/log-loss results are broadly favorable. The evidence nevertheless reveals material, statistically distinguishable threshold-dependent widening in age and sex-by-age selection/error-rate gaps at parts of the fixed grid, together with group-specific calibration changes and underpowered intersections. Thus, the aggregate improvement **does conceal meaningful changes in some group-level behaviors**, even though the available evidence does not show a consistent regression across all subgroup performance metrics or all thresholds.",
-            "The repayment-history challenger improves the aggregate held-out comparison and the supported-group Brier/log-loss results are broadly favorable. The point estimates also show threshold-dependent widening in age and sex-by-age selection/error-rate gaps at parts of the fixed grid, together with group-specific calibration changes and underpowered intersections. Some nominal pointwise 95% intervals exclude zero, but the full set of subgroup and threshold comparisons is exploratory and has no multiple-comparison adjustment; these intervals do not establish family-wide statistical significance. Thus, the aggregate improvement **coexists with meaningful changes in some group-level point estimates**, even though the available evidence does not show a consistent regression across all subgroup performance metrics or all thresholds.",
-            "exploratory conclusion",
-        ),
-    )
-    for old, new, label in changes:
-        report = replace_once(report, old, new, label)
     report = replace_once(
         report,
-        "when fewer than 20 validation records are selected",
-        "when fewer than 20 predicted-positive validation records are selected",
-        "predicted-positive support phrase",
+        "do not express a normative fairness criterion.",
+        "do not express a normative fairness criterion. All 95% intervals are nominal pointwise intervals across the reported subgroup/threshold comparisons; no family-wise or false-discovery-rate adjustment is applied, so they are exploratory rather than confirmatory tests across the full grid.",
+        "pointwise interval caveat",
     )
+    report = replace_once(
+        report,
+        "No ordinary row bootstrap was substituted.",
+        "No ordinary row bootstrap was substituted. For between-group gap intervals, each resample is retained only when both models have finite estimates for at least two identical supported subgroups; baseline, challenger and paired gap-difference intervals therefore use common subgroup support and the same valid resamples.",
+        "paired subgroup support description",
+    )
+    report = replace_once(
+        report,
+        "material, statistically distinguishable threshold-dependent widening",
+        "threshold-dependent widening of point estimates",
+        "exploratory statistical conclusion",
+    )
+    report = replace_once(
+        report,
+        "does conceal meaningful changes in some group-level behaviors",
+        "coexists with meaningful changes in some group-level point estimates",
+        "exploratory group-level conclusion",
+    )
+    report = replace_once(
+        report,
+        "selected positives",
+        "predicted-positive records",
+        "precision support terminology",
+    )
+    report, replaced = re.subn(
+        r"when fewer than 20 validation records are selected",
+        "when fewer than 20 predicted-positive validation records are selected",
+        report,
+        count=1,
+    )
+    if replaced != 1:
+        raise ValueError("Expected one threshold precision-support sentence.")
     report_path.write_text(report, encoding="utf-8")
 
     test_path = root / "tests/challenges/test_repayment_subgroup_assessment.py"
