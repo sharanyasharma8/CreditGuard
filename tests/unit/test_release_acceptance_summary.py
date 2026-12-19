@@ -211,7 +211,10 @@ def _complete_evidence(
             junit_file=folder / "pytest.xml" if (folder / "pytest.xml").exists() else None,
             pytest_log=folder / "pytest.log" if (folder / "pytest.log").exists() else None,
         )
-    needs = {job_id: {"result": "success", "outputs": {}} for job_id in acceptance_summary.REQUIRED_JOBS}
+    needs = {
+        job_id: {"result": "success", "outputs": {}}
+        for job_id in acceptance_summary.REQUIRED_JOBS
+    }
     return root, needs
 
 
