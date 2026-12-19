@@ -1,0 +1,17 @@
+[
+  {
+    "path": "scripts/run_repayment_subgroup_assessment.py",
+    "sha256": "3e2ae90fc41d1a57af2884bc024a67b10e0a35c079d9f25ecf41f579440f6ae3",
+    "size_bytes": 53360
+  },
+  {
+    "path": "src/challenges/repayment_subgroup_assessment.py",
+    "sha256": "4a76a9fd4b05aa2057b2e6a6ae0fe2cb83b506da170cc464dfe50d48959334ce",
+    "size_bytes": 31105
+  },
+  {
+    "path": "tests/challenges/test_repayment_subgroup_assessment.py",
+    "sha256": "c485009523ff4c379dd21dcf33842675eac5c0dd8243bc4adc0fac9f4b0a6d12",
+    "size_bytes": 5081
+  }
+]
