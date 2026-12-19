@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from scripts import release_acceptance_summary
+import scripts.release_acceptance_summary
+
+acceptance = scripts.release_acceptance_summary
 
 
 SOURCE_SHA = "a" * 40
@@ -33,7 +35,7 @@ def _details(job_id: str) -> dict[str, Any]:
     if job_id == "serving_compatibility":
         return {
             "artifact_provenance": {
-                **release_acceptance_summary.CANONICAL_TRAINING,
+                **acceptance.CANONICAL_TRAINING,
                 "run_metadata_verified": True,
                 "artifact_metadata_verified": True,
                 "checksum_verified": True,
