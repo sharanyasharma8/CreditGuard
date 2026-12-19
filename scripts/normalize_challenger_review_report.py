@@ -18,7 +18,7 @@ def normalize_report(path: Path) -> None:
     report = path.read_text(encoding="utf-8")
     report = replace_once(
         report,
-        r"do not express a normative fairness criterion\\.",
+        r"do not express a normative fairness criterion\.",
         "do not express a normative fairness criterion. All 95% intervals are nominal "
         "pointwise intervals across the reported subgroup/threshold comparisons; no "
         "family-wise or false-discovery-rate adjustment is applied, so they are "
@@ -27,7 +27,7 @@ def normalize_report(path: Path) -> None:
     )
     report = replace_once(
         report,
-        r"No\\s+ordinary row bootstrap was substituted\\.",
+        r"No\s+ordinary row bootstrap was substituted\.",
         "No ordinary row bootstrap was substituted. For between-group gap intervals, "
         "each resample is retained only when both models have finite estimates for at "
         "least two identical supported subgroups; baseline, challenger and paired "
