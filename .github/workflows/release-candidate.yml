@@ -1006,18 +1006,32 @@ jobs:
           ]
 
           runtime_dependencies = runtime_audit.get("dependencies", [])
+          development_dependencies = development_audit.get("dependencies", [])
           components = sbom.get("components", [])
           sbom_valid = sbom.get("bomFormat") == "CycloneDX" and bool(components)
           runtime_status = int(os.environ["RUNTIME_AUDIT_EXIT_CODE"])
           development_status = int(os.environ["DEVELOPMENT_AUDIT_EXIT_CODE"])
+          development_audit_complete = (
+              (
+                  development_status == 0
+                  and not development_findings
+              )
+              or (
+                  development_status == 1
+                  and len(development_findings) == 1
+                  and len(allowed_development) == 1
+                  and not unapproved_development
+              )
+          )
           gate = (
               "passed"
               if (
                   runtime_status == 0
                   and not runtime_findings
                   and len(runtime_dependencies) > 0
+                  and len(development_dependencies) > 0
+                  and development_audit_complete
                   and sbom_valid
-                  and not unapproved_development
               )
               else "failed"
           )
@@ -1037,9 +1051,8 @@ jobs:
               "audited_dependency_count": len(runtime_dependencies),
               "vulnerability_count": len(runtime_findings),
               "development_audit_exit_code": development_status,
-              "development_dependency_count": len(
-                  development_audit.get("dependencies", [])
-              ),
+              "development_audit_complete": development_audit_complete,
+              "development_dependency_count": len(development_dependencies),
               "development_vulnerability_count": len(development_findings),
               "development_only_exceptions": allowed_development,
               "unapproved_development_vulnerabilities": unapproved_development,
