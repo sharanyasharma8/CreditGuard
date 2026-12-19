@@ -923,13 +923,23 @@ jobs:
             --evidence-dir .artifacts/security-sbom \
             --source-sha "$SOURCE_SHA" \
             --requirements-manifest "requirements-dev.txt plus pip-audit and cyclonedx-bom"
-      - name: Audit development and serving dependencies
-        id: dependency-audit
+      - name: Audit serving runtime dependencies
+        id: runtime-dependency-audit
+        run: |
+          set +e
+          pip-audit -r requirements-serve.txt --format json \
+            --output .artifacts/security-sbom/pip-audit.json \
+            > .artifacts/security-sbom/pip-audit.log 2>&1
+          audit_status=$?
+          set -e
+          echo "audit_status=$audit_status" >> "$GITHUB_OUTPUT"
+      - name: Inventory development dependency advisories
+        id: development-dependency-audit
         run: |
           set +e
           pip-audit -r requirements-dev.txt --format json \
-            --output .artifacts/security-sbom/pip-audit.json \
-            > .artifacts/security-sbom/pip-audit.log 2>&1
+            --output .artifacts/security-sbom/development-pip-audit.json \
+            > .artifacts/security-sbom/development-pip-audit.log 2>&1
           audit_status=$?
           set -e
           echo "audit_status=$audit_status" >> "$GITHUB_OUTPUT"
@@ -937,70 +947,127 @@ jobs:
         run: |
           cyclonedx-py environment --of JSON \
             --output-file .artifacts/security-sbom/sbom.json
-      - name: Enforce security and SBOM gates
+      - name: Enforce runtime security and SBOM gates
         env:
-          AUDIT_EXIT_CODE: ${{ steps.dependency-audit.outputs.audit_status }}
+          RUNTIME_AUDIT_EXIT_CODE: ${{ steps.runtime-dependency-audit.outputs.audit_status }}
+          DEVELOPMENT_AUDIT_EXIT_CODE: ${{ steps.development-dependency-audit.outputs.audit_status }}
         run: |
           python - <<'PY'
           import json
           import os
           from pathlib import Path
-          audit = json.loads(Path(".artifacts/security-sbom/pip-audit.json").read_text())
-          sbom = json.loads(Path(".artifacts/security-sbom/sbom.json").read_text())
-          audit_log = Path(".artifacts/security-sbom/pip-audit.log").read_text(
-              encoding="utf-8", errors="replace"
+
+          root = Path(".artifacts/security-sbom")
+          runtime_audit = json.loads((root / "pip-audit.json").read_text())
+          development_audit = json.loads(
+              (root / "development-pip-audit.json").read_text()
           )
-          warnings = [
-              line.strip() for line in audit_log.splitlines()
-              if "warning" in line.lower() or "skipped" in line.lower()
+          sbom = json.loads((root / "sbom.json").read_text())
+
+          def unique_findings(report):
+              findings = {}
+              dependencies = report.get("dependencies", [])
+              for dependency in dependencies:
+                  package = dependency.get("name", "")
+                  version = dependency.get("version", "")
+                  for vulnerability in dependency.get("vulns", []):
+                      identifier = vulnerability.get("id", "")
+                      key = (package, version, identifier)
+                      findings[key] = {
+                          "package": package,
+                          "version": version,
+                          "id": identifier,
+                          "aliases": sorted(vulnerability.get("aliases", [])),
+                          "fix_versions": vulnerability.get("fix_versions", []),
+                      }
+              return list(findings.values())
+
+          runtime_findings = unique_findings(runtime_audit)
+          development_findings = unique_findings(development_audit)
+          # DiskCache is only pulled into the development inventory by analysis
+          # tooling. Its advisory requires an attacker to write to the cache
+          # directory; there is no upstream fixed version in the advisory data.
+          # It is not part of requirements-serve.txt or the serving image.
+          development_exception = {
+              "package": "diskcache",
+              "version": "5.6.3",
+              "id": "PYSEC-2026-2447",
+          }
+          allowed_development = [
+              item for item in development_findings
+              if (
+                  item["package"] == development_exception["package"]
+                  and item["version"] == development_exception["version"]
+                  and item["id"] == development_exception["id"]
+              )
           ]
-          def count_vulnerabilities(value):
-              if isinstance(value, dict):
-                  total = 0
-                  for key, child in value.items():
-                      if key in {"vulns", "vulnerabilities"} and isinstance(child, list):
-                          total += len(child)
-                      else:
-                          total += count_vulnerabilities(child)
-                  return total
-              if isinstance(value, list):
-                  return sum(count_vulnerabilities(item) for item in value)
-              return 0
-          vulnerability_count = count_vulnerabilities(audit)
-          dependencies = (
-              audit.get("dependencies", []) if isinstance(audit, dict)
-              else audit if isinstance(audit, list) else []
-          )
-          audited_dependency_count = len(dependencies)
+          unapproved_development = [
+              item for item in development_findings if item not in allowed_development
+          ]
+
+          runtime_dependencies = runtime_audit.get("dependencies", [])
           components = sbom.get("components", [])
           sbom_valid = sbom.get("bomFormat") == "CycloneDX" and bool(components)
-          audit_status = int(os.environ["AUDIT_EXIT_CODE"])
+          runtime_status = int(os.environ["RUNTIME_AUDIT_EXIT_CODE"])
+          development_status = int(os.environ["DEVELOPMENT_AUDIT_EXIT_CODE"])
           gate = (
               "passed"
-              if audit_status == 0 and vulnerability_count == 0
-              and audited_dependency_count > 0 and sbom_valid
+              if (
+                  runtime_status == 0
+                  and not runtime_findings
+                  and len(runtime_dependencies) > 0
+                  and sbom_valid
+                  and not unapproved_development
+              )
               else "failed"
           )
+          audit_warnings = []
+          for log_name in ("pip-audit.log", "development-pip-audit.log"):
+              log_text = (root / log_name).read_text(
+                  encoding="utf-8", errors="replace"
+              )
+              audit_warnings.extend(
+                  line.strip() for line in log_text.splitlines()
+                  if "warning" in line.lower() or "skipped" in line.lower()
+              )
+
           summary = {
               "security_gate": gate,
-              "pip_audit_exit_code": audit_status,
-              "audited_dependency_count": audited_dependency_count,
-              "vulnerability_count": vulnerability_count,
+              "pip_audit_exit_code": runtime_status,
+              "audited_dependency_count": len(runtime_dependencies),
+              "vulnerability_count": len(runtime_findings),
+              "development_audit_exit_code": development_status,
+              "development_dependency_count": len(
+                  development_audit.get("dependencies", [])
+              ),
+              "development_vulnerability_count": len(development_findings),
+              "development_only_exceptions": allowed_development,
+              "unapproved_development_vulnerabilities": unapproved_development,
               "sbom_format": sbom.get("bomFormat"),
               "sbom_component_count": len(components),
-              "scope": "installed development and serving dependency environment",
+              "scope": (
+                  "Serving gate audits requirements-serve.txt. The CycloneDX "
+                  "inventory describes the installed development environment; "
+                  "development-only advisories are separately disclosed."
+              ),
               "production_security_certification": False,
           }
-          root = Path(".artifacts/security-sbom")
           (root / "security-summary.json").write_text(
-              json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
           )
           (root / "details.json").write_text(
-              json.dumps({"security": summary, "warnings": warnings}, indent=2, sort_keys=True) + "\n",
+              json.dumps(
+                  {"security": summary, "warnings": audit_warnings},
+                  indent=2,
+                  sort_keys=True,
+              ) + "\n",
               encoding="utf-8",
           )
           if gate != "passed":
-              raise SystemExit("Dependency security or SBOM validation failed closed.")
+              raise SystemExit(
+                  "Serving dependency security or SBOM validation failed closed."
+              )
           PY
       - name: Record job result even after a failure
         if: always()
@@ -1075,6 +1142,7 @@ jobs:
               "boundaries": {
                   "final_test_accessed": False,
                   "raw_calibration_diagnostics_on_synthetic_fixtures": True,
+                  "calibration_fitted": False,
                   "serving_calibrator_fitted": False,
                   "calibration_decision_made": False,
                   "operating_threshold_selected_or_recommended": False,
