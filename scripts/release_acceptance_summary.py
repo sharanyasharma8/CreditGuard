@@ -369,6 +369,21 @@ def _add_detail_blockers(
             blockers.append(f"{job_id}: SBOM component count is missing or empty.")
         if security.get("sbom_format") != "CycloneDX":
             blockers.append(f"{job_id}: SBOM format is not verified as CycloneDX.")
+        development_count = security.get("development_vulnerability_count")
+        if not isinstance(development_count, int) or development_count < 0:
+            blockers.append(
+                f"{job_id}: development dependency inventory count is missing."
+            )
+        if not isinstance(
+            security.get("unapproved_development_vulnerabilities"), list
+        ):
+            blockers.append(
+                f"{job_id}: development advisory disposition is missing."
+            )
+        elif security["unapproved_development_vulnerabilities"]:
+            blockers.append(
+                f"{job_id}: unapproved development dependency advisories remain."
+            )
 
     if job_id == "model_decision_fairness":
         boundaries = details.get("boundaries", {})
@@ -666,7 +681,18 @@ def render_markdown(summary: dict[str, Any]) -> str:
             "## Dependency and SBOM checks",
             "",
             f"- Security gate: {security.get('security_gate')}",
-            f"- Reported vulnerabilities: {security.get('vulnerability_count')}",
+            (
+                f"- Serving-runtime vulnerabilities: "
+                f"{security.get('vulnerability_count')}"
+            ),
+            (
+                f"- Development-only advisory records: "
+                f"{security.get('development_vulnerability_count')}"
+            ),
+            (
+                f"- Development-only documented exceptions: "
+                f"{len(security.get('development_only_exceptions', []))}"
+            ),
             (
                 f"- SBOM format/components: {security.get('sbom_format')} / "
                 f"{security.get('sbom_component_count')}"
