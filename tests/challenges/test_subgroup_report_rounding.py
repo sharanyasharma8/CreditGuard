@@ -112,10 +112,10 @@ def test_normalizer_updates_wrapped_report_text_from_saved_csv(tmp_path) -> None
     report = tmp_path / "fairness_and_subgroup_review.md"
     report.write_text(
         "max-minus-min age-band false-positive-rate gap increases by 11.9 "
-        "percentage points (95%\\n"
+        "percentage points (95%\n"
         "duplicate-group bootstrap CI 5.4 to 17.8 pp), and the age-band "
-        "selection-rate gap\\n"
-        "increases by 13.2 pp (CI 8.0 to 17.8 pp).\\n",
+        "selection-rate gap\n"
+        "increases by 13.2 pp (CI 8.0 to 17.8 pp).\n",
         encoding="utf-8",
     )
 
@@ -123,4 +123,4 @@ def test_normalizer_updates_wrapped_report_text_from_saved_csv(tmp_path) -> None
     normalized = report.read_text(encoding="utf-8")
 
     assert "duplicate-group bootstrap CI 5.4 to 17.7 pp" in normalized
-    assert "selection-rate gap\\nincreases by 13.2 pp (CI 7.9 to 17.8 pp)" in normalized
+    assert "selection-rate gap\nincreases by 13.2 pp (CI 7.9 to 17.8 pp)" in normalized
