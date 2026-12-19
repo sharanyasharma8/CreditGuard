@@ -202,7 +202,7 @@ def restore_archive(root: Path) -> dict[str, Any]:
             members[member.name] = member
         expected = SOURCE_FILES | {MANIFEST_FILE}
         if set(members) != expected:
-            raise ValueError("Source archive members differ from the explicit allowlist.")
+            raise ValueError(\n                "Source archive members differ from the explicit allowlist: " f"unexpected={sorted(set(members) - expected)}, " f"missing={sorted(expected - set(members))}"\n            )
         manifest_data = archive.extractfile(members[MANIFEST_FILE]).read()
         manifest = json.loads(manifest_data.decode("utf-8"))
         records = manifest if isinstance(manifest, list) else manifest.get("files", [])
