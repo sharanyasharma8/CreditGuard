@@ -105,6 +105,12 @@ def _details(job_id: str) -> dict[str, Any]:
                 "development_vulnerability_count": 0,
                 "development_only_exceptions": [],
                 "unapproved_development_vulnerabilities": [],
+                "development_migration": {
+                    "original_package": "orjson",
+                    "replacement_package": "meteorjson",
+                    "compatibility_shim_verified": True,
+                    "temporary_maintenance_until": "2027-05-31",
+                },
                 "sbom_component_count": 12,
                 "sbom_format": "CycloneDX",
             }
@@ -315,7 +321,7 @@ def test_security_gate_failure_is_a_blocker(tmp_path: Path) -> None:
 
 
 
-def test_documented_development_only_advisory_is_visible_not_runtime_blocker(
+def test_meteorjson_shim_mitigates_exact_transitive_orjson_advisories(
     tmp_path: Path,
 ) -> None:
     root, needs = _complete_evidence(tmp_path)
@@ -325,23 +331,70 @@ def test_documented_development_only_advisory_is_visible_not_runtime_blocker(
     )
     result = json.loads(result_path.read_text())
     security = result["details"]["security"]
+    advisory_ids = [
+        "PYSEC-2026-4403",
+        "PYSEC-2026-4404",
+        "PYSEC-2026-4405",
+        "PYSEC-2026-4406",
+    ]
     security["development_audit_complete"] = True
-    security["development_vulnerability_count"] = 1
+    security["development_vulnerability_count"] = 4
     security["development_only_exceptions"] = [
         {
-            "package": "diskcache",
-            "version": "5.6.3",
-            "id": "PYSEC-2026-2447",
+            "package": "orjson",
+            "version": "3.13.0",
+            "id": identifier,
         }
+        for identifier in advisory_ids
     ]
+    security["development_migration"] = {
+        "original_package": "orjson",
+        "original_version": "3.13.0",
+        "replacement_package": "meteorjson",
+        "replacement_version": "3.12.0",
+        "compatibility_shim_verified": True,
+        "temporary_maintenance_until": "2027-05-31",
+    }
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
     summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "passed"
     security_summary = summary["jobs"]["security_sbom"]["details"]["security"]
-    assert security_summary["development_vulnerability_count"] == 1
-    assert security_summary["development_only_exceptions"][0]["package"] == "diskcache"
+    assert security_summary["development_vulnerability_count"] == 4
+    assert len(security_summary["development_only_exceptions"]) == 4
+
+
+def test_orjson_advisories_block_without_verified_meteorjson_shim(
+    tmp_path: Path,
+) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "security_sbom"
+    )
+    result = json.loads(result_path.read_text())
+    result["details"]["security"]["development_vulnerability_count"] = 4
+    result["details"]["security"]["development_only_exceptions"] = [
+        {"package": "orjson", "version": "3.13.0", "id": identifier}
+        for identifier in (
+            "PYSEC-2026-4403",
+            "PYSEC-2026-4404",
+            "PYSEC-2026-4405",
+            "PYSEC-2026-4406",
+        )
+    ]
+    result["details"]["security"]["development_migration"][
+        "compatibility_shim_verified"
+    ] = False
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "blocked"
+    assert any(
+        "migration is not verified" in blocker for blocker in summary["blockers"]
+    )
 
 
 def test_incomplete_development_audit_blocks_acceptance(tmp_path: Path) -> None:
