@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-import scripts.release_acceptance_summary as acceptance_summary
+from scripts import release_acceptance_summary
 
 
 SOURCE_SHA = "a" * 40
@@ -33,7 +33,7 @@ def _details(job_id: str) -> dict[str, Any]:
     if job_id == "serving_compatibility":
         return {
             "artifact_provenance": {
-                **acceptance_summary.CANONICAL_TRAINING,
+                **release_acceptance_summary.CANONICAL_TRAINING,
                 "run_metadata_verified": True,
                 "artifact_metadata_verified": True,
                 "checksum_verified": True,
@@ -67,14 +67,14 @@ def _details(job_id: str) -> dict[str, Any]:
         return {
             "monitoring": {
                 "source_commit": SOURCE_SHA,
-                "scenario_names": list(acceptance_summary.MONITORING_SCENARIOS),
-                "scenario_count": len(acceptance_summary.MONITORING_SCENARIOS),
+                "scenario_names": list(release_acceptance_summary.MONITORING_SCENARIOS),
+                "scenario_count": len(release_acceptance_summary.MONITORING_SCENARIOS),
                 "all_simulated": True,
                 "all_thresholds_provisional": True,
                 "all_advisory_only": True,
                 "scenarios": [
                     {"name": name, "amber": 0, "red": 0}
-                    for name in acceptance_summary.MONITORING_SCENARIOS
+                    for name in release_acceptance_summary.MONITORING_SCENARIOS
                 ],
             }
         }
@@ -148,10 +148,10 @@ def _complete_evidence(
 ) -> tuple[Path, dict[str, Any]]:
     root = tmp_path / "incoming"
     root.mkdir()
-    for job_id in acceptance_summary.REQUIRED_JOBS:
+    for job_id in release_acceptance_summary.REQUIRED_JOBS:
         folder = root / f"creditguard-acceptance-{job_id}-run-1"
         folder.mkdir(parents=True)
-        for relative in acceptance_summary.REQUIRED_FILES[job_id]:
+        for relative in release_acceptance_summary.REQUIRED_FILES[job_id]:
             path = folder / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("evidence\n", encoding="utf-8")
@@ -202,7 +202,7 @@ def _complete_evidence(
                 "1 warning\n" if job_id == "repository_checks" else "all tests passed\n",
                 encoding="utf-8",
             )
-        acceptance_summary.record_job(
+        release_acceptance_summary.record_job(
             job_id,
             SOURCE_SHA,
             folder,
@@ -213,7 +213,7 @@ def _complete_evidence(
         )
     needs = {
         job_id: {"result": "success", "outputs": {}}
-        for job_id in acceptance_summary.REQUIRED_JOBS
+        for job_id in release_acceptance_summary.REQUIRED_JOBS
     }
     return root, needs
 
@@ -224,7 +224,7 @@ def test_complete_evidence_passes_and_accounts_for_warnings_and_allowed_skips(
     root, needs = _complete_evidence(
         tmp_path, repository_skips=[ALLOWED_SKIP, ALLOWED_SKIP, ALLOWED_SKIP]
     )
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "passed"
     assert summary["counts"]["required_jobs"] == 8
@@ -243,7 +243,7 @@ def test_missing_job_and_required_artifact_fail_closed(tmp_path: Path) -> None:
     security_result.unlink()
     needs.pop("security_sbom")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -261,7 +261,7 @@ def test_failed_and_skipped_required_jobs_are_not_treated_as_success(tmp_path: P
     needs["serving_compatibility"]["result"] = "failure"
     needs["monitoring_scenarios"]["result"] = "skipped"
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -281,7 +281,7 @@ def test_source_provenance_mismatch_blocks_acceptance(tmp_path: Path) -> None:
     result["source_sha"] = "b" * 40
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -292,7 +292,7 @@ def test_source_provenance_mismatch_blocks_acceptance(tmp_path: Path) -> None:
 
 def test_unapproved_skip_is_a_blocker_while_warnings_remain_visible(tmp_path: Path) -> None:
     root, needs = _complete_evidence(tmp_path, repository_skips=["unapproved skip"])
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert summary["counts"]["warnings"] == 1
@@ -310,7 +310,7 @@ def test_security_gate_failure_is_a_blocker(tmp_path: Path) -> None:
     result["details"]["security"]["security_gate"] = "failed"
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any("security gate did not pass" in item for item in summary["blockers"])
@@ -353,7 +353,7 @@ def test_meteorjson_shim_mitigates_exact_transitive_orjson_advisories(
     }
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "passed"
     security_summary = summary["jobs"]["security_sbom"]["details"]["security"]
@@ -385,7 +385,7 @@ def test_orjson_advisories_block_without_verified_meteorjson_shim(
     ] = False
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -403,7 +403,7 @@ def test_incomplete_development_audit_blocks_acceptance(tmp_path: Path) -> None:
     result["details"]["security"]["development_audit_complete"] = False
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -426,7 +426,7 @@ def test_unapproved_development_advisory_blocks_acceptance(
     ]
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -444,7 +444,7 @@ def test_canonical_artifact_checksum_mismatch_blocks_acceptance(tmp_path: Path) 
     result["details"]["artifact_provenance"]["archive_sha256"] = "0" * 64
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
@@ -463,7 +463,7 @@ def test_recorded_skipped_job_blocks_even_when_needs_status_is_success(tmp_path:
     result["status"] = "skipped"
     result_path.write_text(json.dumps(result), encoding="utf-8")
 
-    summary = acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+    summary = release_acceptance_summary.build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
 
     assert summary["acceptance_status"] == "blocked"
     assert any(
