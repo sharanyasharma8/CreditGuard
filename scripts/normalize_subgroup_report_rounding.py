@@ -61,16 +61,16 @@ def normalize_report(report_path: Path, uncertainty_path: Path) -> None:
     replacements = (
         (
             re.compile(
-                r"(max-minus-min age-band false-positive-rate gap increases by "
-                r"[0-9.]+ percentage points \(95% duplicate-group bootstrap CI )"
-                r"[0-9.]+ to [0-9.]+ pp"
+                r"(max-minus-min age-band false-positive-rate gap increases by\s+"
+                r"[0-9.]+\s+percentage points\s+\(95%\s+"
+                r"duplicate-group bootstrap CI\s+)[0-9.]+\s+to\s+[0-9.]+\s+pp"
             ),
             r"\g<1>" + fpr_interval,
         ),
         (
             re.compile(
-                r"(age-band selection-rate gap increases by [0-9.]+ pp \(CI )"
-                r"[0-9.]+ to [0-9.]+ pp"
+                r"(age-band selection-rate gap\s+increases by\s+"
+                r"[0-9.]+\s+pp\s+\(CI\s+)[0-9.]+\s+to\s+[0-9.]+\s+pp"
             ),
             r"\g<1>" + selection_interval,
         ),
