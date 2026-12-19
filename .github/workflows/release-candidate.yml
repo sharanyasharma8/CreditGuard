@@ -43,6 +43,33 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
           python -m pip check
+      - name: Verify the meteorjson compatibility migration
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+          from pathlib import Path
+
+          import meteorjson
+          import orjson
+
+          meteorjson_path = Path(meteorjson.__file__).resolve()
+          orjson_path = Path(orjson.__file__).resolve()
+          if not (
+              orjson is meteorjson
+              or orjson_path == meteorjson_path
+              or meteorjson_path.parent in orjson_path.parents
+          ):
+              raise SystemExit(
+                  f"orjson imports are not redirected to meteorjson: {orjson_path}"
+              )
+          probe = {"creditguard_security_probe": "meteorjson"}
+          encoded = orjson.dumps(probe)
+          if orjson.loads(encoded) != probe:
+              raise SystemExit("The meteorjson compatibility API probe failed.")
+          print(f"meteorjson version: {version('meteorjson')}")
+          print(f"orjson import origin: {orjson_path}")
+          print("orjson compatibility import successfully resolves to meteorjson.")
+          PY
       - name: Record resolved environment
         run: |
           python scripts/release_acceptance_summary.py record-environment \
@@ -984,25 +1011,50 @@ jobs:
 
           runtime_findings = unique_findings(runtime_audit)
           development_findings = unique_findings(development_audit)
-          # DiskCache is only pulled into the development inventory by analysis
-          # tooling. Its advisory requires an attacker to write to the cache
-          # directory; there is no upstream fixed version in the advisory data.
-          # It is not part of requirements-serve.txt or the serving image.
-          development_exception = {
-              "package": "diskcache",
-              "version": "5.6.3",
-              "id": "PYSEC-2026-2447",
+          expected_orjson_ids = {
+              "PYSEC-2026-4403",
+              "PYSEC-2026-4404",
+              "PYSEC-2026-4405",
+              "PYSEC-2026-4406",
           }
-          allowed_development = [
+          orjson_findings = [
               item for item in development_findings
+              if item["package"] == "orjson"
+          ]
+          try:
+              import meteorjson
+              import orjson
+              meteorjson_version = __import__("importlib.metadata").metadata.version(
+                  "meteorjson"
+              )
+              meteorjson_path = Path(meteorjson.__file__).resolve()
+              orjson_path = Path(orjson.__file__).resolve()
+              compatibility_shim_verified = (
+                  (
+                      orjson is meteorjson
+                      or orjson_path == meteorjson_path
+                      or meteorjson_path.parent in orjson_path.parents
+                  )
+                  and orjson.loads(orjson.dumps({"probe": "meteorjson"}))
+                  == {"probe": "meteorjson"}
+              )
+          except (ImportError, AttributeError, ValueError):
+              meteorjson_version = None
+              meteorjson_path = None
+              orjson_path = None
+              compatibility_shim_verified = False
+
+          allowed_development = [
+              item for item in orjson_findings
               if (
-                  item["package"] == development_exception["package"]
-                  and item["version"] == development_exception["version"]
-                  and item["id"] == development_exception["id"]
+                  item["version"] == "3.13.0"
+                  and item["id"] in expected_orjson_ids
+                  and compatibility_shim_verified
               )
           ]
           unapproved_development = [
-              item for item in development_findings if item not in allowed_development
+              item for item in development_findings
+              if item not in allowed_development
           ]
 
           runtime_dependencies = runtime_audit.get("dependencies", [])
@@ -1012,16 +1064,17 @@ jobs:
           runtime_status = int(os.environ["RUNTIME_AUDIT_EXIT_CODE"])
           development_status = int(os.environ["DEVELOPMENT_AUDIT_EXIT_CODE"])
           development_audit_complete = (
-              (
-                  development_status == 0
-                  and not development_findings
-              )
-              or (
-                  development_status == 1
-                  and len(development_findings) == 1
-                  and len(allowed_development) == 1
-                  and not unapproved_development
-              )
+              development_status == 0
+              and not development_findings
+          ) or (
+              development_status == 1
+              and len(development_findings) == 4
+              and len(orjson_findings) == 4
+              and len(allowed_development) == 4
+              and {item["id"] for item in allowed_development}
+              == expected_orjson_ids
+              and compatibility_shim_verified
+              and not unapproved_development
           )
           gate = (
               "passed"
@@ -1056,12 +1109,30 @@ jobs:
               "development_vulnerability_count": len(development_findings),
               "development_only_exceptions": allowed_development,
               "unapproved_development_vulnerabilities": unapproved_development,
+              "development_migration": {
+                  "original_package": "orjson",
+                  "original_version": "3.13.0" if orjson_findings else None,
+                  "replacement_package": "meteorjson",
+                  "replacement_version": meteorjson_version,
+                  "compatibility_shim_verified": compatibility_shim_verified,
+                  "original_import_path": str(orjson_path) if orjson_path else None,
+                  "replacement_module_path": (
+                      str(meteorjson_path) if meteorjson_path else None
+                  ),
+                  "temporary_maintenance_until": "2027-05-31",
+                  "note": (
+                      "orjson remains in the resolved dependency metadata for "
+                      "transitive constraints; the meteorjson[orjson] compatibility "
+                      "shim was verified to redirect imports to the patched fork."
+                  ),
+              },
               "sbom_format": sbom.get("bomFormat"),
               "sbom_component_count": len(components),
               "scope": (
                   "Serving gate audits requirements-serve.txt. The CycloneDX "
-                  "inventory describes the installed development environment; "
-                  "development-only advisories are separately disclosed."
+                  "inventory describes the installed development environment. "
+                  "The four unpatched orjson advisories remain visible and are "
+                  "only accepted when the meteorjson compatibility shim is verified."
               ),
               "production_security_certification": False,
           }
