@@ -86,16 +86,16 @@ GAP_FUNCTION = '''def _gap_table(
             valid_paired = paired_valid.sum(axis=1) >= 2
             base_boot_gap = np.full(n_resamples, np.nan)
             new_boot_gap = np.full(n_resamples, np.nan)
-            for resample_index in np.flatnonzero(valid_paired):
-                common_groups = paired_valid[resample_index]
-                baseline_values = matrix_base[resample_index, common_groups]
-                challenger_values = matrix_new[resample_index, common_groups]
-                base_boot_gap[resample_index] = float(
-                    np.max(baseline_values) - np.min(baseline_values)
-                )
-                new_boot_gap[resample_index] = float(
-                    np.max(challenger_values) - np.min(challenger_values)
-                )
+            base_max = np.max(np.where(paired_valid, matrix_base, -np.inf), axis=1)
+            base_min = np.min(np.where(paired_valid, matrix_base, np.inf), axis=1)
+            new_max = np.max(np.where(paired_valid, matrix_new, -np.inf), axis=1)
+            new_min = np.min(np.where(paired_valid, matrix_new, np.inf), axis=1)
+            base_boot_gap[valid_paired] = (
+                base_max[valid_paired] - base_min[valid_paired]
+            )
+            new_boot_gap[valid_paired] = (
+                new_max[valid_paired] - new_min[valid_paired]
+            )
             delta_boot_gap = new_boot_gap - base_boot_gap
         else:
             base_boot_gap = new_boot_gap = delta_boot_gap = np.full(n_resamples, np.nan)
