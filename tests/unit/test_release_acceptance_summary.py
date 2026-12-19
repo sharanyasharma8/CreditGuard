@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from scripts import release_acceptance_summary as acceptance_summary
+import scripts.release_acceptance_summary as acceptance_summary
 
 
 SOURCE_SHA = "a" * 40
