@@ -9,10 +9,12 @@ from typing import Any
 from scripts.release_acceptance_summary import (
     CANONICAL_TRAINING,
     MONITORING_SCENARIOS,
+    build_summary,
+    CANONICAL_TRAINING,
+    MONITORING_SCENARIOS,
+    record_job,
     REQUIRED_FILES,
     REQUIRED_JOBS,
-    build_summary,
-    record_job,
 )
 
 
@@ -101,6 +103,9 @@ def _details(job_id: str) -> dict[str, Any]:
                 "security_gate": "passed",
                 "audited_dependency_count": 85,
                 "vulnerability_count": 0,
+                "development_vulnerability_count": 0,
+                "development_only_exceptions": [],
+                "unapproved_development_vulnerabilities": [],
                 "sbom_component_count": 12,
                 "sbom_format": "CycloneDX",
             }
@@ -309,6 +314,57 @@ def test_security_gate_failure_is_a_blocker(tmp_path: Path) -> None:
     assert summary["acceptance_status"] == "blocked"
     assert any("security gate did not pass" in item for item in summary["blockers"])
 
+
+
+def test_documented_development_only_advisory_is_visible_not_runtime_blocker(
+    tmp_path: Path,
+) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "security_sbom"
+    )
+    result = json.loads(result_path.read_text())
+    security = result["details"]["security"]
+    security["development_vulnerability_count"] = 1
+    security["development_only_exceptions"] = [
+        {
+            "package": "diskcache",
+            "version": "5.6.3",
+            "id": "PYSEC-2026-2447",
+        }
+    ]
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "passed"
+    security_summary = summary["jobs"]["security_sbom"]["details"]["security"]
+    assert security_summary["development_vulnerability_count"] == 1
+    assert security_summary["development_only_exceptions"][0]["package"] == "diskcache"
+
+
+def test_unapproved_development_advisory_blocks_acceptance(
+    tmp_path: Path,
+) -> None:
+    root, needs = _complete_evidence(tmp_path)
+    result_path = next(
+        path for path in root.rglob("result.json")
+        if json.loads(path.read_text())["job_id"] == "security_sbom"
+    )
+    result = json.loads(result_path.read_text())
+    result["details"]["security"]["unapproved_development_vulnerabilities"] = [
+        {"package": "unexpected", "version": "1.0", "id": "PYSEC-TEST"}
+    ]
+    result_path.write_text(json.dumps(result), encoding="utf-8")
+
+    summary = build_summary(SOURCE_SHA, needs, root, tmp_path / "summary")
+
+    assert summary["acceptance_status"] == "blocked"
+    assert any(
+        "unapproved development dependency advisories" in blocker
+        for blocker in summary["blockers"]
+    )
 
 def test_canonical_artifact_checksum_mismatch_blocks_acceptance(tmp_path: Path) -> None:
     root, needs = _complete_evidence(tmp_path)
