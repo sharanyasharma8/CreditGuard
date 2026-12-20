@@ -213,3 +213,19 @@ On 29 November 2026, the serving branch was synchronized with the then-current i
 The existing serving suite covers authenticated concurrent predictions, batch sizes 1/999/1,000 and rejection at 1,001, empty/malformed JSON, per-client rate-limit isolation and HTTP 429, authentication and schema validation failures, reload fail-closed behavior, concurrent metadata-only prediction logging, bounded Prometheus paths/error counters, and recovery after transient inference errors. The 29 November follow-up adds concurrent batch/request-context isolation, explicit startup-load fail-closed behavior, and metric assertions for 429/413. All tests use disposable synthetic models and inputs.
 
 PR #10 was merged by Account 1 at `744659baf9eadb54b2648c324040c158f683b61e`; Account 4 did not merge it. This handoff does not create trusted supervisor keys, approve a real model, enable real serving, or deploy.
+
+## Post-PR-44 release synchronization (30 November 2026)
+
+PR #11 is confirmed merged (merge commit `1094273b7a628d592d6ada38e2beed3442c2ae3e`). The serving branch was subsequently synchronized with the then-current release head:
+
+- Release head at synchronization: `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`.
+- Serving head immediately before synchronization: `d986a6e4719887ee300db448f34ea99de0deea3c`.
+- Normal two-parent merge commit: `e7b395bf4d326cf45d9877656e22320c2facb7e8`.
+- Parent order: previous serving head `d986a6e4719887ee300db448f34ea99de0deea3c`, then release head `148928a3e38ebf7b5ca73a3399b589fcf6f1effc`.
+- Merge tree: `4e23a62e158250fe592954ca72209f11f8a1a10f`, identical to the release head tree.
+- The branch update used an expected-head check and `force=false`; no force-push was used.
+
+The explicit merge was necessary to retain a two-parent synchronization record even though the release head already contained the previous serving head. The post-sync calibration-to-serving workflow was triggered by the serving-branch push and passed on merge commit `e7b395bf4d326cf45d9877656e22320c2facb7e8` (run [46345581473](https://github.com/sharanyasharma8/CreditGuard/actions/runs/46345581473)). Serving API and full CI checks are being rerun against the synchronized branch tree; earlier runs on `90971ffbde1f888ff3f2edcd8b44fe6d1cf90ab7` are historical evidence only and are not substituted for post-sync checks.
+
+The canonical artifact restriction remains unchanged: training run `46134589735`, artifact `15260620104`, archive SHA-256 `8c55a6120edb20ba06135f20638a72c38d00097556d7d33601daa3e2d4074449`. Duplicate run `46135031900` is not used. No validation/test rows or outcomes are opened by the serving compatibility job. No trusted approver keys are provisioned, no real model/calibrator is approved, real serving remains disabled, and no deployment is performed.
+
